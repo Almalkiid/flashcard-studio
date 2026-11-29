@@ -165,9 +165,14 @@ describe("Suspended cards (#26)", function () {
         await openDialog();
         await search("alpha");
         await browser.$(`${ROW} .fs-suspended-unsuspend`).click();
-        await browser.waitUntil(() => !readNote().includes("susp"), {
-            timeoutMsg: "the card was not unsuspended in its note",
-        });
+        // A read while Obsidian saves the note can find it empty, which also has no "susp"
+        await browser.waitUntil(
+            () => {
+                const text = readNote();
+                return text !== "" && !text.includes("susp");
+            },
+            { timeoutMsg: "the card was not unsuspended in its note" },
+        );
         // Only the flag goes: every other byte of the note stays as it was
         expect(readNote()).toBe(MAIN_NOTE.replace(",susp-->", "-->"));
         expect(readOther().match(/,susp/g)).toHaveLength(2);
