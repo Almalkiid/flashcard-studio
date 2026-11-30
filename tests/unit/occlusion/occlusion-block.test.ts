@@ -7,6 +7,7 @@ import {
     occlusionSourceOf,
     parseOcclusionBlock,
     previewSizeOf,
+    withPreviewSize,
 } from "src/occlusion/occlusion-block";
 
 const SRC = [
@@ -216,5 +217,26 @@ describe("previewSizeOf", () => {
         "Heart.png",
     ])("%s asks for no size", (image) => {
         expect(previewSizeOf(image)).toBeNull();
+    });
+});
+
+describe("withPreviewSize", () => {
+    test.each([
+        ["[[Heart.png]]", { width: 240, height: null }, "[[Heart.png|240]]"],
+        ["[[Heart.png]]", { width: 300, height: 200 }, "[[Heart.png|300x200]]"],
+        ["[[pics/Heart.png|Heart]]", { width: 240, height: null }, "[[pics/Heart.png|Heart|240]]"],
+        ["[](Heart.png)", { width: 240, height: null }, "[|240](Heart.png)"],
+        [
+            "[Heart.png](<my pic.png>)",
+            { width: 300, height: 200 },
+            "[Heart.png|300x200](<my pic.png>)",
+        ],
+    ])("%s with %o is %s", (link, size, sized) => {
+        expect(withPreviewSize(link, size)).toBe(sized);
+        expect(previewSizeOf(sized)).toEqual(size);
+    });
+
+    test("no size leaves the link as it is", () => {
+        expect(withPreviewSize("[[Heart.png]]", null)).toBe("[[Heart.png]]");
     });
 });
