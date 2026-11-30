@@ -58,6 +58,11 @@
         0 0 0 1px var(--fs-border-strong);
 }
 
+/* In a note, a picture narrower than the note sits on the left, as Obsidian's own images do */
+.fs-occ.is-note .fs-occ-stage {
+    margin-inline: 0 auto;
+}
+
 /* A click or a tap: the picture is shown larger, and scrolls inside its box */
 .fs-occ-stage.is-zoomed {
     width: 180%;

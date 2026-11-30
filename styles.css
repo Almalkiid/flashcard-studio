@@ -4334,6 +4334,9 @@ body.fs-reduced-bottom-fade-mask {
     var(--fs-shadow),
     0 0 0 1px var(--fs-border-strong);
 }
+.fs-occ.is-note .fs-occ-stage {
+  margin-inline: 0 auto;
+}
 .fs-occ-stage.is-zoomed {
   width: 180%;
   max-width: none;
