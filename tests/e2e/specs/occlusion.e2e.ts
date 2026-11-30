@@ -1099,6 +1099,14 @@ describe("image occlusion", function () {
                     ?.getBoundingClientRect().width,
         );
         expect(Math.round(width ?? 0)).toBe(300);
+        // It sits on the left, under the image, as Obsidian's own images do
+        const lefts = await browser.execute(() => {
+            const view = document.querySelector(".markdown-preview-view");
+            const left = (selector: string) =>
+                view?.querySelector<HTMLElement>(selector)?.getBoundingClientRect().left ?? -1;
+            return { image: left(".internal-embed img"), block: left(".fs-occ-stage") };
+        });
+        expect(Math.abs(lefts.block - lefts.image)).toBeLessThan(2);
         await screenshot("image-cloze-keeps-size", false);
     });
 });
