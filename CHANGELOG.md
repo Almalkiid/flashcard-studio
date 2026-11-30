@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.24.2]
+
+### Fixed
+
+- **Add image cloze** and **Add image occlusion** keep the size of a resized image ([#28](https://github.com/Almalkiid/flashcard-studio/issues/28)). With the cursor on `![[Heart.png|300]]`, the new block shows the picture at 300 pixels instead of full width, so you no longer resize it each time.
+
 ## [0.24.1]
 
 ### Fixed
