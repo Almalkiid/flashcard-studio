@@ -167,6 +167,22 @@ export function previewSizeOf(image: string): { width: number; height: number | 
     return { width, height };
 }
 
+/**
+ * A link with a note-preview size added, the size `previewSizeOf` reads back: `[[Heart.png|240]]`,
+ * `[|300x200](Heart.png)`. No size leaves the link as it is.
+ */
+export function withPreviewSize(
+    link: string,
+    size: { width: number; height: number | null } | null,
+): string {
+    if (size === null) return link;
+    const text = size.height === null ? `${size.width}` : `${size.width}x${size.height}`;
+    const wiki = /^(!?\[\[.+?)\]\]$/.exec(link);
+    if (wiki !== null) return `${wiki[1]}|${text}]]`;
+    const markdown = /^(!?\[[^\]]*)(\]\(.+\))$/.exec(link);
+    return markdown === null ? link : `${markdown[1]}|${text}${markdown[2]}`;
+}
+
 /** Whether a line opens an occlusion block: ```image-occlusion or ~~~image-occlusion, trimmed. */
 export function isOcclusionFenceStart(line: string): boolean {
     return FENCE_START.test(line.trim());

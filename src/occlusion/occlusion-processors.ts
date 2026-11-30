@@ -45,6 +45,8 @@ import {
     OcclusionBlock,
     occlusionSourceOf,
     parseOcclusionBlock,
+    previewSizeOf,
+    withPreviewSize,
 } from "src/occlusion/occlusion-block";
 import { OcclusionEditorModal } from "src/occlusion/occlusion-editor-modal";
 import {
@@ -381,12 +383,12 @@ function imageOnCursorLine(
     editor: Editor,
     plugin: FlashcardStudioPlugin,
     sourcePath: string,
-): TFile | null {
+): { file: TFile; embed: string } | null {
     const line = editor.getLine(editor.getCursor().line);
     const embed = /!\[\[[^\]]+\]\]|!\[[^\]]*\]\([^)]+\)/.exec(line);
     if (embed === null) return null;
     const file = resolveImagePath(plugin.app, embed[0], sourcePath);
-    return file !== null && isImageFile(file) ? file : null;
+    return file !== null && isImageFile(file) ? { file, embed: embed[0] } : null;
 }
 
 /** Puts a block into the note: over the selection, at an empty line, or on a line of its own under the cursor's. */
@@ -451,9 +453,7 @@ function addImageOcclusion(
     const app = plugin.app;
     const sourcePath = view.file?.path ?? "";
 
-    const edit = (file: TFile) => {
-        // The link the vault's own settings would write for the image, as a link: the block reads it either way
-        const image = app.fileManager.generateMarkdownLink(file, sourcePath).replace(/^!/, "");
+    const edit = (_file: TFile, image: string) => {
         new OcclusionEditorModal(
             app,
             sourcePath,
@@ -464,21 +464,27 @@ function addImageOcclusion(
     chooseImage(plugin, editor, sourcePath, edit);
 }
 
-/** The image of a new block: the one the cursor is on, or one picked from the vault. */
+/**
+ * The image of a new block, with the link the block shows it by: the one the cursor is on, keeping the size it was
+ * given there (`![[Heart.png|300]]`), or one picked from the vault.
+ */
 function chooseImage(
     plugin: FlashcardStudioPlugin,
     editor: Editor,
     sourcePath: string,
-    edit: (file: TFile) => void,
+    edit: (file: TFile, image: string) => void,
 ): void {
     const app = plugin.app;
+    // The link the vault's own settings would write for the image, as a link: the block reads it either way
+    const linkTo = (file: TFile) =>
+        app.fileManager.generateMarkdownLink(file, sourcePath).replace(/^!/, "");
     const embedded = imageOnCursorLine(editor, plugin, sourcePath);
     if (embedded !== null) {
-        edit(embedded);
+        edit(embedded.file, withPreviewSize(linkTo(embedded.file), previewSizeOf(embedded.embed)));
     } else if (vaultImages(app).length === 0) {
         new Notice(t("OCCLUSION_NO_IMAGES"));
     } else {
-        new ImageSuggestModal(app, edit).open();
+        new ImageSuggestModal(app, (file) => edit(file, linkTo(file))).open();
     }
 }
 
@@ -492,8 +498,7 @@ function addImageCloze(
     const sourcePath = view.file?.path ?? "";
     const settings = plugin.dataManager.data.settings;
 
-    const edit = (file: TFile) => {
-        const image = app.fileManager.generateMarkdownLink(file, sourcePath).replace(/^!/, "");
+    const edit = (file: TFile, image: string) => {
         OcclusionEditorModal.forCloze(
             app,
             sourcePath,

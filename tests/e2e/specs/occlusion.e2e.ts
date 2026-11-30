@@ -1065,4 +1065,40 @@ describe("image occlusion", function () {
         // The text before the block is untouched, and the block is on lines of its own
         expect(text).toContain("Some notes about the heart.\n");
     });
+    it("Add image cloze on a resized image keeps its size in the block (#28)", async function () {
+        await useNote([TAG, "", "![[Heart.png|300]]", ""].join("\n"));
+        await openNote("source");
+        await browser.executeObsidian(({ app }) => {
+            const editor = app.workspace.activeEditor?.editor;
+            if (editor === undefined) throw new Error("no editor is open");
+            editor.setCursor({ line: 2, ch: 0 });
+        });
+
+        // The image on the cursor's line is used: no picker
+        await browser.executeObsidianCommand(`${pluginId}:fs-add-image-cloze`);
+        await browser
+            .$(".fs-occ-editor-modal")
+            .waitForDisplayed({ timeoutMsg: "the editor did not open" });
+        await editorReady();
+        await drawMask(RIGHT_ATRIUM, (await isMobile()) ? "touch" : "mouse");
+        await browser.$(".fs-occ-editor .fs-occ-btn.is-primary").click();
+        await browser.$(".fs-occ-editor-modal").waitForExist({ reverse: true });
+
+        await browser.waitUntil(() => readNote().includes("```image-cloze"), {
+            timeoutMsg: "the block was never written to the note",
+        });
+        expect(readNote()).toMatch(/```image-cloze\nimage: \[\[Heart\.png\|300\]\]\n/);
+
+        // The note preview shows the picture at that size, as the image above it
+        await openNote("preview");
+        await picturesLoaded(".markdown-preview-view .fs-occ-image");
+        const width = await browser.execute(
+            () =>
+                document
+                    .querySelector<HTMLElement>(".markdown-preview-view .fs-occ-stage")
+                    ?.getBoundingClientRect().width,
+        );
+        expect(Math.round(width ?? 0)).toBe(300);
+        await screenshot("image-cloze-keeps-size", false);
+    });
 });
