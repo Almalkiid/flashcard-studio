@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.24.3]
+
+### Fixed
+
+- A resized image occlusion or image cloze block in a note sits on the left, under its image, as Obsidian shows images. Before, a block narrower than the note was centred. Review cards stay centred.
+
 ## [0.24.2]
 
 ### Fixed
