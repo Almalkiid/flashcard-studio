@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.24.4]
+
+### Changed
+
+- Cleaned up the code that Obsidian's automatic review pointed out. Nothing changes in how the plugin works.
+
 ## [0.24.3]
 
 ### Fixed

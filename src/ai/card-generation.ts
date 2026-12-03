@@ -141,7 +141,7 @@ export function readGeneratedCard(raw: unknown): GeneratedCard | null {
     if (raw.back !== undefined && raw.back !== null && typeof raw.back !== "string") return null;
 
     const front = tidy(raw.front);
-    const back = tidy((raw.back as string | undefined | null) ?? "");
+    const back = typeof raw.back === "string" ? tidy(raw.back) : "";
     if (front === "") return null;
 
     if (kind === "basic" || kind === "reversed") {
