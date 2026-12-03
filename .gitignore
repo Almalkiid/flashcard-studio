@@ -41,6 +41,5 @@ docs/docs/en/media/~*
 # local only
 env.sh
 .claude/*
-!.claude/settings.json
 .sourcerer/
 docs/superpowers/
