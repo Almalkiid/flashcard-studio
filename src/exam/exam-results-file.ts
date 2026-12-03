@@ -317,12 +317,15 @@ export function readQuestion(value: unknown): ExamQuestion | null {
     if (!isNumberArray(order)) return null;
     if (!isOptionalString(sourcePath)) return null;
     if (typedTarget !== null && !isOptionalString(typedTarget)) return null;
-    const written = typedTarget as string | null | undefined;
     const choice = readChoice(value.choice);
     if (choice === undefined) return null;
     // A question saved without its typed text (an older file) gets it from its answer
     const target =
-        written !== undefined ? written : kind === "typed" ? examTypedTarget(back) : null;
+        typeof typedTarget === "string"
+            ? typedTarget
+            : typedTarget === undefined && kind === "typed"
+              ? examTypedTarget(back)
+              : null;
     return {
         cardId,
         deck,

@@ -107,7 +107,7 @@ export function parseEntryLine(line: string): ReviewLogEntry | null {
         f: raw.f as string,
     };
     if (raw.n === 1) entry.n = 1;
-    if (raw.s !== undefined) entry.s = raw.s as number;
-    if (raw.d !== undefined) entry.d = raw.d as number;
+    if (isFiniteNumber(raw.s)) entry.s = raw.s;
+    if (isFiniteNumber(raw.d)) entry.d = raw.d;
     return entry;
 }

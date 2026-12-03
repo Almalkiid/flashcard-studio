@@ -66,6 +66,11 @@ beforeAll(() => {
             this.classList.toggle(cls, on);
         },
     });
+    Object.assign(Node.prototype, {
+        instanceOf(this: Node, type: abstract new () => unknown): boolean {
+            return Object.prototype.isPrototypeOf.call(type.prototype, this);
+        },
+    });
 });
 
 const settings: StudioSettings = cloneDefaultSettings();

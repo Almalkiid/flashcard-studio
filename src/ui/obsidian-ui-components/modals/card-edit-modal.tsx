@@ -228,10 +228,10 @@ export class FlashcardEditModal extends Modal {
         const win = doc.defaultView;
         if (
             win !== null &&
-            focused instanceof win.HTMLElement &&
+            focused?.instanceOf(win.HTMLElement) &&
             this.contentEl.contains(focused) &&
             !own.includes(focused) &&
-            !(focused instanceof win.HTMLButtonElement)
+            !focused.instanceOf(win.HTMLButtonElement)
         ) {
             focused.blur();
             win.requestAnimationFrame(() => this.saveFields());

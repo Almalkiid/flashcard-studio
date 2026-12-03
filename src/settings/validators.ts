@@ -48,8 +48,8 @@ export function startOfDayError(text: string): string | undefined {
 
 /** Call only with text that passed startOfDayError. The scheduler reads exactly three parts. */
 export function normalizeStartOfDay(text: string): string {
-    const [, hour, minute, second] = TIME.exec(text.trim());
-    return [hour, minute, second ?? "00"].map((part) => part.padStart(2, "0")).join(":");
+    const [hour, minute, second = "00"] = text.trim().split(":");
+    return [hour, minute, second].map((part) => part.padStart(2, "0")).join(":");
 }
 
 export function stepsError(text: string): string | undefined {
