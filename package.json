@@ -1,6 +1,6 @@
 {
     "name": "flashcard-studio",
-    "version": "0.24.4",
+    "version": "0.24.5",
     "description": "Flashcards and note review for Obsidian: FSRS scheduling, a full review history, daily limits, statistics and exams, on desktop and mobile.",
     "keywords": [
         "obsidian",
@@ -32,7 +32,7 @@
         "clozecraft": "^0.4.0",
         "fflate": "0.8.3",
         "fzstd": "0.1.1",
-        "minimatch": "^11.0.4",
+        "minimatch": "^11.0.10",
         "sql.js": "1.14.2",
         "ts-fsrs": "5.4.2",
         "ts-fsrs-6": "npm:ts-fsrs@6.0.1",
