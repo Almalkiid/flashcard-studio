@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.24.5]
+
+### Security
+
+- Updated minimatch, which matches the folders you ignore, to a version without known security problems.
+
 ## [0.24.4]
 
 ### Changed
