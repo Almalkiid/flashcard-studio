@@ -56,3 +56,35 @@ test("revealed answer stays raw math regardless of the hint", () => {
 test("outside math, the original formatter receives the text hint", () => {
     expect(formatterFor("  spaced hint  ", false).asking("0", "")).toBe("ASK(x^2|spaced hint)");
 });
+
+describe("issue #50: alignment marks stay outside the colour group", () => {
+    const reveal = (source: string): string => {
+        const { clozes } = tokenizeMathClozes(source);
+        return new MathClozeFormatter(inner, clozes).showingAnswer("0", "");
+    };
+
+    test("the reporter's cases environment", () => {
+        expect(reveal(String.raw`$$\begin{cases} \cloze[1]{ 1,  & n\geq 0 }{ ??? } \end{cases}$$`)).toBe(
+            String.raw`{\color{#2196f3}{ 1,  }}&{\color{#2196f3}{ n\geq 0 }}`,
+        );
+    });
+
+    test("row breaks, with and without a spacing argument", () => {
+        expect(reveal(String.raw`$\cloze{a & b \\ c & d}$`)).toBe(
+            String.raw`{\color{#2196f3}{a }}&{\color{#2196f3}{ b }}\\{\color{#2196f3}{ c }}&{\color{#2196f3}{ d}}`,
+        );
+        expect(reveal(String.raw`$\cloze{a \\[2pt] b}$`)).toBe(
+            String.raw`{\color{#2196f3}{a }}\\[2pt]{\color{#2196f3}{ b}}`,
+        );
+    });
+
+    test("escaped, braced and nested-environment marks are not split", () => {
+        for (const answer of [
+            String.raw`a \& b`,
+            String.raw`{a & b}`,
+            String.raw`\begin{matrix} a & b \\ c & d \end{matrix}`,
+        ]) {
+            expect(reveal(`$\\cloze{${answer}}$`)).toBe(`{\\color{#2196f3}{${answer}}}`);
+        }
+    });
+});
