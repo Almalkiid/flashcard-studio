@@ -43,7 +43,7 @@ export default {
         "\\.css$": `${helpers}/style-stub.cjs`,
         // the bundle receives a .wasm import as base64 text, so the tests do too
         "^sql\\.js/dist/sql-wasm-browser\\.wasm$": `${helpers}/embedded-wasm.cjs`,
-        "src/(.*)": "<rootDir>/src/$1",
+        "^src/(.*)$": "<rootDir>/src/$1",
     },
     // ankipack ships ES modules only. The pattern covers pnpm's node_modules/.pnpm/ankipack@x/ layout too.
     transform: { "node_modules/(\\.pnpm/)?ankipack.*/dist/.+\\.js$": "ts-jest" },
