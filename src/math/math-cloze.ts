@@ -191,7 +191,9 @@ function splitAtAlignment(body: string): string[] {
 
 const colored = (colour: string, body: string): string =>
     splitAtAlignment(body)
-        .map((part, i) => (i % 2 === 1 || part.trim() === "" ? part : `{\\color{${colour}}{${part}}}`))
+        .map((part, i) =>
+            i % 2 === 1 || part.trim() === "" ? part : `{\\color{${colour}}{${part}}}`,
+        )
         .join("");
 
 /** Draws macro deletions as LaTeX colour markup inside math, and with the inner formatter outside it. */

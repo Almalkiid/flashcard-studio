@@ -64,9 +64,9 @@ describe("issue #50: alignment marks stay outside the colour group", () => {
     };
 
     test("the reporter's cases environment", () => {
-        expect(reveal(String.raw`$$\begin{cases} \cloze[1]{ 1,  & n\geq 0 }{ ??? } \end{cases}$$`)).toBe(
-            String.raw`{\color{#2196f3}{ 1,  }}&{\color{#2196f3}{ n\geq 0 }}`,
-        );
+        expect(
+            reveal(String.raw`$$\begin{cases} \cloze[1]{ 1,  & n\geq 0 }{ ??? } \end{cases}$$`),
+        ).toBe(String.raw`{\color{#2196f3}{ 1,  }}&{\color{#2196f3}{ n\geq 0 }}`);
     });
 
     test("row breaks, with and without a spacing argument", () => {
