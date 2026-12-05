@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.24.6]
+
+### Fixed
+
+- A math cloze whose answer holds `&` or `\\`, such as a row of `\begin{cases}` or a matrix, shows its answer instead of a MathJax "Misplaced &" error ([#50](https://github.com/Almalkiid/flashcard-studio/issues/50)). Each cell of the answer is coloured on its own.
+
 ## [0.24.5]
 
 ### Security
