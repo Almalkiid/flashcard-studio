@@ -155,7 +155,46 @@ const placeholder = (hint: string): string => {
     return isTex(shown) ? `[${shown}]` : `[\\text{${shown}}]`;
 };
 
-const colored = (colour: string, body: string): string => `{\\color{${colour}}{${body}}}`;
+/**
+ * The body cut at its own `&` and `\\` (with any `[length]` after it): marks at brace depth 0 and
+ * outside a nested `\begin…\end`. Odd entries are the marks; issue #50.
+ */
+function splitAtAlignment(body: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let envs = 0;
+    let from = 0;
+    for (let i = 0; i < body.length; i++) {
+        const char = body[i];
+        if (char === "{") depth++;
+        else if (char === "}") depth--;
+        else if (char === "\\") {
+            const name = /^\\(begin|end)(?![A-Za-z])/.exec(body.slice(i));
+            if (name) envs += name[1] === "begin" ? 1 : -1;
+            if (body[i + 1] !== "\\" || depth !== 0 || envs !== 0) {
+                i++;
+                continue;
+            }
+            const spacing = /^\\\\\s*\[[^\]]*\]/.exec(body.slice(i));
+            const end = i + (spacing ? spacing[0].length : 2);
+            parts.push(body.slice(from, i), body.slice(i, end));
+            from = end;
+            i = end - 1;
+        } else if (char === "&" && depth === 0 && envs === 0) {
+            parts.push(body.slice(from, i), "&");
+            from = i + 1;
+        }
+    }
+    parts.push(body.slice(from));
+    return parts;
+}
+
+const colored = (colour: string, body: string): string =>
+    splitAtAlignment(body)
+        .map((part, i) =>
+            i % 2 === 1 || part.trim() === "" ? part : `{\\color{${colour}}{${part}}}`,
+        )
+        .join("");
 
 /** Draws macro deletions as LaTeX colour markup inside math, and with the inner formatter outside it. */
 export class MathClozeFormatter implements IClozeFormatter {
