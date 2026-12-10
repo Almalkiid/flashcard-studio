@@ -26,6 +26,7 @@ const en = {
     SHOW_ANSWER: "Reveal answer",
     SAVE: "Save",
     CANCEL: "Cancel",
+    EDIT_PICTURE: "Edit picture",
     NO_INPUT: "Nothing was saved.",
     FSRS_STATE_NEW: "Not started",
     FSRS_STATE_LEARNING: "In learning",

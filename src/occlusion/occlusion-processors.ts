@@ -317,19 +317,37 @@ export function editImageClozeQuestion(
     question: Question,
     settings: StudioSettings,
 ): Promise<string> {
-    const text = question.questionText.actualQuestion;
+    return editImageClozeText(
+        app,
+        question.note.filePath,
+        question.questionText.actualQuestion,
+        settings,
+    );
+}
+
+/**
+ * The image cloze editor on the block inside a question's text, with its masks and card fields locked (the question's
+ * cards are in the queue). Resolves with the text, the block in it edited and the rest kept as it is; rejects when the
+ * editor is closed without saving (with the message of `NO_INPUT`), or when the block cannot be read.
+ */
+export function editImageClozeText(
+    app: App,
+    filePath: string,
+    text: string,
+    settings: StudioSettings,
+): Promise<string> {
     const read = readImageClozeQuestion(text, settings);
     const span = scanImageClozeFences(text.split("\n")).find((one) => one.leftEdge);
 
     return new Promise<string>((resolve, reject) => {
         if (read === null || read.ok === false || span === undefined) {
-            reject(new Error("The card's block cannot be read"));
+            reject(new Error(t("IMAGE_CLOZE_INVALID_BLOCK")));
             return;
         }
         let saved: string | null = null;
         OcclusionEditorModal.forCloze(
             app,
-            question.note.filePath,
+            filePath,
             read.question.block,
             read.question.textCards,
             ({ block }) => {

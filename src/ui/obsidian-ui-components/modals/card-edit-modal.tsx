@@ -101,6 +101,7 @@ export class FlashcardEditModal extends Modal {
         currentCard: Card,
         placeholder: string,
         textDirection: TextDirection,
+        onEditPicture?: (text: string) => Promise<string>,
     ): Promise<string> {
         return new Promise((resolve, reject) => {
             const modal = new FlashcardEditModal(
@@ -109,6 +110,7 @@ export class FlashcardEditModal extends Modal {
                 currentCard,
                 placeholder,
                 textDirection,
+                onEditPicture,
             );
             modal.rejectPromise = reject;
             modal.resolvePromise = resolve;
@@ -122,6 +124,8 @@ export class FlashcardEditModal extends Modal {
         currentCard: Card,
         private readonly text: string,
         private readonly textDirection: TextDirection,
+        /** For a question of text clozes and an image cloze block (#55): edits the block in the text, in its editor. */
+        private readonly onEditPicture?: (text: string) => Promise<string>,
     ) {
         super(app);
         this.type = currentCard.question.questionType;
@@ -149,10 +153,18 @@ export class FlashcardEditModal extends Modal {
             text: t("SAVE"),
             onClick: () => this.save(),
         });
-        // Fills the middle of the three columns, so Save and Cancel sit at the two ends
-        const filler = button(["fs-dummy-button"], {});
-        filler.buttonEl.setAttribute("tabindex", "-1");
-        filler.buttonEl.setAttribute("aria-hidden", "true");
+        // The middle of the three columns: Edit picture for a question with an image cloze block, otherwise a filler,
+        // so Save and Cancel sit at the two ends
+        if (this.onEditPicture !== undefined) {
+            button(["fs-edit-picture-button"], {
+                text: t("EDIT_PICTURE"),
+                onClick: () => this.editPicture(),
+            });
+        } else {
+            const filler = button(["fs-dummy-button"], {});
+            filler.buttonEl.setAttribute("tabindex", "-1");
+            filler.buttonEl.setAttribute("aria-hidden", "true");
+        }
         button(["fs-cancel-button", "fs-bg-red"], {
             text: t("CANCEL"),
             onClick: () => this.close(),
@@ -192,6 +204,32 @@ export class FlashcardEditModal extends Modal {
         if (this.settled) return;
         this.settled = true;
         this.rejectPromise(new EditCancelled());
+    }
+
+    /**
+     * Opens the picture's editor on the block in the text as it is now, and puts the edited block back into the field.
+     * Nothing is written until Save. While the picture's editor is open, the save command must not save this dialog
+     * behind it. Closed without saving, nothing changes; a block that cannot be read says so.
+     */
+    private editPicture(): void {
+        const edit = this.onEditPicture;
+        if (edit === undefined || this.settled) return;
+        if (FlashcardEditModal.openEditor === this) FlashcardEditModal.openEditor = null;
+        edit(this.frontField.value)
+            .then((text) => {
+                this.frontField.value = text;
+                this.updateSaveEnabled();
+            })
+            .catch((error: unknown) => {
+                // Closed without saving: nothing to say
+                if (!(error instanceof Error) || error.message === t("NO_INPUT")) return;
+                new Notice(error.message);
+            })
+            .finally(() => {
+                if (this.settled) return;
+                FlashcardEditModal.openEditor = this;
+                this.frontField.focus();
+            });
     }
 
     private createField(value: string, label: string): HTMLTextAreaElement {

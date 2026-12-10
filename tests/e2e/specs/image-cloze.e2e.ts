@@ -107,6 +107,14 @@ async function showAnswer(): Promise<void> {
     await picturesLoaded(".fs-view .fs-card-container .fs-occ-image");
 }
 
+async function clickEdit(): Promise<void> {
+    await browser.execute(() => {
+        const button = document.querySelector<HTMLElement>(".fs-view .fs-edit-button");
+        if (button === null) throw new Error("no Edit card button");
+        button.click();
+    });
+}
+
 async function openNote(): Promise<void> {
     await browser.executeObsidian(async ({ app }, notePath) => {
         const file = app.vault.getFileByPath(notePath);
@@ -133,6 +141,10 @@ describe("image cloze", function () {
 
     afterEach(async function () {
         await browser.keys("Escape");
+        // A test that ends with a dialog over the review (an editor) would leave the review open for the next one
+        for (let i = 0; i < 3 && (await browser.$$(".modal-container").length) > 0; i++) {
+            await browser.keys("Escape");
+        }
     });
 
     after(async function () {
@@ -417,15 +429,21 @@ describe("image cloze", function () {
         ]);
     });
 
-    it("edits from review with the card fields locked", async function () {
+    it("editing a text and picture card in review opens its text, and Edit picture edits the block in it (#55)", async function () {
         await useNote(COMBINED);
         await openReview();
         await cardShown();
-        await browser.execute(() => {
-            const button = document.querySelector<HTMLElement>(".fs-view .fs-edit-button");
-            if (button === null) throw new Error("no Edit card button");
-            button.click();
-        });
+        await clickEdit();
+        const editor = browser.$(".modal.fs-edit-modal");
+        await editor.waitForDisplayed({ timeoutMsg: "the text editor did not open" });
+        const field = browser.$(".modal.fs-edit-modal textarea.fs-input");
+        expect(await field.getValue()).toContain(
+            "Blood comes back into the ==1;;right atrium== and the ==2;;left atrium==.",
+        );
+        expect(await field.getValue()).toContain("```image-cloze");
+
+        // Edit picture: the image editor on the block in the text, its card fields locked
+        await browser.$(".modal.fs-edit-modal .fs-edit-picture-button").click();
         await browser
             .$(".fs-occ-editor-modal")
             .waitForDisplayed({ timeoutMsg: "the image editor did not open" });
@@ -436,13 +454,90 @@ describe("image cloze", function () {
         await browser.$$(".fs-occ-editor .fs-occ-input")[1].setValue("chamber, edited");
         await browser.$(".fs-occ-editor .fs-occ-btn.is-primary").click();
         await browser.$(".fs-occ-editor-modal").waitForExist({ reverse: true });
+
+        // Back in the text editor, with the edited block; nothing is written until it is saved
+        expect(await editor.isDisplayed()).toBe(true);
+        expect(await field.getValue()).toContain("| chamber, edited");
+        expect(readNote()).not.toContain("chamber, edited");
+        await field.setValue(
+            (await field.getValue()).replace("==2;;left atrium==", "==2;;left upper chamber=="),
+        );
+        await browser.$(".modal.fs-edit-modal .fs-save-button").click();
+        await editor.waitForDisplayed({ reverse: true });
         await browser.waitUntil(() => readNote().includes("| chamber, edited"), {
             timeoutMsg: "the edit was never written to the note",
         });
         expect(readNote()).toContain(
-            "Blood comes back into the ==1;;right atrium== and the ==2;;left atrium==.",
+            "Blood comes back into the ==1;;right atrium== and the ==2;;left upper chamber==.",
         );
     });
+
+    it("editing a picture alone in review opens the image editor", async function () {
+        await useNote([TAG, "", block(`mask: 1 | ra ${RIGHT_ATRIUM} | chamber`), ""].join("\n"));
+        await openReview();
+        await cardShown();
+        await clickEdit();
+        await browser
+            .$(".fs-occ-editor-modal")
+            .waitForDisplayed({ timeoutMsg: "the image editor did not open" });
+        expect(await browser.$(".modal.fs-edit-modal").isExisting()).toBe(false);
+    });
+
+    // One text cloze and masks 1 and 2: cards 1 and 2. Mask 2 moved to 3 makes cards 1 and 3, as many as before
+    const ONE_TEXT_CLOZE = [
+        TAG,
+        "",
+        "Blood comes back into the ==1;;right atrium==.",
+        block(`mask: 1 | ra ${RIGHT_ATRIUM} | chamber`, `mask: 2 | la ${LEFT_ATRIUM} |`),
+        "",
+    ].join("\n");
+
+    for (const [name, note, from, to, notice] of [
+        [
+            "an edit that changes how many cards the question makes",
+            COMBINED,
+            "==2;;left atrium==",
+            "==5;;left atrium==",
+            "changes how many cards",
+        ],
+        [
+            "an edit that renumbers its cards",
+            ONE_TEXT_CLOZE,
+            "mask: 2 | la",
+            "mask: 3 | la",
+            "changes the card numbers",
+        ],
+    ] as const) {
+        it(`${name} is refused, and the note stays as it was`, async function () {
+            await useNote(note);
+            await openReview();
+            await cardShown();
+            const before = readNote();
+            await clickEdit();
+            const field = browser.$(".modal.fs-edit-modal textarea.fs-input");
+            await field.waitForDisplayed({ timeoutMsg: "the text editor did not open" });
+            const text = await field.getValue();
+            expect(text).toContain(from);
+            await field.setValue(text.replace(from, to));
+            await browser.execute(() => {
+                document.querySelectorAll(".notice").forEach((el) => el.remove());
+            });
+            await browser.$(".modal.fs-edit-modal .fs-save-button").click();
+            await browser.waitUntil(
+                () =>
+                    browser.execute(
+                        (words) =>
+                            Array.from(document.querySelectorAll(".notice")).some((el) =>
+                                (el.textContent ?? "").includes(words),
+                            ),
+                        notice,
+                    ),
+                { timeoutMsg: `no notice saying "${notice}"` },
+            );
+            await browser.pause(300);
+            expect(readNote()).toBe(before);
+        });
+    }
 
     it("Add image cloze opens the image picker, then the editor with a card field and a hint for each mask", async function () {
         await useNote([TAG, "", "Some notes about the heart.", ""].join("\n"));
