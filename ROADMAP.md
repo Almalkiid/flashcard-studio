@@ -29,6 +29,7 @@ Flashcard Studio aims to be the best way to study with spaced repetition in Obsi
 - [ ] **Agent inbox**: cards and edits proposed by an AI agent wait for you to approve, edit or reject them
 - [ ] **Deck mastery** on each deck, and a deck page with its sources
 - [ ] **Achievements** from your review history
+- [ ] **Optimize parameters for FSRS-7**: today Optimize fits FSRS-6, because the FSRS-7 trainer does not run on phones yet
 
 ## Later
 
