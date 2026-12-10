@@ -402,7 +402,9 @@ export function renderOcclusion(
         cls: "fs-occ-image",
         attr: { src: app.vault.getResourcePath(file), alt: file.name, draggable: "false" },
     });
-    const size = states === "labels" ? previewSizeOf(block.image) : null;
+    // The size the note gives the picture, in the note and on a review card alike (#55); a picture without one keeps
+    // the usual size
+    const size = previewSizeOf(block.image);
     if (size !== null) {
         // A box (300x200): as wide as fits in it with the picture's proportions, so the masks stay on the picture
         const width =

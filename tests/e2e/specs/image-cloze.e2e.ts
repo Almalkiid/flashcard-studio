@@ -209,6 +209,68 @@ describe("image cloze", function () {
         expect(picture.tags).toEqual(["first"]);
     });
 
+    it("a block alone with no question shows no question line above the picture (#55)", async function () {
+        await useNote([TAG, "", block(`mask: 1 | ra ${RIGHT_ATRIUM} | chamber`), ""].join("\n"));
+        await openReview();
+        await cardShown();
+        const shown = await browser.execute(() => {
+            const card = Array.from(
+                document.querySelectorAll<HTMLElement>(".fs-view .fs-card-container .fs-occ"),
+            ).find((el) => el.offsetParent !== null);
+            return {
+                question: card?.querySelector(".fs-occ-question") !== null,
+                text: card?.textContent ?? "",
+            };
+        });
+        expect(shown.question).toBe(false);
+        expect(shown.text).not.toContain("What is hidden?");
+    });
+
+    it("a picture sized in the note keeps that size on a review card, and one without a size fills the card (#55)", async function () {
+        const width = async (): Promise<{ stage: number; card: number }> =>
+            browser.execute(() => {
+                const card = Array.from(
+                    document.querySelectorAll<HTMLElement>(".fs-view .fs-card-container .fs-occ"),
+                ).find((el) => el.offsetParent !== null);
+                const stage = card?.querySelector<HTMLElement>(".fs-occ-stage");
+                return {
+                    stage: stage?.getBoundingClientRect().width ?? -1,
+                    card: card?.getBoundingClientRect().width ?? -1,
+                };
+            });
+        const sized = (image: string) =>
+            [
+                TAG,
+                "",
+                [
+                    "```image-cloze",
+                    `image: ${image}`,
+                    "mode: hide-all",
+                    `mask: 1 | ra ${RIGHT_ATRIUM} | chamber`,
+                    "```",
+                ].join("\n"),
+                "",
+            ].join("\n");
+
+        await useNote(sized("[[Heart.png|300]]"));
+        await openReview();
+        await cardShown();
+        const small = await width();
+        expect(small.stage).toBeGreaterThan(0);
+        // Never wider than the card (a phone narrower than 300 px), and 300 px where the card has room
+        expect(small.stage).toBeLessThanOrEqual(small.card + 1);
+        if (small.card > 302) expect(Math.abs(small.stage - 300)).toBeLessThanOrEqual(2);
+        await browser.keys("Escape");
+
+        await useNote(sized("[[Heart.png]]"));
+        await openReview();
+        await cardShown();
+        const usual = await width();
+        // Without a size, as wide as the card allows (the picture is 1000 px wide)
+        expect(usual.stage).toBeGreaterThan(Math.min(small.card, 300) - 1);
+        expect(Math.abs(usual.stage - Math.min(usual.card, 1000))).toBeLessThanOrEqual(40);
+    });
+
     it("a long hint on a small mask is cut with an ellipsis, and a tap shows it whole in a bubble", async function () {
         const hint = "a long hint that goes on ".repeat(8).trim();
         await useNote(

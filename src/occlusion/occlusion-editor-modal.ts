@@ -289,7 +289,13 @@ export class OcclusionEditorModal extends Modal {
         });
         const question = questionField.createEl("input", {
             cls: "fs-occ-input",
-            attr: { type: "text", placeholder: t("OCCLUSION_DEFAULT_QUESTION") },
+            attr: {
+                type: "text",
+                // An image cloze has no default question (#55); an occlusion card asks "What is hidden?" without one
+                placeholder: this.cloze
+                    ? t("IMAGE_CLOZE_QUESTION_PLACEHOLDER")
+                    : t("OCCLUSION_DEFAULT_QUESTION"),
+            },
         });
         question.value = this.model.question;
         question.addEventListener("input", () => (this.model.question = question.value));

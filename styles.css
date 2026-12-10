@@ -4345,7 +4345,11 @@ body.fs-reduced-bottom-fade-mask {
 }
 .fs-occ.is-front .fs-occ-stage,
 .fs-occ.is-back .fs-occ-stage {
-  width: min(100%, var(--fs-occ-natural, 100%));
+  width: min(
+    var(--fs-occ-preview-width, 100%),
+    100%,
+    var(--fs-occ-natural, 100%)
+  );
 }
 .fs-occ.is-front .fs-occ-stage.is-zoomed,
 .fs-occ.is-back .fs-occ-stage.is-zoomed {

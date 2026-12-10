@@ -676,6 +676,7 @@ const en = {
     OCCLUSION_MODE_HIDE_ONE: "Hide one, guess one",
     OCCLUSION_DELETE_MASK: "Delete mask",
     OCCLUSION_QUESTION_FIELD: "Question",
+    IMAGE_CLOZE_QUESTION_PLACEHOLDER: "Optional",
     OCCLUSION_LABEL_FIELD: "Answer for this mask",
     OCCLUSION_LABEL_PLACEHOLDER: "Shown when the card is answered",
     OCCLUSION_HINT:

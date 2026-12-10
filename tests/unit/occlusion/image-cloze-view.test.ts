@@ -164,6 +164,46 @@ describe("imageClozeCardText", () => {
     test("not an image cloze card", () => {
         expect(imageClozeCardText("plain text")).toBeNull();
     });
+
+    test("a block alone with no question: only what it asks, no default question (#55)", () => {
+        const block = read(
+            "image: x.png\nmask: 1 | a rect 0 0 .1 .1 | chamber\nmask: 2 | b rect .5 .5 .1 .1 |",
+        );
+        expect(imageClozeCardText(imageClozeCardMarkdown(spec(1, "front", block)))).toBe("chamber");
+        expect(imageClozeCardText(imageClozeCardMarkdown(spec(2, "front", block)))).toBe("Card 2");
+    });
+});
+
+describe("the question line and the size of a card (#55)", () => {
+    test("a block alone with no question draws no question line", () => {
+        const block = read("image: x.png\nmask: 1 | a rect 0 0 .1 .1 | chamber");
+        const el = document.body.createDiv();
+        renderImageClozeCard(el, appWith(true), "note.md", spec(1, "front", block));
+        expect(el.querySelector(".fs-occ-question")).toBeNull();
+        expect(el.textContent).not.toContain("What is hidden?");
+    });
+
+    test("a block with a question still shows it", () => {
+        const el = document.body.createDiv();
+        renderImageClozeCard(el, appWith(true), "note.md", spec(1, "front"));
+        expect(el.querySelector(".fs-occ-question")?.textContent).toBe("Name the chamber");
+    });
+
+    test("a review card gives the picture the size the note gives it", () => {
+        const block = read("image: [[Heart.png|300]]\nmask: 1 | a rect 0 0 .1 .1 | chamber");
+        const el = document.body.createDiv();
+        renderImageClozeCard(el, appWith(true), "note.md", spec(1, "front", block));
+        const stage = el.querySelector<HTMLElement>(".fs-occ-stage");
+        expect(stage?.style.getPropertyValue("--fs-occ-preview-width")).toBe("300px");
+    });
+
+    test("a review card of a picture with no size sets none", () => {
+        const block = read("image: [[Heart.png]]\nmask: 1 | a rect 0 0 .1 .1 | chamber");
+        const el = document.body.createDiv();
+        renderImageClozeCard(el, appWith(true), "note.md", spec(1, "front", block));
+        const stage = el.querySelector<HTMLElement>(".fs-occ-stage");
+        expect(stage?.style.getPropertyValue("--fs-occ-preview-width")).toBe("");
+    });
 });
 
 test("toOcclusionView keeps the geometry and puts the hint in the label", () => {

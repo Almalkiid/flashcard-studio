@@ -71,13 +71,13 @@
 }
 
 /*
- * A review card: the picture is as wide as the card, up to its own width, and as tall as that makes it. The card
- * scrolls, and is scrolled to the mask that it asks about, so that what is written on the picture can be read.
- * Zoomed, it is larger, but never more than twice its own width.
+ * A review card: the picture is as wide as the card, up to its own width and the size the note gives it (#55), and as
+ * tall as that makes it. The card scrolls, and is scrolled to the mask that it asks about, so that what is written on
+ * the picture can be read. Zoomed, it is larger, but never more than twice its own width.
  */
 .fs-occ.is-front .fs-occ-stage,
 .fs-occ.is-back .fs-occ-stage {
-    width: min(100%, var(--fs-occ-natural, 100%));
+    width: min(var(--fs-occ-preview-width, 100%), 100%, var(--fs-occ-natural, 100%));
 }
 
 .fs-occ.is-front .fs-occ-stage.is-zoomed,
