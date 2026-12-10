@@ -228,3 +228,21 @@ describe("a line the block does not know", () => {
         );
     });
 });
+
+describe("the mode of a block (#55)", () => {
+    // New image clozes are written with mode: hide-one; a block written by hand without a mode line keeps the mode it
+    // always had, so no card of it changes
+    test("a block without a mode line still reads as hide-all", () => {
+        const read = parseImageClozeBlock("image: x.png\nmask: 1 | a rect 0 0 .1 .1 |");
+        expect(read.ok && read.block.mode).toBe("hide-all");
+    });
+
+    test("a block keeps the mode it names, and writes it back", () => {
+        for (const mode of ["hide-all", "hide-one"]) {
+            const source = `image: x.png\nmode: ${mode}\nmask: 1 | a rect 0 0 .1 .1 |`;
+            const read = parseImageClozeBlock(source);
+            expect(read.ok && read.block.mode).toBe(mode);
+            expect(read.ok && formatImageClozeBlock(read.block)).toContain(`mode: ${mode}`);
+        }
+    });
+});

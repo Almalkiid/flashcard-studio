@@ -473,6 +473,41 @@ describe("image cloze", function () {
         );
         expect(labels).toEqual(["Cards for this mask", "Hint", "Question"]);
         expect(await browser.$(".fs-occ-editor-modal .modal-title").getText()).toBe("Image cloze");
+        // A new image cloze shows the masks it does not ask, as text clozes do: no mode to choose (#55)
+        expect(await browser.$$(".fs-occ-editor .fs-occ-seg")).toHaveLength(1);
+        expect(await browser.$(".fs-occ-editor-modal .fs-occ-hide-others").isExisting()).toBe(
+            false,
+        );
+    });
+
+    it("an older hide-all block can be switched to show the other masks, and only its mode line changes (#55)", async function () {
+        await useNote(COMBINED);
+        await openNote();
+        await picturesLoaded(".markdown-reading-view .fs-occ-image");
+        const before = readNote();
+        await browser.$(".markdown-reading-view .fs-occ").moveTo();
+        await browser.$(".markdown-reading-view .fs-occ-edit").click();
+        await browser
+            .$(".fs-occ-editor-modal")
+            .waitForDisplayed({ timeoutMsg: "the editor did not open" });
+        await picturesLoaded(".fs-occ-editor .fs-occ-image");
+        // No hide all / hide one buttons; one switch, on, for what the block does today
+        expect(await browser.$$(".fs-occ-editor .fs-occ-seg")).toHaveLength(1);
+        const toggle = browser.$(".fs-occ-editor-modal .fs-occ-hide-others .checkbox-container");
+        await toggle.waitForDisplayed({ timeoutMsg: "no Hide the other masks switch" });
+        expect(await toggle.getAttribute("class")).toContain("is-enabled");
+        await toggle.click();
+        expect(await toggle.getAttribute("class")).not.toContain("is-enabled");
+        await browser.$(".fs-occ-editor .fs-occ-btn.is-primary").click();
+        await browser.$(".fs-occ-editor-modal").waitForExist({ reverse: true });
+
+        await browser.waitUntil(() => readNote().includes("mode: hide-one"), {
+            timeoutMsg: "the switch was never written to the note",
+        });
+        const after = readNote().split("\n");
+        const was = before.split("\n");
+        expect(after).toHaveLength(was.length);
+        expect(after.filter((line, at) => line !== was[at])).toEqual(["mode: hide-one"]);
     });
 
     it("typed answers: a field for the text cloze only, none for the picture", async function () {

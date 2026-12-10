@@ -502,7 +502,8 @@ function addImageCloze(
         OcclusionEditorModal.forCloze(
             app,
             sourcePath,
-            { image, mode: "hide-all", question: "", masks: [] },
+            // A new image cloze shows the masks it does not ask, as text clozes do (#55)
+            { image, mode: "hide-one", question: "", masks: [] },
             textCardsAtCursor(editor, settings),
             ({ block }) =>
                 insertImageClozeBlock(

@@ -710,6 +710,9 @@ const en = {
     IMAGE_CLOZE_CARD_PLACEHOLDER: "1, or 1,2, or 0 for always hidden, or letters a, h, s",
     IMAGE_CLOZE_HINT_FIELD: "Hint",
     IMAGE_CLOZE_HINT_PLACEHOLDER: "Written on the mask while it is asked",
+    IMAGE_CLOZE_HIDE_OTHERS: "Hide the other masks",
+    IMAGE_CLOZE_HIDE_OTHERS_DESC:
+        "Older image clozes hide every mask they do not ask. Turn this off to show them, as text clozes do.",
     IMAGE_CLOZE_FIELD_PROBLEMS: "The cards of mask ${masks} cannot be read.",
     IMAGE_CLOZE_FIX_FIELDS: "Fix the cards of the masks that cannot be read first.",
     IMAGE_CLOZE_HINT_COMMENT: "A hint cannot hold <!--: the block would not be read.",
