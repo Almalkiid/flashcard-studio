@@ -411,7 +411,7 @@ describe("Edit picture, for text clozes with an image cloze block (#55)", () => 
         expect(FlashcardEditModal.saveOpenEditor(true)).toBe(false);
 
         finish("edited text");
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
         expect(fields[0].value).toBe("edited text");
         expect(FlashcardEditModal.saveOpenEditor(true)).toBe(true);
         expect(await isSettled()).toBe(false);
@@ -423,7 +423,7 @@ describe("Edit picture, for text clozes with an image cloze block (#55)", () => 
             Promise.reject(new Error(t("NO_INPUT"))),
         );
         pictureButton(cancelled.modal)?.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
         expect(cancelled.fields[0].value).toBe(TEXT);
         expect(Notice).not.toHaveBeenCalled();
         cancelled.modal.close();
@@ -434,7 +434,7 @@ describe("Edit picture, for text clozes with an image cloze block (#55)", () => 
             ),
         );
         pictureButton(broken.modal)?.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
         expect(Notice).toHaveBeenCalledWith(
             "This image cloze block needs an image and at least one mask.",
         );
