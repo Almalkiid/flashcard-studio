@@ -1,5 +1,6 @@
 import { App, Component, HoverParent, Keymap, MarkdownRenderer, Plugin } from "obsidian";
 
+import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
 import { footnoteDefinitions, withCardFootnotes } from "src/utils/card-footnotes";
 import { TextDirection } from "src/utils/text";
 
@@ -78,14 +79,27 @@ export function wireInternalLinks(
 }
 
 /** The colour the cloze markup (see cards/expand.ts) gives its spans, as an inline style. */
-const CLOZE_COLOR_STYLE = "color:#2196f3";
+const CLOZE_COLOR_STYLE = `color:${CLOZE_MARKER_COLOUR}`;
+
+/** The colour markup of a math cloze (see math/math-cloze.ts), exactly as written there. */
+const MATH_CLOZE_COLOUR = `{\\color{${CLOZE_MARKER_COLOUR}}{`;
+
+/**
+ * Math clozes coloured with a class instead of the marker colour: MathJax draws `\class` as an element of that class,
+ * which a style sheet can colour (#56), while `\color` is drawn as an inline colour that no style sheet can change.
+ * Only the drawing changes; the card's text keeps its markup. The class name starts with `mjx-` because Obsidian runs
+ * MathJax in its safe mode, which drops any other class.
+ */
+function classifyMathClozes(markdown: string): string {
+    return markdown.split(MATH_CLOZE_COLOUR).join("{\\class{mjx-fs-cloze-math}{");
+}
 
 /**
  * Turns the inline colour of the cloze spans in `root` into the `fs-cloze-accent` class, which has the same colour. A
  * style sheet cannot restyle an inline colour (only !important could), and the Studio look gives clozes its own.
  */
 function classifyClozeSpans(root: HTMLElement): void {
-    for (const span of Array.from(root.querySelectorAll("span[style*='#2196f3']"))) {
+    for (const span of Array.from(root.querySelectorAll(`span[style*='${CLOZE_MARKER_COLOUR}']`))) {
         if (span.getAttribute("style")?.replace(/[\s;]/g, "") !== CLOZE_COLOR_STYLE) continue;
         span.removeAttribute("style");
         span.addClass("fs-cloze-accent");
@@ -162,7 +176,13 @@ export class CardMarkdown {
                     ? await this.withFootnotes(markdown, sourcePath)
                     : markdown;
                 if (!isCurrent()) return false;
-                await MarkdownRenderer.render(this.app, withNotes, el, sourcePath, owner);
+                await MarkdownRenderer.render(
+                    this.app,
+                    classifyMathClozes(withNotes),
+                    el,
+                    sourcePath,
+                    owner,
+                );
                 classifyClozeSpans(el);
                 return isCurrent();
             },
