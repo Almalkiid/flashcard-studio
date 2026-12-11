@@ -76,7 +76,12 @@ beforeAll(() => {
 const settings: StudioSettings = cloneDefaultSettings();
 
 /** Opens the dialog on a card of `type` with `text`; `fields` are the front and back text areas. */
-function openEditor(type: CardType, text: string, app: unknown = {}) {
+function openEditor(
+    type: CardType,
+    text: string,
+    app: unknown = {},
+    onEditPicture?: (text: string) => Promise<string>,
+) {
     const opened: FlashcardEditModal[] = [];
     const open = jest.spyOn(FlashcardEditModal.prototype, "open").mockImplementation(function (
         this: FlashcardEditModal,
@@ -85,7 +90,14 @@ function openEditor(type: CardType, text: string, app: unknown = {}) {
         this.onOpen();
     });
     const card = { question: { questionType: type } } as never;
-    const result = FlashcardEditModal.Prompt(app as never, settings, card, text, TextDirection.Ltr);
+    const result = FlashcardEditModal.Prompt(
+        app as never,
+        settings,
+        card,
+        text,
+        TextDirection.Ltr,
+        onEditPicture,
+    );
     open.mockRestore();
     const { contentEl } = opened[0];
     const fields = Array.from(contentEl.querySelectorAll("textarea"));
@@ -373,5 +385,69 @@ describe("saving the edit dialog", () => {
         save();
         await expect(result).resolves.toBe("Q\n\n?\n\nA\n\nB");
         expect(Notice).not.toHaveBeenCalled();
+    });
+});
+
+describe("Edit picture, for text clozes with an image cloze block (#55)", () => {
+    const TEXT =
+        "The ==1;;heart== pumps.\n```image-cloze\nimage: x.png\nmask: 1 | a rect 0 0 .1 .1 |\n```";
+    const pictureButton = (modal: FlashcardEditModal) =>
+        modal.contentEl.querySelector<HTMLButtonElement>(".fs-edit-picture-button");
+
+    test("only a question with a picture has the button", () => {
+        expect(pictureButton(openEditor(CardType.Cloze, "The ==heart== pumps.").modal)).toBeNull();
+        const { modal } = openEditor(CardType.Cloze, TEXT, {}, () => Promise.resolve(TEXT));
+        expect(pictureButton(modal)?.textContent).toBe(t("EDIT_PICTURE"));
+    });
+
+    test("the edited block goes into the field, and the save command waits while the picture's editor is open", async () => {
+        let finish!: (text: string) => void;
+        const edit = jest.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+        const { modal, fields, isSettled } = openEditor(CardType.Cloze, TEXT, {}, edit);
+        fields[0].value = `${TEXT}\nmore`;
+        pictureButton(modal)?.click();
+        expect(edit).toHaveBeenCalledWith(`${TEXT}\nmore`);
+        // The picture's editor is over this dialog: the command must not save the dialog behind it
+        expect(FlashcardEditModal.saveOpenEditor(true)).toBe(false);
+
+        finish("edited text");
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        expect(fields[0].value).toBe("edited text");
+        expect(FlashcardEditModal.saveOpenEditor(true)).toBe(true);
+        expect(await isSettled()).toBe(false);
+        modal.close();
+    });
+
+    test("closed without saving changes nothing and says nothing; a block that cannot be read says so", async () => {
+        const cancelled = openEditor(CardType.Cloze, TEXT, {}, () =>
+            Promise.reject(new EditCancelled()),
+        );
+        pictureButton(cancelled.modal)?.click();
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        expect(cancelled.fields[0].value).toBe(TEXT);
+        expect(Notice).not.toHaveBeenCalled();
+        cancelled.modal.close();
+
+        const broken = openEditor(CardType.Cloze, TEXT, {}, () =>
+            Promise.reject(
+                new Error("This image cloze block needs an image and at least one mask."),
+            ),
+        );
+        pictureButton(broken.modal)?.click();
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        expect(Notice).toHaveBeenCalledWith(
+            "This image cloze block needs an image and at least one mask.",
+        );
+        broken.modal.close();
+    });
+
+    test("only a cancel is quiet: an error that merely reads like one is still shown", async () => {
+        const { modal } = openEditor(CardType.Cloze, TEXT, {}, () =>
+            Promise.reject(new Error(t("NO_INPUT"))),
+        );
+        pictureButton(modal)?.click();
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        expect(Notice).toHaveBeenCalledWith(t("NO_INPUT"));
+        modal.close();
     });
 });

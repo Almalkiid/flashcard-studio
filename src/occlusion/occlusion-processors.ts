@@ -63,6 +63,7 @@ import {
     resolveImagePath,
 } from "src/occlusion/occlusion-view";
 import type FlashcardStudioPlugin from "src/studio-plugin";
+import { EditCancelled } from "src/ui/edit-cancelled";
 
 /**
  * Everything image occlusion adds to the plugin that needs a running Obsidian: the two Markdown code block
@@ -317,19 +318,37 @@ export function editImageClozeQuestion(
     question: Question,
     settings: StudioSettings,
 ): Promise<string> {
-    const text = question.questionText.actualQuestion;
+    return editImageClozeText(
+        app,
+        question.note.filePath,
+        question.questionText.actualQuestion,
+        settings,
+    );
+}
+
+/**
+ * The image cloze editor on the block inside a question's text, with its masks and card fields locked (the question's
+ * cards are in the queue). Resolves with the text, the block in it edited and the rest kept as it is; rejects when the
+ * editor is closed without saving (with `EditCancelled`), or when the block cannot be read.
+ */
+export function editImageClozeText(
+    app: App,
+    filePath: string,
+    text: string,
+    settings: StudioSettings,
+): Promise<string> {
     const read = readImageClozeQuestion(text, settings);
     const span = scanImageClozeFences(text.split("\n")).find((one) => one.leftEdge);
 
     return new Promise<string>((resolve, reject) => {
         if (read === null || read.ok === false || span === undefined) {
-            reject(new Error("The card's block cannot be read"));
+            reject(new Error(t("IMAGE_CLOZE_INVALID_BLOCK")));
             return;
         }
         let saved: string | null = null;
         OcclusionEditorModal.forCloze(
             app,
-            question.note.filePath,
+            filePath,
             read.question.block,
             read.question.textCards,
             ({ block }) => {
@@ -337,8 +356,7 @@ export function editImageClozeQuestion(
             },
             {
                 lockMasks: true,
-                onClosed: () =>
-                    saved === null ? reject(new Error(t("NO_INPUT"))) : resolve(saved),
+                onClosed: () => (saved === null ? reject(new EditCancelled()) : resolve(saved)),
             },
         ).open();
     });
@@ -371,8 +389,7 @@ export function editOcclusionQuestion(app: App, question: Question): Promise<str
             },
             {
                 lockMasks: true,
-                onClosed: () =>
-                    saved === null ? reject(new Error(t("NO_INPUT"))) : resolve(saved),
+                onClosed: () => (saved === null ? reject(new EditCancelled()) : resolve(saved)),
             },
         ).open();
     });
@@ -502,7 +519,8 @@ function addImageCloze(
         OcclusionEditorModal.forCloze(
             app,
             sourcePath,
-            { image, mode: "hide-all", question: "", masks: [] },
+            // A new image cloze shows the masks it does not ask, as text clozes do (#55)
+            { image, mode: "hide-one", question: "", masks: [] },
             textCardsAtCursor(editor, settings),
             ({ block }) =>
                 insertImageClozeBlock(

@@ -1,5 +1,6 @@
 import { IClozeFormatter } from "clozecraft";
 
+import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
 import {
     expandImageCloze,
     hasImageClozeBlock,
@@ -124,7 +125,7 @@ class Cloze implements IQuestionTypeHandler {
     }
 }
 
-const ACCENT = "color:#2196f3";
+const ACCENT = `color:${CLOZE_MARKER_COLOUR}`;
 const MUTED = "color:var(--code-comment)";
 const hintText = (hint?: string): string => `[${hint ?? "..."}]`;
 

@@ -12,7 +12,7 @@ mask: b2 ellipse 0.5500 0.2200 0.1400 0.0800 |
 ```
 ````
 
-To limit the note preview to 240 pixels wide, write `image: [[Heart.png|240]]` or `image: ![|240](Heart.png)`. To fit it in a box, write `[[Heart.png|300x200]]` or `![|300x200](Heart.png)`: the picture keeps its proportions. Each block can have its own width, and a block narrower than the note sits on the left, like an image. The picture and masks shrink together in narrower panes. Review cards use their usual size. When you run **Add image occlusion** or **Add image cloze** on a line with a resized image, such as `![[Heart.png|300]]`, the new block keeps that size.
+To limit the note preview to 240 pixels wide, write `image: [[Heart.png|240]]` or `image: ![|240](Heart.png)`. To fit it in a box, write `[[Heart.png|300x200]]` or `![|300x200](Heart.png)`: the picture keeps its proportions. Each block can have its own width, and a block narrower than the note sits on the left, like an image. The picture and masks shrink together in narrower panes. Review cards use the size you give the image; without one, the picture fills the card. When you run **Add image occlusion** or **Add image cloze** on a line with a resized image, such as `![[Heart.png|300]]`, the new block keeps that size.
 
 **Hide all, guess one** is the default: every mask appears while one is asked. **Hide one, guess one** shows only the current mask. On the answer, tap the image or its magnifier to zoom.
 
@@ -44,8 +44,7 @@ An image cloze block asks its masks like text clozes. Each mask says on which ca
 The ==1;;left ventricle== pumps blood to the ==2;;aorta==.
 ```image-cloze
 image: [[Heart.png]]
-mode: hide-all
-question: Name the chamber
+mode: hide-one
 mask: 1   | a5l rect 0.3617 0.3182 0.2958 0.3116 | chamber
 mask: 2   | b2k rect 0.1000 0.2000 0.1500 0.1000 |
 mask: ash | c9x ellipse 0.5500 0.2200 0.1400 0.0800 | valve
@@ -55,7 +54,8 @@ mask: 0   | d4m rect 0.7000 0.7000 0.1000 0.1000 |
 
 - **Cards for a mask**: card numbers as in Anki (`1`, or `1,2` for several cards), `0` for a mask that is always hidden, or overlap letters, one per card: `a` asked, `h` hidden, `s` shown. Past its last letter a mask is shown.
 - **Hint**: everything after the second `|`. It is written on the mask while the mask is asked; without one the mask shows `?`.
-- **Mode**: for number fields, `hide-all` hides the masks that are not asked, and `hide-one` shows them. A `0` mask is hidden in both.
+- **Masks a card does not ask** are shown, as text clozes are (`mode: hide-one`, which **Add image cloze** writes). A `0` mask is always hidden. Older blocks may say `mode: hide-all`, which hides every mask a card does not ask; they keep working as they are, and the editor's **Hide the other masks** switch changes them.
+- **Question**: optional. Add a `question:` line to show a line above the picture; without one, the card shows only the picture and its text.
 - **Text and picture together**: text clozes in the same paragraph share card numbers with the masks, so card 1 asks text cloze 1 and every mask with `1`. In Anki this needs a template change. A block on its own makes one card for each number its masks ask on, and none for a number nothing asks.
 - **Schedules** follow card numbers: each segment of the schedule comment ends with `c=<number>`. Adding a text cloze, moving or splitting masks, or deleting a mask and putting it back before the next review keeps every card's schedule.
 

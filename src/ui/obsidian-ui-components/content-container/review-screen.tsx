@@ -16,7 +16,11 @@ import { isInExamsFolder } from "src/exam/exam-results-file";
 import { ExamRunner } from "src/exam/exam-run";
 import { readExamResults, saveExamResult } from "src/exam/exam-store";
 import { t } from "src/lang/translate";
-import { editImageClozeQuestion, editOcclusionQuestion } from "src/occlusion/occlusion-processors";
+import {
+    editImageClozeQuestion,
+    editImageClozeText,
+    editOcclusionQuestion,
+} from "src/occlusion/occlusion-processors";
 import { customStudyMode, CustomStudySpec, forgottenCardIds } from "src/scheduling/custom-study";
 import {
     FlashcardReviewMode,
@@ -586,23 +590,29 @@ export default class ContentManager {
         const wasInFocus = this.ui.isStudioInFocus;
         this.ui.setStudioViewInFocus(false);
         try {
-            // An image occlusion card is edited in the occlusion editor, not as text; an image cloze question (a block
-            // alone, or text clozes with a block) in the editor on its block, with the text around it kept
-            const imageCloze =
-                currentQ.questionType === CardType.ImageCloze ||
-                (currentQ.questionType === CardType.Cloze &&
-                    hasImageClozeBlock(currentQ.questionText.actualQuestion));
-            const newText = imageCloze
-                ? await editImageClozeQuestion(this.app, currentQ, this.settings)
-                : currentQ.questionType === CardType.ImageOcclusion
-                  ? await editOcclusionQuestion(this.app, currentQ)
-                  : await FlashcardEditModal.Prompt(
-                        this.app,
-                        this.settings,
-                        currentCard,
-                        currentQ.questionText.actualQuestion,
-                        currentQ.questionText.textDirection,
-                    );
+            // An image occlusion card, and an image cloze block alone, are edited in their picture editors, not as
+            // text. Text clozes with an image cloze block are edited as text, and its Edit picture opens the block's
+            // editor on the text (#55)
+            const withPicture =
+                currentQ.questionType === CardType.Cloze &&
+                hasImageClozeBlock(currentQ.questionText.actualQuestion);
+            const filePath = currentQ.note.filePath;
+            const newText =
+                currentQ.questionType === CardType.ImageCloze
+                    ? await editImageClozeQuestion(this.app, currentQ, this.settings)
+                    : currentQ.questionType === CardType.ImageOcclusion
+                      ? await editOcclusionQuestion(this.app, currentQ)
+                      : await FlashcardEditModal.Prompt(
+                            this.app,
+                            this.settings,
+                            currentCard,
+                            currentQ.questionText.actualQuestion,
+                            currentQ.questionText.textDirection,
+                            withPicture
+                                ? (text) =>
+                                      editImageClozeText(this.app, filePath, text, this.settings)
+                                : undefined,
+                        );
             // The text is of the question that the editor was opened on. If the review has moved on since, the
             // current question is another one, and writing it there would overwrite that question
             if (

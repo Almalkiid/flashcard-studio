@@ -130,9 +130,10 @@ export function imageClozeCardText(markdown: string): string | null {
     const spec = match === null ? null : parseImageClozeCardSpec(match[1]);
     if (match === null || spec === null) return null;
 
+    // A block alone has no default question (#55): with none written, the card is what it asks
     if (markdown.trim() === match[0]) {
-        const question = spec.block.question || t("OCCLUSION_DEFAULT_QUESTION");
-        return `${question} · ${askedText(spec)}`;
+        const { question } = spec.block;
+        return question.length > 0 ? `${question} · ${askedText(spec)}` : askedText(spec);
     }
     return markdown
         .replace(match[0], `[image: ${askedText(spec)}]`)
@@ -140,7 +141,7 @@ export function imageClozeCardText(markdown: string): string | null {
         .trim();
 }
 
-/** Draws one card. A combined card's question is its text, so the block's question is only shown when it has one. */
+/** Draws one card. The block's question is only shown when it has one: an image cloze has no default question (#55). */
 export function renderImageClozeCard(
     el: HTMLElement,
     app: App,
@@ -153,7 +154,7 @@ export function renderImageClozeCard(
         tags,
         order,
         answerLine: false,
-        questionLine: spec.block.question.length > 0 || spec.textCards === 0,
+        questionLine: spec.block.question.length > 0,
         side: spec.side,
         cloze: true,
         // A card with text clozes opens at its text, which asks too; a picture alone scrolls to its mask

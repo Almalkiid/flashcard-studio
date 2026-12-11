@@ -516,24 +516,26 @@
     }
 
     /* Clozes: a quiet chip for the hidden text, the accent for the revealed answer (the cloze markup sets its
-       colour inline, #2196f3; once a card is drawn that is the fs-cloze-accent class, see markdown-render.ts) */
+       colour inline; once a card is drawn that is the fs-cloze-accent class, see markdown-render.ts). A theme or a
+       snippet can set --fs-cloze-color and --fs-cloze-background (#56) */
     & .fs-content:not(.fs-answer-shown) .fs-cloze-accent {
-        color: var(--fs-accent);
-        background-color: var(--fs-accent-soft);
+        color: var(--fs-cloze-color, var(--fs-accent));
+        background-color: var(--fs-cloze-background, var(--fs-accent-soft));
         border-radius: 7px;
         padding: 0.05em 0.45em;
         letter-spacing: 0.04em;
     }
 
     & .fs-content.fs-answer-shown .fs-cloze-accent {
-        color: var(--fs-accent);
+        color: var(--fs-cloze-color, var(--fs-accent));
         font-weight: 650;
     }
 
     & .fs-content .cloze-input {
         border-radius: 8px;
-        border: 1px solid color-mix(in srgb, var(--fs-accent) 45%, transparent);
-        background-color: var(--fs-accent-soft);
+        border: 1px solid
+            color-mix(in srgb, var(--fs-cloze-color, var(--fs-accent)) 45%, transparent);
+        background-color: var(--fs-cloze-background, var(--fs-accent-soft));
     }
 }
 

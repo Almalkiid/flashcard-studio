@@ -516,3 +516,45 @@ describe("registerHoverLinkSource", () => {
         });
     });
 });
+
+describe("cloze colours: math clozes are drawn with a class a theme can colour (#56)", () => {
+    test("a math cloze's colour markup is drawn as the mjx-fs-cloze-math class", async () => {
+        const { app } = fakeApp();
+        const root = newRoot();
+        const card = new CardMarkdown(app, root).startCard("a.md");
+        await card.render("$a + {\\color{#2196f3}{[\\ldots]}} = c$", root, TextDirection.Ltr);
+
+        const [, markdown] = render.mock.calls[0];
+        expect(markdown).toBe("$a + {\\class{mjx-fs-cloze-math}{[\\ldots]}} = c$");
+    });
+
+    test("the same markup written as code, outside math, is left as it is", async () => {
+        const { app } = fakeApp();
+        const root = newRoot();
+        const card = new CardMarkdown(app, root).startCard("a.md");
+        const code = "`{\\color{#2196f3}{x}}`";
+        const fence = "```tex\n{\\color{#2196f3}{y}}\n```";
+        await card.render(
+            `${code} and $a + {\\color{#2196f3}{b}}$\n\n${fence}`,
+            root,
+            TextDirection.Ltr,
+        );
+
+        const [, markdown] = render.mock.calls[0];
+        expect(markdown).toBe(`${code} and $a + {\\class{mjx-fs-cloze-math}{b}}$\n\n${fence}`);
+    });
+
+    test("other colours in math are left as they are", async () => {
+        const { app } = fakeApp();
+        const root = newRoot();
+        const card = new CardMarkdown(app, root).startCard("a.md");
+        await card.render(
+            "$\\color{red}{x} + {\\color{gray}{[\\ldots]}}$",
+            root,
+            TextDirection.Ltr,
+        );
+
+        const [, markdown] = render.mock.calls[0];
+        expect(markdown).toBe("$\\color{red}{x} + {\\color{gray}{[\\ldots]}}$");
+    });
+});

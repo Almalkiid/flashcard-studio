@@ -72,10 +72,11 @@ body {
     background-color: var(--tone-pressed);
 }
 
-/* The blue the cloze markup colours its spans with. Drawn cards carry it as a class instead of an inline style, so
-   that the Studio look can give it its own colour (see markdown-render.ts) */
-.fs-cloze-accent {
-    color: #2196f3;
+/* A cloze. Drawn cards carry a class instead of the inline colour of the cloze markup (see markdown-render.ts), so that
+   the Studio look can give it its own colour and a theme or a CSS snippet can set --fs-cloze-color (#56) */
+.fs-cloze-accent,
+.mjx-fs-cloze-math {
+    color: var(--fs-cloze-color, #2196f3);
 }
 
 /* Matched eight times over: this has to win over every rule that sets a display, which the most specific has seven

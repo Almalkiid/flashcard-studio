@@ -876,8 +876,9 @@ body {
 .fs-deck-container .fs-tree-item-row:hover [class*="fs-bg-"][class*="fs-bg-"] {
   background-color: var(--tone-pressed);
 }
-.fs-cloze-accent {
-  color: #2196f3;
+.fs-cloze-accent,
+.mjx-fs-cloze-math {
+  color: var(--fs-cloze-color, #2196f3);
 }
 .fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden {
   display: none;
@@ -4344,7 +4345,11 @@ body.fs-reduced-bottom-fade-mask {
 }
 .fs-occ.is-front .fs-occ-stage,
 .fs-occ.is-back .fs-occ-stage {
-  width: min(100%, var(--fs-occ-natural, 100%));
+  width: min(
+    var(--fs-occ-preview-width, 100%),
+    100%,
+    var(--fs-occ-natural, 100%)
+  );
 }
 .fs-occ.is-front .fs-occ-stage.is-zoomed,
 .fs-occ.is-back .fs-occ-stage.is-zoomed {
@@ -5790,20 +5795,25 @@ body.fs-reduced-bottom-fade-mask {
     font-weight: 650;
   }
   .fs-content:not(.fs-answer-shown) .fs-cloze-accent {
-    color: var(--fs-accent);
-    background-color: var(--fs-accent-soft);
+    color: var(--fs-cloze-color, var(--fs-accent));
+    background-color: var(--fs-cloze-background, var(--fs-accent-soft));
     border-radius: 7px;
     padding: 0.05em 0.45em;
     letter-spacing: 0.04em;
   }
   .fs-content.fs-answer-shown .fs-cloze-accent {
-    color: var(--fs-accent);
+    color: var(--fs-cloze-color, var(--fs-accent));
     font-weight: 650;
   }
   .fs-content .cloze-input {
     border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--fs-accent) 45%, transparent);
-    background-color: var(--fs-accent-soft);
+    border: 1px solid
+      color-mix(
+        in srgb,
+        var(--fs-cloze-color, var(--fs-accent)) 45%,
+        transparent
+      );
+    background-color: var(--fs-cloze-background, var(--fs-accent-soft));
   }
 }
 .fs-card-container.fs-look-studio.fs-look-studio.fs-look-studio {

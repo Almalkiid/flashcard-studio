@@ -6,6 +6,7 @@
  */
 import { ClozeCrafter, IClozeFormatter } from "clozecraft";
 
+import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
 import { findMathSpans, maskMath, MathSpan } from "src/math/math-spans";
 
 type ClozeNote = NonNullable<ReturnType<ClozeCrafter["createClozeNote"]>>;
@@ -204,11 +205,15 @@ export class MathClozeFormatter implements IClozeFormatter {
     ) {}
 
     asking(answer: string, hint: string): string {
-        return this.draw("asking", answer, hint, (c) => colored("#2196f3", placeholder(c.hint)));
+        return this.draw("asking", answer, hint, (c) =>
+            colored(CLOZE_MARKER_COLOUR, placeholder(c.hint)),
+        );
     }
 
     showingAnswer(answer: string, hint: string): string {
-        return this.draw("showingAnswer", answer, hint, (c) => colored("#2196f3", c.answer));
+        return this.draw("showingAnswer", answer, hint, (c) =>
+            colored(CLOZE_MARKER_COLOUR, c.answer),
+        );
     }
 
     hiding(answer: string, hint: string): string {

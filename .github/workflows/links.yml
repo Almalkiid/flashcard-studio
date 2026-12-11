@@ -1,0 +1,32 @@
+name: Links
+
+# Every Monday, and by hand: the links in the docs, the issue forms and the plugin's own links must lead somewhere.
+# 0.24.6 linked to Discussions while they were switched off (issue #57).
+on:
+    schedule:
+        - cron: "0 6 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    links:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Links in the docs and issue forms
+              uses: lycheeverse/lychee-action@v2
+              with:
+                  args: --no-progress --exclude-all-private README.md ROADMAP.md CODE_OF_CONDUCT.md CHANGELOG.md 'docs/**/*.md' '.github/ISSUE_TEMPLATE/*.yml'
+                  fail: true
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - name: The plugin's Discussions link has Discussions to go to
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if grep -q '/discussions' src/data/product.ts; then
+                      test "$(gh api "repos/${GITHUB_REPOSITORY}" --jq .has_discussions)" = true \
+                          || { echo "src/data/product.ts links to Discussions, which are switched off"; exit 1; }
+                  fi

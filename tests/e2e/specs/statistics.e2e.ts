@@ -320,9 +320,28 @@ describe("statistics and insight", function () {
         const tooltip = browser.$(".fs-stats-view .fs-stats-tooltip.is-visible");
         await tooltip.waitForExist({ timeoutMsg: "tapping a day did not show its tooltip" });
         // The tooltip fades in, and hidden text has no text to read
-        await browser.waitUntil(async () => (await tooltip.getText()).includes("3 reviews on"), {
-            timeoutMsg: "the tooltip did not name the reviews of the day",
-        });
+        await browser
+            .waitUntil(async () => (await tooltip.getText()).includes("3 reviews on"), {
+                timeoutMsg: "the tooltip did not name the reviews of the day",
+            })
+            .catch(async (error: Error) => {
+                // What was shown instead, so that a failure says why
+                const seen = await browser.execute(() => {
+                    const view = document.querySelector(".fs-stats-view");
+                    const tip = view?.querySelector<HTMLElement>(".fs-stats-tooltip");
+                    return {
+                        tooltips: view?.querySelectorAll(".fs-stats-tooltip").length ?? 0,
+                        text: tip?.textContent ?? null,
+                        visible: tip?.classList.contains("is-visible") ?? false,
+                        opacity: tip ? getComputedStyle(tip).opacity : null,
+                        selected:
+                            view
+                                ?.querySelector(".fs-stats-heat-cell.is-selected")
+                                ?.getAttribute("data-day") ?? null,
+                    };
+                });
+                throw new Error(`${error.message}: ${JSON.stringify({ today, ...seen })}`);
+            });
 
         // Reviews per day, future due, card counts, stability, difficulty, retrievability and hourly
         expect(await canvasCount()).toBeGreaterThanOrEqual(5);

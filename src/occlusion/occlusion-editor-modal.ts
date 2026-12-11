@@ -1,5 +1,5 @@
 import "src/occlusion/occlusion.css";
-import { App, Modal, Notice, setIcon } from "obsidian";
+import { App, Modal, Notice, setIcon, Setting } from "obsidian";
 
 import { t } from "src/lang/translate";
 import { ImageClozeBlock } from "src/occlusion/image-cloze-block";
@@ -204,15 +204,23 @@ export class OcclusionEditorModal extends Modal {
                 (shape) => (this.model.shape = shape),
             );
         }
-        this.segmented<OcclusionMode>(
-            bar,
-            [
-                { value: "hide-all", label: t("OCCLUSION_MODE_HIDE_ALL"), icon: "layers" },
-                { value: "hide-one", label: t("OCCLUSION_MODE_HIDE_ONE"), icon: "square-dashed" },
-            ],
-            () => this.model.mode,
-            (mode) => (this.model.mode = mode),
-        );
+        // An image cloze shows the masks it does not ask, as text clozes do (#55): it has no mode to choose. An older
+        // block that hides them has a switch under the fields instead
+        if (!this.cloze) {
+            this.segmented<OcclusionMode>(
+                bar,
+                [
+                    { value: "hide-all", label: t("OCCLUSION_MODE_HIDE_ALL"), icon: "layers" },
+                    {
+                        value: "hide-one",
+                        label: t("OCCLUSION_MODE_HIDE_ONE"),
+                        icon: "square-dashed",
+                    },
+                ],
+                () => this.model.mode,
+                (mode) => (this.model.mode = mode),
+            );
+        }
         bar.createDiv({ cls: "fs-occ-toolbar-spacer" });
         this.count = bar.createSpan({ cls: "fs-occ-count" });
         if (this.options.lockMasks) return;
@@ -289,12 +297,31 @@ export class OcclusionEditorModal extends Modal {
         });
         const question = questionField.createEl("input", {
             cls: "fs-occ-input",
-            attr: { type: "text", placeholder: t("OCCLUSION_DEFAULT_QUESTION") },
+            attr: {
+                type: "text",
+                // An image cloze has no default question (#55); an occlusion card asks "What is hidden?" without one
+                placeholder: this.cloze
+                    ? t("IMAGE_CLOZE_QUESTION_PLACEHOLDER")
+                    : t("OCCLUSION_DEFAULT_QUESTION"),
+            },
         });
         question.value = this.model.question;
         question.addEventListener("input", () => (this.model.question = question.value));
 
         this.chips = root.createDiv({ cls: "fs-occ-chips" });
+
+        // Only for a block that hides the masks it does not ask: it stays as it is until its owner switches it
+        if (this.cloze && this.model.mode === "hide-all") {
+            new Setting(root)
+                .setClass("fs-occ-hide-others")
+                .setName(t("IMAGE_CLOZE_HIDE_OTHERS"))
+                .setDesc(t("IMAGE_CLOZE_HIDE_OTHERS_DESC"))
+                .addToggle((toggle) =>
+                    toggle.setValue(true).onChange((hide) => {
+                        this.model.mode = hide ? "hide-all" : "hide-one";
+                    }),
+                );
+        }
     }
 
     /** Cloze cards: the card field (locked during review, where the cards are in the queue) and the hint. */

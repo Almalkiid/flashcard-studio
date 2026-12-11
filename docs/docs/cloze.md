@@ -35,3 +35,16 @@ $$\cloze{c^2}{} = a^2+b^2$$
 ```
 
 The first and third are cards under their respective settings; the second produces sibling deletions. With math clozes on, `==text==` inside `$…$` is not a math cloze. An existing schedule comment keeps a reviewed paragraph together, so changing to one-line clozes does not silently split its schedule.
+
+## Cloze colours
+
+A cloze in review is drawn in an accent colour, and so is a cloze in math. Your theme or a CSS snippet can change that colour with `--fs-cloze-color`, and the soft chip behind a hidden cloze with `--fs-cloze-background`. For example, a snippet in `.obsidian/snippets/` that makes clozes easier to read in light mode:
+
+```css
+.theme-light {
+    --fs-cloze-color: #0b4f9c;
+    --fs-cloze-background: #dbe8fb;
+}
+```
+
+Turn the snippet on in **Settings → Appearance → CSS snippets**. Without either variable, clozes keep their usual colours.
