@@ -420,7 +420,7 @@ describe("Edit picture, for text clozes with an image cloze block (#55)", () => 
 
     test("closed without saving changes nothing and says nothing; a block that cannot be read says so", async () => {
         const cancelled = openEditor(CardType.Cloze, TEXT, {}, () =>
-            Promise.reject(new Error(t("NO_INPUT"))),
+            Promise.reject(new EditCancelled()),
         );
         pictureButton(cancelled.modal)?.click();
         await new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -439,5 +439,15 @@ describe("Edit picture, for text clozes with an image cloze block (#55)", () => 
             "This image cloze block needs an image and at least one mask.",
         );
         broken.modal.close();
+    });
+
+    test("only a cancel is quiet: an error that merely reads like one is still shown", async () => {
+        const { modal } = openEditor(CardType.Cloze, TEXT, {}, () =>
+            Promise.reject(new Error(t("NO_INPUT"))),
+        );
+        pictureButton(modal)?.click();
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        expect(Notice).toHaveBeenCalledWith(t("NO_INPUT"));
+        modal.close();
     });
 });

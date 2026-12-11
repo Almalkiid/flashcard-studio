@@ -63,6 +63,7 @@ import {
     resolveImagePath,
 } from "src/occlusion/occlusion-view";
 import type FlashcardStudioPlugin from "src/studio-plugin";
+import { EditCancelled } from "src/ui/edit-cancelled";
 
 /**
  * Everything image occlusion adds to the plugin that needs a running Obsidian: the two Markdown code block
@@ -328,7 +329,7 @@ export function editImageClozeQuestion(
 /**
  * The image cloze editor on the block inside a question's text, with its masks and card fields locked (the question's
  * cards are in the queue). Resolves with the text, the block in it edited and the rest kept as it is; rejects when the
- * editor is closed without saving (with the message of `NO_INPUT`), or when the block cannot be read.
+ * editor is closed without saving (with `EditCancelled`), or when the block cannot be read.
  */
 export function editImageClozeText(
     app: App,
@@ -355,8 +356,7 @@ export function editImageClozeText(
             },
             {
                 lockMasks: true,
-                onClosed: () =>
-                    saved === null ? reject(new Error(t("NO_INPUT"))) : resolve(saved),
+                onClosed: () => (saved === null ? reject(new EditCancelled()) : resolve(saved)),
             },
         ).open();
     });
@@ -389,8 +389,7 @@ export function editOcclusionQuestion(app: App, question: Question): Promise<str
             },
             {
                 lockMasks: true,
-                onClosed: () =>
-                    saved === null ? reject(new Error(t("NO_INPUT"))) : resolve(saved),
+                onClosed: () => (saved === null ? reject(new EditCancelled()) : resolve(saved)),
             },
         ).open();
     });

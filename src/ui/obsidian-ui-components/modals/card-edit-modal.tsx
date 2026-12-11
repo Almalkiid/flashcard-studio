@@ -5,6 +5,7 @@ import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import { t } from "src/lang/translate";
+import { EditCancelled } from "src/ui/edit-cancelled";
 import {
     CardSides,
     joinCardText,
@@ -57,13 +58,8 @@ function hotkeysOf(app: App, commandId: string): Hotkey[] {
     return manager?.getHotkeys(commandId) ?? manager?.getDefaultHotkeys(commandId) ?? [];
 }
 
-/** What the dialog rejects with when it is closed without saving. */
-export class EditCancelled extends Error {
-    constructor() {
-        super(t("NO_INPUT"));
-        this.name = "EditCancelled";
-    }
-}
+// What the dialog rejects with when it is closed without saving; in a file of its own, so the picture editors use it too
+export { EditCancelled };
 
 /**
  * Edits the text of a card: one field for a card that is a single text (cloze, callout), two for a card with a front and
@@ -222,8 +218,9 @@ export class FlashcardEditModal extends Modal {
             })
             .catch((error: unknown) => {
                 // Closed without saving: nothing to say
-                if (!(error instanceof Error) || error.message === t("NO_INPUT")) return;
-                new Notice(error.message);
+                if (error instanceof EditCancelled) return;
+                if (error instanceof Error) new Notice(error.message);
+                else console.error(error);
             })
             .finally(() => {
                 if (this.settled) return;
