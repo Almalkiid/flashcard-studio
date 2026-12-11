@@ -1,7 +1,14 @@
-import { App, Component, HoverParent, Keymap, MarkdownRenderer, Plugin } from "obsidian";
+import {
+    App,
+    Component,
+    HoverParent,
+    Keymap,
+    loadMathJax,
+    MarkdownRenderer,
+    Plugin,
+} from "obsidian";
 
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
-import { findMathSpans } from "src/math/math-spans";
 import { footnoteDefinitions, withCardFootnotes } from "src/utils/card-footnotes";
 import { TextDirection } from "src/utils/text";
 
@@ -82,29 +89,26 @@ export function wireInternalLinks(
 /** The colour the cloze markup (see cards/expand.ts) gives its spans, as an inline style. */
 const CLOZE_COLOR_STYLE = `color:${CLOZE_MARKER_COLOUR}`;
 
-/** The colour markup of a math cloze (see math/math-cloze.ts), exactly as written there. */
-const MATH_CLOZE_COLOUR = `{\\color{${CLOZE_MARKER_COLOUR}}{`;
+/** The marker colour as MathJax writes it on the element it draws for `\\color` (math/math-cloze.ts). */
+const MATH_CLOZE_STYLE = `color:${hexToRgb(CLOZE_MARKER_COLOUR)}`;
+
+function hexToRgb(hex: string): string {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+    return `rgb(${r},${g},${b})`;
+}
 
 /**
- * Math clozes coloured with a class instead of the marker colour: MathJax draws `\class` as an element of that class,
- * which a style sheet can colour (#56), while `\color` is drawn as an inline colour that no style sheet can change.
- * Only the drawing changes; the card's text keeps its markup. The class name starts with `mjx-` because Obsidian runs
- * MathJax in its safe mode, which drops any other class.
+ * Turns the inline colour MathJax gives a math cloze in `root` into the `mjx-fs-cloze-math` class, which has the same
+ * colour and which a style sheet can change (#56). Done on what was drawn, not on the Markdown: only formulas reach
+ * MathJax, so the same characters in code, or anywhere else, are shown as they are written. The card's text keeps its
+ * markup. The class name starts with `mjx-` as MathJax's own do.
  */
-function classifyMathClozes(markdown: string): string {
-    if (!markdown.includes(MATH_CLOZE_COLOUR)) return markdown;
-    // Only inside formulas: the same characters in code, or in plain text, are shown as they are written
-    let drawn = "";
-    let from = 0;
-    for (const { start, end } of findMathSpans(markdown)) {
-        drawn += markdown.slice(from, start);
-        drawn += markdown
-            .slice(start, end)
-            .split(MATH_CLOZE_COLOUR)
-            .join("{\\class{mjx-fs-cloze-math}{");
-        from = end;
+function classifyMathClozes(root: HTMLElement): void {
+    for (const style of Array.from(root.querySelectorAll("mjx-container mjx-mstyle[style]"))) {
+        if (style.getAttribute("style")?.replace(/[\s;]/g, "") !== MATH_CLOZE_STYLE) continue;
+        style.removeAttribute("style");
+        style.addClass("mjx-fs-cloze-math");
     }
-    return drawn + markdown.slice(from);
 }
 
 /**
@@ -188,15 +192,12 @@ export class CardMarkdown {
                 const withNotes = markdown.includes("[^")
                     ? await this.withFootnotes(markdown, sourcePath)
                     : markdown;
+                // MathJax draws at once only when it is loaded: a math cloze has to be drawn to be coloured below
+                if (withNotes.includes(CLOZE_MARKER_COLOUR)) await loadMathJax();
                 if (!isCurrent()) return false;
-                await MarkdownRenderer.render(
-                    this.app,
-                    classifyMathClozes(withNotes),
-                    el,
-                    sourcePath,
-                    owner,
-                );
+                await MarkdownRenderer.render(this.app, withNotes, el, sourcePath, owner);
                 classifyClozeSpans(el);
+                classifyMathClozes(el);
                 return isCurrent();
             },
         };

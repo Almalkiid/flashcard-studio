@@ -1,4 +1,5 @@
 import { App, Component, Keymap, MarkdownRenderer, Plugin } from "obsidian";
+import * as obsidian from "obsidian";
 
 import {
     CardMarkdown,
@@ -22,6 +23,7 @@ jest.mock("obsidian", () => ({
         }
     },
     Keymap: { isModEvent: jest.fn(() => false) },
+    loadMathJax: jest.fn(() => Promise.resolve()),
     MarkdownRenderer: {
         render: jest.fn((_app: unknown, markdown: string, el: HTMLElement) => {
             for (const part of markdown.split(/(\[\[.+?\]\])/)) {
@@ -518,43 +520,79 @@ describe("registerHoverLinkSource", () => {
 });
 
 describe("cloze colours: math clozes are drawn with a class a theme can colour (#56)", () => {
-    test("a math cloze's colour markup is drawn as the mjx-fs-cloze-math class", async () => {
+    // What Obsidian draws, as seen in Obsidian 1.16 (tests/e2e): MathJax turns `\\color{#2196f3}` into an inline colour on
+    // an mjx-mstyle; code, indented or fenced, is drawn as code and never reaches MathJax
+    const BLUE = "color: rgb(33, 150, 243);";
+    const parse = (html: string): NodeListOf<ChildNode> =>
+        new DOMParser().parseFromString(html, "text/html").body.childNodes;
+    const drawn = (html: string) => (_app: unknown, _markdown: string, el: HTMLElement) => {
+        el.replaceChildren(...Array.from(parse(html)));
+        return Promise.resolve();
+    };
+    const mstyle = (style: string) =>
+        `<mjx-container class="MathJax"><mjx-math><mjx-mstyle style="${style}"><mjx-mi>b</mjx-mi></mjx-mstyle></mjx-math></mjx-container>`;
+
+    async function draw(markdown: string, html: string): Promise<HTMLElement> {
+        render.mockImplementationOnce(drawn(html));
         const { app } = fakeApp();
         const root = newRoot();
         const card = new CardMarkdown(app, root).startCard("a.md");
-        await card.render("$a + {\\color{#2196f3}{[\\ldots]}} = c$", root, TextDirection.Ltr);
+        await card.render(markdown, root, TextDirection.Ltr);
+        return root;
+    }
 
-        const [, markdown] = render.mock.calls[0];
-        expect(markdown).toBe("$a + {\\class{mjx-fs-cloze-math}{[\\ldots]}} = c$");
+    test("the card's Markdown is drawn as it is written: nothing is swapped before Obsidian reads it", async () => {
+        const markdown = "$a + {\\color{#2196f3}{b}}$\n\n    $\\color{#2196f3}{code}$";
+        await draw(markdown, mstyle(BLUE));
+        expect(render.mock.calls[0][1]).toBe(markdown);
     });
 
-    test("the same markup written as code, outside math, is left as it is", async () => {
-        const { app } = fakeApp();
-        const root = newRoot();
-        const card = new CardMarkdown(app, root).startCard("a.md");
-        const code = "`{\\color{#2196f3}{x}}`";
-        const fence = "```tex\n{\\color{#2196f3}{y}}\n```";
-        await card.render(
-            `${code} and $a + {\\color{#2196f3}{b}}$\n\n${fence}`,
-            root,
-            TextDirection.Ltr,
-        );
-
-        const [, markdown] = render.mock.calls[0];
-        expect(markdown).toBe(`${code} and $a + {\\class{mjx-fs-cloze-math}{b}}$\n\n${fence}`);
+    test("a math cloze MathJax drew in the marker colour gets the mjx-fs-cloze-math class instead", async () => {
+        const root = await draw("$a + {\\color{#2196f3}{b}}$", mstyle(BLUE));
+        const cloze = root.querySelector("mjx-mstyle");
+        expect(cloze?.classList.contains("mjx-fs-cloze-math")).toBe(true);
+        expect(cloze?.getAttribute("style") ?? "").toBe("");
     });
 
-    test("other colours in math are left as they are", async () => {
+    test("the same characters in a code block, indented or fenced, are shown as they are written", async () => {
+        const code = "$x + {\\color{#2196f3}{y}}$";
+        const root = await draw(
+            `    ${code}`,
+            `<pre><code>${code}\n</code></pre><p><code>${code}</code></p>`,
+        );
+        expect(
+            Array.from(root.querySelectorAll("code")).map((el) => el.textContent?.trim()),
+        ).toEqual([code, code]);
+    });
+
+    test("a card with a math cloze is drawn once MathJax is loaded, so its formulas are there to colour", async () => {
+        const order: string[] = [];
+        jest.mocked(obsidian.loadMathJax).mockImplementationOnce(async () => {
+            await Promise.resolve();
+            order.push("loaded");
+        });
+        render.mockImplementationOnce((_app, _markdown, el: HTMLElement) => {
+            order.push("drawn");
+            el.replaceChildren(...Array.from(parse(mstyle(BLUE))));
+            return Promise.resolve();
+        });
         const { app } = fakeApp();
         const root = newRoot();
-        const card = new CardMarkdown(app, root).startCard("a.md");
-        await card.render(
-            "$\\color{red}{x} + {\\color{gray}{[\\ldots]}}$",
-            root,
-            TextDirection.Ltr,
-        );
+        await new CardMarkdown(app, root)
+            .startCard("a.md")
+            .render("$a + {\\color{#2196f3}{b}}$", root, TextDirection.Ltr);
+        expect(order).toEqual(["loaded", "drawn"]);
+    });
 
-        const [, markdown] = render.mock.calls[0];
-        expect(markdown).toBe("$\\color{red}{x} + {\\color{gray}{[\\ldots]}}$");
+    test("other colours in math, and a marker colour with more style, are left as they are", async () => {
+        const root = await draw(
+            "$\\color{red}{x}$",
+            mstyle("color: rgb(255, 0, 0);") + mstyle(`${BLUE} font-weight: bold;`),
+        );
+        const styles = Array.from(root.querySelectorAll("mjx-mstyle"));
+        expect(styles.map((el) => el.classList.contains("mjx-fs-cloze-math"))).toEqual([
+            false,
+            false,
+        ]);
     });
 });
