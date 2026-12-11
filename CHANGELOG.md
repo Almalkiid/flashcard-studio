@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.25.1]
+
+### Fixed
+
+- A code block in a card that holds the colour markup of a math cloze is shown as it is written. Math clozes are now coloured after they are drawn, so only formulas change colour.
+
 ## [0.25.0]
 
 ### Added
