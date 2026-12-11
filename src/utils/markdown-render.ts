@@ -1,6 +1,7 @@
 import { App, Component, HoverParent, Keymap, MarkdownRenderer, Plugin } from "obsidian";
 
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
+import { findMathSpans } from "src/math/math-spans";
 import { footnoteDefinitions, withCardFootnotes } from "src/utils/card-footnotes";
 import { TextDirection } from "src/utils/text";
 
@@ -91,7 +92,19 @@ const MATH_CLOZE_COLOUR = `{\\color{${CLOZE_MARKER_COLOUR}}{`;
  * MathJax in its safe mode, which drops any other class.
  */
 function classifyMathClozes(markdown: string): string {
-    return markdown.split(MATH_CLOZE_COLOUR).join("{\\class{mjx-fs-cloze-math}{");
+    if (!markdown.includes(MATH_CLOZE_COLOUR)) return markdown;
+    // Only inside formulas: the same characters in code, or in plain text, are shown as they are written
+    let drawn = "";
+    let from = 0;
+    for (const { start, end } of findMathSpans(markdown)) {
+        drawn += markdown.slice(from, start);
+        drawn += markdown
+            .slice(start, end)
+            .split(MATH_CLOZE_COLOUR)
+            .join("{\\class{mjx-fs-cloze-math}{");
+        from = end;
+    }
+    return drawn + markdown.slice(from);
 }
 
 /**
