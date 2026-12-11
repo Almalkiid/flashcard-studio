@@ -2,6 +2,23 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.25.0]
+
+### Added
+
+- Themes and CSS snippets can set the cloze colour with `--fs-cloze-color`, and the background of a hidden cloze in the Studio look with `--fs-cloze-background` ([#56](https://github.com/Almalkiid/flashcard-studio/issues/56)). Math clozes follow the same colour. Without a snippet, clozes look as before.
+- **Edit** in review on a card with text clozes and an image cloze block opens the text, with an **Edit picture** button for the block ([#55](https://github.com/Almalkiid/flashcard-studio/issues/55)).
+
+### Changed
+
+- New image clozes show the masks a card does not ask, as text clozes do ([#55](https://github.com/Almalkiid/flashcard-studio/issues/55)). Existing blocks keep working as they are; the editor's **Hide the other masks** switch changes them.
+- Review cards use the size you give an image cloze or image occlusion in the note, such as `|300` ([#55](https://github.com/Almalkiid/flashcard-studio/issues/55)). Without a size, the picture fills the card as before.
+
+### Fixed
+
+- An image cloze with no question shows no empty "What is hidden?" line ([#55](https://github.com/Almalkiid/flashcard-studio/issues/55)).
+- The **Discussions** link in Settings → Help opens the project's Discussions, which are now switched on ([#57](https://github.com/Almalkiid/flashcard-studio/issues/57)).
+
 ## [0.24.6]
 
 ### Fixed
