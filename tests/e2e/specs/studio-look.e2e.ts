@@ -19,13 +19,13 @@ import {
 const CARD = ".fs-view .fs-card-container";
 
 const CLOZE_ONE =
-    "The chief audit executive reports functionally to the ==board== and administratively to a level " +
-    "of the organisation that lets the internal audit function fulfil its responsibilities, which protects " +
-    "the independence of the function and the objectivity of every engagement it performs.";
+    "The mitochondrion releases energy from glucose in the ==cell== and stores it as ATP, a molecule " +
+    "that the rest of the cell can use for movement, growth, repair and transport, which explains why " +
+    "muscle cells, sperm cells and nerve cells all contain a very large number of mitochondria.";
 const CLOZE_TWO =
-    "Internal auditing strengthens the organisation's ability to create, protect and sustain value by " +
-    "giving the board and management independent, risk-based and ==objective== assurance, advice, insight " +
-    "and foresight across governance, risk management and control.";
+    "Photosynthesis lets green plants capture the energy of sunlight and turn carbon dioxide and water " +
+    "into glucose and oxygen, which makes plants the ==producers== at the start of almost every food chain " +
+    "and the main source of the oxygen that animals breathe.";
 
 // A cloze, an ordinary card, a cloze again; the last one answered Again leaves nothing due, which is the waiting screen
 const MIXED_NOTE = [
@@ -33,7 +33,7 @@ const MIXED_NOTE = [
     "",
     CLOZE_ONE,
     "",
-    "Who owns and manages risk?::Management",
+    "What gas do plants take in?::Carbon dioxide",
     "",
     CLOZE_TWO,
     "",

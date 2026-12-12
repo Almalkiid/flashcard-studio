@@ -12,7 +12,7 @@ const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8
     id: string;
 };
 const pluginId = manifest.id;
-const DECK_NOTE = "CIA/Part1/Deck.md";
+const DECK_NOTE = "Science/Basics/Deck.md";
 const SCREENSHOT_DIR = path.resolve("docs/media/screenshots");
 // README screenshots are only (re)written when asked for, so a normal test run leaves the repository unchanged
 const TAKE_SCREENSHOTS = process.env.SCREENSHOTS === "1";
@@ -357,7 +357,7 @@ describe("statistics and insight", function () {
         await waitForTags(notes.map((note) => note.path));
 
         await openStatistics();
-        // 5 fixture cards and 30 Spanish, 20 CIA and 15 anatomy cards
+        // 5 fixture cards and 30 Spanish, 20 chemistry and 15 anatomy cards
         await browser.waitUntil(async () => (await stat("total-cards")) === "70", {
             timeoutMsg: "the collection did not hold 70 cards",
         });
@@ -419,7 +419,11 @@ describe("statistics and insight", function () {
             timeoutMsg: "choosing a row did not list its subdecks",
         });
         expect(await rowDecks()).toEqual(
-            expect.arrayContaining(["flashcards/spanish", "flashcards/cia", "flashcards/anatomy"]),
+            expect.arrayContaining([
+                "flashcards/spanish",
+                "flashcards/chemistry",
+                "flashcards/anatomy",
+            ]),
         );
         expect(await level(0).getValue()).toEqual("flashcards");
         expect(await level(1).getValue()).toEqual("flashcards");
@@ -432,10 +436,13 @@ describe("statistics and insight", function () {
         expect(await spanish.$(".fs-stats-progress-details").getText()).toContain("30 cards");
 
         // The second dropdown goes one level down, and a third offers that deck's own subdecks
-        await level(1).selectByAttribute("value", "flashcards/cia");
-        await browser.waitUntil(async () => (await rowDecks()).includes("flashcards/cia/part2"), {
-            timeoutMsg: "the CIA deck did not list its part",
-        });
+        await level(1).selectByAttribute("value", "flashcards/chemistry");
+        await browser.waitUntil(
+            async () => (await rowDecks()).includes("flashcards/chemistry/organic"),
+            {
+                timeoutMsg: "the chemistry deck did not list its part",
+            },
+        );
         await browser.waitUntil(async () => (await stat("total-cards")) === "20");
         expect(await level(2).isExisting()).toEqual(true);
     });
@@ -484,7 +491,7 @@ describe("statistics and insight", function () {
         expect(await browser.$("[data-field='state']").getText()).toEqual("In learning");
         expect(await browser.$(".fs-card-info-note-link").getText()).toEqual(DECK_NOTE);
         expect(await browser.$(".fs-card-info-front").getText()).toContain(
-            "purpose of internal auditing",
+            "What does the mitochondrion do",
         );
 
         await browser.pause(300);
@@ -665,10 +672,10 @@ describe("statistics and insight", function () {
 
         // Several decks have cards, so the review opens on the deck list; start with the top deck
         await openReview();
-        // The demo CIA deck is remembered least well, under the 90% target, so the home offers it as the focus
+        // The demo chemistry deck is remembered least well, under the 90% target, so the home offers it as the focus
         const focus = browser.$(".fs-view .fs-home-focus");
         await focus.waitForDisplayed({ timeoutMsg: "no focus deck was offered" });
-        expect(await focus.$(".fs-home-focus-deck").getText()).toEqual("Cia › Part2");
+        expect(await focus.$(".fs-home-focus-deck").getText()).toEqual("Chemistry › Organic");
         await browser.pause(300);
         await screenshot("home-focus");
         if (TAKE_SCREENSHOTS) {

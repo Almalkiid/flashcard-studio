@@ -12,7 +12,7 @@ const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8
 };
 const pluginId = manifest.id;
 
-const DECK_NOTE = "CIA/Part1/Deck.md";
+const DECK_NOTE = "Science/Basics/Deck.md";
 
 // Obsidian's plugin registry is not part of the public typings.
 interface AppWithPlugins {

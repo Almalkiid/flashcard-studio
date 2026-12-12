@@ -13,7 +13,7 @@ const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8
     id: string;
 };
 const pluginId = manifest.id;
-const DECK_NOTE = "CIA/Part1/Deck.md";
+const DECK_NOTE = "Science/Basics/Deck.md";
 const SCREENSHOT_DIR = path.resolve("docs/media/screenshots");
 const TAKE_SCREENSHOTS = process.env.SCREENSHOTS === "1";
 const TAB_VIEW = "flashcard-studio-tab-view";
@@ -311,7 +311,9 @@ describe("desktop interface", function () {
         const names = (await listOf(`${SHELL} .fs-desktop-tree .fs-desktop-deck-name`)).map(
             (name) => name.toLowerCase(),
         );
-        expect(names).toEqual(expect.arrayContaining(["flashcards", "cia", "spanish", "anatomy"]));
+        expect(names).toEqual(
+            expect.arrayContaining(["flashcards", "chemistry", "spanish", "anatomy"]),
+        );
         expect(await browser.$(`${SHELL} .fs-desktop-side`).getSize("width")).toBeCloseTo(244, 0);
         expect(await browser.$(`${SHELL} .fs-desktop-aside`).isDisplayed()).toEqual(false);
 
@@ -635,9 +637,9 @@ describe("desktop interface", function () {
         const long = {
             path: "Long deck names.md",
             content: [
-                "#flashcards/certified-internal-auditor-exam-preparation-programme-2026-part-one",
+                "#flashcards/human-anatomy-and-physiology-revision-programme-2026-part-one-cells",
                 "",
-                "What does CAE stand for?::Chief Audit Executive",
+                "What does RBC stand for?::Red Blood Cell",
                 "",
             ].join("\n"),
         };
@@ -724,7 +726,7 @@ describe("desktop interface", function () {
         await openStudio();
         await browser.$(`${SHELL} .fs-desktop-tree .fs-desktop-deck`).waitForDisplayed();
 
-        // "flashcards" is the top level and starts open, so "cia" shows under it and "part2" is not there
+        // "flashcards" is the top level and starts open, so "chemistry" shows under it and "organic" is not there
         const decksAt = (level: number) =>
             listOf(`${SHELL} .fs-desktop-tree [aria-level="${level}"] .fs-desktop-deck-name`);
         const chevron = browser.$(
@@ -741,7 +743,7 @@ describe("desktop interface", function () {
         );
         await chevron.click();
         await browser.$(`${SHELL} .fs-desktop-tree [aria-level="2"]`).waitForDisplayed();
-        expect(await decksAt(2)).toEqual(["Anatomy", "Cia", "Spanish"]);
+        expect(await decksAt(2)).toEqual(["Anatomy", "Chemistry", "Spanish"]);
 
         // A click on a deck studies it
         await browser.execute(() => {

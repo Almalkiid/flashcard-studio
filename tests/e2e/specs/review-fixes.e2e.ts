@@ -36,9 +36,9 @@ const QUESTION_MARK_CARD = [TAG, "", "Is it?", "?", "Yes, it is.", ""].join("\n"
 const WAITING_NOTE = [
     TAG,
     "",
-    "What does CIA stand for?::Certified Internal Auditor",
+    "What does ATP stand for?::Adenosine Triphosphate",
     "",
-    "What does CAE stand for?::Chief Audit Executive",
+    "What does RBC stand for?::Red Blood Cell",
     "",
 ].join("\n");
 

@@ -7,7 +7,7 @@ import { obsidianPage } from "wdio-obsidian-service";
 // Runs once per capability in wdio.conf.mts: desktop, and emulated mobile.
 // The note writes of the plugin rely on how Obsidian's `Vault.process` behaves; this checks that in the real app.
 
-const NOTE = "CIA/Part1/Deck.md";
+const NOTE = "Science/Basics/Deck.md";
 
 function noteOnDisk(): string {
     return fs.readFileSync(path.join(obsidianPage.getVaultPath(), NOTE), "utf8");

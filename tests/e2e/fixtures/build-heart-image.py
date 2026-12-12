@@ -1,4 +1,4 @@
-"""Draws tests/e2e/vault/CIA/Part1/Heart.png, the picture of the image occlusion end-to-end test: a schematic of the
+"""Draws tests/e2e/vault/Science/Basics/Heart.png, the picture of the image occlusion end-to-end test: a schematic of the
 four chambers of the heart as four labelled boxes. Every shape and word is drawn here, no picture is downloaded.
 
     python3 tests/e2e/fixtures/build-heart-image.py
@@ -12,7 +12,7 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 WIDTH, HEIGHT = 1000, 640
-OUT = os.path.join(os.path.dirname(__file__), "..", "vault", "CIA", "Part1", "Heart.png")
+OUT = os.path.join(os.path.dirname(__file__), "..", "vault", "Science", "Basics", "Heart.png")
 
 FONT_FILES = [
     ("/System/Library/Fonts/Helvetica.ttc", 1),  # bold

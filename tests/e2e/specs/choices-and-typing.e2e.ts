@@ -31,30 +31,35 @@ const CARD = ".fs-view .fs-card-container";
 const CHOICE_NOTE = [
     TAG,
     "",
-    "Which body should approve the internal audit charter?",
+    "Which planet is closest to the Sun?",
     "?",
-    "- [ ] The chief audit executive",
-    "- [x] The board",
-    "- [ ] The external auditor",
-    "- [ ] Senior management",
-    "Why. The board approves the charter; the CAE drafts it and senior management reviews it.",
+    "- [ ] Venus",
+    "- [x] Mercury",
+    "- [ ] Mars",
+    "- [ ] Earth",
+    "Why. Mercury orbits closest; Venus is second and Earth is third.",
     "",
 ].join("\n");
 
 const MULTI_NOTE = [
     TAG,
     "",
-    "Which of these are lines of defence?",
+    "Which of these are noble gases?",
     "?",
-    "- [x] Management",
-    "- [x] Risk and compliance",
-    "- [ ] The audit committee",
+    "- [x] Neon",
+    "- [x] Argon",
+    "- [ ] Nitrogen",
     "",
 ].join("\n");
 
-const TYPED_NOTE = [TAG, "", "What does CAE stand for?::Chief Audit Executive", ""].join("\n");
+const TYPED_NOTE = [TAG, "", "What does RBC stand for?::Red Blood Cell", ""].join("\n");
 
-const CLOZE_NOTE = [TAG, "", "The CAE reports ==functionally== to the ==board==.", ""].join("\n");
+const CLOZE_NOTE = [
+    TAG,
+    "",
+    "Plants make food by ==photosynthesis== in the ==chloroplast==.",
+    "",
+].join("\n");
 
 // A highlight cloze (curly clozes are off by default) whose answer holds every character that HTML escapes
 const SPECIAL_ANSWER = "a < b & \"c\" > 'd'";
@@ -63,28 +68,25 @@ const SPECIAL_CLOZE_NOTE = [TAG, "", `Test ==${SPECIAL_ANSWER}== end`, ""].join(
 const PLAIN_CHOICE_NOTE = [
     TAG,
     "",
-    "Which body should approve the internal audit charter?",
+    "Which planet is closest to the Sun?",
     "?",
-    "- [ ] The chief audit executive",
-    "- [x] The board",
+    "- [ ] Venus",
+    "- [x] Mercury",
     "",
 ].join("\n");
 
 // A multiple choice card, then an ordinary one
-const TWO_NOTE = [
-    CHOICE_NOTE.trimEnd(),
-    "",
-    "What does CAE stand for?::Chief Audit Executive",
-    "",
-].join("\n");
+const TWO_NOTE = [CHOICE_NOTE.trimEnd(), "", "What does RBC stand for?::Red Blood Cell", ""].join(
+    "\n",
+);
 
 // A card that is answered Again and comes back in a minute, then a typed one
 const TYPED_AFTER_LEARNING_NOTE = [
     TAG,
     "",
-    "What does CIA stand for?::Certified Internal Auditor",
+    "What does ATP stand for?::Adenosine Triphosphate",
     "",
-    "What does CAE stand for?::Chief Audit Executive",
+    "What does RBC stand for?::Red Blood Cell",
     "",
 ].join("\n");
 
@@ -92,13 +94,13 @@ const TYPED_AFTER_LEARNING_NOTE = [
 const CHOICE_AFTER_LEARNING_NOTE = [
     TAG,
     "",
-    "What does CIA stand for?::Certified Internal Auditor",
+    "What does ATP stand for?::Adenosine Triphosphate",
     "",
-    "Which body should approve the internal audit charter?",
+    "Which planet is closest to the Sun?",
     "?",
-    "- [ ] The chief audit executive",
-    "- [x] The board",
-    "- [ ] The external auditor",
+    "- [ ] Venus",
+    "- [x] Mercury",
+    "- [ ] Mars",
     "",
 ].join("\n");
 
@@ -106,7 +108,7 @@ const CHOICE_AFTER_LEARNING_NOTE = [
 const SIX_NOTE = [
     TAG,
     "",
-    "Which of these is a line of defence?",
+    "Which of these is a noble gas?",
     "?",
     "- [ ] One",
     "- [ ] Two",
@@ -137,7 +139,7 @@ const LINK_CARD_NOTE = [
     "Where are the cards? See the [[Deck]] note.::In the deck",
     "",
 ].join("\n");
-const DECK_NOTE_PATH = "CIA/Part1/Deck.md";
+const DECK_NOTE_PATH = "Science/Basics/Deck.md";
 
 /** How many tabs show the note: a link that opened twice leaves two where it should leave one. */
 async function tabsShowing(notePath: string): Promise<number> {
@@ -458,24 +460,19 @@ describe("multiple choice cards and typed answers", function () {
         expect(await browser.$(`${CARD} .fs-choice-kind`).getProperty("textContent")).toBe(
             "Multiple choice",
         );
-        expect(await tileTexts()).toEqual([
-            "The chief audit executive",
-            "The board",
-            "The external auditor",
-            "Senior management",
-        ]);
+        expect(await tileTexts()).toEqual(["Venus", "Mercury", "Mars", "Earth"]);
         await screenshot("choice-front", false);
 
         await chooseOption(1);
         await waitForBack();
 
         const right = browser.$(`${CARD} .fs-choice.is-correct`);
-        expect(await right.getProperty("textContent")).toContain("The board");
+        expect(await right.getProperty("textContent")).toContain("Mercury");
         expect(await right.getAttribute("class")).toContain("is-picked");
         expect(await browser.$$(`${CARD} .fs-choice.is-wrong`).length).toBe(0);
         expect(
             await browser.$(`${CARD} .fs-choice-explanation`).getProperty("textContent"),
-        ).toContain("The board approves the charter");
+        ).toContain("Mercury orbits closest");
         // The raw checklist is not shown, and the tiles no longer respond
         expect(await browser.$$(`${CARD} .task-list-item-checkbox`).length).toBe(0);
         expect(await browser.$$(`${CARD} button.fs-choice`).length).toBe(0);
@@ -528,11 +525,11 @@ describe("multiple choice cards and typed answers", function () {
         await waitForBack();
 
         expect(await browser.$(`${CARD} .fs-choice.is-wrong`).getProperty("textContent")).toContain(
-            "The chief audit executive",
+            "Venus",
         );
         expect(
             await browser.$(`${CARD} .fs-choice.is-correct`).getProperty("textContent"),
-        ).toContain("The board");
+        ).toContain("Mercury");
         expect(await suggestedRating()).toBe("again");
         // Your wrong tile and the right one stay in view, even where the whole card does not fit
         await browser.waitUntil(() => areInView([".fs-choice.is-wrong", ".fs-choice.is-correct"]), {
@@ -558,7 +555,7 @@ describe("multiple choice cards and typed answers", function () {
 
         expect(
             await browser.$(`${CARD} .fs-choice.is-correct`).getProperty("textContent"),
-        ).toContain("The board");
+        ).toContain("Mercury");
         expect(await browser.$$(`${CARD} .fs-choice.is-picked`).length).toBe(0);
         expect(await suggestedRating()).toBeNull();
     });
@@ -568,7 +565,7 @@ describe("multiple choice cards and typed answers", function () {
         await useNote(CHOICE_NOTE);
         await openChoiceCard(4);
 
-        // The order is not shuffled here, so key 2 is "The board"
+        // The order is not shuffled here, so key 2 is "Mercury"
         await browser.keys("2");
         await waitForBack();
         expect(await browser.$(`${CARD} .fs-choice.is-correct`).getAttribute("class")).toContain(
@@ -585,12 +582,12 @@ describe("multiple choice cards and typed answers", function () {
         let shuffled = false;
         for (let attempt = 0; attempt < 12 && !shuffled; attempt++) {
             await openChoiceCard(4);
-            shuffled = (await tileTexts())[0] !== "The chief audit executive";
+            shuffled = (await tileTexts())[0] !== "Venus";
             if (shuffled) {
                 await chooseOption(1);
                 await waitForBack();
                 const marked = browser.$(`${CARD} .fs-choice.is-correct`);
-                expect(await marked.getProperty("textContent")).toContain("The board");
+                expect(await marked.getProperty("textContent")).toContain("Mercury");
                 expect(await suggestedRating()).toBe("good");
             }
             await browser.keys("Escape");
@@ -638,14 +635,12 @@ describe("multiple choice cards and typed answers", function () {
         await useNote(TYPED_NOTE);
         await openTypedCard();
 
-        await typeAnswer("chief audit exec");
+        await typeAnswer("red blood ce");
 
         // textContent, not getText: while the answer fades in the driver reports no visible text
-        expect(await browser.$(`${CARD} .fs-typed-missing`).getProperty("textContent")).toBe(
-            "utive",
-        );
+        expect(await browser.$(`${CARD} .fs-typed-missing`).getProperty("textContent")).toBe("ll");
         expect(await browser.$(`${CARD} .fs-typed-expected`).getProperty("textContent")).toBe(
-            "Chief Audit Executive",
+            "Red Blood Cell",
         );
         expect(await suggestedRating()).toBe("again");
 
@@ -663,7 +658,7 @@ describe("multiple choice cards and typed answers", function () {
                 requests++;
                 const grade = {
                     verdict: "equivalent",
-                    reason: "Both name the head of the internal audit activity.",
+                    reason: "Both describe the red blood cell.",
                     checks: {
                         essentialFacts: "preserved",
                         quantitiesAndUnits: "preserved",
@@ -691,7 +686,7 @@ describe("multiple choice cards and typed answers", function () {
             await useNote(TYPED_NOTE);
             await openTypedCard();
 
-            await typeAnswer("The head of internal audit");
+            await typeAnswer("A cell that carries oxygen");
 
             const status = browser.$(`${CARD} .fs-typed-semantic`);
             await status.waitForExist({ timeoutMsg: "no meaning check was shown" });
@@ -719,7 +714,7 @@ describe("multiple choice cards and typed answers", function () {
         await useNote(TYPED_NOTE);
         await openTypedCard();
 
-        await typeAnswer("  chief AUDIT executive. ");
+        await typeAnswer("  red BLOOD cell. ");
 
         expect(await browser.$$(`${CARD} .fs-typed-result.is-exact`).length).toBe(1);
         expect(await browser.$$(`${CARD} .fs-typed-wrong`).length).toBe(0);
@@ -736,7 +731,7 @@ describe("multiple choice cards and typed answers", function () {
         await waitForBack();
 
         expect(await browser.$(`${CARD} .fs-typed-missing`).getProperty("textContent")).toBe(
-            "Chief Audit Executive",
+            "Red Blood Cell",
         );
         expect(await suggestedRating()).toBe("again");
     });
@@ -764,10 +759,10 @@ describe("multiple choice cards and typed answers", function () {
         expect(inputs.length).toBe(1);
         if (await isMobile()) {
             await inputs[0].click();
-            await inputs[0].setValue("Functionally");
+            await inputs[0].setValue("Photosynthesis");
         } else {
             // The first blank has focus already, on the first card of the review too
-            await browser.keys("Functionally");
+            await browser.keys("Photosynthesis");
         }
         await browser.keys("Enter");
         await waitForBack();
@@ -840,13 +835,13 @@ describe("multiple choice cards and typed answers", function () {
         const speaker = browser.$(`${CARD} .fs-speak-button`);
         await speaker.waitForClickable({ timeoutMsg: "no speaker button" });
         await speaker.click();
-        expect(await spoken()).toEqual(["What does CAE stand for?"]);
+        expect(await spoken()).toEqual(["What does RBC stand for?"]);
 
         await browser.$(`${CARD} .fs-show-answer-button`).click();
         await waitForBack();
         await speaker.click();
         // Only the answer, not the question again
-        expect((await spoken()).slice(-1)).toEqual(["Chief Audit Executive."]);
+        expect((await spoken()).slice(-1)).toEqual(["Red Blood Cell."]);
     });
 
     it("reads the question and the answer by itself when asked", async function () {
@@ -858,14 +853,14 @@ describe("multiple choice cards and typed answers", function () {
         await browser.waitUntil(async () => (await spoken()).length === 1, {
             timeoutMsg: "the question was not read",
         });
-        expect(await spoken()).toEqual(["What does CAE stand for?"]);
+        expect(await spoken()).toEqual(["What does RBC stand for?"]);
 
         await browser.$(`${CARD} .fs-show-answer-button`).click();
         await waitForBack();
         await browser.waitUntil(async () => (await spoken()).length === 2, {
             timeoutMsg: "the answer was not read",
         });
-        expect(await spoken()).toEqual(["What does CAE stand for?", "Chief Audit Executive."]);
+        expect(await spoken()).toEqual(["What does RBC stand for?", "Red Blood Cell."]);
     });
 
     it("a multiple choice card reads its options, then the right answer and why", async function () {
@@ -876,14 +871,14 @@ describe("multiple choice cards and typed answers", function () {
         const speaker = browser.$(`${CARD} .fs-speak-button`);
         await speaker.click();
         expect(await spoken()).toEqual([
-            "Which body should approve the internal audit charter? The chief audit executive. The board. The external auditor. Senior management.",
+            "Which planet is closest to the Sun? Venus. Mercury. Mars. Earth.",
         ]);
 
         await chooseOption(0);
         await waitForBack();
         await speaker.click();
         expect((await spoken()).slice(-1)).toEqual([
-            "The board. Why. The board approves the charter; the CAE drafts it and senior management reviews it.",
+            "Mercury. Why. Mercury orbits closest; Venus is second and Earth is third.",
         ]);
     });
 
@@ -941,7 +936,7 @@ describe("multiple choice cards and typed answers", function () {
         });
         // With the options in it: they were rendered before the reading started
         expect(await spoken()).toEqual([
-            "Which body should approve the internal audit charter? The chief audit executive. The board. The external auditor. Senior management.",
+            "Which planet is closest to the Sun? Venus. Mercury. Mars. Earth.",
         ]);
 
         await chooseOption(1);
@@ -950,7 +945,7 @@ describe("multiple choice cards and typed answers", function () {
             timeoutMsg: "the answer was not read",
         });
         expect((await spoken())[1]).toBe(
-            "The board. Why. The board approves the charter; the CAE drafts it and senior management reviews it.",
+            "Mercury. Why. Mercury orbits closest; Venus is second and Earth is third.",
         );
     });
 
@@ -965,7 +960,7 @@ describe("multiple choice cards and typed answers", function () {
         await browser.waitUntil(async () => (await spoken()).length === 1, {
             timeoutMsg: "the answer was not read",
         });
-        expect(await spoken()).toEqual(["The board."]);
+        expect(await spoken()).toEqual(["Mercury."]);
     });
 
     it("Enter on a focused option chooses that option", async function () {
@@ -1145,27 +1140,20 @@ describe("multiple choice cards and typed answers", function () {
         await browser.waitUntil(() => new RegExp(SCHEDULE).test(readNote()), {
             timeoutMsg: "the schedule was never written",
         });
-        expect(readNote()).toContain("- [x] The board");
+        expect(readNote()).toContain("- [x] Mercury");
         await browser.keys("Escape");
         await waitForNoteTag();
 
         await openChoiceCard(4, "cram-flashcards");
         // The schedule comment is in no option
-        expect(await tileTexts()).toEqual([
-            "The chief audit executive",
-            "The board",
-            "The external auditor",
-            "Senior management",
-        ]);
+        expect(await tileTexts()).toEqual(["Venus", "Mercury", "Mars", "Earth"]);
         await chooseOption(1);
         await waitForBack();
         expect(await suggestedRating()).toBe("easy");
         expect(await browser.$(`${CARD} .fs-good-button`).isDisplayed()).toBe(false);
         expect(
             await browser.$(`${CARD} .fs-choice-explanation-text`).getProperty("textContent"),
-        ).toBe(
-            "Why. The board approves the charter; the CAE drafts it and senior management reviews it.",
-        );
+        ).toBe("Why. Mercury orbits closest; Venus is second and Earth is third.");
         await browser.keys("Escape");
 
         await openChoiceCard(4, "cram-flashcards");
