@@ -37,6 +37,7 @@ export function pluginEffectHost(plugin: FlashcardStudioPlugin): EffectHost {
         leaveTabMode: () => {
             if (plugin.isUiManagerLoaded()) plugin.uiManager.setStudioViewInFocus(false);
         },
+        setScheduleCommentHiding: (on) => plugin.setScheduleCommentHiding(on),
     };
 }
 

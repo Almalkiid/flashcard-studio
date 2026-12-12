@@ -81,7 +81,7 @@ describe("loadData against the golden vectors (plugin-data.json)", () => {
         }).toEqual(expectedOf(c.name, c.result));
     });
 
-    test("the defaults are those of the golden run, plus the review order and the FSRS load balancing", () => {
+    test("the defaults are those of the golden run, plus the review order, the FSRS load balancing and schedule comment hiding", () => {
         const expected = JSON.parse(JSON.stringify(golden.defaultData));
         // JSON cannot hold undefined: the four legacy keys are marked in the golden file and left out of the copy
         for (const [key, value] of Object.entries(expected.settings)) {
@@ -95,6 +95,8 @@ describe("loadData against the golden vectors (plugin-data.json)", () => {
         delete actual.settings.typedAnswerEvaluation;
         expect(actual.settings.fsrsVersion).toBe(6);
         delete actual.settings.fsrsVersion;
+        expect(actual.settings.hideScheduleCommentsWhileEditing).toBe(true);
+        delete actual.settings.hideScheduleCommentsWhileEditing;
         expect(actual).toEqual(expected);
     });
 });

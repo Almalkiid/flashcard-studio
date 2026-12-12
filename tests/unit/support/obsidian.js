@@ -81,6 +81,7 @@ class Plugin extends Component {
         return document.createElement("div");
     }
     addSettingTab() {}
+    registerEditorExtension() {}
     addStatusBarItem() {
         return document.createElement("div");
     }
@@ -130,7 +131,12 @@ const Platform = {
     isPhone: false,
 };
 
+// Obsidian's flag for Live Preview in an editor; on, unless a test sets it with editorLivePreviewField.init()
+const { StateField } = require("@codemirror/state");
+const editorLivePreviewField = StateField.define({ create: () => true, update: (value) => value });
+
 module.exports = {
+    editorLivePreviewField,
     Component,
     FuzzySuggestModal,
     ItemView,
