@@ -323,6 +323,87 @@ describe("review screens: guards and announcements", function () {
         expect(readNote()).toContain(original);
     });
 
+    it("the Classic deck list remembers which decks were folded, by mouse and by keyboard", async function () {
+        const FOLDED_KEY = "flashcard-studio-folded-decks";
+        const clearFolding = () =>
+            browser.executeObsidian(({ app }, key) => app.saveLocalStorage(key, null), FOLDED_KEY);
+        await clearFolding();
+        await setSettings({ reviewLook: "classic", initiallyExpandAllSubdecksInTree: true });
+        await useNote(
+            [
+                TAG,
+                "",
+                "#syntax/biology/cells",
+                "What holds the genes?::The nucleus",
+                "",
+                "#syntax/biology/genes",
+                "What carries the code?::DNA",
+                "",
+            ].join("\n"),
+        );
+        // On the deck row named biology: click its arrow, focus it, or only look; returns whether its subdecks are hidden
+        const onBiology = (action: "click" | "focus" | "look") =>
+            browser.execute((what: string) => {
+                const rows = [
+                    ...document.querySelectorAll<HTMLElement>(
+                        ".fs-view .fs-tree-container .fs-tree-row",
+                    ),
+                ];
+                const row = rows.find(
+                    (r) =>
+                        r
+                            .querySelector(":scope > .tree-item-self .fs-tree-row-text")
+                            ?.textContent?.trim()
+                            .toLowerCase() === "biology",
+                );
+                if (!row) throw new Error("no biology deck row");
+                const self = row.querySelector<HTMLElement>(":scope > .tree-item-self")!;
+                if (what === "focus") self.focus();
+                if (what === "click") self.querySelector<HTMLElement>(".collapse-icon")!.click();
+                return row
+                    .querySelector(":scope > .tree-item-children")!
+                    .classList.contains("fs-is-hidden");
+            }, action);
+        const folded = () => onBiology("look");
+        const act = (what: "click" | "focus") => onBiology(what);
+        // Two decks to review: the review opens on the deck list, not on a card
+        const openDeckList = async () => {
+            await openReview();
+            await browser
+                .$(".fs-view .fs-deck-container .fs-tree-container .fs-tree-row")
+                .waitForDisplayed({ timeoutMsg: "no deck list" });
+        };
+        const reopenDeckList = async () => {
+            await browser.keys("Escape");
+            await openDeckList();
+        };
+        try {
+            await openDeckList();
+            await browser.waitUntil(async () => (await folded()) === false, {
+                timeoutMsg: "biology did not start open, as Expand decks says",
+            });
+            await act("click");
+            expect(await folded()).toBe(true);
+            await reopenDeckList();
+            expect(await folded()).toBe(true);
+
+            // Arrow keys on desktop; a phone has none, so it opens the deck with a tap, as the keyboard test above skips
+            if (await isMobile()) {
+                await act("click");
+            } else {
+                await act("focus");
+                await browser.keys("ArrowRight");
+            }
+            expect(await folded()).toBe(false);
+            await reopenDeckList();
+            expect(await folded()).toBe(false);
+        } finally {
+            await browser.keys("Escape");
+            await clearFolding();
+            await setSettings({ reviewLook: "studio" });
+        }
+    });
+
     it("the Classic deck list opens a deck from the keyboard", async function () {
         if (await isMobile()) this.skip();
         await setSettings({ reviewLook: "classic" });

@@ -42,6 +42,7 @@ import { WEAK_AREA_MIN_REVIEWS, weakAreas } from "src/stats/weak-areas";
 import FlashcardStudioPlugin from "src/studio-plugin";
 import { CardActions } from "src/ui/card-actions";
 import CardContainer from "src/ui/obsidian-ui-components/content-container/card-container/card-screen";
+import { deckFolding } from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
 import DeckContainer from "src/ui/obsidian-ui-components/content-container/deck-container/deck-screen";
 import { HomeInsights } from "src/ui/obsidian-ui-components/content-container/deck-container/studio-home";
 import {
@@ -171,7 +172,9 @@ export default class ContentManager {
         this.dataManager = plugin.dataManager;
 
         // The desktop interface draws its own frame, and the decks and the cards go in its main area
-        if (useDesktop) this.desktop = new DesktopShell(parentEl, this._desktopActions());
+        // Both deck trees remember on this device which decks were folded by hand
+        const folding = deckFolding(app);
+        if (useDesktop) this.desktop = new DesktopShell(parentEl, this._desktopActions(), folding);
         const contentEl = this.desktop === null ? parentEl : this.desktop.mainEl;
 
         this.deckPane = new DeckContainer(
@@ -190,6 +193,7 @@ export default class ContentManager {
                 openSettings: () => this._openPluginSettings(),
                 desktop: this.desktop === null ? undefined : this._desktopHomeServices(),
             },
+            folding,
         );
         this.cardPane = new CardContainer(
             app,

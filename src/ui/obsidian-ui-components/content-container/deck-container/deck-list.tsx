@@ -6,6 +6,7 @@ import { StudioSettings } from "src/data/settings-model";
 import { t } from "src/lang/translate";
 import { IReviewSession } from "src/scheduling/review/review-session";
 import { hiddenByLimitText } from "src/ui/deck-counts";
+import { DeckFolding } from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
 import {
     HomeActions,
     renderStudioHome,
@@ -36,14 +37,17 @@ export default class DeckListComponent {
     private readonly homeEl: HTMLDivElement;
     private readonly startReviewOfDeck: (deck: Deck) => void;
     private readonly homeServices: HomeServices | null;
+    private readonly folding: DeckFolding | null;
 
     public constructor(
         parentEl: HTMLElement,
         startReviewOfDeck: (deck: Deck) => void,
         homeServices: HomeServices | null = null,
+        folding: DeckFolding | null = null,
     ) {
         this.startReviewOfDeck = startReviewOfDeck;
         this.homeServices = homeServices;
+        this.folding = folding;
 
         const scrollWrapper = parentEl.createDiv({ cls: "fs-scroll-wrapper" });
         this.content = scrollWrapper.createDiv({ cls: "fs-content" });
@@ -169,7 +173,9 @@ export default class DeckListComponent {
 
         children.toggleClass(HIDDEN, !hasSubdecks && !isRoot);
         if (!hasSubdecks) return;
-        let collapsed = !settings.initiallyExpandAllSubdecksInTree;
+        // Folded or opened by hand on this device, else as "Expand decks" says
+        const key = deck.getTopicPath().path.join("/");
+        let collapsed = this.folding?.folded(key) ?? !settings.initiallyExpandAllSubdecksInTree;
         const show = (): void => {
             chevron.toggleClass("is-collapsed", collapsed);
             children.toggleClass("fs-is-hidden", collapsed);
@@ -179,6 +185,7 @@ export default class DeckListComponent {
         chevron.addEventListener("click", (event) => {
             event.stopPropagation();
             collapsed = !collapsed;
+            this.folding?.remember(key, collapsed);
             show();
         });
         // A deck row is a button that starts the review, so the arrow keys open and close its subdecks
@@ -187,6 +194,7 @@ export default class DeckListComponent {
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             collapsed = event.key === "ArrowLeft";
             event.preventDefault();
+            this.folding?.remember(key, collapsed);
             show();
         });
         for (const subdeck of deck.subdecks) {

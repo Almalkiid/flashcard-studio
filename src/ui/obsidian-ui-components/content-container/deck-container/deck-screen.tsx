@@ -3,6 +3,7 @@ import "src/ui/obsidian-ui-components/content-container/deck-container/deck-stud
 import { Deck } from "src/data/decks/deck";
 import { StudioSettings } from "src/data/settings-model";
 import { FlashcardReviewMode, IReviewSession } from "src/scheduling/review/review-session";
+import { DeckFolding } from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
 import DeckListHeaderComponent from "src/ui/obsidian-ui-components/content-container/deck-container/deck-header";
 import DeckListComponent, {
     HomeServices,
@@ -21,6 +22,7 @@ export default class DeckContainer {
         closeModal?: () => void,
         openCustomStudy?: () => void,
         homeServices: HomeServices | null = null,
+        folding: DeckFolding | null = null,
     ) {
         const root = parentEl.createDiv({ cls: "fs-container fs-deck-container fs-is-hidden" });
         this.containerEl = root;
@@ -32,7 +34,7 @@ export default class DeckContainer {
             closeModal,
             openCustomStudy,
         );
-        this.deckList = new DeckListComponent(root, startReviewOfDeck, homeServices);
+        this.deckList = new DeckListComponent(root, startReviewOfDeck, homeServices, folding);
     }
 
     public showList(
