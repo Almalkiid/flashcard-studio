@@ -23,7 +23,7 @@ import {
 const SCREENSHOT_DIR = path.resolve("docs/media/screenshots");
 const takeScreenshots = process.env.SCREENSHOTS === "1";
 
-// The picture is tests/e2e/vault/CIA/Part1/Heart.png (built by tests/e2e/fixtures/build-heart-image.py). These are
+// The picture is tests/e2e/vault/Science/Basics/Heart.png (built by tests/e2e/fixtures/build-heart-image.py). These are
 // the boxes of two of its labels, as fractions of the picture.
 const RIGHT_ATRIUM = { x: 0.144, y: 0.2891, w: 0.252, h: 0.0984 };
 const LEFT_ATRIUM = { x: 0.618, y: 0.2891, w: 0.224, h: 0.0875 };

@@ -80,7 +80,7 @@ describe("review screen", function () {
         await browser.waitUntil(
             () =>
                 browser.executeObsidian(({ app }) => {
-                    const file = app.vault.getFileByPath("CIA/Part1/Deck.md");
+                    const file = app.vault.getFileByPath("Science/Basics/Deck.md");
                     return (app.metadataCache.getFileCache(file)?.tags ?? []).length > 0;
                 }),
             { timeoutMsg: "the deck note was never indexed" },
@@ -236,7 +236,7 @@ describe("review screen", function () {
         await browser.waitUntil(
             () =>
                 browser.executeObsidian(({ app }) => {
-                    const file = app.vault.getFileByPath("CIA/Part1/Deck.md");
+                    const file = app.vault.getFileByPath("Science/Basics/Deck.md");
                     return (app.metadataCache.getFileCache(file)?.tags ?? []).length > 0;
                 }),
             { timeoutMsg: "the deck note was never indexed" },

@@ -29,7 +29,7 @@ function block(...masks: string[]): string {
     return ["```image-cloze", "image: [[Heart.png]]", "mode: hide-all", ...masks, "```"].join("\n");
 }
 
-// The boxes of two labels of tests/e2e/vault/CIA/Part1/Heart.png, as in occlusion.e2e.ts
+// The boxes of two labels of tests/e2e/vault/Science/Basics/Heart.png, as in occlusion.e2e.ts
 const RIGHT_ATRIUM = "rect 0.1440 0.2891 0.2520 0.0984";
 const LEFT_ATRIUM = "rect 0.6180 0.2891 0.2240 0.0875";
 

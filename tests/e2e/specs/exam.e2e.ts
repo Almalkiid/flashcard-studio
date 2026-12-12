@@ -30,20 +30,20 @@ interface Question {
 // Three multiple choice cards, so an exam of two has one that is left out
 const QUESTIONS: Question[] = [
     {
-        front: "Which body approves the internal audit charter?",
-        options: ["The chief audit executive", "The board", "The external auditor"],
+        front: "Which planet is closest to the Sun?",
+        options: ["Venus", "Mercury", "Mars"],
         right: 1,
         wrong: 0,
     },
     {
-        front: "Which line of defence is internal audit?",
-        options: ["The first", "The second", "The third"],
+        front: "Which planet is third from the Sun?",
+        options: ["Venus", "Mars", "Earth"],
         right: 2,
         wrong: 0,
     },
     {
-        front: "What does CAE stand for?",
-        options: ["Chief audit executive", "Chief accounting expert", "Central audit entity"],
+        front: "What does RBC stand for?",
+        options: ["Red blood cell", "Red bone cartilage", "Round blood cluster"],
         right: 0,
         wrong: 1,
     },
@@ -56,7 +56,7 @@ const CHOICE_NOTE = [
         q.front,
         "?",
         ...q.options.map((text, index) => `- [${index === q.right ? "x" : " "}] ${text}`),
-        "Why. It is what the Standards say.",
+        "Why. It is what the textbook says.",
         "",
     ]),
 ].join("\n");
@@ -69,20 +69,20 @@ const MIXED_NOTE = [
     "?",
     ...QUESTIONS[0].options.map((text, index) => `- [${index === 1 ? "x" : " "}] ${text}`),
     "",
-    "What does CAE stand for?::Chief Audit Executive",
+    "What does RBC stand for?::Red Blood Cell",
     "",
-    "Explain independence",
+    "Explain osmosis",
     "?",
-    "Freedom from conditions that threaten objectivity.",
-    "It applies to the function and to each auditor.",
+    "Water moves across a membrane towards more solute.",
+    "It needs a partly permeable membrane.",
     "",
 ].join("\n");
 
 // 130 multiple choice cards, some with a short question and some with a long one, to sit the CIA simulation with
 const LONG_TEXT =
-    "An internal auditor is planning an engagement over the treasury function of a multinational group. The chief " +
-    "audit executive has asked for the objectives to reflect the risks identified in the annual risk assessment, and " +
-    "management has asked that the scope leave out the group's newest subsidiary, which was acquired last quarter.";
+    "A student is planning an experiment on the rate of photosynthesis in pondweed under a lamp. The teacher has " +
+    "asked for the method to control every variable named in the lesson plan, and a classmate has suggested that " +
+    "the group leave out the temperature readings, which were hard to take during the last practical lesson.";
 
 function bigNote(): string {
     const cards: string[] = [];
@@ -90,13 +90,13 @@ function bigNote(): string {
         const long = n % 3 === 0;
         cards.push(
             long
-                ? `Question ${n}. ${LONG_TEXT} Which of the following should the internal auditor do first, and why?`
-                : `Question ${n}. Who approves the charter?`,
+                ? `Question ${n}. ${LONG_TEXT} Which of the following should the student do first, and why?`
+                : `Question ${n}. Which planet is closest to the Sun?`,
             "?",
-            `- [ ] ${long ? "Ask the audit committee to approve the omission of the subsidiary from the scope, and record its decision" : "The CAE"}`,
-            "- [x] The board",
-            `- [ ] ${long ? "Include the subsidiary in the scope without telling management, because independence forbids any restriction" : "Management"}`,
-            "- [ ] The external auditor",
+            `- [ ] ${long ? "Ask the teacher whether the temperature readings can be left out of the method, and record the answer" : "The RBC"}`,
+            "- [x] Mercury",
+            `- [ ] ${long ? "Take the temperature readings anyway without telling the group, because a fair test needs every variable" : "Earth"}`,
+            "- [ ] Mars",
             "",
         );
     }
@@ -837,7 +837,7 @@ describe("exams", function () {
             expect(body?.[2]).toBe(firstBody?.[2]);
             expect(body?.[1]).toBe(firstBody?.[1]);
             // A long question, for a look at how the card holds a scenario
-            if (text.includes("An internal auditor") && !shot) {
+            if (text.includes("A student is planning") && !shot) {
                 shot = true;
                 await screenshot("exam-cia", true);
                 await setTheme(false);
@@ -918,11 +918,11 @@ describe("exams", function () {
         for (let index = 0; index < 3; index++) {
             await waitForQuestion();
             const front = await questionText();
-            if (front.startsWith("What does CAE")) {
+            if (front.startsWith("What does RBC")) {
                 const input = browser.$(`${BODY} .fs-typed-input`);
-                await input.setValue("chief audit executive.");
+                await input.setValue("red blood cell.");
                 typed = true;
-            } else if (front.startsWith("Explain independence")) {
+            } else if (front.startsWith("Explain osmosis")) {
                 await browser.$(`${BODY} .fs-exam-reveal`).click();
                 await browser
                     .$(`${BODY} .fs-exam-self-answer`)

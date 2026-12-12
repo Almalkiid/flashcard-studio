@@ -30,7 +30,7 @@ so it needs network and takes a few minutes. Later runs reuse the cache.
   its own sandboxed Obsidian and its own copy of the vault.
 - The service copies `tests/e2e/vault/` for each session and enables the plugin itself, so the
   fixture vault has no `.obsidian/` folder. Edits made by tests never touch the fixture.
-- `tests/e2e/vault/CIA/Part1/Deck.md` holds the fixture cards: three multi-line cards and one cloze
+- `tests/e2e/vault/Science/Basics/Deck.md` holds the fixture cards: three multi-line cards and one cloze
   line, under a `#flashcards` tag (which makes the deck "flashcards").
 - Specs use `obsidianPage.resetVault()` in `beforeEach` to restore the fixture notes without
   restarting Obsidian.

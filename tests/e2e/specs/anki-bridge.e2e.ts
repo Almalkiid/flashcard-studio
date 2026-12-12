@@ -265,7 +265,7 @@ describe("anki bridge", function () {
         await browser.waitUntil(
             () =>
                 browser.executeObsidian(({ app }) => {
-                    const file = app.vault.getFileByPath("CIA/Part1/Deck.md");
+                    const file = app.vault.getFileByPath("Science/Basics/Deck.md");
                     const tags = file ? app.metadataCache.getFileCache(file)?.tags : undefined;
                     return (tags ?? []).some((tag) => tag.tag === "#flashcards");
                 }),
@@ -463,7 +463,7 @@ describe("anki bridge", function () {
         const written = collection.notes().filter((note) => note.guid.startsWith("cw-"));
         expect(written).toHaveLength(4);
         expect(written.map((note) => note.fields[0])).toContain(
-            "The CAE reports {{c1::functionally}} to the {{c2::board}}.",
+            "Plants make food by {{c1::photosynthesis}} in the {{c2::chloroplast}}.",
         );
 
         // Importing the export into the same folder finds every Anki note again: only the 4 new ones are cards

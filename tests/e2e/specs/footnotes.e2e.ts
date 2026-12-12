@@ -20,7 +20,7 @@ const NOTE = [
     "",
     "Te lo pido por ==favor== amigo[^1]",
     "",
-    "Who wrote it[^src]?::The board",
+    "Who wrote it[^src]?::Mercury",
     "",
     "[^1]: Hola",
     "[^src]: The 2024 standards",

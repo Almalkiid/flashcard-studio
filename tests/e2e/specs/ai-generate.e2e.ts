@@ -18,9 +18,9 @@ const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8
     id: string;
 };
 const pluginId = manifest.id;
-const DECK_NOTE = "CIA/Part1/Deck.md";
+const DECK_NOTE = "Science/Basics/Deck.md";
 const PLAIN_NOTE = "Plain.md";
-const PLAIN_TEXT = "# Plain\n\nThe board approves the internal audit charter.\n";
+const PLAIN_TEXT = "# Plain\n\nMercury is the planet closest to the Sun.\n";
 const SECRET_ID = "e2e-test-key";
 const FAKE_KEY = "sk-e2e-0123456789abcdef";
 // The README screenshots are only written when asked for (SCREENSHOTS=1), so a normal run leaves the repository
@@ -91,23 +91,23 @@ function completion(cards: unknown[], finishReason = "stop"): string {
 /* eslint-enable camelcase -- end of the reply builder */
 
 const TWO_BASIC = [
-    { kind: "basic", front: "What does CAE stand for?", back: "Chief Audit Executive" },
-    { kind: "basic", front: "Who approves the charter?", back: "The board" },
+    { kind: "basic", front: "What does RBC stand for?", back: "Red Blood Cell" },
+    { kind: "basic", front: "Which planet is closest to the Sun?", back: "Mercury" },
 ];
 
 const ALL_KINDS = [
-    { kind: "basic", front: "What does CAE stand for?", back: "Chief Audit Executive" },
-    { kind: "reversed", front: "CAE", back: "Chief Audit Executive" },
-    { kind: "cloze", front: "The {{board}} approves the charter.", back: "" },
+    { kind: "basic", front: "What does RBC stand for?", back: "Red Blood Cell" },
+    { kind: "reversed", front: "RBC", back: "Red Blood Cell" },
+    { kind: "cloze", front: "Plants release {{oxygen}} in daylight.", back: "" },
     {
         kind: "choice",
-        front: "Who approves the charter?",
+        front: "Which planet is closest to the Sun?",
         back: "",
         options: [
-            { text: "The CAE", correct: false },
-            { text: "The board", correct: true },
+            { text: "Venus", correct: false },
+            { text: "Mercury", correct: true },
         ],
-        explanation: "The board approves it.",
+        explanation: "Mercury orbits closest.",
     },
 ];
 
@@ -368,14 +368,14 @@ describe("generate cards with AI", function () {
         expect(seen[0].body.model).toBe("fake-model");
         expect(seen[0].body.messages[0].content).toContain("JSON");
         expect(seen[0].body.messages[1].content).toContain(
-            "Internal audit reports functionally to the board",
+            "Cells with high energy needs have many mitochondria",
         );
         expect(seen[0].body.messages[1].content).not.toContain("tags:");
 
         // Untick the second card and edit the first one's answer
         const rows = await browser.$$(".fs-ai-modal .fs-ai-row");
         await rows[1].$(".fs-ai-check").click();
-        await rows[0].$(".fs-ai-edit-back").setValue("Chief Audit Executive (CAE)");
+        await rows[0].$(".fs-ai-edit-back").setValue("Red Blood Cell (RBC)");
         await expect(browser.$(".fs-ai-modal .fs-ai-add")).toHaveText("Add 1 card");
 
         await setBodyTheme(true);
@@ -387,7 +387,7 @@ describe("generate cards with AI", function () {
 
         const after = readVault(DECK_NOTE);
         expect(after).toBe(
-            `${before.trimEnd()}\n\n## Flashcards\n\nWhat does CAE stand for?::Chief Audit Executive (CAE)\n`,
+            `${before.trimEnd()}\n\n## Flashcards\n\nWhat does RBC stand for?::Red Blood Cell (RBC)\n`,
         );
         // The note was re-synced: one more card in the deck
         await waitForDeckCount("flashcards", cardsBefore + 1);
@@ -482,7 +482,7 @@ describe("generate cards with AI", function () {
                     front: "In C++ what is std::vector",
                     back: "A dynamic array",
                 },
-                { kind: "basic", front: "Who approves the charter?", back: "The board" },
+                { kind: "basic", front: "Which planet is closest to the Sun?", back: "Mercury" },
             ]),
             delayMs: 0,
         };
@@ -510,7 +510,7 @@ describe("generate cards with AI", function () {
         expect(readVault(DECK_NOTE)).toBe(
             `${before.trimEnd()}\n\n## Flashcards\n\n` +
                 "In C++ what is a vector::A dynamic array\n\n" +
-                "Who approves the charter?::The board\n",
+                "Which planet is closest to the Sun?::Mercury\n",
         );
     });
 
@@ -682,10 +682,10 @@ describe("generate cards with AI", function () {
 
         expect(readVault(PLAIN_NOTE)).toBe(
             `${PLAIN_TEXT.trimEnd()}\n\n## Flashcards\n\n#flashcards\n\n` +
-                "What does CAE stand for?::Chief Audit Executive\n\n" +
-                "CAE:::Chief Audit Executive\n\n" +
-                "The ==board== approves the charter.\n\n" +
-                "Who approves the charter?\n?\n- [ ] The CAE\n- [x] The board\nExplanation: The board approves it.\n",
+                "What does RBC stand for?::Red Blood Cell\n\n" +
+                "RBC:::Red Blood Cell\n\n" +
+                "Plants release ==oxygen== in daylight.\n\n" +
+                "Which planet is closest to the Sun?\n?\n- [ ] Venus\n- [x] Mercury\nExplanation: Mercury orbits closest.\n",
         );
         // basic 1 + reversed 2 + cloze 1 + the multiple choice card 1
         await waitForDeckCount("flashcards", cardsBefore + 5);
@@ -702,8 +702,8 @@ describe("generate cards with AI", function () {
         expect(readVault(PLAIN_NOTE)).toBe(PLAIN_TEXT);
         expect(readVault("Plain - flashcards.md")).toBe(
             "#flashcards\n\n" +
-                "What does CAE stand for?::Chief Audit Executive\n\n" +
-                "Who approves the charter?::The board\n",
+                "What does RBC stand for?::Red Blood Cell\n\n" +
+                "Which planet is closest to the Sun?::Mercury\n",
         );
     });
 

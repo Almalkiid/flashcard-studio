@@ -10,7 +10,7 @@ const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8
     id: string;
 };
 const pluginId = manifest.id;
-const DECK_NOTE = "CIA/Part1/Deck.md";
+const DECK_NOTE = "Science/Basics/Deck.md";
 
 interface PluginWithData {
     isInitialized?: boolean;
