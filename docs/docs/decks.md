@@ -10,4 +10,6 @@ Turn on **Use folders as decks** to make each folder a deck instead of using its
 
 **Tags to skip** keeps tagged notes out of flashcard scanning. **Skipped folders** excludes folders or patterns such as `**/*.excalidraw.md` from both cards and note review. The default skipped pattern is `**/*.excalidraw.md`.
 
+Deck lists remember which decks you folded or opened, on each device. A deck you never folded follows **Expand decks**.
+
 Deck selection is available when starting review, custom study, statistics, FSRS optimisation, and exams.

@@ -2,6 +2,8 @@
 
 Start **Review flashcards from all notes**, choose a deck, then reveal each card and rate its recall. **Again** means you did not remember; **Hard**, **Good**, and **Easy** express increasing confidence. The buttons optionally show their next intervals.
 
+Above each card, **Show where a card comes from** shows the note title and the headings the card sits under. On the question side of a cloze card, a cloze inside those headings shows as `[...]`, so the heading does not give the answer away.
+
 ## Keys and buttons
 
 | Input                | Front             | Answer side             | Desktop/tablet notes                                   |

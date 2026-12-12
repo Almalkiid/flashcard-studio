@@ -2,6 +2,17 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- In Live Preview, `<!--SR:...-->` schedule comments are hidden except on the line you are editing. The note does not change, and **Settings → Display → Hide schedule comments while editing** turns it off.
+- Deck lists remember which decks you folded or opened, on each device.
+
+### Fixed
+
+- The headings shown above a cloze card no longer give away a cloze answer on the question side.
+
 ## [0.25.1]
 
 ### Fixed
