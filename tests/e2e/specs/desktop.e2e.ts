@@ -757,6 +757,45 @@ describe("desktop interface", function () {
         expect(await textOf(`${SHELL} .fs-card-title-deck`)).toContain("Spanish");
     });
 
+    it("the deck hierarchy remembers a closed deck after the view is closed and opened again", async function () {
+        if (await isMobile()) this.skip();
+        const FOLDED_KEY = "flashcard-studio-folded-decks";
+        const clearFolding = () =>
+            browser.executeObsidian(({ app }, key) => app.saveLocalStorage(key, null), FOLDED_KEY);
+        await clearFolding();
+        const now = Date.now();
+        const notes = buildDemoNotes(now);
+        await createFiles(notes);
+        await waitForTags(notes.map((note) => note.path));
+        const level2 = browser.$(`${SHELL} .fs-desktop-tree [aria-level="2"]`);
+        const chevron = browser.$(
+            `${SHELL} .fs-desktop-tree [aria-level="1"] .fs-desktop-deck-chevron`,
+        );
+        const reopen = async () => {
+            await closeStudio();
+            await openStudio();
+            await browser.$(`${SHELL} .fs-desktop-tree .fs-desktop-deck`).waitForDisplayed();
+        };
+        try {
+            await openStudio();
+            await browser.$(`${SHELL} .fs-desktop-tree .fs-desktop-deck`).waitForDisplayed();
+            expect(await level2.isDisplayed()).toBe(true);
+            await chevron.click();
+            await browser.waitUntil(async () => !(await level2.isDisplayed()), {
+                timeoutMsg: "the top deck did not close",
+            });
+            await reopen();
+            expect(await level2.isDisplayed()).toBe(false);
+
+            await chevron.click();
+            await level2.waitForDisplayed({ timeoutMsg: "the top deck did not open" });
+            await reopen();
+            expect(await level2.isDisplayed()).toBe(true);
+        } finally {
+            await clearFolding();
+        }
+    });
+
     it("the end of a session shows its summary inside the shell", async function () {
         if (await isMobile()) this.skip();
         const now = Date.now();

@@ -1,4 +1,5 @@
 import { Deck } from "src/data/decks/deck";
+import { TopicPath } from "src/data/decks/topic-path";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { ExamRunOptions } from "src/exam/exam-run";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
@@ -206,18 +207,27 @@ const DUE_REVIEW = "!fsrs,2023-09-02T00:00:00.000Z,4,4.5,5.2,2,3,0,0,2023-08-29T
 
 async function setUp(
     text: string,
-    options: { desktop?: boolean; learnAheadMinutes?: number } = {},
+    options: {
+        desktop?: boolean;
+        learnAheadMinutes?: number;
+        app?: unknown;
+        vaultRoot?: Deck;
+    } = {},
 ) {
     const note = await ReviewSessionContext.create(text);
     const loader = new FakeLoader(note);
     const ui = new FakeUi();
     const plugin = {
         uiManager: ui,
-        dataManager: { reviewLog: { readAll: () => Promise.resolve(note.log.entries) } },
+        dataManager: {
+            reviewLog: { readAll: () => Promise.resolve(note.log.entries) },
+            isVaultIndexLoaded: () => options.vaultRoot !== undefined,
+            vaultIndex: { reviewableRoot: options.vaultRoot },
+        },
         manifest: { id: "flashcard-studio" },
     };
     const cm = new ContentManager(
-        {} as never,
+        (options.app ?? {}) as never,
         plugin as never,
         loader as never,
         { ...settings, learnAheadMinutes: options.learnAheadMinutes ?? settings.learnAheadMinutes },
@@ -416,4 +426,18 @@ describe("undo", () => {
 
         expect(cardPane.setSessionAnswers).toHaveBeenLastCalledWith([ReviewResponse.Good]);
     });
+});
+
+test("opening the review forgets the folding of decks the vault no longer has, and keeps the rest", async () => {
+    const store = new Map<string, unknown>([
+        ["flashcard-studio-folded-decks", { Biology: true, "Old deck": false }],
+    ]);
+    const app = {
+        loadLocalStorage: (key: string) => store.get(key) ?? null,
+        saveLocalStorage: (key: string, value: unknown) => store.set(key, value),
+    };
+    const vaultRoot = new Deck("root", null);
+    vaultRoot.getOrCreateDeck(new TopicPath(["Biology"]));
+    await setUp("#flashcards\n\nQ::A", { app, vaultRoot });
+    expect(store.get("flashcard-studio-folded-decks")).toEqual({ Biology: true });
 });

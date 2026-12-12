@@ -19,6 +19,8 @@ function fakeHost() {
         setParserDebug: (on) => calls.push(`setParserDebug:${on}`),
         setHotkeys: (on) => calls.push(`setHotkeys:${on}`),
         leaveTabMode: () => calls.push("leaveTabMode"),
+        setScheduleCommentHiding: (on) => calls.push(`setScheduleCommentHiding:${on}`),
+        forgetDeckFolding: () => calls.push("forgetDeckFolding"),
     };
     return { host, calls };
 }
@@ -37,6 +39,8 @@ test.each([
     ["showParserDebugMessages", ["setParserDebug:false"]],
     ["useCustomHotkeys", ["setHotkeys:false"]],
     ["flashcardGoodText", ["setHotkeys:false"]],
+    ["hideScheduleCommentsWhileEditing", ["setScheduleCommentHiding:true"]],
+    ["initiallyExpandAllSubdecksInTree", ["forgetDeckFolding"]],
     ["newCardsPerDay", []],
 ] as const)("%s triggers exactly its effect", (key, expected) => {
     const { host, calls } = fakeHost();
@@ -287,7 +291,7 @@ describe("the review stops opening in a tab", () => {
 });
 
 describe("applyReloadedSettings: everything a reload of the settings has to redo", () => {
-    test("runs the scheduler, math macro, reminders, status bar, day start, parser and hotkey effects once each", () => {
+    test("runs the scheduler, math macro, reminders, status bar, day start, parser, hotkey and editor effects once each", () => {
         const { host, calls } = fakeHost();
         const settings = {
             ...cloneDefaultSettings(),
@@ -304,6 +308,7 @@ describe("applyReloadedSettings: everything a reload of the settings has to redo
             "applyStartOfDay:00:00:00",
             "setParserDebug:false",
             "setHotkeys:false",
+            "setScheduleCommentHiding:true",
         ]);
         // The model is not reset to the provider's default, as it is when a person switches provider
         expect(settings.aiModel).toBe("keep-me");

@@ -336,3 +336,22 @@ describe("CardContainer.drawBack", () => {
         expect(response.setSuggested).toHaveBeenLastCalledWith(ReviewResponse.Again);
     });
 });
+
+test("a cloze card's heading line hides its answers on the question side and shows them on the answer side", async () => {
+    const { container, view } = setUp();
+    const withContext = { ...settings, showContextInCards: true };
+    const session = sessionOn("Nmap does [...]", "Nmap does network scans") as unknown as {
+        currentQuestion: Record<string, unknown>;
+        currentNote: Record<string, unknown>;
+    };
+    Object.assign(session.currentQuestion, {
+        questionType: CardType.Cloze,
+        questionContext: ["Nmap: ==network scan=="],
+    });
+    session.currentNote.file = { basename: "Security" };
+    await container.openSession(session as never, withContext);
+    const line = () => view.querySelector(".fs-context")?.textContent ?? "";
+    expect(line()).toBe(" Security > Nmap: [...]");
+    await container.drawBack(session as never, FlashcardReviewMode.Review, withContext, () => null);
+    expect(line()).toBe(" Security > Nmap: ==network scan==");
+});

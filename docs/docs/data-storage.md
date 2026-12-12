@@ -13,6 +13,8 @@ Capital of France::Paris
 
 The comment is parsed as schedule metadata; its exact FSRS/SM-2 fields are internal and may change. An FSRS-7 card also carries `f7=` with its two memory traces. It can also carry `susp`, `bury=`, `flag=`, and `leech` markers. **Schedule on the card’s last line** puts the comment after the card’s last text instead. **Hide schedules in a callout** places new schedule metadata in a folded callout. Callout-card schedules stay after the callout, and image-occlusion masks share one comment after their block.
 
+In Live Preview the comments are hidden, except on the line you are editing, so they stay out of the way while you write. The note itself does not change. Source mode and Reading view are as before, and **Settings → Display → Hide schedule comments while editing** turns hiding off.
+
 ## Note-review frontmatter
 
 Whole-note review uses this frontmatter shape:

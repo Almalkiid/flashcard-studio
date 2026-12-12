@@ -4,6 +4,7 @@ import { setDebugParser } from "src/cards/parse";
 import { setClozeMathMacro } from "src/math/cloze-macro";
 import { applyReloadedSettings, EffectHost } from "src/settings/effects";
 import type FlashcardStudioPlugin from "src/studio-plugin";
+import { forgetDeckFolding } from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
 import { DateUtil, globalDateProvider } from "src/utils/clock";
 
 /**
@@ -37,6 +38,8 @@ export function pluginEffectHost(plugin: FlashcardStudioPlugin): EffectHost {
         leaveTabMode: () => {
             if (plugin.isUiManagerLoaded()) plugin.uiManager.setStudioViewInFocus(false);
         },
+        setScheduleCommentHiding: (on) => plugin.setScheduleCommentHiding(on),
+        forgetDeckFolding: () => forgetDeckFolding(plugin.app),
     };
 }
 

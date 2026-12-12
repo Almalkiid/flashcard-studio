@@ -59,7 +59,7 @@ const ctx = await esbuild.context({
     bundle: true,
     format: "cjs",
     target: "es2018",
-    external: ["obsidian", "electron", ...builtinModules],
+    external: ["obsidian", "electron", "@codemirror/state", "@codemirror/view", ...builtinModules],
     loader: { ".css": "css" },
     treeShaking: true,
     minify: production,

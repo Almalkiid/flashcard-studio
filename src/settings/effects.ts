@@ -12,7 +12,9 @@ export type Effect =
     | "parserDebug"
     | "aiModel"
     | "openInTab"
-    | "hotkeys";
+    | "hotkeys"
+    | "editorExtensions"
+    | "deckFolding";
 
 /** The order effects run in, whichever keys asked for them. */
 const EFFECT_ORDER: readonly Effect[] = [
@@ -26,6 +28,8 @@ const EFFECT_ORDER: readonly Effect[] = [
     "aiModel",
     "openInTab",
     "hotkeys",
+    "editorExtensions",
+    "deckFolding",
 ];
 
 export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
@@ -59,6 +63,8 @@ export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
     flashcardHardText: ["hotkeys"],
     flashcardGoodText: ["hotkeys"],
     flashcardEasyText: ["hotkeys"],
+    hideScheduleCommentsWhileEditing: ["editorExtensions"],
+    initiallyExpandAllSubdecksInTree: ["deckFolding"],
 };
 
 /** What the rest of the plugin does for each effect; `pluginEffectHost` is the real one. */
@@ -73,6 +79,10 @@ export interface EffectHost {
     /** Removes the custom hotkey commands, then adds them again when `on`. */
     setHotkeys(on: boolean): void;
     leaveTabMode(): void;
+    /** Turns the editor's schedule comment hiding on or off and redraws the open editors. */
+    setScheduleCommentHiding(on: boolean): void;
+    /** Forgets which decks were folded by hand on this device, so every deck follows "Expand decks" again. */
+    forgetDeckFolding(): void;
 }
 
 /**
@@ -90,6 +100,7 @@ const RELOAD_KEYS: readonly StoredKey[] = [
     "startOfDay",
     "showParserDebugMessages",
     "useCustomHotkeys",
+    "hideScheduleCommentsWhileEditing",
 ];
 
 /** The effects the changed keys call for, each once, in a fixed order. */
@@ -162,6 +173,12 @@ export function applyEffects(
                 }
                 case "hotkeys":
                     if (!hotkeysApplied) host.setHotkeys(settings.useCustomHotkeys);
+                    break;
+                case "editorExtensions":
+                    host.setScheduleCommentHiding(settings.hideScheduleCommentsWhileEditing);
+                    break;
+                case "deckFolding":
+                    host.forgetDeckFolding();
                     break;
             }
         } catch (error) {

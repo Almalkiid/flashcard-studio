@@ -302,6 +302,31 @@ describe("the Studio look of the review screen", function () {
         expect(waiting).not.toContain("fs-answer-shown");
     });
 
+    it("the heading line above a cloze hides the heading's cloze answer until the answer shows", async function () {
+        await useNote(
+            [
+                TAG,
+                "",
+                "## Nmap: ==network scan==",
+                "",
+                "Nmap finds open ==ports== on a host.",
+                "",
+            ].join("\n"),
+        );
+        await openReview();
+        await waitForFront();
+        const context = () =>
+            browser.execute(
+                (card: string) => document.querySelector(`${card} .fs-context`)?.textContent ?? "",
+                CARD,
+            );
+        const front = await context();
+        expect(front).toContain("Nmap: [...]");
+        expect(front).not.toContain("network scan");
+        await reveal();
+        expect(await context()).toContain("Nmap: ==network scan==");
+    });
+
     it("a long right-to-left cloze starts at the right edge on both sides", async function () {
         await useNote(ARABIC_NOTE);
         await openReview();

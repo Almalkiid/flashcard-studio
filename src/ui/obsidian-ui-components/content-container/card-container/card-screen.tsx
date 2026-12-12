@@ -533,7 +533,12 @@ export default class CardContainer {
     }
 
     /** Empties the card and puts the line that says where it is from at the top, when that is switched on. */
-    private resetContent(session: SessionData, settings: StudioSettings): void {
+    /** @param answerShown - the answer side: the headings show their cloze answers, as written. */
+    private resetContent(
+        session: SessionData,
+        settings: StudioSettings,
+        answerShown = false,
+    ): void {
         this.content.empty();
         // A cloze reads the same before and after its answer shows, so the Studio look styles it apart
         this.content.toggleClass(
@@ -541,10 +546,14 @@ export default class CardContainer {
             session.currentQuestion.questionType === CardType.Cloze,
         );
         if (settings.showContextInCards) {
+            const hideAnswers = !answerShown && isClozeKind(session.currentQuestion.questionType);
             new ContextSectionComponent(this.content).updateCardContext(
                 true,
                 session.currentQuestion,
                 session.currentNote,
+                hideAnswers
+                    ? { patterns: settings.clozePatterns, latex: settings.latexClozes }
+                    : null,
             );
         }
     }
@@ -873,7 +882,7 @@ export default class CardContainer {
                 if (!front.stillUp) return;
                 this.content.createEl("hr");
             } else {
-                this.resetContent(session, settings);
+                this.resetContent(session, settings, true);
             }
 
             const backText = session.cardData.currentCard?.back ?? "";

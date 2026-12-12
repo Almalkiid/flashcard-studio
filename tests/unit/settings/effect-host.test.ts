@@ -26,6 +26,7 @@ function earlyPlugin() {
         },
         removeCustomHotkeys: jest.fn(),
         addCustomHotkeys: jest.fn(),
+        setScheduleCommentHiding: jest.fn(),
     };
     return { plugin, settings, host: pluginEffectHost(plugin as unknown as FlashcardStudioPlugin) };
 }
@@ -42,6 +43,7 @@ test("no host method throws before the plugin is ready", () => {
         host.setParserDebug(false);
         host.setHotkeys(true);
         host.leaveTabMode();
+        host.setScheduleCommentHiding(false);
     }).not.toThrow();
 });
 
@@ -62,6 +64,20 @@ test("the scheduler calls use the live settings object", () => {
     expect(plugin.dataManager.refreshAlgorithmParameters).toHaveBeenCalledWith(settings);
     host.rebuildScheduler();
     expect(plugin.dataManager.setupDataStoreAndAlgorithmInstances).toHaveBeenCalledWith(settings);
+});
+
+test("changing Expand decks forgets the folded decks of this device", () => {
+    const { plugin, host } = earlyPlugin();
+    const saveLocalStorage = jest.fn();
+    (plugin as unknown as { app: unknown }).app = { saveLocalStorage };
+    host.forgetDeckFolding();
+    expect(saveLocalStorage).toHaveBeenCalledWith("flashcard-studio-folded-decks", null);
+});
+
+test("schedule comment hiding is passed to the plugin, even before it is ready", () => {
+    const { plugin, host } = earlyPlugin();
+    host.setScheduleCommentHiding(false);
+    expect(plugin.setScheduleCommentHiding).toHaveBeenCalledWith(false);
 });
 
 test("the math macro flag is passed on", () => {

@@ -128,6 +128,8 @@ export interface StudioSettings {
     reviewsPerDay: number;
     /** For a storage type that does not exist. */
     scheduleDataVaultLocation: string;
+    /** Live Preview hides <!--SR:...--> comments except on the lines being edited. */
+    hideScheduleCommentsWhileEditing: boolean;
     showCardStatusBarItem: boolean;
     showContextInCards: boolean;
     showDeleteButtonInCardView: boolean;
@@ -253,6 +255,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     reviewReminderShowNotice: true,
     reviewsPerDay: 200,
     scheduleDataVaultLocation: "Spaced Repetition",
+    hideScheduleCommentsWhileEditing: true,
     showCardStatusBarItem: true,
     showContextInCards: true,
     showDeleteButtonInCardView: false,

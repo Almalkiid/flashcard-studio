@@ -9,6 +9,7 @@ import { t } from "src/lang/translate";
 import type { DeckStats } from "src/scheduling/review/deck-stats";
 import { hiddenByLimitText } from "src/ui/deck-counts";
 import { deckToneOf, readableDeckName } from "src/ui/design/deck-identity";
+import { DeckFolding } from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
 import {
     clockText,
     topLevelDecks,
@@ -128,8 +129,15 @@ export class DesktopShell {
     private readonly toggled = new Map<string, boolean>();
     private clockEl: HTMLElement | null = null;
 
-    constructor(root: HTMLElement, actions: DesktopShellActions) {
+    private readonly folding: DeckFolding | null;
+
+    constructor(
+        root: HTMLElement,
+        actions: DesktopShellActions,
+        folding: DeckFolding | null = null,
+    ) {
         this.actions = actions;
+        this.folding = folding;
         this.rootEl = root.createDiv({ cls: "fs-desktop-shell fs-studio" });
         this.rootEl.setAttribute("data-section", "home");
 
@@ -305,7 +313,10 @@ export class DesktopShell {
         const deckStats = stats(path);
         const toStudy = deckStats.dueCount + deckStats.newCount;
         const hasChildren = deck.subdecks.length > 0;
-        const open = this.toggled.get(key) ?? depth === 0;
+        // Opened or closed in this view, else by hand earlier on this device, else only the top decks open
+        const remembered = this.folding?.folded(key);
+        const open =
+            this.toggled.get(key) ?? (remembered === undefined ? depth === 0 : !remembered);
 
         const row = parent.createDiv({ cls: "fs-desktop-deck" });
         row.setAttribute("role", "treeitem");
@@ -344,6 +355,7 @@ export class DesktopShell {
                 event.stopPropagation();
                 const nowOpen = children.hasClass("fs-is-hidden");
                 this.toggled.set(key, nowOpen);
+                this.folding?.remember(key, !nowOpen);
                 children.toggleClass("fs-is-hidden", !nowOpen);
                 row.setAttribute("aria-expanded", String(nowOpen));
                 chevron.empty();

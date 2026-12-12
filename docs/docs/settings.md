@@ -117,6 +117,7 @@ Defaults are for a new install. “Shown when” names a condition that hides or
 | Window height / width                                        | Sizes a pop-up review.                               | 60% / 60% | Pop-up review                            |
 | Show where a card comes from                                 | Shows note title and headings above cards.           | On        | Always                                   |
 | Expand decks                                                 | Starts deck hierarchies with subdecks open.          | On        | Always                                   |
+| Hide schedule comments while editing                         | Hides `<!--SR:` comments in Live Preview.            | On        | Off the line being edited                |
 | Custom hotkeys                                               | Enables review commands for Obsidian’s Hotkeys page. | Off       | Tab review                               |
 | Rate notes from the file menu                                | Adds note ratings to file menus.                     | On        | Always                                   |
 | Delete schedules from the file menu / Delete button on cards | Adds destructive schedule controls.                  | Off / Off | Always                                   |

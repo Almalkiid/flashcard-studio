@@ -107,6 +107,12 @@ export function displayGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             control: { type: "toggle", key: "initiallyExpandAllSubdecksInTree" },
         },
         {
+            name: "Hide schedule comments while editing",
+            desc: "Live Preview hides the <!--SR:...--> comments, except on the line you are editing.",
+            aliases: ["scheduling comment", "html comment"],
+            control: { type: "toggle", key: "hideScheduleCommentsWhileEditing" },
+        },
+        {
             name: "Custom hotkeys",
             desc: "Answer with your own hotkeys from Obsidian's hotkey list instead of the number keys.",
             aliases: ["shortcut"],

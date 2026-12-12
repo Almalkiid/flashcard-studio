@@ -23,6 +23,7 @@ jest.mock("obsidian", () => ({
             },
         };
         registerMarkdownCodeBlockProcessor = jest.fn();
+        registerEditorExtension = jest.fn();
         registerEvent = jest.fn();
         addCommand = jest.fn();
     },
@@ -138,6 +139,10 @@ describe("starting up", () => {
         await plugin.onload();
 
         expect(registerStudioCommands).toHaveBeenCalledTimes(1);
+        // The editor's extension list is registered once at start; the schedule comment setting fills or empties it
+        expect(
+            (plugin as unknown as { registerEditorExtension: jest.Mock }).registerEditorExtension,
+        ).toHaveBeenCalledTimes(1);
         expect(plugin.isInitialized).toBe(false);
 
         mockRun.layoutReady?.();

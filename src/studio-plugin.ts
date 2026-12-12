@@ -9,12 +9,14 @@ import "src/ui/obsidian-ui-components/item-views/review-tab.css";
 import "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell.css";
 import "src/ui/obsidian-ui-components/content-container/desktop/desktop-home.css";
 import "src/occlusion/occlusion.css";
+import { Extension } from "@codemirror/state";
 import { getLanguage, Notice, Plugin } from "obsidian";
 
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
 import { DataManager } from "src/data/data-hub";
 import { PluginDataManager, SettingsManager } from "src/data/stored-data";
+import { setScheduleCommentHider } from "src/editor/schedule-comment-hider";
 import { registerStudioIcon } from "src/icons/studio-icon";
 import { setLocale, t } from "src/lang/translate";
 import { setClozeMathMacro } from "src/math/cloze-macro";
@@ -59,6 +61,8 @@ export default class FlashcardStudioPlugin extends Plugin {
     private unloaded = false;
     /** Set when data.json was read again before the plugin was ready: the effects are redone once it is. */
     private settingsReloadedBeforeReady = false;
+    /** The editor extensions registered with Obsidian; changed in place, then `workspace.updateOptions()`. */
+    private readonly editorExtensions: Extension[] = [];
 
     get dataManager(): DataManager {
         return needed(this._dataManager, "data is not loaded yet.");
@@ -132,6 +136,12 @@ export default class FlashcardStudioPlugin extends Plugin {
         this.registerMarkdownCodeBlockProcessor("srlog", (source, el) =>
             renderReviewLog(source, el),
         );
+        // Live Preview hides schedule comments off the line being edited; the setting fills or empties this list
+        setScheduleCommentHider(
+            this.editorExtensions,
+            settingsManager.settings.hideScheduleCommentsWhileEditing,
+        );
+        this.registerEditorExtension(this.editorExtensions);
         // Image occlusion: its cards, the block in a note, and the command that adds one
         registerOcclusion(this);
         // Links in cards show a page preview on hover, as in reading view; Page preview settings can turn it off
@@ -215,6 +225,12 @@ export default class FlashcardStudioPlugin extends Plugin {
 
     public removeCustomHotkeys(): void {
         removeAnswerCommands(this);
+    }
+
+    /** Turns schedule comment hiding on or off in every open editor. */
+    public setScheduleCommentHiding(on: boolean): void {
+        setScheduleCommentHider(this.editorExtensions, on);
+        this.app.workspace.updateOptions();
     }
 
     /** The text direction Obsidian is set to, for notes that do not say. */
