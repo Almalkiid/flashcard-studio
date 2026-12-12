@@ -66,6 +66,14 @@ test("the scheduler calls use the live settings object", () => {
     expect(plugin.dataManager.setupDataStoreAndAlgorithmInstances).toHaveBeenCalledWith(settings);
 });
 
+test("changing Expand decks forgets the folded decks of this device", () => {
+    const { plugin, host } = earlyPlugin();
+    const saveLocalStorage = jest.fn();
+    (plugin as unknown as { app: unknown }).app = { saveLocalStorage };
+    host.forgetDeckFolding();
+    expect(saveLocalStorage).toHaveBeenCalledWith("flashcard-studio-folded-decks", null);
+});
+
 test("schedule comment hiding is passed to the plugin, even before it is ready", () => {
     const { plugin, host } = earlyPlugin();
     host.setScheduleCommentHiding(false);

@@ -7,7 +7,7 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 ### Added
 
 - In Live Preview, `<!--SR:...-->` schedule comments are hidden except on the line you are editing. The note does not change, and **Settings → Display → Hide schedule comments while editing** turns it off.
-- Deck lists remember which decks you folded or opened, on each device.
+- Deck lists remember which decks you folded or opened, on each device. Changing **Expand decks** makes every deck follow it again.
 
 ### Fixed
 

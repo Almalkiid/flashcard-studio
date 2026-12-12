@@ -13,7 +13,8 @@ export type Effect =
     | "aiModel"
     | "openInTab"
     | "hotkeys"
-    | "editorExtensions";
+    | "editorExtensions"
+    | "deckFolding";
 
 /** The order effects run in, whichever keys asked for them. */
 const EFFECT_ORDER: readonly Effect[] = [
@@ -28,6 +29,7 @@ const EFFECT_ORDER: readonly Effect[] = [
     "openInTab",
     "hotkeys",
     "editorExtensions",
+    "deckFolding",
 ];
 
 export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
@@ -62,6 +64,7 @@ export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
     flashcardGoodText: ["hotkeys"],
     flashcardEasyText: ["hotkeys"],
     hideScheduleCommentsWhileEditing: ["editorExtensions"],
+    initiallyExpandAllSubdecksInTree: ["deckFolding"],
 };
 
 /** What the rest of the plugin does for each effect; `pluginEffectHost` is the real one. */
@@ -78,6 +81,8 @@ export interface EffectHost {
     leaveTabMode(): void;
     /** Turns the editor's schedule comment hiding on or off and redraws the open editors. */
     setScheduleCommentHiding(on: boolean): void;
+    /** Forgets which decks were folded by hand on this device, so every deck follows "Expand decks" again. */
+    forgetDeckFolding(): void;
 }
 
 /**
@@ -171,6 +176,9 @@ export function applyEffects(
                     break;
                 case "editorExtensions":
                     host.setScheduleCommentHiding(settings.hideScheduleCommentsWhileEditing);
+                    break;
+                case "deckFolding":
+                    host.forgetDeckFolding();
                     break;
             }
         } catch (error) {

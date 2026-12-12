@@ -49,7 +49,11 @@ export function maskContextClozes(
     let result = "";
     let end = 0;
     for (const span of spans) {
-        if (span.start < end) continue;
+        // A cloze that starts inside the one already hidden: hide the rest of it too, so none of its answer shows
+        if (span.start < end) {
+            end = Math.max(end, span.end);
+            continue;
+        }
         result += heading.slice(end, span.start) + MASK;
         end = span.end;
     }

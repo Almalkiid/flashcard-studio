@@ -42,7 +42,10 @@ import { WEAK_AREA_MIN_REVIEWS, weakAreas } from "src/stats/weak-areas";
 import FlashcardStudioPlugin from "src/studio-plugin";
 import { CardActions } from "src/ui/card-actions";
 import CardContainer from "src/ui/obsidian-ui-components/content-container/card-container/card-screen";
-import { deckFolding } from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
+import {
+    deckFolding,
+    keepFoldingOfDecks,
+} from "src/ui/obsidian-ui-components/content-container/deck-container/deck-folding";
 import DeckContainer from "src/ui/obsidian-ui-components/content-container/deck-container/deck-screen";
 import { HomeInsights } from "src/ui/obsidian-ui-components/content-container/deck-container/studio-home";
 import {
@@ -174,6 +177,10 @@ export default class ContentManager {
         // The desktop interface draws its own frame, and the decks and the cards go in its main area
         // Both deck trees remember on this device which decks were folded by hand
         const folding = deckFolding(app);
+        // Decks renamed or removed since: forget their folding (the whole vault's tree, never a filtered one)
+        if (this.dataManager.isVaultIndexLoaded()) {
+            keepFoldingOfDecks(app, this.dataManager.vaultIndex.reviewableRoot);
+        }
         if (useDesktop) this.desktop = new DesktopShell(parentEl, this._desktopActions(), folding);
         const contentEl = this.desktop === null ? parentEl : this.desktop.mainEl;
 

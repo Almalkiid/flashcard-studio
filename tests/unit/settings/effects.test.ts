@@ -20,6 +20,7 @@ function fakeHost() {
         setHotkeys: (on) => calls.push(`setHotkeys:${on}`),
         leaveTabMode: () => calls.push("leaveTabMode"),
         setScheduleCommentHiding: (on) => calls.push(`setScheduleCommentHiding:${on}`),
+        forgetDeckFolding: () => calls.push("forgetDeckFolding"),
     };
     return { host, calls };
 }
@@ -39,6 +40,7 @@ test.each([
     ["useCustomHotkeys", ["setHotkeys:false"]],
     ["flashcardGoodText", ["setHotkeys:false"]],
     ["hideScheduleCommentsWhileEditing", ["setScheduleCommentHiding:true"]],
+    ["initiallyExpandAllSubdecksInTree", ["forgetDeckFolding"]],
     ["newCardsPerDay", []],
 ] as const)("%s triggers exactly its effect", (key, expected) => {
     const { host, calls } = fakeHost();

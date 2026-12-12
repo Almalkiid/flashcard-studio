@@ -39,6 +39,10 @@ describe("cloze answers in a heading", () => {
         expect(maskContextClozes(heading, DEFAULTS, false)).toBe(heading);
     });
 
+    test("clozes of two patterns that overlap are hidden as one, with nothing of either left showing", () => {
+        expect(maskContextClozes("==a {{b== c}} end", ANKI_IMPORT, false)).toBe("[...] end");
+    });
+
     test("a cloze around a link stays hidden", () => {
         expect(maskContextClozes("See ==[[Port scan|scanning]]==", DEFAULTS, false)).toBe(
             "See [...]",
