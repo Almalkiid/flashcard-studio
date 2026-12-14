@@ -1,0 +1,526 @@
+import type { Moment } from "moment";
+
+import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
+import type { LinkRecord } from "src/anki-sync/sync-state";
+import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
+import type { LinkedCard } from "src/import-export/export-collector";
+import { easeToDifficulty, FsrsState } from "src/scheduling/schedule/fsrs-state";
+import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
+import { Sm2State } from "src/scheduling/schedule/sm2-state";
+import { globalDateProvider } from "src/utils/clock";
+import { moment } from "src/utils/moment-en";
+
+/**
+ * The Anki card (`ord`) of a schedule segment of a linked card, or null when Anki has no card for that segment.
+ *
+ * - Basic: segment 0 is ord 0.
+ * - Reversed: segment 0 is ord 0, segment 1 is ord 1.
+ * - Cloze: segment n is cloze number n + 1, which is ord n. The parser makes one card per number up to the highest
+ *   (clozecraft's `numCards` is the largest number), so with `c1` and `c3` the question has three segments and the
+ *   middle one is an empty card that Anki does not make: segments 0 and 2 are ords 0 and 2, segment 1 has none. A
+ *   cloze without numbers is numbered 1, 2, ... in the order of its cards (see `convertClozesToAnki`), so the same
+ *   rule holds.
+ */
+export function cardOrd(card: LinkedCard, segment: number): number | null {
+    if (!Number.isInteger(segment) || segment < 0) return null;
+    if (card.kind === "cloze") return card.clozeNumbers.includes(segment + 1) ? segment : null;
+    if (card.kind === "reversed") return segment <= 1 ? segment : null;
+    return segment === 0 ? 0 : null;
+}
+
+/** One schedule segment of a linked card, with the Anki card it is. */
+export interface LinkedSegment {
+    card: LinkedCard;
+    segment: number;
+    ankiCardId: number;
+}
+
+/**
+ * A change to one segment of a card's `<!--SR:...-->` comment, carried out by `applyScheduleUpdates`.
+ *
+ * @property srSegment - The new schedule, `!` and its fixed fields only (`!2026-12-19,5,250` or `!fsrs,...`); the
+ *           metadata tokens (`id=`, `susp`, `flag=`, unknown ones) are kept from the note. Null keeps the schedule.
+ * @property keepFields - Fields of `srSegment` (by index after the `!`, `fsrs` being 0) to take from the note's
+ *           current segment instead, when that segment is in the same format: what Anki did not report.
+ * @property meta - Suspended and flag to set (from `syncStates`); left out, they stay as they are.
+ */
+export interface ScheduleUpdate {
+    card: LinkedCard;
+    segment: number;
+    srSegment: string | null;
+    keepFields?: number[];
+    meta?: { suspended?: boolean; flag?: number };
+}
+
+/** What `cardsInfo` reports of a card; `{}` for a card Anki does not have. */
+interface AnkiCardInfo {
+    cardId?: number;
+    note?: number;
+    ord?: number;
+    /** 0 new, 1 learning, 2 review, 3 relearning. */
+    type?: number;
+    /** -1 suspended, -2/-3 buried, 0 new, 1 learning, 2 review, 3 day learning, 4 preview. */
+    queue?: number;
+    /** A day number for review and day-learning cards, epoch seconds for learning cards, a position for new ones. */
+    due?: number;
+    interval?: number;
+    /** Ease in permille (2500 = 250%). */
+    factor?: number;
+    reps?: number;
+    lapses?: number;
+    /** Epoch seconds. */
+    mod?: number;
+    /** Only in newer AnkiConnect versions. */
+    flags?: number;
+}
+
+interface AnkiReview {
+    id: number;
+    ease: number;
+    type: number;
+}
+
+const unique = (ids: number[]): number[] => [...new Set(ids)];
+
+/** The `cardsInfo` of each card id. */
+async function cardInfos(client: AnkiConnect, ids: number[]): Promise<Map<number, AnkiCardInfo>> {
+    const list = unique(ids);
+    if (list.length === 0) return new Map();
+    const infos = await client.call<AnkiCardInfo[]>("cardsInfo", { cards: list });
+    return new Map(list.map((id, at) => [id, infos[at] ?? {}]));
+}
+
+/**
+ * Finds the Anki card of every schedule segment of the linked cards: the note from the card's link record, then the
+ * note's card of the segment's ord (see `cardOrd`).
+ *
+ * @param links - The sync state's link records, by guid.
+ * @returns The segments with their Anki card, and the segments that should have a card in Anki but have none.
+ */
+export async function linkSegments(
+    client: AnkiConnect,
+    cards: LinkedCard[],
+    links: Record<string, LinkRecord>,
+): Promise<{ linked: LinkedSegment[]; unmatched: { card: LinkedCard; segment: number }[] }> {
+    const known = cards.filter((card) => card.guid !== null && links[card.guid] !== undefined);
+    const noteIds = unique(known.map((card) => links[card.guid].noteId));
+    if (noteIds.length === 0) return { linked: [], unmatched: [] };
+
+    const notes = await client.call<{ noteId?: number; cards?: number[] }[]>("notesInfo", {
+        notes: noteIds,
+    });
+    const infos = await cardInfos(
+        client,
+        notes.flatMap((note) => note.cards ?? []),
+    );
+    const cardOf = new Map<string, number>(); // `${noteId}:${ord}` → card id
+    for (const [id, info] of infos) {
+        if (typeof info.note === "number" && typeof info.ord === "number")
+            cardOf.set(`${info.note}:${info.ord}`, id);
+    }
+
+    const linked: LinkedSegment[] = [];
+    const unmatched: { card: LinkedCard; segment: number }[] = [];
+    for (const card of known) {
+        const noteId = links[card.guid].noteId;
+        for (let segment = 0; segment < card.srSegments; segment++) {
+            const ord = cardOrd(card, segment);
+            if (ord === null) continue;
+            const ankiCardId = cardOf.get(`${noteId}:${ord}`);
+            if (ankiCardId === undefined) unmatched.push({ card, segment });
+            else linked.push({ card, segment, ankiCardId });
+        }
+    }
+    return { linked, unmatched };
+}
+
+/** The review history of each card, by card id. */
+async function reviewsOf(client: AnkiConnect, ids: number[]): Promise<Map<number, AnkiReview[]>> {
+    const list = unique(ids);
+    if (list.length === 0) return new Map();
+    const history = await client.call<Record<string, AnkiReview[] | undefined>>(
+        "getReviewsOfCards",
+        { cards: list },
+    );
+    return new Map(list.map((id) => [id, history[String(id)] ?? []]));
+}
+
+const RATINGS = ["again", "hard", "good", "easy"] as const;
+/** `/api/v1` errors that mean Anki refuses this card's answer, not that the request failed. */
+const REFUSALS = new Set(["notFound", "invalidState", "vetoed"]);
+const NOT_TAKEN = "Anki did not take the answer (the card is missing, suspended or buried)";
+
+/**
+ * Answers one card in Anki: `/api/v1` `scheduling.predict` for a state token, then `scheduling.answer` with the time
+ * taken; when the address has no `/api/v1`, the classic `answerCards` (and the rest of the session uses it too). As
+ * card-walk's `answerCard` (MatsuriMW/cognitive-map `src/anki.js`). Neither can backdate the answer: Anki counts it
+ * at the time it is sent.
+ *
+ * @returns null when Anki took the answer, else why Anki refused the card. Rejects when the request itself failed.
+ */
+async function answerCard(
+    client: AnkiConnect,
+    cardId: number,
+    entry: ReviewLogEntry,
+): Promise<string | null> {
+    if (!client.rpcMissing) {
+        try {
+            const { stateToken } = await client.rpc<{ stateToken: string }>("scheduling.predict", {
+                cardId: String(cardId),
+            });
+            await client.rpc("scheduling.answer", {
+                cardId: String(cardId),
+                rating: RATINGS[entry.r - 1],
+                stateToken,
+                elapsedMs: Math.max(0, Math.round(entry.ms)),
+            });
+            return null;
+        } catch (error) {
+            if (error instanceof AnkiRpcMissingError) client.rpcMissing = true;
+            else if (
+                error instanceof AnkiConnectError &&
+                error.type !== undefined &&
+                REFUSALS.has(error.type)
+            )
+                return error.message;
+            else throw error;
+        }
+    }
+    // As card-walk: the duration in seconds (AnkiConnect's answerCards does not read it without a patch)
+    const [taken] = await client.call<boolean[]>("answerCards", {
+        answers: [{ cardId, ease: entry.r, duration: Math.max(0, Math.round(entry.ms / 1000)) }],
+    });
+    return taken === true ? null : NOT_TAKEN;
+}
+
+export interface SendOptions {
+    /** The time of the newest entry already sent (`SyncState.lastSentReviewT`). */
+    lastSentReviewT: number;
+    /**
+     * Called after each entry is dealt with (sent, dropped or refused), with its time: the new `lastSentReviewT`.
+     * The runner saves the sync state here, so a stop halfway resends nothing that was sent.
+     */
+    onSent?: (lastT: number) => void | Promise<void>;
+}
+
+export interface SendResult {
+    sent: number;
+    dropped: number;
+    /** The new `lastSentReviewT`. */
+    lastT: number;
+    /** Entries Anki refused (a card suspended, buried or missing in Anki), for the panel. */
+    refused: { entry: ReviewLogEntry; error: string }[];
+}
+
+/**
+ * Sends the answers given in Flashcard Studio to Anki, oldest first, one at a time.
+ *
+ * - Only entries newer than `lastSentReviewT`, with a rating (0, a manual reset or reschedule, is skipped), of a card
+ *   whose id is on a linked segment are sent. An entry of a card not linked when it is sent is passed over for good.
+ * - Never applied twice: Anki's review history of the cards is read first (`getReviewsOfCards`). An entry older than
+ *   the card's newest review in Anki is dropped: the card was also reviewed in Anki, and Anki's state wins. An answer
+ *   this sync sent but could not mark (a stop between the send and the save) is dropped the same way, because Anki
+ *   records an answer at the time it is sent, which is later than the entry. The window left: a stop between one
+ *   send and its save also drops the later unsent entries of that card (Anki's new review is newer than them), so
+ *   at most the rest of one card's queue is lost, never sent twice.
+ * - Answers count in Anki at the time they are sent; their original time cannot be kept.
+ *
+ * @param linked - The linked segments (see `linkSegments`); an entry's card id (`c`) is the segment's `id=`.
+ * @throws When a request fails (Anki closed, an error that is not about the card); `onSent` has been called for every
+ *         entry before it.
+ */
+export async function sendReviews(
+    client: AnkiConnect,
+    entries: ReviewLogEntry[],
+    linked: LinkedSegment[],
+    options: SendOptions,
+): Promise<SendResult> {
+    const cardOfId = new Map<string, number>();
+    for (const { card, segment, ankiCardId } of linked) {
+        const id = card.segments[segment]?.cardId;
+        if (id && !cardOfId.has(id)) cardOfId.set(id, ankiCardId);
+    }
+    const queue = entries
+        .filter(
+            (entry) => entry.t > options.lastSentReviewT && entry.r !== 0 && cardOfId.has(entry.c),
+        )
+        .sort((a, b) => a.t - b.t);
+    const result: SendResult = { sent: 0, dropped: 0, lastT: options.lastSentReviewT, refused: [] };
+    if (queue.length === 0) return result;
+
+    // The newest review in Anki before this sync sends anything: the answers it sends are not counted against the
+    // later entries of the same card
+    const history = await reviewsOf(
+        client,
+        queue.map((entry) => cardOfId.get(entry.c)),
+    );
+    const newest = new Map<number, number>();
+    for (const [id, reviews] of history)
+        newest.set(
+            id,
+            reviews.reduce((latest, review) => Math.max(latest, review.id), 0),
+        );
+
+    for (const entry of queue) {
+        const cardId = cardOfId.get(entry.c);
+        if ((newest.get(cardId) ?? 0) > entry.t) {
+            result.dropped++;
+        } else {
+            const refusal = await answerCard(client, cardId, entry);
+            if (refusal === null) result.sent++;
+            else result.refused.push({ entry, error: refusal });
+        }
+        result.lastT = Math.max(result.lastT, entry.t);
+        await options.onSent?.(result.lastT);
+    }
+    return result;
+}
+
+/** Epoch seconds above this are a time, not a day number. */
+const EPOCH_SECONDS = 1_000_000_000;
+const DAY_SEARCH = 100_000;
+
+/**
+ * Anki's day number of today. AnkiConnect gives a review card's due as a day number since the collection was made,
+ * and no way to read that start; `prop:due` counts from today, so the card's due relative to today is found by a
+ * search over `prop:due<=k` (as card-walk does), about 18 requests once per sync.
+ */
+async function ankiTodayIndex(client: AnkiConnect, card: AnkiCardInfo): Promise<number | null> {
+    const dueWithin = async (days: number): Promise<boolean> =>
+        (
+            await client.call<number[]>("findCards", {
+                query: `cid:${card.cardId} prop:due<=${days}`,
+            })
+        ).length > 0;
+    let low = -DAY_SEARCH;
+    let high = DAY_SEARCH;
+    if (!(await dueWithin(high))) return null;
+    while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (await dueWithin(middle)) high = middle;
+        else low = middle + 1;
+    }
+    return card.due - low;
+}
+
+/** FSRS stability and difficulty of each card, from `/api/v1` `cards.getMany`; none without `/api/v1` or FSRS. */
+async function fsrsMemoryOf(
+    client: AnkiConnect,
+    ids: number[],
+): Promise<Map<number, { difficulty: number; stabilityDays: number }>> {
+    const memory = new Map<number, { difficulty: number; stabilityDays: number }>();
+    if (client.rpcMissing || ids.length === 0) return memory;
+    type Item = {
+        index: number;
+        result?: {
+            scheduling?: { fsrsMemory?: { difficulty: number; stabilityDays: number } | null };
+        };
+    };
+    let items: Item[];
+    try {
+        items = (await client.rpc<{ items: Item[] }>("cards.getMany", { ids: ids.map(String) }))
+            .items;
+    } catch (error) {
+        if (error instanceof AnkiRpcMissingError) {
+            client.rpcMissing = true;
+            return memory;
+        }
+        // An Anki error here only costs the two values, which are then kept from the note
+        if (error instanceof AnkiConnectError && error.kind === "anki") return memory;
+        throw error;
+    }
+    for (const item of items) {
+        const found = item.result?.scheduling?.fsrsMemory;
+        if (
+            found &&
+            Number.isFinite(found.difficulty) &&
+            Number.isFinite(found.stabilityDays) &&
+            ids[item.index] !== undefined
+        )
+            memory.set(ids[item.index], found);
+    }
+    return memory;
+}
+
+/** The due day of a card that is not new: today for a learning card due at a time, else its day number from today. */
+function dueDay(info: AnkiCardInfo, today: Moment, todayIndex: number | null): Moment | null {
+    const due = info.due;
+    if (typeof due !== "number") return null;
+    if (due > EPOCH_SECONDS) return today.clone();
+    if (todayIndex === null) return null;
+    return today.clone().add(due - todayIndex, "days");
+}
+
+export interface PullOptions {
+    /** The scheduler the user has chosen: the segment is written in its format. */
+    scheduler: SchedulerKind;
+}
+
+/**
+ * Anki's schedule of each linked segment, as the segment to write into the card's SR comment in the active format
+ * (see `applyScheduleUpdates`, which writes them). Nothing is written here.
+ *
+ * - Due day, interval, ease (SM-2), state, reps and lapses come from `cardsInfo`. A learning card due in minutes is
+ *   due today (the date only). A card that is new in Anki gets no update: its segment stays as it is.
+ * - FSRS stability and difficulty come from `/api/v1` `cards.getMany` when Anki has them; otherwise the note's old
+ *   values are kept (`keepFields`). The last review is the newest answer in Anki's history (kept when it has none).
+ *   The learning step is kept for a learning card and 0 otherwise.
+ * - A card in a filtered deck reports its filtered position, not its due: such a card is not supported.
+ */
+export async function pullSchedules(
+    client: AnkiConnect,
+    linked: LinkedSegment[],
+    options: PullOptions,
+): Promise<ScheduleUpdate[]> {
+    const ids = unique(linked.map((segment) => segment.ankiCardId));
+    const infos = await cardInfos(client, ids);
+    const dayCard = [...infos.values()].find(
+        (info) =>
+            (info.queue === 2 || info.queue === 3) &&
+            typeof info.due === "number" &&
+            info.due < EPOCH_SECONDS,
+    );
+    const todayIndex = dayCard === undefined ? null : await ankiTodayIndex(client, dayCard);
+    const fsrs = options.scheduler === SchedulerKind.FSRS;
+    const memory = fsrs
+        ? await fsrsMemoryOf(client, ids)
+        : new Map<number, { difficulty: number; stabilityDays: number }>();
+    const history = fsrs ? await reviewsOf(client, ids) : new Map<number, AnkiReview[]>();
+    const today = globalDateProvider.today;
+
+    const updates: ScheduleUpdate[] = [];
+    for (const { card, segment, ankiCardId } of linked) {
+        const info = infos.get(ankiCardId);
+        if (info === undefined || typeof info.type !== "number" || info.type === 0) continue;
+        const due = dueDay(info, today, todayIndex);
+        if (due === null) continue;
+        const keepFields: number[] = [];
+        const interval = Math.max(0, info.interval ?? 0);
+        const ease = info.factor !== undefined && info.factor > 0 ? info.factor / 10 : null;
+
+        let srSegment: string;
+        if (fsrs) {
+            const found = memory.get(ankiCardId);
+            if (found === undefined) keepFields.push(3, 4);
+            const learning = info.type === 1 || info.type === 3;
+            if (learning) keepFields.push(8);
+            const last = (history.get(ankiCardId) ?? [])
+                .filter((review: AnkiReview) => review.ease > 0 && review.type <= 3)
+                .reduce((latest: number, review: AnkiReview) => Math.max(latest, review.id), 0);
+            if (last === 0) keepFields.push(9);
+            srSegment = new FsrsState(
+                due,
+                interval,
+                found?.difficulty ?? easeToDifficulty(ease),
+                found?.stabilityDays ?? interval,
+                info.type,
+                info.reps ?? 0,
+                info.lapses ?? 0,
+                0,
+                last === 0 ? null : moment(last),
+            ).formatScheduleAsComment();
+        } else {
+            if (ease === null) keepFields.push(2);
+            srSegment = new Sm2State(
+                due,
+                Math.max(1, interval),
+                Math.round(ease ?? 250),
+            ).formatScheduleAsComment();
+        }
+        updates.push({
+            card,
+            segment,
+            srSegment,
+            ...(keepFields.length > 0 ? { keepFields } : {}),
+        });
+    }
+    return updates;
+}
+
+export interface StateOptions {
+    /** The modification time of each note file, epoch milliseconds, by path. */
+    noteMtime: Record<string, number>;
+}
+
+export interface StateResult {
+    /** Changes for the notes (Anki's side was newer), to carry out with `applyScheduleUpdates`. */
+    updates: ScheduleUpdate[];
+    /** Anki cards suspended, unsuspended, and whose flag was set, because Obsidian's side was newer. */
+    suspended: number[];
+    unsuspended: number[];
+    flagged: number[];
+    /** Flags Anki did not take. */
+    failed: { cardId: number; error: string }[];
+}
+
+/**
+ * Suspend and flag, both ways. When the two sides differ, the newer side wins: Anki's time is the card's `mod`, the
+ * note's is its file's modification time. Anki's side newer: the note gets an update (`susp`, `flag=`). The note's
+ * side newer: `suspend` / `unsuspend` and `setSpecificValueOfCard` (`flags`). A flag is left alone when the
+ * AnkiConnect version reports none. On a tie Anki wins.
+ *
+ * The note's time is the whole file's: any later edit of the note (such as answering another card in it) makes its
+ * suspend and flag the newer ones.
+ */
+export async function syncStates(
+    client: AnkiConnect,
+    linked: LinkedSegment[],
+    options: StateOptions,
+): Promise<StateResult> {
+    const infos = await cardInfos(
+        client,
+        linked.map((segment) => segment.ankiCardId),
+    );
+    const result: StateResult = {
+        updates: [],
+        suspended: [],
+        unsuspended: [],
+        flagged: [],
+        failed: [],
+    };
+    const flags: { cardId: number; flag: number }[] = [];
+    for (const { card, segment, ankiCardId } of linked) {
+        const info = infos.get(ankiCardId);
+        const meta = card.segments[segment]?.meta;
+        if (info === undefined || typeof info.queue !== "number" || meta === undefined) continue;
+        const ankiSuspended = info.queue === -1;
+        const ankiFlag = typeof info.flags === "number" ? info.flags & 7 : meta.flag;
+        const suspendDiffers = ankiSuspended !== meta.suspended;
+        const flagDiffers = ankiFlag !== meta.flag;
+        if (!suspendDiffers && !flagDiffers) continue;
+
+        const ankiTime = (info.mod ?? 0) * 1000;
+        const noteTime = options.noteMtime[card.sourcePath] ?? 0;
+        if (noteTime > ankiTime) {
+            if (suspendDiffers)
+                (meta.suspended ? result.suspended : result.unsuspended).push(ankiCardId);
+            if (flagDiffers) flags.push({ cardId: ankiCardId, flag: meta.flag });
+        } else {
+            result.updates.push({
+                card,
+                segment,
+                srSegment: null,
+                meta: { suspended: ankiSuspended, flag: ankiFlag },
+            });
+        }
+    }
+    result.suspended = unique(result.suspended);
+    result.unsuspended = unique(result.unsuspended);
+    if (result.suspended.length > 0) await client.call("suspend", { cards: result.suspended });
+    if (result.unsuspended.length > 0)
+        await client.call("unsuspend", { cards: result.unsuspended });
+    for (const { cardId, flag } of flags) {
+        const reply = await client.call<unknown>("setSpecificValueOfCard", {
+            card: cardId,
+            keys: ["flags"],
+            newValues: [flag],
+        });
+        if (Array.isArray(reply) && reply.every((ok) => ok === true)) result.flagged.push(cardId);
+        else
+            result.failed.push({
+                cardId,
+                error: `Anki did not take flag ${flag}: ${JSON.stringify(reply)}`,
+            });
+    }
+    return result;
+}

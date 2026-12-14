@@ -6,7 +6,9 @@ import { ApplyResult, errorText, vaultFileName } from "src/anki-sync/apply-anki"
 import { cardHash } from "src/anki-sync/card-text";
 import { modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
+import type { ScheduleUpdate } from "src/anki-sync/review-sync";
 import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { formatMetaTokens, parseSegmentMeta } from "src/data/card-meta";
 import { QuestionText } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import {
@@ -47,6 +49,13 @@ import {
     isExternalReference,
 } from "src/import-export/field-to-markdown";
 import { formatGuidComment } from "src/import-export/guid-comment";
+import {
+    FSRS_COMMENT_PREFIX,
+    FSRS_EMPTY_SCHEDULE_COMMENT,
+    FSRS7_TOKEN_PREFIX,
+} from "src/scheduling/schedule/fsrs-state";
+import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
+import { Sm2State } from "src/scheduling/schedule/sm2-state";
 import { splitNoteIntoFrontmatterAndContent, TextDirection } from "src/utils/text";
 
 export interface NotesApplyOptions {
@@ -529,6 +538,190 @@ export async function applyToNotes(
                 ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
                 path,
             });
+        }
+    }
+    return result;
+}
+
+export interface ScheduleApplyResult {
+    done: ScheduleUpdate[];
+    failed: { update: ScheduleUpdate; error: string }[];
+}
+
+const SR_COMMENT = /<!--SR:(.*?)-->/;
+
+/** Whether a segment's fields are FSRS's (ten fixed fields) rather than SM-2's (three). */
+const isFsrs = (fields: string[]): boolean => fields[0].trim() === FSRS_COMMENT_PREFIX;
+
+/** A segment written for a card never reviewed, which holds no values to keep. */
+const isPlaceholder = (fields: string[]): boolean =>
+    isFsrs(fields)
+        ? fields[1]?.trim() === "-"
+        : fields[0].trim().startsWith(Sm2State.dummyDueDateForNewCard);
+
+/**
+ * One segment (the text between two `!`) with an update made to it: the new schedule (with `keepFields` from the old
+ * one when both are in the same format), then the old metadata tokens with the update's suspended and flag. A
+ * state-only update keeps the schedule's fields and FSRS-7's token as they were.
+ */
+function updatedSegment(old: string | null, update: ScheduleUpdate, placeholder: string): string {
+    const base = (old ?? placeholder).trim();
+    const fields = base.split(",");
+    const fixedCount = isFsrs(fields) ? 10 : 3;
+    const fixed = fields.slice(0, fixedCount);
+    const meta = parseSegmentMeta(base);
+    if (update.meta?.suspended !== undefined) meta.suspended = update.meta.suspended;
+    if (update.meta?.flag !== undefined) meta.flag = update.meta.flag;
+
+    let schedule: string[];
+    if (update.srSegment === null) {
+        const fsrs7 = fields
+            .slice(fixedCount)
+            .filter((token) => token.trim().startsWith(FSRS7_TOKEN_PREFIX));
+        schedule = [...fixed, ...fsrs7];
+    } else {
+        schedule = update.srSegment.replace(/^!/, "").split(",");
+        const keep = old !== null && isFsrs(schedule) === isFsrs(fields) && !isPlaceholder(fields);
+        for (const at of keep ? (update.keepFields ?? []) : []) {
+            if (at < schedule.length && fixed[at] !== undefined) schedule[at] = fixed[at].trim();
+        }
+    }
+    return schedule.join(",") + formatMetaTokens(meta);
+}
+
+/**
+ * The text of an SR comment (between `<!--SR:` and `-->`) with one segment changed, counting segments as the reader
+ * does (the non-empty pieces between `!`). A comment with fewer segments gets placeholders up to it.
+ */
+function editComment(comment: string, update: ScheduleUpdate, placeholder: string): string {
+    const pieces = comment.split("!");
+    let seen = -1;
+    for (let at = 0; at < pieces.length; at++) {
+        if (pieces[at].trim() === "") continue;
+        seen++;
+        if (seen === update.segment) {
+            pieces[at] = updatedSegment(pieces[at], update, placeholder);
+            return pieces.join("!");
+        }
+    }
+    let out = comment;
+    for (; seen < update.segment - 1; seen++) out += "!" + placeholder;
+    return out + "!" + updatedSegment(null, update, placeholder);
+}
+
+/**
+ * Applies the schedule updates of one file to its text, card by card from the bottom up. Each card is first read
+ * again as the collector reads it; a card that is not the one collected fails as "changed since planning". Only its
+ * SR comment changes: the first one in its lines, or a new one on the line after the card when it has none. The card
+ * must read back as the same card.
+ */
+function editSchedules(
+    text: string,
+    updates: ScheduleUpdate[],
+    settings: StudioSettings,
+): { text: string; done: ScheduleUpdate[]; failed: ScheduleApplyResult["failed"] } {
+    const out = { text, done: [] as ScheduleUpdate[], failed: [] as ScheduleApplyResult["failed"] };
+    const lines = text.split("\n");
+    const byCard = new Map<number, ScheduleUpdate[]>();
+    for (const update of updates) {
+        const list = byCard.get(update.card.firstLine) ?? [];
+        list.push(update);
+        byCard.set(update.card.firstLine, list);
+    }
+    const placeholder =
+        settings.algorithm === SchedulerKind.FSRS
+            ? FSRS_EMPTY_SCHEDULE_COMMENT.slice(1)
+            : `${Sm2State.dummyDueDateForNewCard},${Sm2State.initialInterval},${settings.baseEase}`;
+
+    for (const firstLine of [...byCard.keys()].sort((a, b) => b - a)) {
+        const group = byCard.get(firstLine);
+        const { card } = group[0];
+        const fail = (error: string) => {
+            for (const update of group) out.failed.push({ update, error });
+        };
+        const current = readCardAt(lines.join("\n"), card.firstLine, settings);
+        if (
+            current === null ||
+            current.lastLine !== card.lastLine ||
+            current.kind !== card.kind ||
+            cardHash(current.front, current.back) !== cardHash(card.front, card.back) ||
+            group.some((update) => update.card.lastLine !== card.lastLine)
+        ) {
+            fail(CHANGED_SINCE_PLANNING);
+            continue;
+        }
+
+        const candidate = [...lines];
+        let at = -1;
+        for (let line = card.firstLine; line <= card.lastLine && at < 0; line++)
+            if (SR_COMMENT.test(lines[line])) at = line;
+        let lastLine = card.lastLine;
+        if (at >= 0) {
+            candidate[at] = lines[at].replace(SR_COMMENT, (_match, comment: string) => {
+                let edited = comment;
+                for (const update of group) edited = editComment(edited, update, placeholder);
+                return `<!--SR:${edited}-->`;
+            });
+        } else {
+            let comment = "";
+            for (const update of group) comment = editComment(comment, update, placeholder);
+            candidate.splice(card.lastLine + 1, 0, `<!--SR:${comment}-->`);
+            lastLine++;
+        }
+
+        const readBack = readCardAt(candidate.join("\n"), card.firstLine, settings);
+        if (
+            readBack === null ||
+            readBack.lastLine !== lastLine ||
+            readBack.kind !== card.kind ||
+            cardHash(readBack.front, readBack.back) !== cardHash(card.front, card.back)
+        ) {
+            fail(FORMAT_NOT_SUPPORTED);
+            continue;
+        }
+        lines.splice(0, lines.length, ...candidate);
+        out.done.push(...group);
+    }
+    out.text = lines.join("\n");
+    return out;
+}
+
+/**
+ * Writes Anki's schedules and card states (from `pullSchedules` and `syncStates`) into the cards' SR comments, never
+ * writing anything else: only the segments named change, and in them only the schedule fields and the `susp` and
+ * `flag=` tokens; `id=`, other tokens and every other byte of the note stay. A card with no SR comment gets one on the
+ * line after its last line, with placeholders for the segments before the one written.
+ *
+ * Each file is read, edited and written in one read-modify-write, the same guarded way as `applyToNotes`: a card whose
+ * text changed since it was collected is skipped and reported ("changed since planning"), and a card that would not
+ * read back as the same card is left as it was ("card format not supported for sync").
+ */
+export async function applyScheduleUpdates(
+    vault: ImportHost,
+    updates: ScheduleUpdate[],
+    options: { settings: StudioSettings },
+): Promise<ScheduleApplyResult> {
+    const result: ScheduleApplyResult = { done: [], failed: [] };
+    const byFile = new Map<string, ScheduleUpdate[]>();
+    for (const update of updates) {
+        const list = byFile.get(update.card.sourcePath) ?? [];
+        list.push(update);
+        byFile.set(update.card.sourcePath, list);
+    }
+    for (const [path, edits] of byFile) {
+        try {
+            const before = await vault.readText(path);
+            let outcome = editSchedules(before, edits, options.settings);
+            if (outcome.text !== before) {
+                await vault.processText(path, (text) => {
+                    outcome = editSchedules(text, edits, options.settings);
+                    return outcome.text;
+                });
+            }
+            result.done.push(...outcome.done);
+            result.failed.push(...outcome.failed);
+        } catch (error) {
+            for (const update of edits) result.failed.push({ update, error: errorText(error) });
         }
     }
     return result;

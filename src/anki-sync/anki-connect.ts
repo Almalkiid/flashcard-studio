@@ -17,16 +17,31 @@ export const defaultAnkiRequest: AnkiRequest = (params) => requestUrl(params);
 export type AnkiErrorKind = "http" | "protocol" | "anki";
 
 export class AnkiConnectError extends Error {
+    /**
+     * @param type - For an `/api/v1` error, its `error.data.type` (`notFound`, `invalidState`, ...).
+     */
     constructor(
         message: string,
         readonly kind: AnkiErrorKind = "anki",
+        readonly type?: string,
     ) {
         super(message);
         this.name = "AnkiConnectError";
     }
 }
 
+/** The port answers, but has no `/api/v1` JSON-RPC (an AnkiConnect older than its API v1). */
+export class AnkiRpcMissingError extends AnkiConnectError {
+    constructor(status: number) {
+        super(`HTTP ${status}: AnkiConnect has no /api/v1`, "protocol");
+        this.name = "AnkiRpcMissingError";
+    }
+}
+
 export class AnkiConnect {
+    /** Set once `/api/v1` was found missing, so the rest of the session uses the classic actions. */
+    rpcMissing = false;
+
     constructor(
         private readonly url: string,
         private readonly request: AnkiRequest = defaultAnkiRequest,
@@ -52,6 +67,45 @@ export class AnkiConnect {
         if (reply.error !== null && reply.error !== undefined) {
             throw new AnkiConnectError(
                 typeof reply.error === "string" ? reply.error : JSON.stringify(reply.error),
+            );
+        }
+        return reply.result as T;
+    }
+
+    /**
+     * Calls one method of AnkiConnect's newer JSON-RPC API at `<address>/api/v1`. Rejects with AnkiRpcMissingError
+     * when the reply is not JSON-RPC 2.0 (an older AnkiConnect answers 404) or the method is unknown (-32601), and
+     * with AnkiConnectError carrying `error.data.type` for any other error.
+     */
+    async rpc<T>(method: string, params: object = {}): Promise<T> {
+        const res = await this.request({
+            url: `${this.url.replace(/\/+$/, "")}/api/v1`,
+            method: "POST",
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+            throw: false,
+        });
+        let reply: {
+            jsonrpc?: unknown;
+            result?: unknown;
+            error?: { code?: unknown; message?: unknown; data?: { type?: unknown } };
+        } | null = null;
+        try {
+            reply = JSON.parse(res.text) as typeof reply;
+        } catch {
+            // not JSON: no /api/v1 here
+        }
+        if (reply === null || typeof reply !== "object" || reply.jsonrpc !== "2.0") {
+            throw new AnkiRpcMissingError(res.status);
+        }
+        if (reply.error !== undefined && reply.error !== null) {
+            if (reply.error.code === -32601) throw new AnkiRpcMissingError(res.status);
+            const type = reply.error.data?.type;
+            throw new AnkiConnectError(
+                typeof reply.error.message === "string"
+                    ? reply.error.message
+                    : JSON.stringify(reply.error),
+                "anki",
+                typeof type === "string" ? type : undefined,
             );
         }
         return reply.result as T;

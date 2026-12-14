@@ -21,6 +21,54 @@ export interface FakeNote {
     cards: number[];
 }
 
+/** A card's scheduling fields, as `cardsInfo` reports them. */
+export interface FakeCard {
+    cardId: number;
+    note: number;
+    ord: number;
+    /** 0 new, 1 learning, 2 review, 3 relearning. */
+    type: number;
+    /** -1 suspended, 0 new, 1 learning, 2 review, 3 day learning. */
+    queue: number;
+    /** Review and day-learning cards: Anki's day number; learning cards: epoch seconds. */
+    due: number;
+    interval: number;
+    factor: number;
+    reps: number;
+    lapses: number;
+    left: number;
+    /** Epoch seconds. */
+    mod: number;
+    /** Left out to act as an AnkiConnect whose `cardsInfo` has no flags. */
+    flags?: number;
+    /** What `/api/v1` `cards.getMany` reports as `fsrsMemory`; null when FSRS is off. */
+    fsrsMemory?: { difficulty: number; stabilityDays: number } | null;
+}
+
+/** One revlog row, as `getReviewsOfCards` reports it. */
+export interface FakeReview {
+    id: number;
+    ease: number;
+    ivl: number;
+    lastIvl: number;
+    factor: number;
+    time: number;
+    type: number;
+}
+
+type RpcHandler = (params: Record<string, unknown>) => unknown;
+
+/** A JSON-RPC error of `/api/v1`, with its `data.type`. */
+export class FakeRpcError extends Error {
+    constructor(
+        message: string,
+        readonly type: string,
+        readonly code = 1001,
+    ) {
+        super(message);
+    }
+}
+
 /** An in-memory AnkiConnect for tests. Later tasks register more actions with `on`. */
 export class FakeAnki {
     version = 6;
@@ -33,8 +81,73 @@ export class FakeAnki {
     readonly decks = new Set<string>(["Default"]);
     /** Media files by name, as base64 text. */
     readonly media = new Map<string, string>();
+    /** Card scheduling state by card id (cards made with `addFakeCard`). */
+    readonly cards = new Map<number, FakeCard>();
+    /** Review history by card id. */
+    readonly revlog = new Map<number, FakeReview[]>();
+    /** Answers recorded by `answerCards` and `scheduling.answer`, in order. */
+    readonly answers: {
+        cardId: number;
+        ease: number;
+        elapsedMs?: number;
+        via: "rpc" | "legacy";
+    }[] = [];
+    /** Whether `/api/v1` exists (false: the port answers 404 there, as an older AnkiConnect). */
+    rpc = true;
+    readonly rpcHandlers = new Map<string, RpcHandler>();
+    readonly rpcCalls: { method: string; params: Record<string, unknown> }[] = [];
+    /** The time Anki writes on a new review, epoch milliseconds. */
+    nowMs = 1_800_000_000_000;
+    /** Anki's day number of today (what `prop:due` counts from). */
+    todayIndex = 1000;
     private nextId = 1000;
     private clock = 100;
+    private nextToken = 1;
+
+    /** Adds a card's scheduling state; the card id must be on its note's `cards`. */
+    addFakeCard(over: Partial<FakeCard> & { cardId: number; note: number }): FakeCard {
+        const card: FakeCard = {
+            ord: 0,
+            type: 0,
+            queue: 0,
+            due: 1,
+            interval: 0,
+            factor: 0,
+            reps: 0,
+            lapses: 0,
+            left: 0,
+            mod: 10,
+            flags: 0,
+            ...over,
+        };
+        this.cards.set(card.cardId, card);
+        return card;
+    }
+
+    /** Records an answer as Anki would: a revlog row at `nowMs`; false when Anki refuses the card. */
+    private answer(cardId: number, ease: number): boolean {
+        const card = this.cards.get(cardId);
+        if (card === undefined || card.queue < 0) return false;
+        const reviews = this.revlog.get(cardId) ?? [];
+        reviews.push({
+            id: this.nowMs,
+            ease,
+            ivl: card.interval,
+            lastIvl: card.interval,
+            factor: card.factor,
+            time: 0,
+            type: 1,
+        });
+        this.revlog.set(cardId, reviews);
+        card.reps++;
+        card.mod = Math.floor(this.nowMs / 1000);
+        this.nowMs += 1000;
+        return true;
+    }
+
+    private cardsOf(params: Record<string, unknown>): number[] {
+        return (params.cards as (number | string)[]).map(Number);
+    }
 
     /** Adds a note directly, as if it had been made in Anki. */
     addFakeNote(over: Partial<FakeNote> & { fields: Record<string, string> }): FakeNote {
@@ -138,11 +251,101 @@ export class FakeAnki {
         this.on("cardsInfo", (p) =>
             (p.cards as number[]).map((id) => {
                 const note = this.noteOfCard(id);
-                return note === undefined
-                    ? {}
-                    : { cardId: id, note: note.noteId, deckName: note.deck };
+                if (note === undefined) return {};
+                const card = this.cards.get(id);
+                const fields: Partial<FakeCard> = card === undefined ? {} : { ...card };
+                delete fields.fsrsMemory;
+                return { ...fields, cardId: id, note: note.noteId, deckName: note.deck };
             }),
         );
+        this.on("getReviewsOfCards", (p) => {
+            const out: Record<string, FakeReview[]> = {};
+            for (const id of this.cardsOf(p)) out[String(id)] = [...(this.revlog.get(id) ?? [])];
+            return out;
+        });
+        this.on("answerCards", (p) =>
+            (p.answers as { cardId: number; ease: number }[]).map((a) => {
+                const ok = this.answer(a.cardId, a.ease);
+                if (ok) this.answers.push({ cardId: a.cardId, ease: a.ease, via: "legacy" });
+                return ok;
+            }),
+        );
+        const setSuspended = (ids: number[], suspended: boolean): boolean => {
+            for (const id of ids) {
+                const card = this.cards.get(id);
+                if (card === undefined) continue;
+                card.queue = suspended ? -1 : [0, 1, 2, 1][card.type];
+                card.mod = Math.floor(this.nowMs / 1000);
+            }
+            return true;
+        };
+        this.on("suspend", (p) => setSuspended(this.cardsOf(p), true));
+        this.on("unsuspend", (p) => setSuspended(this.cardsOf(p), false));
+        this.on("setSpecificValueOfCard", (p) => {
+            const card = this.cards.get(Number(p.card));
+            if (card === undefined) throw new Error("Card was not found");
+            const keys = p.keys as string[];
+            const values = p.newValues as unknown[];
+            keys.forEach((key, at) => {
+                (card as unknown as Record<string, unknown>)[key] = Number(values[at]);
+            });
+            card.mod = Math.floor(this.nowMs / 1000);
+            return keys.map(() => true);
+        });
+        this.on("findCards", (p) => {
+            const found = /^cid:(\d+) prop:due<=(-?\d+)$/.exec(p.query as string);
+            if (found === null)
+                throw new Error(`fake findCards: unsupported query ${JSON.stringify(p.query)}`);
+            const card = this.cards.get(Number(found[1]));
+            const ok =
+                card !== undefined &&
+                (card.queue === 2 || card.queue === 3) &&
+                card.due - this.todayIndex <= Number(found[2]);
+            return ok ? [card.cardId] : [];
+        });
+        this.onRpc("scheduling.predict", (p) => {
+            const cardId = Number(p.cardId);
+            if (!this.cards.has(cardId)) throw new FakeRpcError("Card not found.", "notFound");
+            return {
+                cardId: String(cardId),
+                source: "scheduler",
+                stateToken: `tok-${this.nextToken++}`,
+                answers: [],
+            };
+        });
+        this.onRpc("scheduling.answer", (p) => {
+            const cardId = Number(p.cardId);
+            const ease = ["again", "hard", "good", "easy"].indexOf(p.rating as string) + 1;
+            if (ease === 0) throw new FakeRpcError("bad rating", "invalidParams", -32602);
+            if (typeof p.stateToken !== "string" || p.stateToken === "")
+                throw new FakeRpcError("no token", "invalidParams", -32602);
+            if (!this.cards.has(cardId)) throw new FakeRpcError("Card not found.", "notFound");
+            if (!this.answer(cardId, ease))
+                throw new FakeRpcError("Card is suspended.", "invalidState", 1009);
+            this.answers.push({ cardId, ease, elapsedMs: p.elapsedMs as number, via: "rpc" });
+            return { reviewId: String(this.nowMs - 1000) };
+        });
+        this.onRpc("cards.getMany", (p) => ({
+            items: (p.ids as string[]).map((id, index) => {
+                const card = this.cards.get(Number(id));
+                if (card === undefined)
+                    return {
+                        index,
+                        error: {
+                            code: 1001,
+                            message: "Card not found.",
+                            data: { type: "notFound" },
+                        },
+                    };
+                return {
+                    index,
+                    result: {
+                        id: String(card.cardId),
+                        scheduling: { fsrsMemory: card.fsrsMemory ?? null },
+                    },
+                };
+            }),
+        }));
         this.on("findNotes", (p) => {
             const found = /^deck:"((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
             if (found === null)
@@ -185,6 +388,38 @@ export class FakeAnki {
         );
     }
 
+    /** Register (or replace) a `/api/v1` JSON-RPC method. */
+    onRpc(method: string, handler: RpcHandler): this {
+        this.rpcHandlers.set(method, handler);
+        return this;
+    }
+
+    private rpcReply(body: string): { status: number; text: string } {
+        if (!this.rpc) return { status: 404, text: "Not Found" };
+        const req = JSON.parse(body) as {
+            id: unknown;
+            method: string;
+            params?: Record<string, unknown>;
+        };
+        const reply = (rest: object) => ({
+            status: 200,
+            text: JSON.stringify({ jsonrpc: "2.0", id: req.id, ...rest }),
+        });
+        this.rpcCalls.push({ method: req.method, params: req.params ?? {} });
+        const handler = this.rpcHandlers.get(req.method);
+        if (handler === undefined)
+            return reply({ error: { code: -32601, message: "Method not found" } });
+        try {
+            return reply({ result: handler(req.params ?? {}) });
+        } catch (e) {
+            if (e instanceof FakeRpcError)
+                return reply({
+                    error: { code: e.code, message: e.message, data: { type: e.type } },
+                });
+            return reply({ error: { code: -32603, message: String(e) } });
+        }
+    }
+
     /** Register (or replace) an action. */
     on(action: string, handler: Handler): this {
         this.handlers.set(action, handler);
@@ -199,6 +434,7 @@ export class FakeAnki {
     }
 
     readonly request: AnkiRequest = async (p) => {
+        if (p.url.endsWith("/api/v1")) return this.rpcReply(p.body);
         const body = JSON.parse(p.body) as { action: string; params?: Record<string, unknown> };
         if (!this.handlers.has(body.action)) {
             return {
