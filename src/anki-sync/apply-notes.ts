@@ -2,7 +2,7 @@ import { ClozeTypeEnum } from "clozecraft";
 import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
 import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 
-import { ApplyResult, errorText } from "src/anki-sync/apply-anki";
+import { ApplyResult, errorText, vaultFileName } from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
 import { modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
@@ -62,8 +62,8 @@ export interface NotesApplyOptions {
     htmlToMarkdown?: (html: string) => string;
     /** A media file from Anki's media folder (see `ankiMediaFetcher`), or null when Anki has none of that name. */
     retrieveMedia?: (name: string) => Promise<Uint8Array | null>;
-    /** Whether the vault has a file of this name already. By default: whether the import's attachments folder has. */
-    mediaExists?: (name: string) => boolean | Promise<boolean>;
+    /** The vault file an Anki media name stands for (`ankiMediaLookup`): a file the sync pushed, kept as it is. */
+    ankiMediaToVault?: (ankiName: string) => string | null;
 }
 
 /** The card was edited (or moved) between planning and writing. */
@@ -102,6 +102,8 @@ function readCardAt(text: string, line: number, settings: StudioSettings): ReadC
     if (sides === null || sides.length !== 1) return null;
     return { ...sides[0], lastLine: info.lastLineNum, actual };
 }
+
+const normalise = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 const sameNumbers = (a: number[], b: number[]): boolean =>
     a.length === b.length && a.every((n, at) => n === b[at]);
@@ -198,7 +200,7 @@ type LineAction = SyncAction & { kind: "pull-update" | "push-add" | "relink" };
  * Applies the line edits of one file to its text, from the bottom of the file up so the line numbers of the ones above
  * stay right. Each card is first read again as the collector reads it: if it is not the card the planner saw, the edit
  * fails as "changed since planning". A rewritten card must read back as the same kind of card with the new text (a
- * cloze: with the same cloze numbers), or the edit fails as "card format not supported for sync".
+ * cloze: with the same cloze numbers and text), or the edit fails as "card format not supported for sync".
  */
 function editLines(
     text: string,
@@ -293,7 +295,8 @@ function editLines(
             readBack.lastLine === card.firstLine + newLines.length - 1 &&
             readBack.kind === card.kind &&
             (card.kind === "cloze"
-                ? sameNumbers(clozeNumbersOf(readBack.front), clozeNumbersOf(markdown.front))
+                ? sameNumbers(clozeNumbersOf(readBack.front), clozeNumbersOf(markdown.front)) &&
+                  normalise(readBack.front) === normalise(markdown.front)
                 : written !== null &&
                   cardHash(readBack.front, readBack.back) ===
                       cardHash(written.front, written.back));
@@ -325,10 +328,12 @@ function kindOf(note: AnkiNoteView): NoteKind {
 }
 
 /**
- * A pulled note's front and back as Markdown, with the media its fields name saved into the vault first, the way the
- * importer saves imported media: into the `attachments` folder of the target folder, under the file's own name, or a
- * numbered one when another file has that name. A file the vault has already is not downloaded. A file Anki does not
- * have stays a reference, as in an import; a download that fails fails the action.
+ * A pulled note's front and back as Markdown, with the media its fields name saved into the vault first. A file the
+ * sync pushed (known by its Anki name, see `ankiMediaLookup`) is the vault's own file: the card keeps embedding it,
+ * and nothing is downloaded. Any other file is downloaded and saved the way the importer saves imported media: into
+ * the `attachments` folder of the target folder, reusing a file of the same name and bytes, and under a numbered name
+ * when another file has that name. A file Anki does not have stays a reference, as in an import; a download that
+ * fails fails the action.
  */
 async function pullMarkdown(
     vault: ImportHost,
@@ -337,8 +342,6 @@ async function pullMarkdown(
 ): Promise<Sides> {
     if (note.fieldsHtml === undefined) return note.fieldsMarkdown;
     const attachments = joinPath(options.targetFolder, MEDIA_FOLDER);
-    const exists =
-        options.mediaExists ?? ((name: string) => vault.exists(joinPath(attachments, name)));
     const names = new Map<string, string>();
     const references = [
         ...findMediaReferences(note.fieldsHtml.front),
@@ -346,15 +349,17 @@ async function pullMarkdown(
     ];
     for (const reference of references) {
         if (isExternalReference(reference) || names.has(reference)) continue;
-        const wanted = sanitizeMediaName(reference);
-        let name = wanted;
-        if (!(await exists(wanted)) && options.retrieveMedia !== undefined) {
+        // A file the sync pushed: the card keeps embedding the vault's own file
+        const pushed = options.ankiMediaToVault?.(reference) ?? null;
+        let name = pushed === null ? sanitizeMediaName(reference) : vaultFileName(pushed);
+        if (pushed === null && options.retrieveMedia !== undefined) {
             const data = await options.retrieveMedia(reference).catch((error: unknown) => {
                 throw new Error(`could not download ${reference} from Anki: ${errorText(error)}`);
             });
             if (data !== null) {
+                // As the importer: the same name and bytes is the same file; other bytes get a free name
                 await vault.ensureFolder(attachments);
-                name = (await writeMediaFile(vault, attachments, wanted, data)).name;
+                name = (await writeMediaFile(vault, attachments, name, data)).name;
             }
         }
         names.set(reference, name);

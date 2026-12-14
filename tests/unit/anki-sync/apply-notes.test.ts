@@ -1,5 +1,13 @@
+import { AnkiConnect } from "src/anki-sync/anki-connect";
+import {
+    ankiMediaLookup,
+    ankiNameForVaultFile,
+    applyToAnki,
+    readAnkiNotes,
+} from "src/anki-sync/apply-anki";
 import { applyToNotes } from "src/anki-sync/apply-notes";
 import { cardHash } from "src/anki-sync/card-text";
+import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { collectLinkedCards, LinkedCard } from "src/import-export/export-collector";
@@ -9,6 +17,7 @@ import { deckFromText } from "../import-export/helpers/deck-from-text";
 import { FakeHost } from "../import-export/helpers/fake-host";
 import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
+import { FakeAnki } from "./fake-anki";
 
 const settings: StudioSettings = { ...DEFAULT_SETTINGS };
 
@@ -24,6 +33,7 @@ const options = {
     htmlToMarkdown: simpleHtmlToMarkdown,
 };
 const UNSUPPORTED = "card format not supported for sync";
+const ankiOptions = { htmlToMarkdown: simpleHtmlToMarkdown };
 
 async function cardsOf(text: string): Promise<LinkedCard[]> {
     return (
@@ -299,6 +309,20 @@ describe("applyToNotes", () => {
         );
     });
 
+    test("a cloze that reads back with the same numbers but other text is not written", async () => {
+        const text = "#flashcards/Spanish\n\nLa ==casa== es roja\n<!--anki:c1-->\n";
+        const host = hostWith(text);
+        const [cloze] = await cardsOf(text);
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: cloze,
+            note: view({ fsId: "c1", fieldsMarkdown: { front: "La {{c1::a==b}} es", back: "" } }),
+        };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.failed).toEqual([{ action, error: UNSUPPORTED }]);
+        expect(host.texts.get(PATH)).toBe(text);
+    });
+
     test("a cloze the card's syntax cannot hold, and the settings cannot read, fails without writing", async () => {
         const text = "#flashcards/Spanish\n\nLa ==casa== es roja\n<!--anki:c1-->\n";
         const host = hostWith(text);
@@ -397,10 +421,10 @@ describe("applyToNotes", () => {
         expect(host.texts.get(PATH)).toContain("?\n![[pic.png]]\n");
     });
 
-    test("pulled media the vault has already is not downloaded", async () => {
+    test("a pulled file with the same name and bytes as one in attachments is reused, not copied", async () => {
         const host = new FakeHost();
-        const fetched: string[] = [];
-        await applyToNotes(
+        host.binaries.set("Flashcards/Imported/attachments/pic.png", new Uint8Array([1]));
+        const result = await applyToNotes(
             host,
             [
                 {
@@ -413,17 +437,65 @@ describe("applyToNotes", () => {
                     }),
                 },
             ],
+            { ...options, retrieveMedia: async () => new Uint8Array([1]) },
+        );
+        expect(result.failed).toEqual([]);
+        expect([...host.binaries.keys()]).toEqual(["Flashcards/Imported/attachments/pic.png"]);
+        expect(host.texts.get("Flashcards/Imported/Spanish/Spanish.md")).toContain("![[pic.png]]");
+    });
+
+    test("a pushed picture pulled back keeps the user's embed: no download, no new file, same Anki name on the next push", async () => {
+        const text = "#flashcards/Spanish\n\n![[pic.png]]\n?\nold back\n<!--anki:m1-->\n";
+        const host = hostWith(text);
+        host.binaries.set("img/pic.png", new Uint8Array([7]));
+        const vaultMedia = {
+            resolve: (target: string) => (target === "pic.png" ? "img/pic.png" : null),
+            read: async () => new Uint8Array([7]),
+        };
+        const fake = new FakeAnki();
+        const client = new AnkiConnect("http://127.0.0.1:8765", fake.request);
+        await ensureNoteTypes(client);
+        const [pushed] = await cardsOf(text);
+        await applyToAnki(client, [{ kind: "push-add", card: pushed }], vaultMedia, ankiOptions);
+        const ankiName = ankiNameForVaultFile("img/pic.png");
+        expect(fake.media.has(ankiName)).toBe(true);
+
+        // The back is edited in Anki; the note comes back with Anki's name for the picture
+        const [stored] = [...fake.notes.values()];
+        stored.fields.Back = "new back";
+        const lookup = ankiMediaLookup(["img/pic.png", "Notes/a.md"]);
+        const [noteView] = await readAnkiNotes(client, ["Spanish"], {
+            ...ankiOptions,
+            ankiMediaToVault: lookup,
+        });
+        const fetched: string[] = [];
+        const result = await applyToNotes(
+            host,
+            [{ kind: "pull-update", card: pushed, note: noteView }],
             {
                 ...options,
-                mediaExists: () => true,
+                ankiMediaToVault: lookup,
                 retrieveMedia: async (name: string) => {
                     fetched.push(name);
-                    return new Uint8Array([1]);
+                    return null;
                 },
             },
         );
+        expect(result.failed).toEqual([]);
         expect(fetched).toEqual([]);
-        expect(host.binaries.size).toBe(0);
+        expect([...host.binaries.keys()]).toEqual(["img/pic.png"]);
+        expect(host.texts.get(PATH)).toBe(text.replace("old back", "new back"));
+
+        // The next push names the picture the same way
+        const [again] = await cardsOf(host.texts.get(PATH) ?? "");
+        await applyToAnki(
+            client,
+            [{ kind: "push-update", card: again, noteId: stored.noteId }],
+            vaultMedia,
+            ankiOptions,
+        );
+        expect([...fake.media.keys()]).toEqual([ankiName]);
+        expect(fake.notes.get(stored.noteId)?.fields.Front).toContain(ankiName);
     });
 
     test("a pulled file whose name is taken by another file is saved under a new name, and the card names that", async () => {
@@ -442,11 +514,7 @@ describe("applyToNotes", () => {
                     }),
                 },
             ],
-            {
-                ...options,
-                mediaExists: () => false,
-                retrieveMedia: async () => new Uint8Array([1]),
-            },
+            { ...options, retrieveMedia: async () => new Uint8Array([1]) },
         );
         expect(result.failed).toEqual([]);
         expect(host.binaries.get("Flashcards/Imported/attachments/pic 2.png")).toEqual(

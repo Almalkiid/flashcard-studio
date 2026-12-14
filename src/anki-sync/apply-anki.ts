@@ -28,6 +28,8 @@ export interface ApplyResult {
 export interface AnkiApplyOptions {
     /** Obsidian's `htmlToMarkdown` (the default); tests pass a stand-in. */
     htmlToMarkdown?: (html: string) => string;
+    /** The vault file an Anki media name stands for (see {@link ankiMediaLookup}), so a pushed file reads back as its own embed. */
+    ankiMediaToVault?: (ankiName: string) => string | null;
 }
 
 const FS_ID = "FS id";
@@ -76,6 +78,18 @@ export function ankiMediaFetcher(
     };
 }
 
+/** A vault file's name, which an embed (`![[name]]`) finds it by. */
+export const vaultFileName = (path: string): string => path.replace(/^.*\//, "");
+
+/**
+ * The vault file each Anki media name stands for, from the vault's files: the reverse of {@link ankiNameForVaultFile},
+ * so a picture the sync pushed is known again when its note comes back.
+ */
+export function ankiMediaLookup(vaultPaths: string[]): (ankiName: string) => string | null {
+    const byName = new Map(vaultPaths.map((path) => [ankiNameForVaultFile(path), path]));
+    return (ankiName) => byName.get(ankiName) ?? null;
+}
+
 /**
  * The name a vault file has in Anki's media folder: its own name with a hash of its vault path, so the same file gets
  * the same name on every sync and two files of one name in different folders never overwrite each other.
@@ -95,9 +109,12 @@ export function ankiNameForVaultFile(path: string): string {
 function conversionContext(options: AnkiApplyOptions): FieldConversionContext {
     return {
         htmlToMarkdown: options.htmlToMarkdown ?? obsidianHtmlToMarkdown,
-        // As the importer names a media file it has no copy of: the file name, made safe for the vault
-        resolveMedia: (reference) =>
-            isExternalReference(reference) ? null : sanitizeMediaName(reference),
+        // A file the sync pushed is the vault file it came from; any other is named as the importer names one
+        resolveMedia: (reference) => {
+            if (isExternalReference(reference)) return null;
+            const path = options.ankiMediaToVault?.(reference) ?? null;
+            return path === null ? sanitizeMediaName(reference) : vaultFileName(path);
+        },
     };
 }
 
