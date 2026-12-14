@@ -34,7 +34,9 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost } from "src/import-export/anki-importer";
+import { deckTags } from "src/import-export/deck-note";
 import {
+    ankiDeckName,
     collectLinkedCards,
     linkedAnkiDeckNames,
     LinkedCard,
@@ -132,6 +134,28 @@ function emptyReport(): SyncReport {
 
 function connectionStatus(status: ConnectionStatus): RunnerStatus {
     return typeof status === "object" ? "error" : (status as RunnerStatus);
+}
+
+/**
+ * The Anki deck each deck name read from Obsidian stands for. A card's deck name comes from its tag
+ * (`#flashcards/Spanish/Irregular-Verbs` is "Spanish::Irregular-Verbs"), and a tag cannot hold every character a deck
+ * name can: an Anki deck whose tag, as the importer makes it ({@link deckTags}), gives that name is the deck meant
+ * ("Spanish::Irregular Verbs"). A name Anki has as it is stays; one no deck gives stays too (a deck to create).
+ */
+export function ankiDeckResolver(
+    ankiDecks: string[],
+    flashcardTags: string[],
+): (deck: string) => string {
+    const exact = new Set(ankiDecks);
+    const byName = new Map<string, string>();
+    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks);
+    for (const deck of [...ankiDecks].sort()) {
+        const tag = tags.get(deck);
+        if (tag === undefined) continue;
+        const name = ankiDeckName(tag.replace(/^#/, "").split("/"), flashcardTags);
+        if (!byName.has(name)) byName.set(name, deck);
+    }
+    return (deck) => (exact.has(deck) ? deck : (byName.get(deck) ?? deck));
 }
 
 /** Where a card is, for an error: its note and line. */
@@ -395,6 +419,11 @@ export class SyncRunner {
         const save = () => store.save(state);
         const ignoredGuids = new Set(state.ignored?.guids ?? []);
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
+        // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
+        const ankiDeck = ankiDeckResolver(
+            await client.call<string[]>("deckNames"),
+            settings.flashcardTags,
+        );
         const collect = async (): Promise<LinkedCard[]> => {
             const collected = await collectLinkedCards(
                 await this.host.deckRoot(),
@@ -407,7 +436,9 @@ export class SyncRunner {
             // Cards the user unlinked in the panel are left out of the sync, and listed so they can be put back
             const ignored = (card: LinkedCard) => card.guid !== null && ignoredGuids.has(card.guid);
             report.ignoredCards = collected.cards.filter(ignored);
-            return collected.cards.filter((card) => !ignored(card));
+            return collected.cards
+                .filter((card) => !ignored(card))
+                .map((card) => ({ ...card, deck: ankiDeck(card.deck) }));
         };
 
         // Compare
@@ -415,7 +446,7 @@ export class SyncRunner {
         const { ankiOptions: conversion, notesOptions } = this.options(settings);
         const notes = await readAnkiNotes(
             client,
-            linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags),
+            linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags).map(ankiDeck),
             {
                 ...conversion,
                 noteIds: Object.values(state.links).map((link) => link.noteId),

@@ -404,6 +404,31 @@ describe("SyncRunner pass", () => {
         expect(report.deletions).toEqual([]);
     });
 
+    test("an Anki deck with spaces (Spanish::Irregular Verbs) is the deck of its tag (Irregular-Verbs)", async () => {
+        const B = "Notes/b.md";
+        const { fake, vault, runner } = setup({
+            [B]: "#flashcards/Spanish/Irregular-Verbs\n\nir::to go\n",
+        });
+        const tener = fake.addFakeNote({
+            deck: "Spanish::Irregular Verbs",
+            fields: { Front: "tener", Back: "to have" },
+        });
+
+        const first = await runner.syncNow();
+        expect(first.errors).toEqual([]);
+        expect(first).toMatchObject({ pushed: 1, pulled: 1 });
+        const ir = noteWithGuid(fake, guidIn(vault.texts.get(B), "ir::to go"));
+        expect(ir.deck).toBe("Spanish::Irregular Verbs");
+        expect(fake.decks.has("Spanish::Irregular-Verbs")).toBe(false);
+
+        const plan = jest.spyOn(planModule, "planSync");
+        const second = await runner.syncNow();
+        expect(second.errors).toEqual([]);
+        expect(plan.mock.results[0].value).toEqual([]);
+        expect(tener.deck).toBe("Spanish::Irregular Verbs");
+        expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+    });
+
     test("a note moved to another deck in Anki is moved back, not reported as gone", async () => {
         const { fake, vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
         await runner.syncNow();
