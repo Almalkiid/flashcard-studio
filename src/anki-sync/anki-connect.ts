@@ -33,7 +33,13 @@ export class AnkiConnectError extends Error {
 /** The request never reached AnkiConnect: Anki is closed, or nothing answers on the port. */
 export class AnkiUnreachableError extends Error {
     constructor(cause: unknown) {
-        super(cause instanceof Error ? cause.message : String(cause));
+        super(
+            cause instanceof Error
+                ? cause.message
+                : typeof cause === "string"
+                  ? cause
+                  : JSON.stringify(cause),
+        );
         this.name = "AnkiUnreachableError";
     }
 }

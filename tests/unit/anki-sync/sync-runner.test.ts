@@ -9,10 +9,10 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
-import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
 import { Note } from "src/note-review/note";
+import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { TextDirection } from "src/utils/text";
 
 import { FakeHost } from "../import-export/helpers/fake-host";

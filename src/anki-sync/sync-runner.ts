@@ -9,11 +9,11 @@ import {
 import {
     AnkiApplyOptions,
     ankiMediaFetcher,
-    MarkdownCache,
     ankiMediaLookup,
     applyToAnki,
     assignGuids,
     errorText,
+    MarkdownCache,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
 import { applyScheduleUpdates, applyToNotes, NotesApplyOptions } from "src/anki-sync/apply-notes";
@@ -577,7 +577,9 @@ export class SyncRunner {
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
         for (const id of sent.cardIds) cache.cards.delete(id);
         const seenMods =
-            state.pulledCardMods?.scheduler === settings.algorithm ? state.pulledCardMods.mods : {};
+            state.pulledCardMods?.scheduler === (settings.algorithm as string)
+                ? state.pulledCardMods.mods
+                : {};
         const schedules = await pullSchedules(client, linked, {
             scheduler: settings.algorithm,
             cardInfos: cache.cards,

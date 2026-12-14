@@ -200,13 +200,15 @@ export class FakeAnki {
         });
         this.on("modelFieldNames", (p) => {
             const model = this.models.get(p.modelName as string);
-            if (model === undefined) throw new Error(`model was not found: ${String(p.modelName)}`);
+            if (model === undefined)
+                throw new Error(`model was not found: ${p.modelName as string}`);
             return [...model.inOrderFields];
         });
         // Like AnkiConnect: the field is added to the type, and every note of the type gets it empty
         this.on("modelFieldAdd", (p) => {
             const model = this.models.get(p.modelName as string);
-            if (model === undefined) throw new Error(`model was not found: ${String(p.modelName)}`);
+            if (model === undefined)
+                throw new Error(`model was not found: ${p.modelName as string}`);
             const name = p.fieldName as string;
             if (model.inOrderFields.includes(name)) throw new Error("field already exists");
             model.inOrderFields.push(name);
