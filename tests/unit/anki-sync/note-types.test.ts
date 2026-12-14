@@ -1,13 +1,15 @@
 import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { ensureNoteTypes, fieldsFor, modelFor } from "src/anki-sync/note-types";
 import type { LinkedCard } from "src/import-export/export-collector";
+
 import { FakeAnki } from "./fake-anki";
 
 const setup = (): { fake: FakeAnki; client: AnkiConnect } => {
     const fake = new FakeAnki();
     return { fake, client: new AnkiConnect("http://127.0.0.1:8765", fake.request) };
 };
-const created = (fake: FakeAnki): number => fake.calls.filter((c) => c.action === "createModel").length;
+const created = (fake: FakeAnki): number =>
+    fake.calls.filter((c) => c.action === "createModel").length;
 
 describe("ensureNoteTypes", () => {
     test("creates the three types once, then nothing", async () => {
@@ -22,8 +24,14 @@ describe("ensureNoteTypes", () => {
         await ensureNoteTypes(client);
         expect(created(fake)).toBe(3);
         expect(fake.models.get("Flashcard Studio Cloze")?.isCloze).toBe(true);
-        expect(fake.models.get("Flashcard Studio Basic (and reversed card)")?.cardTemplates).toHaveLength(2);
-        expect(fake.models.get("Flashcard Studio Cloze")?.inOrderFields).toEqual(["Text", "Back Extra", "FS id"]);
+        expect(
+            fake.models.get("Flashcard Studio Basic (and reversed card)")?.cardTemplates,
+        ).toHaveLength(2);
+        expect(fake.models.get("Flashcard Studio Cloze")?.inOrderFields).toEqual([
+            "Text",
+            "Back Extra",
+            "FS id",
+        ]);
     });
 
     test("leaves an existing type with an extra field as it is", async () => {
@@ -54,7 +62,8 @@ describe("ensureNoteTypes", () => {
 });
 
 describe("modelFor / fieldsFor", () => {
-    const card = (kind: string, guid: string | null): LinkedCard => ({ kind, guid }) as unknown as LinkedCard;
+    const card = (kind: string, guid: string | null): LinkedCard =>
+        ({ kind, guid }) as unknown as LinkedCard;
     test("model names", () => {
         expect(modelFor("basic")).toBe("Flashcard Studio Basic");
         expect(modelFor("reversed")).toBe("Flashcard Studio Basic (and reversed card)");
@@ -62,9 +71,21 @@ describe("modelFor / fieldsFor", () => {
     });
     test("fields", () => {
         const html = { front: "<b>f</b>", back: "b" };
-        expect(fieldsFor(card("basic", "g1"), html)).toEqual({ Front: "<b>f</b>", Back: "b", "FS id": "g1" });
-        expect(fieldsFor(card("reversed", "g1"), html)).toEqual({ Front: "<b>f</b>", Back: "b", "FS id": "g1" });
-        expect(fieldsFor(card("cloze", "g2"), html)).toEqual({ Text: "<b>f</b>", "Back Extra": "b", "FS id": "g2" });
+        expect(fieldsFor(card("basic", "g1"), html)).toEqual({
+            Front: "<b>f</b>",
+            Back: "b",
+            "FS id": "g1",
+        });
+        expect(fieldsFor(card("reversed", "g1"), html)).toEqual({
+            Front: "<b>f</b>",
+            Back: "b",
+            "FS id": "g1",
+        });
+        expect(fieldsFor(card("cloze", "g2"), html)).toEqual({
+            Text: "<b>f</b>",
+            "Back Extra": "b",
+            "FS id": "g2",
+        });
     });
     test("throws without a guid", () => {
         expect(() => fieldsFor(card("basic", null), { front: "", back: "" })).toThrow();

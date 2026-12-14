@@ -86,7 +86,7 @@ function ankiMediaName(
 }
 
 /** Converts the fronts and backs of notes to HTML, finding the files they embed. */
-class NoteRenderer {
+export class NoteRenderer {
     readonly media = new Map<string, string>();
     readonly missing = new Set<string>();
     private readonly taken = new Set<string>();

@@ -1,0 +1,390 @@
+import { AnkiConnect } from "src/anki-sync/anki-connect";
+import { applyToAnki, assignGuids, readAnkiNotes } from "src/anki-sync/apply-anki";
+import { cardHash } from "src/anki-sync/card-text";
+import { ensureNoteTypes } from "src/anki-sync/note-types";
+import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
+import { emptyCardMeta } from "src/data/card-meta";
+import { ExportMediaHost } from "src/import-export/anki-exporter";
+import { LinkedCard } from "src/import-export/export-collector";
+
+import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
+import { FakeAnki } from "./fake-anki";
+
+function card(over: Partial<LinkedCard> = {}): LinkedCard {
+    return {
+        deck: "Spanish",
+        kind: "basic",
+        front: "hola",
+        back: "hello",
+        tags: [],
+        guid: "g1",
+        sourcePath: "Spanish.md",
+        firstLine: 2,
+        lastLine: 2,
+        guidLine: 3,
+        srSegments: 1,
+        clozeNumbers: [],
+        segments: [{ cardId: null, meta: emptyCardMeta() }],
+        ...over,
+    };
+}
+
+function view(over: Partial<AnkiNoteView> = {}): AnkiNoteView {
+    return {
+        noteId: 100,
+        fsId: "g1",
+        deck: "Spanish",
+        modelName: "Flashcard Studio Basic",
+        fieldsMarkdown: { front: "hola", back: "hello" },
+        tags: [],
+        mod: 50,
+        ...over,
+    };
+}
+
+/** A vault with the given files, each embed target resolving to the file of that name. */
+function media(files: Record<string, number[]> = {}): ExportMediaHost & { reads: string[] } {
+    const reads: string[] = [];
+    return {
+        reads,
+        resolve: (target) => (target in files ? target : null),
+        read: async (path) => {
+            reads.push(path);
+            return new Uint8Array(files[path]);
+        },
+    };
+}
+
+const options = { htmlToMarkdown: simpleHtmlToMarkdown };
+
+async function setup(): Promise<{ fake: FakeAnki; client: AnkiConnect }> {
+    const fake = new FakeAnki();
+    const client = new AnkiConnect("http://127.0.0.1:8765", fake.request);
+    await ensureNoteTypes(client);
+    return { fake, client };
+}
+
+const callsOf = (fake: FakeAnki, action: string) => fake.calls.filter((c) => c.action === action);
+
+describe("assignGuids", () => {
+    test("gives each push-add without a guid a new one, keeps the rest, changes no input", () => {
+        const fresh = card({ guid: null });
+        const actions: SyncAction[] = [
+            { kind: "push-add", card: fresh },
+            { kind: "push-add", card: card({ guid: "kept" }) },
+            { kind: "push-update", card: card(), noteId: 1 },
+        ];
+        const out = assignGuids(actions);
+        expect(fresh.guid).toBeNull();
+        const first = out[0] as { card: LinkedCard };
+        expect(first.card.guid).toMatch(/^fs-/);
+        expect((out[1] as { card: LinkedCard }).card.guid).toBe("kept");
+        expect(out[2]).toBe(actions[2]);
+    });
+});
+
+describe("applyToAnki", () => {
+    test("push-add makes a note whose FS id is the guid, in the card's deck, and returns its record", async () => {
+        const { fake, client } = await setup();
+        const action: SyncAction = {
+            kind: "push-add",
+            card: card({ guid: "g-new", tags: ["verbs"] }),
+        };
+        const result = await applyToAnki(client, [action], media(), options);
+
+        expect(result.failed).toEqual([]);
+        expect(result.done).toEqual([action]);
+        const notes = [...fake.notes.values()];
+        expect(notes).toHaveLength(1);
+        expect(notes[0]).toMatchObject({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g-new" },
+            tags: ["verbs"],
+        });
+        expect(result.records).toEqual([
+            {
+                guid: "g-new",
+                noteId: notes[0].noteId,
+                ankiMod: notes[0].mod,
+                obsidianHash: cardHash("hola", "hello"),
+                ankiMarkdownHash: cardHash("hola", "hello"),
+                path: "Spanish.md",
+            },
+        ]);
+    });
+
+    test("push-add of a card with no guid fails: guids are assigned first", async () => {
+        const { fake, client } = await setup();
+        const action: SyncAction = { kind: "push-add", card: card({ guid: null }) };
+        const result = await applyToAnki(client, [action], media(), options);
+        expect(result.done).toEqual([]);
+        expect(result.failed).toEqual([
+            { action, error: expect.stringContaining("guid") as string },
+        ]);
+        expect(fake.notes.size).toBe(0);
+    });
+
+    test("push-add of a cloze uses the cloze type", async () => {
+        const { fake, client } = await setup();
+        await applyToAnki(
+            client,
+            [{ kind: "push-add", card: card({ kind: "cloze", front: "x {{c1::y}}", back: "" }) }],
+            media(),
+            options,
+        );
+        expect([...fake.notes.values()][0]).toMatchObject({
+            modelName: "Flashcard Studio Cloze",
+            fields: { Text: "x {{c1::y}}", "Back Extra": "", "FS id": "g1" },
+        });
+    });
+
+    test("push-update changes the fields and leaves an unknown extra field alone", async () => {
+        const { fake, client } = await setup();
+        fake.models.get("Flashcard Studio Basic")?.inOrderFields.push("Notes");
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "old", Back: "old back", "FS id": "g1", Notes: "my note" },
+        });
+        const action: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "new **front**" }),
+            noteId: note.noteId,
+        };
+        const result = await applyToAnki(client, [action], media(), options);
+
+        expect(result.failed).toEqual([]);
+        expect(fake.notes.get(note.noteId)?.fields).toEqual({
+            Front: "new <b>front</b>",
+            Back: "hello",
+            "FS id": "g1",
+            Notes: "my note",
+        });
+        expect(result.records[0]).toMatchObject({
+            guid: "g1",
+            noteId: note.noteId,
+            ankiMod: fake.notes.get(note.noteId)?.mod,
+            obsidianHash: cardHash("new **front**", "hello"),
+            ankiMarkdownHash: cardHash("new **front**", "hello"),
+        });
+    });
+
+    test("push-update of an imported note writes its first two fields only, and adds tags without removing any", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Basic",
+            deck: "Spanish",
+            fields: { Question: "q", Answer: "a", Extra: "keep" },
+            tags: ["anki-only"],
+        });
+        const result = await applyToAnki(
+            client,
+            [{ kind: "push-update", card: card({ tags: ["verbs"] }), noteId: note.noteId }],
+            media(),
+            options,
+        );
+        expect(result.failed).toEqual([]);
+        expect(fake.notes.get(note.noteId)?.fields).toEqual({
+            Question: "hola",
+            Answer: "hello",
+            Extra: "keep",
+        });
+        expect(fake.notes.get(note.noteId)?.tags).toEqual(["anki-only", "verbs"]);
+    });
+
+    test("push-update of a note that is gone fails, and the others still run", async () => {
+        const { fake, client } = await setup();
+        const missing: SyncAction = { kind: "push-update", card: card(), noteId: 999 };
+        const add: SyncAction = { kind: "push-add", card: card({ guid: "g2" }) };
+        const result = await applyToAnki(client, [missing, add], media(), options);
+        expect(result.failed).toEqual([
+            { action: missing, error: expect.stringContaining("not found") as string },
+        ]);
+        expect(result.done).toEqual([add]);
+        expect(fake.notes.size).toBe(1);
+    });
+
+    test("a picture embedded by two cards is uploaded once, and the fields name it", async () => {
+        const { fake, client } = await setup();
+        const vault = media({ "pic.png": [1, 2, 3] });
+        const result = await applyToAnki(
+            client,
+            [
+                { kind: "push-add", card: card({ guid: "a", front: "one ![[pic.png]]" }) },
+                { kind: "push-add", card: card({ guid: "b", back: "two ![[pic.png]]" }) },
+            ],
+            vault,
+            options,
+        );
+        expect(result.failed).toEqual([]);
+        expect(callsOf(fake, "storeMediaFile")).toHaveLength(1);
+        expect(vault.reads).toEqual(["pic.png"]);
+        expect(fake.media.get("pic.png")).toBe("AQID");
+        const fronts = [...fake.notes.values()].map((n) => n.fields.Front);
+        expect(fronts[0]).toContain('<img src="pic.png">');
+    });
+
+    test("move-back moves the note's cards to the card's deck", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({ deck: "Elsewhere", fields: { Front: "a", Back: "b" } });
+        const action: SyncAction = { kind: "move-back", noteId: note.noteId, deck: "Spanish" };
+        const result = await applyToAnki(client, [action], media(), options);
+        expect(result.done).toEqual([action]);
+        expect(callsOf(fake, "changeDeck")[0].params).toEqual({
+            cards: note.cards,
+            deck: "Spanish",
+        });
+        expect(fake.notes.get(note.noteId)?.deck).toBe("Spanish");
+        expect(result.records).toEqual([]);
+    });
+
+    test("match-imported writes the guid into FS id when the note's type has that field", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "" },
+        });
+        const result = await applyToAnki(
+            client,
+            [{ kind: "match-imported", card: card({ guid: "imp" }), noteId: note.noteId }],
+            media(),
+            options,
+        );
+        expect(fake.notes.get(note.noteId)?.fields["FS id"]).toBe("imp");
+        expect(result.records).toEqual([
+            {
+                guid: "imp",
+                noteId: note.noteId,
+                ankiMod: fake.notes.get(note.noteId)?.mod,
+                obsidianHash: cardHash("hola", "hello"),
+                ankiMarkdownHash: cardHash("hola", "hello"),
+                path: "Spanish.md",
+            },
+        ]);
+    });
+
+    test("match-imported leaves a note without FS id unchanged and returns the record (note id is the key)", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello" },
+        });
+        const result = await applyToAnki(
+            client,
+            [{ kind: "match-imported", card: card({ guid: "imp" }), noteId: note.noteId }],
+            media(),
+            options,
+        );
+        expect(callsOf(fake, "updateNoteFields")).toHaveLength(0);
+        expect(result.records).toEqual([
+            expect.objectContaining({ guid: "imp", noteId: note.noteId, ankiMod: note.mod }),
+        ]);
+    });
+
+    test("relink only returns the record from both hashes; nothing is sent", async () => {
+        const { fake, client } = await setup();
+        const before = fake.calls.length;
+        const note = view({ noteId: 7, mod: 70, fieldsMarkdown: { front: "hola", back: "hello" } });
+        const result = await applyToAnki(
+            client,
+            [{ kind: "relink", card: card(), note }],
+            media(),
+            options,
+        );
+        expect(fake.calls.length).toBe(before);
+        expect(result.records).toEqual([
+            {
+                guid: "g1",
+                noteId: 7,
+                ankiMod: 70,
+                obsidianHash: cardHash("hola", "hello"),
+                ankiMarkdownHash: cardHash("hola", "hello"),
+                path: "Spanish.md",
+            },
+        ]);
+    });
+
+    test("lists, conflicts and note-side actions are neither done nor failed, and nothing is sent", async () => {
+        const { fake, client } = await setup();
+        const before = fake.calls.length;
+        const record = {
+            guid: "g",
+            noteId: 1,
+            ankiMod: 1,
+            obsidianHash: "",
+            ankiMarkdownHash: "",
+            path: "x.md",
+        };
+        const untouched: SyncAction[] = [
+            { kind: "conflict", card: card(), note: view() },
+            { kind: "gone-in-obsidian", record },
+            { kind: "gone-in-anki", card: card() },
+            { kind: "unlinked", reason: "file-missing", record },
+            { kind: "unlinked", reason: "orphan-note", note: view() },
+            { kind: "pull-update", card: card(), note: view() },
+            { kind: "pull-add", note: view({ fsId: null }) },
+        ];
+        const result = await applyToAnki(client, untouched, media(), options);
+        expect(result).toEqual({ done: [], failed: [], records: [] });
+        expect(fake.calls.length).toBe(before);
+    });
+});
+
+describe("readAnkiNotes", () => {
+    test("reads the notes of the decks and their subdecks as Markdown views", async () => {
+        const { fake, client } = await setup();
+        const own = fake.addFakeNote({
+            modelName: "Flashcard Studio Cloze",
+            deck: "Spanish::Verbs",
+            fields: { Text: "x <b>y</b>", "Back Extra": "extra", "FS id": "g9" },
+            tags: ["t"],
+        });
+        const imported = fake.addFakeNote({
+            modelName: "Basic",
+            deck: "Spanish",
+            fields: { Question: "q", Answer: "a<br>b", Extra: "ignored" },
+        });
+        const emptyId = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "f", Back: "b", "FS id": "" },
+        });
+        fake.addFakeNote({ deck: "French", fields: { Front: "no", Back: "no" } });
+
+        const views = await readAnkiNotes(client, ["Spanish"], options);
+        const byId = new Map(views.map((v) => [v.noteId, v]));
+        expect(views).toHaveLength(3);
+        expect(byId.get(own.noteId)).toEqual({
+            noteId: own.noteId,
+            fsId: "g9",
+            deck: "Spanish::Verbs",
+            modelName: "Flashcard Studio Cloze",
+            fieldsMarkdown: { front: "x **y**", back: "extra" },
+            tags: ["t"],
+            mod: own.mod,
+        });
+        expect(byId.get(imported.noteId)).toMatchObject({
+            fsId: null,
+            fieldsMarkdown: { front: "q", back: "a\nb" },
+        });
+        expect(byId.get(emptyId.noteId)?.fsId).toBeNull();
+        expect(callsOf(fake, "findNotes")[0].params).toEqual({ query: 'deck:"Spanish"' });
+    });
+
+    test("quotes a deck name with a quote or wildcard in it", async () => {
+        const { fake, client } = await setup();
+        await readAnkiNotes(client, ['A "b" c_d*'], options);
+        expect(callsOf(fake, "findNotes")[0].params).toEqual({
+            query: 'deck:"A \\"b\\" c\\_d\\*"',
+        });
+    });
+
+    test("no decks: no request", async () => {
+        const { fake, client } = await setup();
+        const before = fake.calls.length;
+        expect(await readAnkiNotes(client, [], options)).toEqual([]);
+        expect(fake.calls.length).toBe(before);
+    });
+});

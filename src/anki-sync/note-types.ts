@@ -29,7 +29,11 @@ const SPECS: ModelSpec[] = [
         isCloze: false,
         cardTemplates: [
             { Name: "Card 1", Front: "{{Front}}", Back: BASIC_BACK },
-            { Name: "Card 2", Front: "{{Back}}", Back: "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}" },
+            {
+                Name: "Card 2",
+                Front: "{{Back}}",
+                Back: "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}",
+            },
         ],
     },
     {
