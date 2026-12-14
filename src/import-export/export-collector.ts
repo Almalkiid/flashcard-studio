@@ -313,15 +313,21 @@ export function linkedAnkiDeckNames(linkedDecks: string[], flashcardTags: string
 
 /**
  * Whether a note's deck (its tag or folder, as {@link TopicPath.getTopicPathOfFile} reads it) is a linked deck or one of
- * its subdecks, by the same rule as {@link collectLinkedCards}.
+ * its subdecks, by the same rule as {@link collectLinkedCards}. A note with a tag ignored for flashcards has no cards,
+ * so it is in no deck.
  */
 export function noteInLinkedDecks(
     file: Pick<INoteFile, "path" | "getAllTagsFromCache">,
     settings: StudioSettings,
     linkedDecks: string[],
 ): boolean {
+    // As the scan loads a note's cards (`VaultCore.processFile`): a deck, and no ignored tag
     const deck = TopicPath.getTopicPathOfFile(file as INoteFile, settings);
-    if (deck.isEmptyPath) return false;
+    if (
+        deck.isEmptyPath ||
+        SettingsUtil.isAnyTagIgnoredForFlashcards(settings, file.getAllTagsFromCache())
+    )
+        return false;
     return inLinkedDeck(
         ankiDeckName(deck.path, settings.flashcardTags),
         linkedAnkiDeckNames(linkedDecks, settings.flashcardTags),

@@ -7,7 +7,7 @@ import { SyncStateStore } from "src/anki-sync/sync-state";
 import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
-import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
+import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
@@ -79,16 +79,25 @@ class MemoryAdapter {
     }
 }
 
-/** The deck tree of every note in the vault, read as the plugin's scan reads it. */
-async function deckOf(vault: MemoryVault): Promise<Deck> {
+/**
+ * The deck tree of every note in the vault, read as the plugin's scan reads it (`VaultCore.processFile`): the note's
+ * deck from its tag or folder, and no cards from a note with an ignored tag.
+ */
+async function deckOf(vault: MemoryVault, current: StudioSettings = settings): Promise<Deck> {
     const deck = new Deck("Root", null);
     for (const [path, text] of vault.texts) {
         if (!path.endsWith(".md")) continue;
         const file = new UnitTestNoteFile(text, path);
-        const questions = await createTestNoteQuestionParser(settings).createQuestionList(
+        const topicPath = TopicPath.getTopicPathOfFile(file, current);
+        if (
+            !topicPath.hasPath ||
+            SettingsUtil.isAnyTagIgnoredForFlashcards(current, file.getAllTagsFromCache())
+        )
+            continue;
+        const questions = await createTestNoteQuestionParser(current).createQuestionList(
             file,
             TextDirection.Ltr,
-            TopicPath.emptyPath,
+            topicPath,
             true,
         );
         new Note(file, questions).appendCardsToDeck(deck);
@@ -129,7 +138,7 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
         settings: () => ({ ...settings, ...over }),
         store,
         vault,
-        deckRoot: () => deckOf(vault),
+        deckRoot: () => deckOf(vault, { ...settings, ...over }),
         indexReady: () => true,
         vaultPaths: () => [...vault.texts.keys(), ...vault.binaries.keys()],
         linkedNotePaths: () => linkedNotesOf(vault, { ...settings, ...over }),
@@ -266,6 +275,50 @@ describe("SyncRunner pass", () => {
         vault.texts.set(A, vault.texts.get(A).replace("#flashcards/Spanish", "#notes"));
 
         const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.deletions).toEqual([]);
+        expect(report.unlinked).toEqual([
+            expect.objectContaining({ kind: "unlinked", reason: "file-missing" }),
+        ]);
+    });
+
+    test("a linked note that gets an ignore tag is unlinked, not listed for deletion", async () => {
+        const { vault, runner } = setup(
+            { [A]: "#flashcards/Spanish\n\nhola::hello\n" },
+            { flashcardTagsToIgnore: ["#skip"] },
+        );
+        await runner.syncNow();
+        vault.texts.set(
+            A,
+            vault.texts.get(A).replace("#flashcards/Spanish", "#flashcards/Spanish #skip"),
+        );
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.deletions).toEqual([]);
+        expect(report.unlinked).toEqual([
+            expect.objectContaining({ kind: "unlinked", reason: "file-missing" }),
+        ]);
+    });
+
+    test("folders as decks: a card deleted from a note in a linked folder is listed; a note moved out is unlinked", async () => {
+        const folders = { convertFoldersToDecks: true, ankiLinkedDecks: ["Spanish"] };
+        const NOTE = "Spanish/a.md";
+        const deleted = setup({ [NOTE]: "#flashcards\n\nhola::hello\n\nadios::bye\n" }, folders);
+        expect((await deleted.runner.syncNow()).pushed).toBe(2);
+        deleted.vault.texts.set(
+            NOTE,
+            deleted.vault.texts.get(NOTE).replace(/adios::bye\n<!--anki:[^>]*-->\n/, ""),
+        );
+        const listed = await deleted.runner.syncNow();
+        expect(listed.errors).toEqual([]);
+        expect(listed.deletions).toEqual([expect.objectContaining({ kind: "gone-in-obsidian" })]);
+
+        const moved = setup({ [NOTE]: "#flashcards\n\nhola::hello\n" }, folders);
+        await moved.runner.syncNow();
+        moved.vault.texts.set("Other/a.md", moved.vault.texts.get(NOTE));
+        moved.vault.texts.delete(NOTE);
+        const report = await moved.runner.syncNow();
         expect(report.errors).toEqual([]);
         expect(report.deletions).toEqual([]);
         expect(report.unlinked).toEqual([
