@@ -986,6 +986,11 @@ const en = {
     ANKI_DELETE_IN_ANKI: "Delete in Anki",
     ANKI_DELETE_IN_OBSIDIAN: "Delete in Obsidian",
     ANKI_UNLINK: "Unlink",
+    ANKI_UNLINK_CARD: "Unlink: stop syncing (undo under Unlinked cards)",
+    ANKI_SYNC_AGAIN: "Sync again",
+    ANKI_PANEL_IGNORED: "Unlinked cards",
+    ANKI_PANEL_IGNORED_DESC:
+        "You unlinked these cards. They stay in your notes and are left out of the sync until you choose Sync again.",
     ANKI_SEND: "Send to Anki",
     ANKI_SEND_AGAIN: "Send to Anki again",
     ANKI_BRING_IN: "Bring into Obsidian",

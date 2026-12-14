@@ -4,6 +4,7 @@ import { App, Modal, Notice } from "obsidian";
 import { SyncAction } from "src/anki-sync/plan-sync";
 import { ASKS_FIRST, choicesFor, Resolution } from "src/anki-sync/resolve";
 import type { SyncReport, SyncRunner } from "src/anki-sync/sync-runner";
+import type { LinkedCard } from "src/import-export/export-collector";
 import { IBaseLocale } from "src/lang/en-strings";
 import { t } from "src/lang/translate";
 import { ConfirmationModal } from "src/ui/obsidian-ui-components/modals/confirm-modal";
@@ -22,7 +23,11 @@ function labelOf(choice: Resolution, entry: SyncAction): keyof IBaseLocale {
         case "delete-in-obsidian":
             return "ANKI_DELETE_IN_OBSIDIAN";
         case "unlink":
-            return "ANKI_UNLINK";
+            // A card unlinked is left out of the sync until "Sync again"; a record unlinked is only forgotten
+            return entry.kind === "gone-in-anki" ||
+                (entry.kind === "unlinked" && entry.reason === "needs-linking")
+                ? "ANKI_UNLINK_CARD"
+                : "ANKI_UNLINK";
         case "send-to-anki":
             return entry.kind === "gone-in-anki" ? "ANKI_SEND_AGAIN" : "ANKI_SEND";
         case "bring-into-obsidian":
@@ -169,6 +174,7 @@ export class AnkiSyncPanel extends Modal {
             lists.every((list) => list.entries.length === 0) &&
             byHand.length === 0 &&
             report.notSyncedCards.length === 0 &&
+            report.ignoredCards.length === 0 &&
             report.errors.length === 0;
         if (nothing) {
             contentEl.createDiv({ cls: "fs-anki-sync-all-done", text: t("ANKI_PANEL_ALL_DONE") });
@@ -176,6 +182,7 @@ export class AnkiSyncPanel extends Modal {
         }
         for (const list of lists) if (list.entries.length > 0) this.renderList(list);
         if (byHand.length > 0) this.renderByHand(byHand);
+        if (report.ignoredCards.length > 0) this.renderIgnored(report.ignoredCards);
         if (report.notSyncedCards.length > 0) this.renderNotSynced(report);
         if (report.errors.length > 0) {
             const section = this.section("errors", "ANKI_PANEL_ERRORS");
@@ -307,6 +314,74 @@ export class AnkiSyncPanel extends Modal {
                     : t("ANKI_PANEL_DUPLICATE");
             body.createDiv({ cls: "fs-anki-sync-desc", text: hint });
         }
+    }
+
+    /** The cards the user unlinked, each with "Sync again", and a "select all" bar to put several back at once. */
+    private renderIgnored(cards: LinkedCard[]): void {
+        const section = this.section("ignored", "ANKI_PANEL_IGNORED", "ANKI_PANEL_IGNORED_DESC");
+        const selected = new Set<LinkedCard>();
+        const bar = section.createDiv({ cls: "fs-anki-sync-bar" });
+        const label = bar.createEl("label", { cls: "fs-anki-sync-select-all" });
+        const all = label.createEl("input", { type: "checkbox" });
+        label.appendText(t("ANKI_PANEL_SELECT_ALL"));
+        const bulk = bar.createEl("button", { text: t("ANKI_SYNC_AGAIN") });
+        bulk.dataset.choice = "sync-again";
+        bulk.addEventListener("click", () => void this.syncAgain([...selected]));
+        const boxes: HTMLInputElement[] = [];
+        const refreshBar = () => {
+            bulk.disabled = selected.size === 0 || this.busy;
+            all.checked = selected.size === cards.length;
+        };
+        all.addEventListener("change", () => {
+            for (const card of cards)
+                if (all.checked) selected.add(card);
+                else selected.delete(card);
+            for (const box of boxes) box.checked = all.checked;
+            refreshBar();
+        });
+        for (const card of cards) {
+            const row = section.createDiv({ cls: "fs-anki-sync-row" });
+            const box = row.createEl("input", { type: "checkbox" });
+            box.addEventListener("change", () => {
+                if (box.checked) selected.add(card);
+                else selected.delete(card);
+                refreshBar();
+            });
+            boxes.push(box);
+            // Described as a card deleted in Anki is: its place and its front
+            this.describe(row.createDiv({ cls: "fs-anki-sync-entry" }), {
+                kind: "gone-in-anki",
+                card,
+            });
+            const button = row
+                .createDiv({ cls: "fs-anki-sync-actions" })
+                .createEl("button", { text: t("ANKI_SYNC_AGAIN") });
+            button.dataset.choice = "sync-again";
+            button.disabled = this.busy;
+            button.addEventListener("click", () => void this.syncAgain([card]));
+        }
+        refreshBar();
+    }
+
+    private async syncAgain(cards: LinkedCard[]): Promise<void> {
+        if (cards.length === 0 || this.busy) return;
+        this.busy = true;
+        this.render();
+        const errors = new Set<string>();
+        try {
+            for (const card of cards) {
+                if (card.guid === null) continue;
+                try {
+                    await this.runner.syncAgain(card.guid);
+                } catch (error) {
+                    errors.add(error instanceof Error ? error.message : String(error));
+                }
+            }
+        } finally {
+            this.busy = false;
+            this.render();
+        }
+        for (const error of errors) new Notice(t("ANKI_PANEL_NOT_DONE", { error }));
     }
 
     private renderNotSynced(report: SyncReport): void {

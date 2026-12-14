@@ -728,6 +728,57 @@ describe("SyncRunner resolve (the panel's choices)", () => {
         expect(fake.notes.size).toBe(1);
     });
 
+    test("Delete in Anki refuses when the note was edited in Anki since it was last synced", async () => {
+        const { runner, fake, note, deletion } = await goneInObsidian();
+        note.fields.Back = "edited in Anki";
+        note.mod = 500_000;
+        await expect(runner.resolve(deletion, "delete-in-anki")).rejects.toThrow(
+            /changed in Anki since the last sync\. Sync again, then choose/,
+        );
+        expect(fake.notes.has(note.noteId)).toBe(true);
+    });
+
+    test("Delete in Anki refuses when the note is already gone from Anki", async () => {
+        const { runner, fake, note, deletion } = await goneInObsidian();
+        fake.notes.delete(note.noteId);
+        const calls = fake.calls.length;
+        await expect(runner.resolve(deletion, "delete-in-anki")).rejects.toThrow(
+            /no longer in Anki/,
+        );
+        expect(fake.calls.slice(calls).map((call) => call.action)).not.toContain("deleteNotes");
+    });
+
+    test("Send to Anki again that fails keeps the link: still listed, and never added on its own", async () => {
+        const { runner, fake, deletion } = await goneInAnki();
+        const addNote = fake.handlers.get("addNote");
+        fake.on("addNote", () => {
+            throw new Error("collection is busy");
+        });
+        await expect(runner.resolve(deletion, "send-to-anki")).rejects.toThrow(/busy/);
+        fake.on("addNote", addNote);
+        const notes = fake.notes.size;
+        const next = await runner.syncNow();
+        expect(next.deletions).toEqual([expect.objectContaining({ kind: "gone-in-anki" })]);
+        expect(next.pushed).toBe(0);
+        expect(fake.notes.size).toBe(notes);
+    });
+
+    test("an unlinked card is listed as unlinked; Sync again puts it back in the sync", async () => {
+        const { runner, guid, deletion } = await goneInAnki();
+        await runner.resolve(deletion, "unlink");
+        const listed = await runner.syncNow();
+        expect(listed.ignoredCards.map((card) => card.guid)).toEqual([guid]);
+
+        await runner.syncAgain(guid);
+        expect(runner.lastReport?.ignoredCards).toEqual([]);
+        const next = await runner.syncNow();
+        expect(next.ignoredCards).toEqual([]);
+        // Its Anki note is gone, so it is listed again: a card with an Anki id and no note
+        expect(next.unlinked).toEqual([
+            expect.objectContaining({ kind: "unlinked", reason: "needs-linking" }),
+        ]);
+    });
+
     test("a choice that does not fit the entry is refused", async () => {
         const { runner, conflict } = await conflicted();
         await expect(runner.resolve(conflict, "delete-in-anki")).rejects.toThrow();

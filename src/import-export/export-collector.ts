@@ -312,6 +312,25 @@ export function linkedAnkiDeckNames(linkedDecks: string[], flashcardTags: string
 }
 
 /**
+ * The linked deck that already has the Anki deck name `candidate` would have, or null when none does. Two Flashcard
+ * Studio decks that become one Anki deck (`flashcards/Biology` and `syntax/Biology` are both "Biology") cannot both be
+ * linked: their cards would share one Anki deck and each sync would move them back and forth.
+ */
+export function linkedDeckClash(
+    linkedDecks: string[],
+    candidate: string,
+    flashcardTags: string[],
+): string | null {
+    const [name] = linkedAnkiDeckNames([candidate], flashcardTags);
+    return (
+        linkedDecks.find(
+            (linked) =>
+                linked !== candidate && linkedAnkiDeckNames([linked], flashcardTags)[0] === name,
+        ) ?? null
+    );
+}
+
+/**
  * Whether a note's deck (its tag or folder, as {@link TopicPath.getTopicPathOfFile} reads it) is a linked deck or one of
  * its subdecks, by the same rule as {@link collectLinkedCards}. A note with a tag ignored for flashcards has no cards,
  * so it is in no deck.

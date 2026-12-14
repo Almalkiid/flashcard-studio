@@ -1,6 +1,7 @@
-import { Platform, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
+import { Notice, Platform, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
 
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { linkedAnkiDeckNames, linkedDeckClash } from "src/import-export/export-collector";
 import type { SettingsContext } from "src/settings/context";
 import { bindKeys, removeEntry } from "src/settings/definitions/helpers";
 import { urlError } from "src/settings/validators";
@@ -44,9 +45,11 @@ function statusRow(ctx: SettingsContext): SettingDefinition {
                 );
             };
             show();
-            // The sync starts again with a new runner when the switch or the address change
-            const unwatch = ctx.watch(["ankiSyncEnabled", "ankiConnectUrl"], () =>
-                window.setTimeout(show, 0),
+            // The sync starts again with a new runner when the switch, the address or the decks change (the effects
+            // run before the watchers, so the new runner is there by then)
+            const unwatch = ctx.watch(
+                ["ankiSyncEnabled", "ankiConnectUrl", "ankiLinkedDecks"],
+                show,
             );
             return () => {
                 stop?.();
@@ -78,7 +81,8 @@ function profileRow(ctx: SettingsContext): SettingDefinition {
                         "From now on this vault syncs with the profile that is open in Anki. Its linked cards are added there on the next sync. The other profile is not changed.",
                         async () => {
                             await ctx.plugin.linkOpenAnkiProfile();
-                            await show();
+                            // Linking started a new sync: draw every row again, the status line with it
+                            ctx.rebuild();
                         },
                     ),
                 ),
@@ -117,6 +121,16 @@ function decksRow(ctx: SettingsContext): SettingDefinition {
                 label.appendText(path);
                 box.addEventListener("change", () => {
                     const stored = ctx.settings.ankiLinkedDecks;
+                    const tags = ctx.settings.flashcardTags;
+                    const clash = box.checked ? linkedDeckClash(stored, path, tags) : null;
+                    if (clash !== null) {
+                        box.checked = false;
+                        const [name] = linkedAnkiDeckNames([path], tags);
+                        new Notice(
+                            `"${clash}" already syncs with the Anki deck "${name}". Untick it first to sync "${path}" instead.`,
+                        );
+                        return;
+                    }
                     if (box.checked) {
                         if (!stored.includes(path)) stored.push(path);
                     } else {

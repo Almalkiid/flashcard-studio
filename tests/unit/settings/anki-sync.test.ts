@@ -1,4 +1,5 @@
 import {
+    Notice,
     Platform,
     Setting,
     SettingDefinition,
@@ -117,7 +118,7 @@ function render(definition: SettingDefinition, setting: ReturnType<typeof fakeSe
 /** A runner double: its status, and the status listeners it was given. */
 function fakeRunner(status: RunnerStatus | null) {
     const listeners = new Set<(status: RunnerStatus) => void>();
-    return {
+    const runner = {
         status,
         listeners,
         onStatus(listener: (status: RunnerStatus) => void) {
@@ -125,10 +126,11 @@ function fakeRunner(status: RunnerStatus | null) {
             return () => listeners.delete(listener);
         },
         set(next: RunnerStatus) {
-            this.status = next;
+            runner.status = next;
             for (const listener of listeners) listener(next);
         },
     };
+    return runner;
 }
 
 function build(plugin: Partial<Record<string, unknown>> = {}) {
@@ -209,7 +211,8 @@ describe("Anki sync settings", () => {
         linked = "User 2";
         await onConfirm();
         expect(linkOpenAnkiProfile).toHaveBeenCalledTimes(1);
-        expect(setting.desc).toBe('Cards sync with the Anki profile "User 2".');
+        // Linking starts a new sync: every row is drawn again, so the status line follows the new runner
+        expect(mocks.rebuild).toHaveBeenCalledTimes(1);
     });
 
     test("profile not linked yet says the first sync links it", async () => {
@@ -262,5 +265,58 @@ describe("Anki sync settings", () => {
         const { setting } = fakeSetting();
         render(row(items, "Decks to sync"), setting);
         expect(setting.controlEl.textContent).toBe("No decks yet.");
+    });
+
+    test("status follows a new runner when the switch, the address or the linked decks change", () => {
+        const first = fakeRunner("synced");
+        const plugin: Record<string, unknown> = { ankiSyncRunner: first };
+        const { items, mocks } = build(plugin);
+        const { setting } = fakeSetting();
+        render(row(items, "Status"), setting);
+        const [keys, refresh] = mocks.watch.mock.calls[0];
+        expect([...keys].sort()).toEqual(["ankiConnectUrl", "ankiLinkedDecks", "ankiSyncEnabled"]);
+
+        // Ticking a deck restarts the sync with a new runner before the watchers run
+        const second = fakeRunner("syncing");
+        plugin.ankiSyncRunner = second;
+        refresh();
+        expect(first.listeners.size).toBe(0);
+        expect(setting.desc).toMatch(/Syncing/);
+        second.set("not-running");
+        expect(setting.desc).toMatch(/Anki not open/);
+    });
+
+    test("a deck that becomes the same Anki deck as a linked one is refused, with a message", () => {
+        const deck = (path: string[]) => ({ isRootDeck: false, getTopicPath: () => ({ path }) });
+        const dataManager = {
+            isVaultIndexLoaded: () => true,
+            vaultIndex: {
+                reviewableRoot: {
+                    toDeckArray: () => [
+                        deck(["flashcards", "Biology"]),
+                        deck(["syntax", "Biology"]),
+                    ],
+                },
+            },
+        };
+        const { items, settings, mocks } = build({ dataManager });
+        settings.flashcardTags = ["#flashcards", "#syntax"];
+        settings.ankiLinkedDecks = ["flashcards/Biology"];
+        const { setting } = fakeSetting();
+        render(row(items, "Decks to sync"), setting);
+        const box = setting.controlEl.querySelector<HTMLInputElement>(
+            'input[data-deck="syntax/Biology"]',
+        );
+        (Notice as unknown as jest.Mock).mockClear();
+        box.checked = true;
+        box.dispatchEvent(new Event("change"));
+        expect(box.checked).toBe(false);
+        expect(settings.ankiLinkedDecks).toEqual(["flashcards/Biology"]);
+        expect(mocks.commit).not.toHaveBeenCalled();
+        expect(Notice).toHaveBeenCalledWith(
+            expect.stringContaining(
+                '"flashcards/Biology" already syncs with the Anki deck "Biology"',
+            ),
+        );
     });
 });

@@ -1,7 +1,7 @@
 import { emptyCardMeta } from "src/data/card-meta";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
-import { collectLinkedCards } from "src/import-export/export-collector";
+import { collectLinkedCards, linkedDeckClash } from "src/import-export/export-collector";
 
 import { deckFromText } from "../import-export/helpers/deck-from-text";
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
@@ -117,5 +117,31 @@ describe("collectLinkedCards", () => {
         );
         expect(cards.map((c) => c.front)).toEqual(["plain"]);
         expect(notSynced).toEqual([{ path: "Notes/a.md", line: 2 }]);
+    });
+});
+
+describe("linkedDeckClash", () => {
+    const tags = ["#flashcards", "#syntax"];
+
+    test("a deck whose Anki name another linked deck has already is refused, naming that deck", () => {
+        // Both lose their flashcard tag and become the Anki deck "Biology"
+        expect(linkedDeckClash(["flashcards/Biology"], "syntax/Biology", tags)).toBe(
+            "flashcards/Biology",
+        );
+    });
+
+    test("different names, a subdeck of a linked deck, and the deck itself again are fine", () => {
+        expect(linkedDeckClash(["flashcards/Biology"], "flashcards/Chemistry", tags)).toBeNull();
+        expect(
+            linkedDeckClash(["flashcards/Biology"], "flashcards/Biology/Cells", tags),
+        ).toBeNull();
+        expect(linkedDeckClash(["flashcards/Biology"], "flashcards/Biology", tags)).toBeNull();
+        expect(linkedDeckClash([], "syntax/Biology", tags)).toBeNull();
+    });
+
+    test("names are compared as Anki deck names, levels joined with ::", () => {
+        expect(linkedDeckClash(["Biology::Cells"], "flashcards/Biology/Cells", tags)).toBe(
+            "Biology::Cells",
+        );
     });
 });

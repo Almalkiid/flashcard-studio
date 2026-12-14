@@ -146,14 +146,7 @@ export async function resolveAction(
             const { card, note } = action;
             if (choice === "keep-obsidian") {
                 // Anki's note must still be the one the user saw, or a newer edit there would be lost unseen
-                const [info] = await client.call<{ mod?: number }[]>("notesInfo", {
-                    notes: [note.noteId],
-                });
-                if (info?.mod === undefined) throw new Error("The note is no longer in Anki.");
-                if (info.mod !== note.mod)
-                    throw new Error(
-                        "The note changed in Anki since the last sync. Sync again, then choose.",
-                    );
+                await expectUnchanged(client, note.noteId, note.mod);
                 const result = await applyToAnki(
                     client,
                     [{ kind: "push-update", card, noteId: note.noteId }],
@@ -175,8 +168,11 @@ export async function resolveAction(
         }
         case "gone-in-obsidian": {
             const { record } = action;
-            if (choice === "delete-in-anki")
+            if (choice === "delete-in-anki") {
+                // Only the note as it was last synced: an edit made in Anki since is never deleted unseen
+                await expectUnchanged(client, record.noteId, record.ankiMod);
                 await client.call("deleteNotes", { notes: [record.noteId] });
+            }
             // Unlinked: the note stays in Anki and is not listed as a note only in Anki
             else ignoreNote(state, record.noteId);
             forget(state, record.guid);
@@ -196,7 +192,7 @@ export async function resolveAction(
                 forget(state, card.guid);
                 ignoreGuid(state, card.guid);
             } else {
-                forget(state, card.guid);
+                // The old link is forgotten by sendToAnki once the new note is in Anki, not before
                 await sendToAnki(ctx, card, now);
             }
             return;
@@ -238,14 +234,34 @@ async function sendToAnki(
     now: number,
 ): Promise<void> {
     const { state } = ctx;
+    const guid = card.guid;
+    if (guid === null) throw new Error("card has no guid");
     const add: SyncAction = { kind: "push-add", card };
-    if (card.guid !== null && state.ignored !== undefined)
-        state.ignored.guids = state.ignored.guids.filter((guid) => guid !== card.guid);
     recordPendingAdds(state, [add]);
-    // The card has its comment already, so the note side has nothing to write; it checks that, as in a pass
-    const onNotes = await applyToNotes(ctx.vault, [add], ctx.notesOptions);
-    throwIfFailed(onNotes);
-    const onAnki = await applyToAnki(ctx.client, [add], ctx.vault, ctx.ankiOptions);
-    throwIfFailed(onAnki);
+    let onAnki: ApplyResult;
+    try {
+        // The card has its comment already, so the note side has nothing to write; it checks that, as in a pass
+        throwIfFailed(await applyToNotes(ctx.vault, [add], ctx.notesOptions));
+        onAnki = await applyToAnki(ctx.client, [add], ctx.vault, ctx.ankiOptions);
+        throwIfFailed(onAnki);
+    } catch (error) {
+        // Nothing was added: the state stays as it was, so the next sync does not add the card on its own
+        delete state.pendingAdds[guid];
+        throw error;
+    }
+    // Added: the old link and its card states go, then the new link is stored (with a pending add kept until then)
+    const pending = state.pendingAdds[guid];
+    forget(state, guid);
+    if (pending !== undefined) state.pendingAdds[guid] = pending;
+    if (state.ignored !== undefined)
+        state.ignored.guids = state.ignored.guids.filter((ignored) => ignored !== guid);
     store(state, onAnki, now);
+}
+
+/** Rejects, in words for the panel, when Anki's note is gone or its `mod` is not `mod` any more. */
+async function expectUnchanged(client: AnkiConnect, noteId: number, mod: number): Promise<void> {
+    const [info] = await client.call<{ mod?: number }[]>("notesInfo", { notes: [noteId] });
+    if (info?.mod === undefined) throw new Error("The note is no longer in Anki.");
+    if (info.mod !== mod)
+        throw new Error("The note changed in Anki since the last sync. Sync again, then choose.");
 }

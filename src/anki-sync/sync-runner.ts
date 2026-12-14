@@ -26,6 +26,7 @@ import {
     recordPendingAdds,
     settlePendingAdds,
     storeRecords,
+    SyncState,
     SyncStateStore,
 } from "src/anki-sync/sync-state";
 import { Deck } from "src/data/decks/deck";
@@ -83,6 +84,8 @@ export interface SyncReport {
     notSynced: number;
     /** Where those cards are. */
     notSyncedCards: NotSynced[];
+    /** Cards the user unlinked in the panel: left out of the sync until "Sync again" (`syncAgain`). */
+    ignoredCards: LinkedCard[];
     errors: string[];
 }
 
@@ -122,6 +125,7 @@ function emptyReport(): SyncReport {
         unlinked: [],
         notSynced: 0,
         notSyncedCards: [],
+        ignoredCards: [],
         errors: [],
     };
 }
@@ -253,9 +257,30 @@ export class SyncRunner {
         return result;
     }
 
-    private async resolveNow(action: SyncAction, choice: Resolution): Promise<void> {
-        const { client, store, vault } = this.host;
-        const settings = this.host.settings();
+    /**
+     * Puts a card the user unlinked back into the sync (takes its guid off the ignore list); the next pass deals with
+     * it as with any card. Rejects as `resolve` does.
+     */
+    syncAgain(guid: string): Promise<void> {
+        return this.exclusive(async () => {
+            await this.withLinkedState(async (state) => {
+                if (state.ignored !== undefined)
+                    state.ignored.guids = state.ignored.guids.filter((ignored) => ignored !== guid);
+            });
+            const last = this.lastReport;
+            if (last !== null) {
+                this.lastReport = {
+                    ...last,
+                    ignoredCards: last.ignoredCards.filter((card) => card.guid !== guid),
+                };
+                this.tellReport(this.lastReport);
+            }
+        });
+    }
+
+    /** Loads the state of the linked profile open in Anki, lets `change` change it, and saves it whatever happens. */
+    private async withLinkedState(change: (state: SyncState) => Promise<void>): Promise<void> {
+        const { client, store } = this.host;
         const connection = await checkConnection(client);
         if (connection.status !== "connected")
             throw new Error(
@@ -273,14 +298,18 @@ export class SyncRunner {
             );
         const state = await store.load(profile);
         try {
-            await resolveAction(
-                { client, vault, state, ...this.options(settings) },
-                action,
-                choice,
-            );
+            await change(state);
         } finally {
             await store.save(state);
         }
+    }
+
+    private async resolveNow(action: SyncAction, choice: Resolution): Promise<void> {
+        const { client, vault } = this.host;
+        const settings = this.host.settings();
+        await this.withLinkedState((state) =>
+            resolveAction({ client, vault, state, ...this.options(settings) }, action, choice),
+        );
         const last = this.lastReport;
         if (last !== null) {
             const drop = (list: SyncAction[]) => list.filter((entry) => entry !== action);
@@ -375,10 +404,10 @@ export class SyncRunner {
             report.notSynced = collected.notSynced.length;
             report.notSyncedCards = collected.notSynced;
             this.linkedPaths = new Set(collected.cards.map((card) => card.sourcePath));
-            // Cards the user unlinked in the panel are left out of the sync
-            return collected.cards.filter(
-                (card) => card.guid === null || !ignoredGuids.has(card.guid),
-            );
+            // Cards the user unlinked in the panel are left out of the sync, and listed so they can be put back
+            const ignored = (card: LinkedCard) => card.guid !== null && ignoredGuids.has(card.guid);
+            report.ignoredCards = collected.cards.filter(ignored);
+            return collected.cards.filter((card) => !ignored(card));
         };
 
         // Compare
