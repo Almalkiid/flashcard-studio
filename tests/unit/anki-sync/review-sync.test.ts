@@ -634,3 +634,23 @@ describe("syncStates", () => {
         expect(result.cardStates["g1:0"]).toEqual({ susp: false, flag: 2 });
     });
 });
+
+describe("getReviewsOfCards", () => {
+    // Real AnkiConnect (6, Anki 25.09) answers [] for card ids sent as strings, with no error: the history would look
+    // empty, so an answer given in both places would be sent twice and FSRS would lose the last review
+    test("is always called with numeric card ids, when sending and when pulling", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        await sendReviews(client, [entry(1000, "aaa111"), entry(2000, "bbb222")], linked, {
+            lastSentReviewT: {},
+        });
+        await pullSchedules(client, linked, { scheduler: SchedulerKind.FSRS });
+        const calls = fake.calls.filter((call) => call.action === "getReviewsOfCards");
+        expect(calls).toHaveLength(2);
+        for (const call of calls) {
+            const ids = call.params.cards as unknown[];
+            expect(ids.length).toBeGreaterThan(0);
+            for (const id of ids) expect(typeof id).toBe("number");
+        }
+    });
+});

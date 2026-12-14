@@ -1,0 +1,363 @@
+import { browser, expect } from "@wdio/globals";
+import * as fs from "fs";
+import { after, before, describe, it } from "mocha";
+import * as path from "path";
+import { obsidianPage } from "wdio-obsidian-service";
+
+import {
+    answerEasy,
+    cardText,
+    openReview,
+    pluginId,
+    setSettings,
+    showAnswer,
+    waitForPlugin,
+} from "../card-syntax-helpers";
+import { isMobile } from "../settings-helpers";
+
+// The two-way Anki sync against a real Anki desktop with AnkiConnect. It changes the Anki collection it talks to, so
+// it only runs when ANKI_REAL_URL is set, and it must point at a throwaway Anki profile, never a collection in use:
+//
+//   ANKI_REAL_URL=http://127.0.0.1:8766 pnpm test:e2e --spec tests/e2e/specs/anki-sync-real.e2e.ts
+//
+// It makes the Anki deck "Chemistry" and deletes it at the end. The sync's timers are stopped after the first pass,
+// so every later pass runs when the spec asks for it (an answer in the review would otherwise start one 5 s later).
+
+const ANKI_URL = process.env.ANKI_REAL_URL;
+const TAG = "#syntax";
+const DECK_TAG = "#syntax/Chemistry";
+const ANKI_DECK = "Chemistry";
+const NOTE = "Chemistry.md";
+const NOTE_TEXT = [
+    DECK_TAG,
+    "",
+    "What is H2O?::Water",
+    "",
+    "What is NaCl?::Table salt",
+    "",
+    "Which gas do plants take in?::Carbon dioxide",
+    "",
+    "The symbol for gold is ==Au==.",
+    "",
+    "Which organ is in this picture? ![[Heart.png]]::The heart",
+    "",
+].join("\n");
+const CARD_COUNT = 5;
+
+interface Report {
+    pushed: number;
+    pulled: number;
+    reviewsSent: number;
+    conflicts: number;
+    deletions: number;
+    unlinked: number;
+    notSynced: number;
+    errors: string[];
+    status: string | null;
+}
+
+interface AnkiReview {
+    id: number;
+    ease: number;
+}
+
+/** One AnkiConnect request to the real Anki; rejects on an AnkiConnect error. */
+async function anki<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
+    const reply = await fetch(ANKI_URL as string, {
+        method: "POST",
+        body: JSON.stringify({ action, version: 6, params }),
+    });
+    const { result, error } = (await reply.json()) as { result: T; error: string | null };
+    if (error !== null) throw new Error(`AnkiConnect ${action}: ${error}`);
+    return result;
+}
+
+const deckQuery = `"deck:${ANKI_DECK}"`;
+
+async function deckNoteIds(): Promise<number[]> {
+    return anki<number[]>("findNotes", { query: deckQuery });
+}
+
+async function deckCardIds(): Promise<number[]> {
+    return anki<number[]>("findCards", { query: deckQuery });
+}
+
+/** The review history of the cards, from Anki's revlog. The ids must be numbers: strings get [] back, silently. */
+async function reviewsOf(cardIds: number[]): Promise<Record<string, AnkiReview[]>> {
+    return anki<Record<string, AnkiReview[]>>("getReviewsOfCards", { cards: cardIds });
+}
+
+async function totalReviews(): Promise<number> {
+    const history = await reviewsOf(await deckCardIds());
+    return Object.values(history).reduce((sum, reviews) => sum + reviews.length, 0);
+}
+
+/** The Anki note whose first field (Front, or Text for a cloze) starts with `start`. */
+async function noteStarting(
+    start: string,
+): Promise<{ noteId: number; cards: number[]; fields: Record<string, { value: string }> }> {
+    const notes = await anki<
+        {
+            noteId: number;
+            cards: number[];
+            fields: Record<string, { value: string; order: number }>;
+        }[]
+    >("notesInfo", { notes: await deckNoteIds() });
+    const found = notes.find((note) => {
+        const first = Object.values(note.fields).find((field) => field.order === 0);
+        return first !== undefined && first.value.startsWith(start);
+    });
+    if (found === undefined) throw new Error(`no Anki note starting with ${start}`);
+    return found;
+}
+
+function readNote(): string {
+    return fs.readFileSync(path.join(obsidianPage.getVaultPath(), NOTE), "utf8");
+}
+
+/** Path → mtime and size of every file of the vault outside its config folder. */
+function vaultFiles(): Record<string, string> {
+    const root = obsidianPage.getVaultPath();
+    const out: Record<string, string> = {};
+    const walk = (dir: string): void => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (entry.name === ".obsidian") continue;
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else {
+                const stat = fs.statSync(full);
+                out[path.relative(root, full)] = `${stat.mtimeMs}:${stat.size}`;
+            }
+        }
+    };
+    walk(root);
+    return out;
+}
+
+/** Runs one sync pass now and returns what it did. */
+async function syncPass(): Promise<Report> {
+    return browser.executeObsidian(async ({ app }, id) => {
+        type Runner = {
+            status: string | null;
+            syncNow(): Promise<{
+                pushed: number;
+                pulled: number;
+                reviewsSent: number;
+                conflicts: unknown[];
+                deletions: unknown[];
+                unlinked: unknown[];
+                notSynced: number;
+                errors: string[];
+            }>;
+        };
+        const plugin = (
+            app as unknown as {
+                plugins: { plugins: Record<string, { ankiSyncRunner: Runner | null }> };
+            }
+        ).plugins.plugins[id];
+        const runner = plugin.ankiSyncRunner;
+        if (runner === null) throw new Error("the Anki sync is not running");
+        const report = await runner.syncNow();
+        return {
+            pushed: report.pushed,
+            pulled: report.pulled,
+            reviewsSent: report.reviewsSent,
+            conflicts: report.conflicts.length,
+            deletions: report.deletions.length,
+            unlinked: report.unlinked.length,
+            notSynced: report.notSynced,
+            errors: report.errors,
+            status: runner.status,
+        };
+    }, pluginId);
+}
+
+/** The local date (YYYY-MM-DD) of a time. */
+function localDay(time: Date): string {
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`;
+}
+
+/**
+ * The local due day of a schedule comment's first segment: `!2026-12-14,...` (SM-2) or `!fsrs,<ISO time>,...` (FSRS,
+ * whose due is the local start of the day as an ISO time).
+ */
+function dueDay(comment: string): string {
+    const fields = /^<!--SR:!([^>]*)-->/.exec(comment)?.[1].split(",") ?? [];
+    return fields[0] === "fsrs" ? localDay(new Date(fields[1])) : (fields[0] ?? "");
+}
+
+/** Answers the next card of the open review with Easy, and returns its front. */
+async function answerNext(): Promise<string> {
+    await showAnswer();
+    const front = await cardText();
+    await answerEasy();
+    return front;
+}
+
+(ANKI_URL ? describe : describe.skip)("Anki sync with a real Anki (ANKI_REAL_URL)", function () {
+    before(async function () {
+        if (await isMobile()) this.skip();
+        await waitForPlugin();
+        // A run that stopped halfway leaves its deck behind
+        if ((await anki<string[]>("deckNames")).includes(ANKI_DECK))
+            await anki("deleteDecks", { decks: [ANKI_DECK], cardsToo: true });
+    });
+
+    after(async function () {
+        if (await isMobile()) return;
+        await browser.executeObsidian(({ app }, id) => {
+            const plugin = (
+                app as unknown as {
+                    plugins: {
+                        plugins: Record<string, { ankiSyncRunner: { stop(): void } | null }>;
+                    };
+                }
+            ).plugins.plugins[id];
+            plugin.ankiSyncRunner?.stop();
+        }, pluginId);
+        await setSettings({
+            ankiSyncEnabled: false,
+            ankiLinkedDecks: [],
+            flashcardTags: ["#flashcards"],
+        });
+        await anki("deleteDecks", { decks: [ANKI_DECK], cardsToo: true });
+    });
+
+    it("links a deck, pulls an Anki edit, sends answers once, keeps Anki's state and settles", async function () {
+        await obsidianPage.resetVault();
+        // As in anki-sync.e2e.ts: the folder where the sync keeps its state
+        await browser.executeObsidian(async ({ app }, id) => {
+            const dir = `${app.vault.configDir}/plugins/${id}`;
+            if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
+        }, pluginId);
+        await setSettings({ flashcardTags: [TAG], ankiSyncEnabled: false, ankiLinkedDecks: [] });
+        await obsidianPage.write(NOTE, NOTE_TEXT);
+        await browser.waitUntil(
+            () =>
+                browser.executeObsidian(
+                    ({ app }, notePath, tag) => {
+                        const file = app.vault.getFileByPath(notePath);
+                        const tags = file ? app.metadataCache.getFileCache(file)?.tags : undefined;
+                        return (tags ?? []).some((cached) => cached.tag === tag);
+                    },
+                    NOTE,
+                    DECK_TAG,
+                ),
+            { timeoutMsg: "Obsidian never indexed the deck tag of the note" },
+        );
+
+        // 1. Link the deck and sync: one Anki note per card, each card gets its anki comment
+        await setSettings({
+            ankiConnectUrl: ANKI_URL,
+            ankiSyncEnabled: true,
+            ankiLinkedDecks: ["syntax/Chemistry"],
+        });
+        await browser.executeObsidian(async ({ app }, id) => {
+            type Plugin = {
+                dataManager: { sync(): Promise<void> };
+                restartAnkiSync(): void;
+                ankiSyncRunner: { idle(): Promise<void>; stop(): void } | null;
+            };
+            const plugin = (app as unknown as { plugins: { plugins: Record<string, Plugin> } })
+                .plugins.plugins[id];
+            await plugin.dataManager.sync();
+            plugin.restartAnkiSync();
+            // The first pass starts once the runner starts; wait for it, then stop the timers
+            await new Promise((resolve) => window.setTimeout(resolve, 500));
+            await plugin.ankiSyncRunner?.idle();
+            plugin.ankiSyncRunner?.stop();
+        }, pluginId);
+        const first = await syncPass();
+        expect(first.errors).toEqual([]);
+        expect(first.status).toBe("synced");
+        expect(first.notSynced).toBe(0);
+        expect(await deckNoteIds()).toHaveLength(CARD_COUNT);
+        expect(await deckCardIds()).toHaveLength(CARD_COUNT);
+        const linked = readNote();
+        const guids = linked.match(/<!--anki:[^>]+-->/g) ?? [];
+        expect(guids).toHaveLength(CARD_COUNT);
+        expect(new Set(guids).size).toBe(CARD_COUNT);
+        // The cloze is a cloze note, and the picture went with its card
+        expect((await noteStarting("The symbol for gold is")).fields.Text.value).toContain(
+            "{{c1::Au}}",
+        );
+        const pictureNote = await noteStarting("Which organ is in this picture?");
+        const src = /<img src="([^"]+)"/.exec(pictureNote.fields.Front.value)?.[1];
+        expect(src).toBeDefined();
+        expect(await anki<string[]>("getMediaFilesNames", { pattern: src })).toEqual([src]);
+
+        // 2. An edit made in Anki comes into the card's line, and nothing else changes
+        const water = await noteStarting("What is H2O?");
+        await anki("updateNoteFields", {
+            note: { id: water.noteId, fields: { Back: "Water (H2O)" } },
+        });
+        const pulled = await syncPass();
+        expect(pulled.errors).toEqual([]);
+        expect(pulled.pulled).toBe(1);
+        expect(pulled.pushed).toBe(0);
+        expect(readNote()).toBe(
+            linked.replace("What is H2O?::Water\n", "What is H2O?::Water (H2O)\n"),
+        );
+
+        // 3. Three cards answered in Flashcard Studio reach Anki's revlog, once each
+        expect(await totalReviews()).toBe(0);
+        await openReview();
+        const answered = [await answerNext(), await answerNext(), await answerNext()];
+        await browser.keys("Escape");
+        const sent = await syncPass();
+        expect(sent.errors).toEqual([]);
+        expect(sent.reviewsSent).toBe(3);
+        const history = await reviewsOf(await deckCardIds());
+        const reviewed = Object.entries(history).filter(([, reviews]) => reviews.length > 0);
+        expect(reviewed).toHaveLength(3);
+        for (const [, reviews] of reviewed) expect(reviews).toHaveLength(1);
+        for (const front of answered) {
+            const start = front.split("\n").find((line) => line.trim() !== "") ?? front;
+            const note = await noteStarting(start.trim().slice(0, 12));
+            expect(history[String(note.cards[0])]).toHaveLength(1);
+        }
+
+        // 4. A card answered in Obsidian (Easy) and then in Anki (Again) before a sync: Anki's answer stands, the
+        //    Obsidian one is not sent, and the note gets Anki's schedule (learning, so due today)
+        await openReview();
+        const both = await answerNext();
+        await browser.keys("Escape");
+        const bothStart = (both.split("\n").find((line) => line.trim() !== "") ?? both)
+            .trim()
+            .slice(0, 12);
+        const bothNote = await noteStarting(bothStart);
+        const bothCard = bothNote.cards[0];
+        const easySchedule = readNote();
+        // Easy on a new card is due on a later day, so a schedule due today can only be Anki's
+        const easyLines = easySchedule.split("\n");
+        const easyAt = easyLines.findIndex((line) => line.startsWith(bothStart));
+        expect(dueDay(easyLines[easyAt + 1])).not.toBe(localDay(new Date()));
+        expect(
+            await anki<boolean[]>("answerCards", { answers: [{ cardId: bothCard, ease: 1 }] }),
+        ).toEqual([true]);
+        const kept = await syncPass();
+        expect(kept.errors).toEqual([]);
+        expect(kept.reviewsSent).toBe(0);
+        const bothHistory = (await reviewsOf([bothCard]))[String(bothCard)];
+        expect(bothHistory).toHaveLength(1);
+        expect(bothHistory[0].ease).toBe(1);
+        expect(await totalReviews()).toBe(4);
+        const afterKept = readNote();
+        expect(afterKept).not.toBe(easySchedule);
+        // The card's schedule comment is the line after its card line (the anki comment follows it)
+        const lines = afterKept.split("\n");
+        const at = lines.findIndex((line) => line.startsWith(bothStart));
+        expect(at).toBeGreaterThan(-1);
+        expect(dueDay(lines[at + 1])).toBe(localDay(new Date()));
+
+        // 5. A pass with nothing changed writes no file, and there are still no duplicates
+        const before = vaultFiles();
+        const quiet = await syncPass();
+        expect(quiet.errors).toEqual([]);
+        expect([quiet.pushed, quiet.pulled, quiet.reviewsSent]).toEqual([0, 0, 0]);
+        expect([quiet.conflicts, quiet.deletions, quiet.unlinked]).toEqual([0, 0, 0]);
+        expect(vaultFiles()).toEqual(before);
+        expect(await deckNoteIds()).toHaveLength(CARD_COUNT);
+    });
+});
