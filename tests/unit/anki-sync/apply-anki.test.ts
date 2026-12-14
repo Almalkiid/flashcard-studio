@@ -491,6 +491,33 @@ describe("readAnkiNotes", () => {
         });
     });
 
+    test("also reads the given notes, wherever they are now, each once", async () => {
+        const { fake, client } = await setup();
+        const moved = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Elsewhere",
+            fields: { Front: "f", Back: "b", "FS id": "g5" },
+        });
+        const inDeck = fake.addFakeNote({ deck: "Spanish", fields: { Front: "s", Back: "t" } });
+
+        const views = await readAnkiNotes(client, ["Spanish"], {
+            ...options,
+            noteIds: [moved.noteId, inDeck.noteId, 999_999],
+        });
+        expect(views.map((v) => [v.noteId, v.deck]).sort()).toEqual(
+            [
+                [moved.noteId, "Elsewhere"],
+                [inDeck.noteId, "Spanish"],
+            ].sort(),
+        );
+        // No linked deck, but notes to read: they are read
+        expect(
+            (await readAnkiNotes(client, [], { ...options, noteIds: [moved.noteId] })).map(
+                (v) => v.noteId,
+            ),
+        ).toEqual([moved.noteId]);
+    });
+
     test("no decks: no request", async () => {
         const { fake, client } = await setup();
         const before = fake.calls.length;

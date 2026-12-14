@@ -176,17 +176,27 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
 /**
  * Reads the notes of Anki decks (each with its subdecks) as the planner sees them: fields as Markdown, the FS id
  * (null when the note has none, or it is empty) and the deck of the note's first card. Three requests in all.
+ *
+ * @param options.noteIds - Notes to read as well, wherever they are now (the sync's linked notes, so a note moved to
+ *        another deck in Anki is found and moved back instead of looking deleted). Ids Anki does not have are left out.
  */
 export async function readAnkiNotes(
     client: AnkiConnect,
     ankiDecks: string[],
-    options: AnkiApplyOptions = {},
+    options: AnkiApplyOptions & { noteIds?: number[] } = {},
 ): Promise<AnkiNoteView[]> {
-    if (ankiDecks.length === 0) return [];
-    const found = (await client.multi(
-        ankiDecks.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
-    )) as number[][];
-    const ids = [...new Set(found.flat())];
+    const extra = options.noteIds ?? [];
+    if (ankiDecks.length === 0 && extra.length === 0) return [];
+    const found =
+        ankiDecks.length === 0
+            ? []
+            : ((await client.multi(
+                  ankiDecks.map((deck) => ({
+                      action: "findNotes",
+                      params: { query: deckQuery(deck) },
+                  })),
+              )) as number[][]);
+    const ids = [...new Set([...found.flat(), ...extra])];
     const infos = [...(await notesInfo(client, ids)).values()];
     const firstCards = infos.map((info) => info.cards[0]).filter((id) => id !== undefined);
     const cards =

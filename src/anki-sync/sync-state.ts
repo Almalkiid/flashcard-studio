@@ -131,6 +131,29 @@ export class SyncStateStore {
         }
     }
 
+    private profilePath(): string {
+        return `${this.pluginDir}/anki-sync-${sanitizeFileName(this.deviceId)}-profile.json`;
+    }
+
+    /**
+     * The Anki profile this device syncs with, or null before the first sync. While another profile is open in Anki,
+     * the sync pauses instead of starting a fresh state there (which would add every card to that profile).
+     */
+    async linkedProfile(): Promise<string | null> {
+        const path = this.profilePath();
+        if (!(await this.adapter.exists(path))) return null;
+        try {
+            const data = JSON.parse(await this.adapter.read(path)) as { profile?: unknown } | null;
+            return typeof data?.profile === "string" ? data.profile : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async setLinkedProfile(profile: string): Promise<void> {
+        await this.adapter.write(this.profilePath(), JSON.stringify({ profile }));
+    }
+
     async save(state: SyncState): Promise<void> {
         const path = this.path(state.profile);
         const temp = `${path}.tmp`;

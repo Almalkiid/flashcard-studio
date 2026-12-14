@@ -9,13 +9,19 @@ const mockRun = {
     uiConstructor: () => undefined as void,
     layoutReady: null as null | (() => void),
     order: [] as string[],
+    ankiSyncEnabled: false,
+    desktop: true,
 };
 
 jest.mock("obsidian", () => ({
     Notice: jest.fn(),
     getLanguage: () => "en",
+    get Platform() {
+        return { isDesktopApp: mockRun.desktop };
+    },
     Plugin: class {
         app = {
+            vault: { on: jest.fn(), configDir: ".obsidian" },
             workspace: {
                 onLayoutReady: (callback: () => void) => {
                     mockRun.layoutReady = callback;
@@ -25,9 +31,23 @@ jest.mock("obsidian", () => ({
         registerMarkdownCodeBlockProcessor = jest.fn();
         registerEditorExtension = jest.fn();
         registerEvent = jest.fn();
+        manifest = { id: "flashcard-studio", dir: ".obsidian/plugins/flashcard-studio" };
+        registerInterval = jest.fn((id: number) => id);
         addCommand = jest.fn();
     },
 }));
+jest.mock("src/anki-sync/sync-runner", () => ({
+    SyncRunner: jest.fn(() => ({
+        start: jest.fn(() => mockRun.order.push("ankiSyncStart")),
+        stop: jest.fn(() => mockRun.order.push("ankiSyncStop")),
+        idle: () => Promise.resolve(),
+        noteModified: jest.fn(),
+    })),
+}));
+jest.mock("src/anki-sync/anki-connect", () => ({ AnkiConnect: class {} }));
+jest.mock("src/anki-sync/sync-state", () => ({ SyncStateStore: class {} }));
+jest.mock("src/import-export/obsidian-vault-host", () => ({ ObsidianVaultHost: class {} }));
+jest.mock("src/data/review-log/device-id", () => ({ getDeviceId: () => "test-device" }));
 jest.mock("src/icons/studio-icon", () => ({ registerStudioIcon: jest.fn() }));
 jest.mock("src/commands/answer-commands", () => ({
     addAnswerCommands: jest.fn(),
@@ -41,7 +61,14 @@ jest.mock("src/data/stored-data", () => ({
         constructor(public settings: unknown) {}
     },
     PluginDataManager: class {
-        pluginData = { settings: { useCustomHotkeys: false, latexClozes: false } };
+        pluginData = {
+            settings: {
+                useCustomHotkeys: false,
+                latexClozes: false,
+                ankiSyncEnabled: mockRun.ankiSyncEnabled,
+                ankiConnectUrl: "http://127.0.0.1:8765",
+            },
+        };
         loadData = () => Promise.resolve();
         writeSettings = () => Promise.resolve();
     },
@@ -126,6 +153,8 @@ beforeEach(() => {
     mockRun.uiConstructor = () => undefined;
     mockRun.layoutReady = null;
     mockRun.order = [];
+    mockRun.ankiSyncEnabled = false;
+    mockRun.desktop = true;
     (Notice as unknown as jest.Mock).mockClear();
     (registerStudioCommands as jest.Mock).mockClear();
     jest.spyOn(console, "error").mockImplementation(() => undefined);
@@ -222,6 +251,51 @@ describe("unloading", () => {
         await tick();
 
         expect(plugin.isInitialized).toBe(false);
+    });
+});
+
+describe("Anki sync", () => {
+    test("starts once the vault is scanned when it is on, and stops on unload", async () => {
+        mockRun.ankiSyncEnabled = true;
+        const plugin = newPlugin();
+        await plugin.onload();
+        mockRun.layoutReady?.();
+        await tick();
+
+        expect(mockRun.order.slice(-2)).toEqual(["sync", "ankiSyncStart"]);
+        plugin.onunload();
+        expect(mockRun.order[mockRun.order.length - 1]).toBe("ankiSyncStop");
+    });
+
+    test("does not start when it is off, or on a phone", async () => {
+        for (const [enabled, desktop] of [
+            [false, true],
+            [true, false],
+        ]) {
+            mockRun.ankiSyncEnabled = enabled;
+            mockRun.desktop = desktop;
+            mockRun.order = [];
+            const plugin = newPlugin();
+            await plugin.onload();
+            mockRun.layoutReady?.();
+            await tick();
+            expect(plugin.isInitialized).toBe(true);
+            expect(mockRun.order).not.toContain("ankiSyncStart");
+        }
+    });
+
+    test("restarting stops the old sync before the new one starts", async () => {
+        mockRun.ankiSyncEnabled = true;
+        const plugin = newPlugin();
+        await plugin.onload();
+        mockRun.layoutReady?.();
+        await tick();
+        mockRun.order = [];
+
+        plugin.restartAnkiSync();
+        await tick();
+
+        expect(mockRun.order).toEqual(["ankiSyncStop", "ankiSyncStart"]);
     });
 });
 

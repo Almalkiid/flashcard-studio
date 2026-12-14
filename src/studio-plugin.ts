@@ -10,14 +10,19 @@ import "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell.cs
 import "src/ui/obsidian-ui-components/content-container/desktop/desktop-home.css";
 import "src/occlusion/occlusion.css";
 import { Extension } from "@codemirror/state";
-import { getLanguage, Notice, Plugin } from "obsidian";
+import { getLanguage, Notice, Platform, Plugin } from "obsidian";
 
+import { AnkiConnect } from "src/anki-sync/anki-connect";
+import { SyncRunner } from "src/anki-sync/sync-runner";
+import { SyncStateStore } from "src/anki-sync/sync-state";
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
 import { DataManager } from "src/data/data-hub";
+import { getDeviceId } from "src/data/review-log/device-id";
 import { PluginDataManager, SettingsManager } from "src/data/stored-data";
 import { setScheduleCommentHider } from "src/editor/schedule-comment-hider";
 import { registerStudioIcon } from "src/icons/studio-icon";
+import { ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
 import { setLocale, t } from "src/lang/translate";
 import { setClozeMathMacro } from "src/math/cloze-macro";
 import { NextNoteReviewHandler } from "src/note-review/next-note-review-handler";
@@ -58,6 +63,8 @@ export default class FlashcardStudioPlugin extends Plugin {
     private _uiManager: UIManager | null = null;
     private _nextNoteReviewHandler: NextNoteReviewHandler | null = null;
     private _reminderManager: ReminderManager | null = null;
+    /** The two-way Anki sync, while it is on (desktop app only). */
+    private ankiSync: SyncRunner | null = null;
     private unloaded = false;
     /** Set when data.json was read again before the plugin was ready: the effects are redone once it is. */
     private settingsReloadedBeforeReady = false;
@@ -105,6 +112,7 @@ export default class FlashcardStudioPlugin extends Plugin {
         this.unloaded = true;
         void setClozeMathMacro(false);
         this._reminderManager?.stopReviewReminders();
+        this.ankiSync?.stop();
         this._uiManager?.destroy();
     }
 
@@ -167,6 +175,11 @@ export default class FlashcardStudioPlugin extends Plugin {
             this._reminderManager = new ReminderManager(this, ui, data);
             this.isInitialized = true;
             this._reminderManager.restartReviewReminders();
+            // A change to a note with linked cards starts the Anki sync a moment later
+            this.registerEvent(
+                this.app.vault.on("modify", (file) => this.ankiSync?.noteModified(file.path)),
+            );
+            this.restartAnkiSync();
         } catch (error) {
             console.error("Flashcard Studio: could not read the notes", error);
             new Notice(t("STUDIO_SCAN_FAILED", { reason: reasonOf(error) }));
@@ -217,6 +230,46 @@ export default class FlashcardStudioPlugin extends Plugin {
         } catch (error) {
             console.error("Flashcard Studio: could not apply the settings changed on disk", error);
         }
+    }
+
+    /**
+     * Stops the Anki sync and starts it again from the current settings: on the desktop app, once the plugin is ready,
+     * when sync is turned on. The settings' effects call this when the switch, the address or the linked decks change.
+     */
+    public restartAnkiSync(): void {
+        const old = this.ankiSync;
+        old?.stop();
+        this.ankiSync = null;
+        if (!this.isInitialized || this.unloaded || !Platform.isDesktopApp) return;
+        const data = this.dataManager;
+        const settings = data.settingsManager.settings;
+        if (!settings.ankiSyncEnabled) return;
+        const vault = new ObsidianVaultHost(this.app);
+        const runner = new SyncRunner({
+            client: new AnkiConnect(settings.ankiConnectUrl),
+            settings: () => data.settingsManager.settings,
+            store: new SyncStateStore(
+                this.app.vault.adapter,
+                this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`,
+                getDeviceId(this.app),
+            ),
+            vault,
+            // The decks as the notes are now (the scan reads only what changed)
+            deckRoot: async () => {
+                await data.sync();
+                return data.vaultIndex.reviewableRoot;
+            },
+            indexReady: () => this.isInitialized && data.isVaultIndexLoaded(),
+            vaultPaths: () => this.app.vault.getFiles().map((file) => file.path),
+            reviewLog: () => data.reviewLog,
+            notesWritten: (paths) => vault.waitForIndexing(paths),
+            registerInterval: (id) => this.registerInterval(id),
+        });
+        this.ankiSync = runner;
+        // One sync at a time: the new runner starts once the old one's pass has ended
+        void (old?.idle() ?? Promise.resolve()).then(() => {
+            if (this.ankiSync === runner) runner.start();
+        });
     }
 
     public addCustomHotkeys(): void {

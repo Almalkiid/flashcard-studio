@@ -175,6 +175,24 @@ describe("SyncStateStore", () => {
     });
 });
 
+describe("linked profile", () => {
+    test("none until set; then kept per device, beside the states", async () => {
+        const { store, adapter } = make();
+        expect(await store.linkedProfile()).toBeNull();
+        await store.setLinkedProfile("User 1");
+        expect(await store.linkedProfile()).toBe("User 1");
+        expect([...adapter.files.keys()]).toEqual([`${DIR}/anki-sync-mac-3f9a-profile.json`]);
+        const other = new SyncStateStore(adapter as unknown as DataAdapter, DIR, "pc-1");
+        expect(await other.linkedProfile()).toBeNull();
+    });
+
+    test("an unreadable file counts as none", async () => {
+        const { store, adapter } = make();
+        adapter.files.set(`${DIR}/anki-sync-mac-3f9a-profile.json`, "{oops");
+        expect(await store.linkedProfile()).toBeNull();
+    });
+});
+
 describe("storeRecords", () => {
     test("stores records, keeping the linkedAt of a card already linked", () => {
         const s: SyncState = {
