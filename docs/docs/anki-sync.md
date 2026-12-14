@@ -16,7 +16,11 @@ review them in Anki on any device, fix a typo while reviewing in Anki: each chan
 1. Open **Settings, Flashcard Studio, Anki sync**.
 2. Turn on **Sync with Anki**.
 3. Under **Decks to sync**, tick the decks you want in Anki. Each ticked deck syncs with the Anki deck of the same name,
-   with its subdecks. Decks you don't tick are never touched.
+   with its subdecks. An Anki deck whose name a tag can't hold is found from its tag: `Spanish::Irregular Verbs` is the
+   deck of `#flashcards/Spanish/Irregular-Verbs`. Decks you don't tick are never touched.
+
+A deck you sent to Anki before with **Export cards to Anki** (an `.apkg` file) links without copies: each card is
+paired with its Anki note by deck and front. A card that fits several notes is listed under **Fix by hand**.
 
 The first sync links the Anki profile that is open (shown under **Anki profile**). If Anki later has another profile
 open, the sync pauses until you open the linked one, or choose **Use the open profile**.
@@ -51,8 +55,8 @@ address**: give AnkiConnect a free port in its config, restart Anki, and enter t
 - The sync only writes a card's own lines and its hidden comments. It never changes other text in your notes, and
   never changes their tags. Cards new in Anki go into a new note in `Flashcards/Imported`, or are added at the end of
   that deck's note there.
-- Tags go one way: a note's tags are added to its cards in Anki and are never removed there. Tags changed in Anki
-  don't come back.
+- Tags go one way: a note's tags are added to its cards in Anki and are never removed there. Nothing comes back
+  from Anki's tags: a tag changed in Anki stays in Anki, and a card new in Anki arrives without its Anki tags.
 
 ## The sync panel
 
@@ -65,6 +69,8 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
   choose **Delete in Anki**, **Delete in Obsidian** or **Unlink**, and confirm.
 - **Unlinked cards:** cards you chose to leave out. They stay in your notes and Anki, and are not synced until you
   choose **Sync again**.
+- **Moved back to their deck:** notes moved to another deck in Anki. Decks follow your notes, so the sync moved them
+  back; nothing to do.
 - **Not synced:** cards that can't go to Anki (see below), and where they are.
 - **Errors:** what went wrong, in plain words, and what to do.
 
