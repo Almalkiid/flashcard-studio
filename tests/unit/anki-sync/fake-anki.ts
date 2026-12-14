@@ -12,14 +12,22 @@ export class FakeAnki {
     constructor() {
         this.on("version", () => this.version);
         this.on("getActiveProfile", () => this.profile);
+        // Like real AnkiConnect: each sub-action is answered as a {result, error} envelope.
         this.on("multi", (p) =>
-            (p.actions as { action: string; params?: Record<string, unknown> }[]).map((a) => {
-                try {
-                    return this.run(a.action, a.params ?? {});
-                } catch (e) {
-                    return { result: null, error: e instanceof Error ? e.message : String(e) };
-                }
-            }),
+            (p.actions as { action: string; params?: Record<string, unknown> }[]).map(
+                (a): { result: unknown; error: string | null } => {
+                    try {
+                        if (!this.handlers.has(a.action))
+                            throw new Error(`unsupported action: ${a.action}`);
+                        return {
+                            result: this.run(a.action, a.params ?? {}),
+                            error: null,
+                        };
+                    } catch (e) {
+                        return { result: null, error: e instanceof Error ? e.message : String(e) };
+                    }
+                },
+            ),
         );
     }
 

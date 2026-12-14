@@ -40,12 +40,38 @@ describe("checkConnection", () => {
     });
 });
 
+describe("checkConnection error kinds", () => {
+    it("reports an Anki error that starts with HTTP as an error, not not-ankiconnect", async () => {
+        const fake = new FakeAnki();
+        fake.on("version", () => {
+            throw new Error("HTTP proxy refused");
+        });
+        const r = await checkConnection(new AnkiConnect(URL, fake.request));
+        expect(r.status).toEqual({ error: "HTTP proxy refused" });
+    });
+});
+
 describe("AnkiConnect", () => {
     it("throws AnkiConnectError with Anki's message", async () => {
         const fake = new FakeAnki();
         const client = new AnkiConnect(URL, fake.request);
         await expect(client.call("nope")).rejects.toThrow(AnkiConnectError);
         await expect(client.call("nope")).rejects.toThrow("unsupported action: nope");
+    });
+
+    it("multi sends version 6 on each sub-action and throws on a sub-action error", async () => {
+        const fake = new FakeAnki();
+        const bodies: string[] = [];
+        const client = new AnkiConnect(URL, async (p) => {
+            bodies.push(p.body);
+            return fake.request(p);
+        });
+        await client.multi([{ action: "version" }]);
+        const sent = JSON.parse(bodies[0]) as { params: { actions: { version: number }[] } };
+        expect(sent.params.actions[0].version).toBe(6);
+        await expect(client.multi([{ action: "version" }, { action: "nope" }])).rejects.toThrow(
+            "unsupported action: nope",
+        );
     });
 
     it("sends version 6 and params, and multi runs several actions", async () => {

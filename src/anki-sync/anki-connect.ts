@@ -14,8 +14,13 @@ export type AnkiRequest = (p: {
 export const defaultAnkiRequest: AnkiRequest = (params) => requestUrl(params);
 
 /** Anki answered, but with an error (or with something that is not an AnkiConnect reply). */
+export type AnkiErrorKind = "http" | "protocol" | "anki";
+
 export class AnkiConnectError extends Error {
-    constructor(message: string) {
+    constructor(
+        message: string,
+        readonly kind: AnkiErrorKind = "anki",
+    ) {
         super(message);
         this.name = "AnkiConnectError";
     }
@@ -39,10 +44,10 @@ export class AnkiConnect {
         try {
             reply = JSON.parse(res.text) as { result?: unknown; error?: unknown };
         } catch {
-            throw new AnkiConnectError(`HTTP ${res.status}: ${res.text.slice(0, 80)}`);
+            throw new AnkiConnectError(`HTTP ${res.status}: ${res.text.slice(0, 80)}`, "http");
         }
         if (reply === null || typeof reply !== "object" || !("error" in reply)) {
-            throw new AnkiConnectError(`HTTP ${res.status}: not an AnkiConnect reply`);
+            throw new AnkiConnectError(`HTTP ${res.status}: not an AnkiConnect reply`, "protocol");
         }
         if (reply.error !== null && reply.error !== undefined) {
             throw new AnkiConnectError(
@@ -52,9 +57,27 @@ export class AnkiConnect {
         return reply.result as T;
     }
 
-    /** Runs several actions in one request; each entry is that action's result. */
-    multi(actions: { action: string; params?: object }[]): Promise<unknown[]> {
-        return this.call<unknown[]>("multi", { actions });
+    /**
+     * Runs several actions in one request and returns each action's unwrapped result. Every sub-action is sent with
+     * version 6 so AnkiConnect replies with `{result, error}` envelopes; the first sub-action whose error is set
+     * makes the whole call reject with AnkiConnectError (Anki's message).
+     */
+    async multi(actions: { action: string; params?: object }[]): Promise<unknown[]> {
+        const replies = await this.call<unknown[]>("multi", {
+            actions: actions.map((a) => ({ ...a, version: 6 })),
+        });
+        return replies.map((r) => {
+            if (r === null || typeof r !== "object" || !("error" in r) || !("result" in r)) {
+                throw new AnkiConnectError("not an AnkiConnect multi reply", "protocol");
+            }
+            const { result, error } = r;
+            if (error !== null && error !== undefined) {
+                throw new AnkiConnectError(
+                    typeof error === "string" ? error : JSON.stringify(error),
+                );
+            }
+            return result;
+        });
     }
 }
 
@@ -70,7 +93,7 @@ export async function checkConnection(
     } catch (e) {
         if (e instanceof AnkiConnectError) {
             // Something answered on the port but not as AnkiConnect (e.g. another program's 404).
-            if (e.message.startsWith("HTTP ")) return { status: "not-ankiconnect" };
+            if (e.kind !== "anki") return { status: "not-ankiconnect" };
             return { status: { error: e.message } };
         }
         return { status: "not-running" };
