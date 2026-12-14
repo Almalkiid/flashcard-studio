@@ -516,6 +516,32 @@ describe("SyncRunner pass", () => {
         expect(history.map((call) => call.params.cards)).toEqual([[changed.cardId]]);
     });
 
+    test("a schedule changed only in Obsidian is taken back from Anki, though Anki's card did not change", async () => {
+        const { fake, vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+        await runner.syncNow();
+        const note = noteWithGuid(fake, guidIn(vault.texts.get(A), "hola::hello"));
+        fake.addFakeCard({
+            cardId: note.cards[0],
+            note: note.noteId,
+            type: 2,
+            queue: 2,
+            due: fake.todayIndex + 5,
+            interval: 5,
+            factor: 2500,
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        const pulled = /<!--SR:![^>]*-->/.exec(vault.texts.get(A))?.[0];
+        expect(pulled).toMatch(/,5,250/);
+
+        // Rescheduled by hand in Obsidian: Anki keeps the schedule, so the next pass writes Anki's back
+        vault.texts.set(
+            A,
+            vault.texts.get(A).replace(/!\d{4}-\d{2}-\d{2},5,250/, "!2030-01-01,9,130"),
+        );
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(/<!--SR:![^>]*-->/.exec(vault.texts.get(A))?.[0]).toBe(pulled);
+    });
+
     test("a note moved to another deck in Anki is moved back, not reported as gone", async () => {
         const { fake, vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
         await runner.syncNow();

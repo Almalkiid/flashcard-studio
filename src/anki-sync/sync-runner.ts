@@ -576,15 +576,23 @@ export class SyncRunner {
 
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
         for (const id of sent.cardIds) cache.cards.delete(id);
-        const seenMods =
+        const seen: { mods: Record<string, number>; schedules?: Record<string, string> } =
             state.pulledCardMods?.scheduler === (settings.algorithm as string)
-                ? state.pulledCardMods.mods
-                : {};
+                ? state.pulledCardMods
+                : { mods: {}, schedules: {} };
+        // A schedule changed only in Obsidian (a reschedule, a hand edit) is pulled too: Anki keeps the schedule
+        const seenSchedules = seen.schedules ?? {};
+        const scheduleOf = ({ card, segment }: (typeof linked)[number]) =>
+            card.segments[segment]?.schedule;
+        const force = new Set(sent.cardIds);
+        for (const segment of linked)
+            if (scheduleOf(segment) !== seenSchedules[String(segment.ankiCardId)])
+                force.add(segment.ankiCardId);
         const schedules = await pullSchedules(client, linked, {
             scheduler: settings.algorithm,
             cardInfos: cache.cards,
-            seenMods,
-            force: new Set(sent.cardIds),
+            seenMods: seen.mods,
+            force,
         });
         const states = await syncStates(client, linked, {
             cardStates: state.cardStates,
@@ -609,13 +617,32 @@ export class SyncRunner {
         }
         for (const [key, value] of Object.entries(states.cardStates))
             if (!notWritten.has(key)) state.cardStates[key] = value;
-        // The `mod` each card's schedule was written at; a card not written is pulled again next time
+        // The `mod` each card's schedule was written at, and the schedule its segment has now (as written, or as it
+        // was when nothing was written); a card not written is pulled again next time
+        const writtenSchedule = new Map<string, string>();
+        for (const [update, schedule] of onSchedules.written)
+            writtenSchedule.set(
+                `${update.card.sourcePath}:${update.card.firstLine}:${update.segment}`,
+                schedule,
+            );
         const mods: Record<string, number> = {};
-        for (const { ankiCardId } of linked) {
-            const mod = cache.cards.get(ankiCardId)?.mod;
-            if (mod !== undefined && !notPulled.has(ankiCardId)) mods[String(ankiCardId)] = mod;
+        const pulledSchedules: Record<string, string> = {};
+        for (const segment of linked) {
+            const id = segment.ankiCardId;
+            const mod = cache.cards.get(id)?.mod;
+            if (mod === undefined || notPulled.has(id)) continue;
+            mods[String(id)] = mod;
+            const schedule =
+                writtenSchedule.get(
+                    `${segment.card.sourcePath}:${segment.card.firstLine}:${segment.segment}`,
+                ) ?? scheduleOf(segment);
+            if (schedule !== undefined) pulledSchedules[String(id)] = schedule;
         }
-        state.pulledCardMods = { scheduler: settings.algorithm, mods };
+        state.pulledCardMods = {
+            scheduler: settings.algorithm,
+            mods,
+            schedules: pulledSchedules,
+        };
 
         state.lastSyncAt = Date.now();
         await save();

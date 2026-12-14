@@ -55,9 +55,15 @@ export interface SyncState {
     ignored?: { guids: string[]; noteIds: number[] };
     /**
      * Each linked Anki card's `mod` when its schedule was last written into the note, by card id, for the scheduler
-     * named: a card Anki has not changed since is not pulled again (see `pullSchedules`). Files from before have none.
+     * named, and the schedule its segment had in the note then (`schedules`, see `segmentSchedule`): a card Anki has not
+     * changed since, whose segment still has that schedule, is not pulled again (see `pullSchedules`). Files from
+     * before have none.
      */
-    pulledCardMods?: { scheduler: string; mods: Record<string, number> };
+    pulledCardMods?: {
+        scheduler: string;
+        mods: Record<string, number>;
+        schedules?: Record<string, string>;
+    };
 }
 
 function emptyState(profile: string): SyncState {

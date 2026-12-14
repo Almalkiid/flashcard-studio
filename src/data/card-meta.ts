@@ -112,6 +112,27 @@ export function parseCommentMeta(questionText: string): CardMeta[] {
 }
 
 /**
+ * The schedule of one segment: its fixed fields (`fsrs,...` or SM-2's `due,interval,ease`), without the metadata
+ * tokens.
+ */
+export function segmentSchedule(segment: string): string {
+    const fields = segment.trim().split(",");
+    const fixedFieldCount =
+        fields[0] === FSRS_COMMENT_PREFIX ? FSRS_FIXED_FIELDS : SM2_FIXED_FIELDS;
+    return fields
+        .slice(0, fixedFieldCount)
+        .map((field) => field.trim())
+        .join(",");
+}
+
+/** The schedule of every segment in a question's schedule comment (see `segmentSchedule`), by segment index. */
+export function parseCommentSchedules(questionText: string): string[] {
+    const comment = questionText.match(/<!--SR:(.+?)-->/m)?.[1];
+    if (!comment) return [];
+    return CommentParser.splitSegments(comment).map(segmentSchedule);
+}
+
+/**
  * Formats metadata as the tokens to append after a schedule segment.
  *
  * @returns An empty string, or the tokens with a leading comma, e.g. `,id=abc123,susp`.

@@ -1,6 +1,11 @@
 import { CardFrontBackUtil } from "src/cards/expand";
 import { hasImageClozeBlock } from "src/cards/image-cloze-question";
-import { CardMeta, emptyCardMeta, parseCommentMeta } from "src/data/card-meta";
+import {
+    CardMeta,
+    emptyCardMeta,
+    parseCommentMeta,
+    parseCommentSchedules,
+} from "src/data/card-meta";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
 import type { INoteFile } from "src/data/data-structures/file/vault-note";
@@ -264,8 +269,9 @@ export async function collectExportNotes(root: Deck, settings: StudioSettings): 
  * @property guidLine - The line of the `<!--anki:` comment, null when there is none.
  * @property srSegments - How many cards (schedule segments) the question makes.
  * @property clozeNumbers - The cloze numbers in the text, sorted; empty for other cards.
- * @property segments - One entry per schedule segment, in segment order: the card's id and metadata from the
- *           `<!--SR:...-->` comment, or no id and empty metadata for a card that has none yet.
+ * @property segments - One entry per schedule segment, in segment order: the card's id, metadata and schedule (its
+ *           fixed fields) from the `<!--SR:...-->` comment, or no id, empty metadata and no schedule for a card that
+ *           has none yet.
  */
 export interface LinkedCard extends ExportNote {
     guid: string | null;
@@ -274,7 +280,7 @@ export interface LinkedCard extends ExportNote {
     guidLine: number | null;
     srSegments: number;
     clozeNumbers: number[];
-    segments: { cardId: string | null; meta: CardMeta }[];
+    segments: { cardId: string | null; meta: CardMeta; schedule?: string }[];
 }
 
 /**
@@ -382,10 +388,15 @@ export async function collectLinkedCards(
     for (const { question, deckName, sides, path, imported } of entries) {
         const info = question.parsedQuestionInfo;
         const metas = parseCommentMeta(question.questionText.original);
+        const schedules = parseCommentSchedules(question.questionText.original);
         const srSegments = question.cards.length;
         const segments = Array.from({ length: Math.max(srSegments, metas.length) }, (_, at) => {
             const meta = metas[at] ?? emptyCardMeta();
-            return { cardId: meta.id, meta };
+            return {
+                cardId: meta.id,
+                meta,
+                ...(schedules[at] === undefined ? {} : { schedule: schedules[at] }),
+            };
         });
         for (const { kind, front, back } of sides) {
             cards.push({

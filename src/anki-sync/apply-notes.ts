@@ -9,7 +9,7 @@ import { modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
 import type { ScheduleUpdate } from "src/anki-sync/review-sync";
 import { parse, parserOptionsFromSettings } from "src/cards/parse";
-import { formatMetaTokens, parseSegmentMeta } from "src/data/card-meta";
+import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
 import { QuestionText } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import {
@@ -62,6 +62,7 @@ import {
 } from "src/scheduling/schedule/fsrs-state";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { Sm2State } from "src/scheduling/schedule/sm2-state";
+import { CommentParser } from "src/utils/schedule-comment";
 import { splitNoteIntoFrontmatterAndContent, TextDirection } from "src/utils/text";
 
 export interface NotesApplyOptions {
@@ -604,6 +605,8 @@ export async function deleteCardLines(
 export interface ScheduleApplyResult {
     done: ScheduleUpdate[];
     failed: { update: ScheduleUpdate; error: string }[];
+    /** The schedule (fixed fields, see `segmentSchedule`) each done update's segment has in the note after it. */
+    written: Map<ScheduleUpdate, string>;
 }
 
 const SR_COMMENT = /<!--SR:(.*?)-->/;
@@ -677,8 +680,18 @@ function editSchedules(
     text: string,
     updates: ScheduleUpdate[],
     settings: StudioSettings,
-): { text: string; done: ScheduleUpdate[]; failed: ScheduleApplyResult["failed"] } {
-    const out = { text, done: [] as ScheduleUpdate[], failed: [] as ScheduleApplyResult["failed"] };
+): {
+    text: string;
+    done: ScheduleUpdate[];
+    failed: ScheduleApplyResult["failed"];
+    written: ScheduleApplyResult["written"];
+} {
+    const out = {
+        text,
+        done: [] as ScheduleUpdate[],
+        failed: [] as ScheduleApplyResult["failed"],
+        written: new Map<ScheduleUpdate, string>(),
+    };
     const lines = text.split("\n");
     const byCard = new Map<number, ScheduleUpdate[]>();
     for (const update of updates) {
@@ -739,6 +752,11 @@ function editSchedules(
         }
         lines.splice(0, lines.length, ...candidate);
         out.done.push(...group);
+        const comment = SR_COMMENT.exec(candidate[at >= 0 ? at : card.lastLine + 1])?.[1] ?? "";
+        const pieces = CommentParser.splitSegments(comment);
+        for (const update of group)
+            if (pieces[update.segment] !== undefined)
+                out.written.set(update, segmentSchedule(pieces[update.segment]));
     }
     out.text = lines.join("\n");
     return out;
@@ -759,7 +777,7 @@ export async function applyScheduleUpdates(
     updates: ScheduleUpdate[],
     options: { settings: StudioSettings },
 ): Promise<ScheduleApplyResult> {
-    const result: ScheduleApplyResult = { done: [], failed: [] };
+    const result: ScheduleApplyResult = { done: [], failed: [], written: new Map() };
     const byFile = new Map<string, ScheduleUpdate[]>();
     for (const update of updates) {
         const list = byFile.get(update.card.sourcePath) ?? [];
@@ -778,6 +796,7 @@ export async function applyScheduleUpdates(
             }
             result.done.push(...outcome.done);
             result.failed.push(...outcome.failed);
+            for (const [update, schedule] of outcome.written) result.written.set(update, schedule);
         } catch (error) {
             for (const update of edits) result.failed.push({ update, error: errorText(error) });
         }
