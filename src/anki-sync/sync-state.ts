@@ -53,6 +53,11 @@ export interface SyncState {
      * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
      */
     ignored?: { guids: string[]; noteIds: number[] };
+    /**
+     * Each linked Anki card's `mod` when its schedule was last written into the note, by card id, for the scheduler
+     * named: a card Anki has not changed since is not pulled again (see `pullSchedules`). Files from before have none.
+     */
+    pulledCardMods?: { scheduler: string; mods: Record<string, number> };
 }
 
 function emptyState(profile: string): SyncState {
@@ -139,6 +144,13 @@ export class SyncStateStore {
                 Array.isArray(data.ignored.guids) &&
                 Array.isArray(data.ignored.noteIds)
                     ? { ignored: data.ignored }
+                    : {}),
+                ...(typeof data.pulledCardMods === "object" &&
+                data.pulledCardMods !== null &&
+                typeof data.pulledCardMods.scheduler === "string" &&
+                typeof data.pulledCardMods.mods === "object" &&
+                data.pulledCardMods.mods !== null
+                    ? { pulledCardMods: data.pulledCardMods }
                     : {}),
             };
         } catch {

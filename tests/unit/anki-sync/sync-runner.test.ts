@@ -9,6 +9,7 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
+import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
 import { Note } from "src/note-review/note";
@@ -133,6 +134,7 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
     );
     const entries: DeviceReviewEntry[] = [];
     const written: string[][] = [];
+    let conversions = 0;
     const runner = new SyncRunner({
         client: new AnkiConnect("http://127.0.0.1:8765", fake.request),
         settings: () => ({ ...settings, ...over }),
@@ -147,12 +149,25 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
             written.push(paths);
             return Promise.resolve();
         },
-        htmlToMarkdown: simpleHtmlToMarkdown,
+        htmlToMarkdown: (html) => {
+            conversions++;
+            return simpleHtmlToMarkdown(html);
+        },
     });
     const statuses: RunnerStatus[] = [];
     runner.onStatus((status) => statuses.push(status));
     const passes = () => fake.calls.filter((call) => call.action === "version").length;
-    return { fake, vault, store, runner, statuses, passes, written, over };
+    return {
+        fake,
+        vault,
+        store,
+        runner,
+        statuses,
+        passes,
+        written,
+        over,
+        conversions: () => conversions,
+    };
 }
 
 const guidIn = (text: string | undefined, front: string): string => {
@@ -427,6 +442,64 @@ describe("SyncRunner pass", () => {
         expect(plan.mock.results[0].value).toEqual([]);
         expect(tener.deck).toBe("Spanish::Irregular Verbs");
         expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+    });
+
+    test("a pass reads the collection once: one notesInfo, one cardsInfo, no history of unchanged cards", async () => {
+        const { fake, vault, runner, conversions } = setup(
+            { [A]: "#flashcards/Spanish\n\nhola::hello\n\nadiós::bye\n" },
+            { algorithm: SchedulerKind.FSRS },
+        );
+        await runner.syncNow();
+        let cardId = 1;
+        for (const front of ["hola::hello", "adiós::bye"]) {
+            const note = noteWithGuid(fake, guidIn(vault.texts.get(A), front));
+            fake.addFakeCard({
+                cardId: note.cards[0],
+                note: note.noteId,
+                type: 2,
+                queue: 2,
+                due: fake.todayIndex + 3 + cardId++,
+                interval: 5,
+                factor: 2500,
+                reps: 2,
+            });
+        }
+        const callsOf = (from: number) => {
+            const count = new Map<string, number>();
+            for (const call of fake.calls.slice(from))
+                count.set(call.action, (count.get(call.action) ?? 0) + 1);
+            return count;
+        };
+
+        // Anki's schedules come in once
+        let from = fake.calls.length;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toMatch(/<!--SR:!fsrs/);
+        expect(callsOf(from).get("getReviewsOfCards")).toBe(1);
+
+        // Nothing changed: the collection is read once, no history is read and no note is converted again
+        from = fake.calls.length;
+        const converted = conversions();
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(conversions()).toBe(converted);
+        let calls = callsOf(from);
+        expect(calls.get("notesInfo")).toBe(1);
+        expect(calls.get("cardsInfo")).toBe(1);
+        expect(calls.get("getReviewsOfCards")).toBeUndefined();
+        expect(calls.get("findCards")).toBeUndefined();
+
+        // A card reviewed in Anki: only its history is read
+        const changed = [...fake.cards.values()][0];
+        changed.mod += 100;
+        changed.interval = 9;
+        from = fake.calls.length;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        calls = callsOf(from);
+        expect(calls.get("cardsInfo")).toBe(1);
+        const history = fake.calls
+            .slice(from)
+            .filter((call) => call.action === "getReviewsOfCards");
+        expect(history.map((call) => call.params.cards)).toEqual([[changed.cardId]]);
     });
 
     test("a note moved to another deck in Anki is moved back, not reported as gone", async () => {

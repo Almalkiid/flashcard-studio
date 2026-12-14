@@ -56,9 +56,10 @@ export interface ScheduleUpdate {
 }
 
 /** What `cardsInfo` reports of a card; `{}` for a card Anki does not have. */
-interface AnkiCardInfo {
+export interface AnkiCardInfo {
     cardId?: number;
     note?: number;
+    deckName?: string;
     ord?: number;
     /** 0 new, 1 learning, 2 review, 3 relearning. */
     type?: number;
@@ -85,12 +86,36 @@ interface AnkiReview {
 
 const unique = (ids: number[]): number[] => [...new Set(ids)];
 
-/** The `cardsInfo` of each card id. */
-async function cardInfos(client: AnkiConnect, ids: number[]): Promise<Map<number, AnkiCardInfo>> {
+/**
+ * The `cardsInfo` of each card id. With `known` (the infos a pass has read already), only the cards it lacks are
+ * asked for, and they are added to it: one pass reads each card once.
+ */
+export async function cardInfos(
+    client: AnkiConnect,
+    ids: number[],
+    known?: Map<number, AnkiCardInfo>,
+): Promise<Map<number, AnkiCardInfo>> {
     const list = unique(ids);
-    if (list.length === 0) return new Map();
-    const infos = await client.call<AnkiCardInfo[]>("cardsInfo", { cards: list });
-    return new Map(list.map((id, at) => [id, infos[at] ?? {}]));
+    const missing = known === undefined ? list : list.filter((id) => !known.has(id));
+    const read = new Map<number, AnkiCardInfo>();
+    if (missing.length > 0) {
+        const infos = await client.call<AnkiCardInfo[]>("cardsInfo", { cards: missing });
+        missing.forEach((id, at) => {
+            read.set(id, infos[at] ?? {});
+            known?.set(id, infos[at] ?? {});
+        });
+    }
+    if (known === undefined) return read;
+    return new Map(list.map((id) => [id, known.get(id) ?? {}]));
+}
+
+/**
+ * What a pass has read of Anki already, shared by its steps so the collection is read once: card infos by card id,
+ * and the cards of each note by note id. Steps add what they read; the runner drops what its writes made stale.
+ */
+export interface AnkiReadCache {
+    cards: Map<number, AnkiCardInfo>;
+    noteCards: Map<number, number[]>;
 }
 
 /**
@@ -104,18 +129,24 @@ export async function linkSegments(
     client: AnkiConnect,
     cards: LinkedCard[],
     links: Record<string, LinkRecord>,
+    cache?: AnkiReadCache,
 ): Promise<{ linked: LinkedSegment[]; unmatched: { card: LinkedCard; segment: number }[] }> {
     const known = cards.filter((card) => card.guid !== null && links[card.guid] !== undefined);
     const noteIds = unique(known.map((card) => links[card.guid].noteId));
     if (noteIds.length === 0) return { linked: [], unmatched: [] };
 
-    const notes = await client.call<{ noteId?: number; cards?: number[] }[]>("notesInfo", {
-        notes: noteIds,
-    });
-    const infos = await cardInfos(
-        client,
-        notes.flatMap((note) => note.cards ?? []),
-    );
+    const missing = noteIds.filter((id) => !cache?.noteCards.has(id));
+    const notes =
+        missing.length === 0
+            ? []
+            : await client.call<{ noteId?: number; cards?: number[] }[]>("notesInfo", {
+                  notes: missing,
+              });
+    missing.forEach((id, at) => cache?.noteCards.set(id, notes[at]?.cards ?? []));
+    const cardIds = cache
+        ? noteIds.flatMap((id) => cache.noteCards.get(id) ?? [])
+        : notes.flatMap((note) => note.cards ?? []);
+    const infos = await cardInfos(client, cardIds, cache?.cards);
     const cardOf = new Map<string, number>(); // `${noteId}:${ord}` → card id
     for (const [id, info] of infos) {
         if (typeof info.note === "number" && typeof info.ord === "number")
@@ -213,6 +244,8 @@ export interface SendResult {
     lastT: Record<string, number>;
     /** Entries Anki refused (a card suspended, buried or missing in Anki), for the panel. */
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
+    /** The Anki cards whose entries were dealt with (sent, dropped or refused): their schedule is pulled again. */
+    cardIds: number[];
 }
 
 /**
@@ -264,9 +297,11 @@ export async function sendReviews(
         dropped: 0,
         lastT: { ...options.lastSentReviewT },
         refused: [],
+        cardIds: [],
     };
     if (queue.length === 0) return result;
     const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
+    result.cardIds = unique(queue.map(({ entry }) => cardOf(entry)));
 
     // The newest review in Anki before this sync sends anything: the answers it sends are not counted against the
     // later entries of the same card
@@ -374,6 +409,14 @@ function dueDay(info: AnkiCardInfo, today: Moment, todayIndex: number | null): M
 export interface PullOptions {
     /** The scheduler the user has chosen: the segment is written in its format. */
     scheduler: SchedulerKind;
+    /** What the pass has read of Anki already (see `AnkiReadCache`). */
+    cardInfos?: Map<number, AnkiCardInfo>;
+    /**
+     * Each card's `mod` when its schedule was last written into the note, by card id: a card whose `mod` is the same
+     * gets no update, and no history or FSRS values are read for it. Cards in `force` are pulled anyway.
+     */
+    seenMods?: Record<string, number>;
+    force?: Set<number>;
 }
 
 /**
@@ -392,8 +435,22 @@ export async function pullSchedules(
     linked: LinkedSegment[],
     options: PullOptions,
 ): Promise<ScheduleUpdate[]> {
-    const ids = unique(linked.map((segment) => segment.ankiCardId));
-    const infos = await cardInfos(client, ids);
+    const all = await cardInfos(
+        client,
+        linked.map((segment) => segment.ankiCardId),
+        options.cardInfos,
+    );
+    // Only the cards that changed in Anki since their schedule was written (or that must be pulled again)
+    const seen = options.seenMods ?? {};
+    const infos = new Map(
+        [...all].filter(
+            ([id, info]) =>
+                options.force?.has(id) === true ||
+                info.mod === undefined ||
+                seen[String(id)] !== info.mod,
+        ),
+    );
+    const ids = [...infos.keys()];
     const dayCard = [...infos.values()].find(
         (info) =>
             (info.queue === 2 || info.queue === 3) &&
@@ -460,6 +517,8 @@ export async function pullSchedules(
 export interface StateOptions {
     /** `SyncState.cardStates`: each card's suspend and flag as last synced, by `${guid}:${ord}`. */
     cardStates: Record<string, CardState>;
+    /** What the pass has read of Anki already (see `AnkiReadCache`). */
+    cardInfos?: Map<number, AnkiCardInfo>;
 }
 
 export interface StateResult {
@@ -514,6 +573,7 @@ export async function syncStates(
     const infos = await cardInfos(
         client,
         linked.map((segment) => segment.ankiCardId),
+        options.cardInfos,
     );
     const result: StateResult = {
         updates: [],

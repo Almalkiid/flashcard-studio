@@ -4,6 +4,7 @@ import { AnkiConnect, checkConnection, ConnectionStatus } from "src/anki-sync/an
 import {
     AnkiApplyOptions,
     ankiMediaFetcher,
+    MarkdownCache,
     ankiMediaLookup,
     applyToAnki,
     assignGuids,
@@ -15,6 +16,7 @@ import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { planSync, SyncAction } from "src/anki-sync/plan-sync";
 import { Resolution, resolveAction } from "src/anki-sync/resolve";
 import {
+    AnkiReadCache,
     cardOrd,
     cardStateKey,
     linkSegments,
@@ -194,6 +196,8 @@ export class SyncRunner {
     private linkedPaths = new Set<string>();
     /** Whether the note types were made since Anki was last reached. */
     private noteTypesReady = false;
+    /** Anki notes as Markdown from earlier passes, by note id and `mod` (see `readAnkiNotes`). */
+    private readonly converted: MarkdownCache = new Map();
 
     /** The report of the last pass that ended, less the entries the user dealt with in the panel since. */
     lastReport: SyncReport | null = null;
@@ -398,6 +402,7 @@ export class SyncRunner {
         const connection = await checkConnection(client);
         if (connection.status !== "connected") {
             this.noteTypesReady = false;
+            this.converted.clear();
             if (typeof connection.status === "object") report.errors.push(connection.status.error);
             return connectionStatus(connection.status);
         }
@@ -444,12 +449,16 @@ export class SyncRunner {
         // Compare
         let cards = await collect();
         const { ankiOptions: conversion, notesOptions } = this.options(settings);
+        // What this pass reads of Anki, shared by its steps so each card is read once
+        const cache: AnkiReadCache = { cards: new Map(), noteCards: new Map() };
         const notes = await readAnkiNotes(
             client,
             linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags).map(ankiDeck),
             {
                 ...conversion,
                 noteIds: Object.values(state.links).map((link) => link.noteId),
+                cache,
+                converted: this.converted,
             },
         );
         const actions = assignGuids(
@@ -501,6 +510,8 @@ export class SyncRunner {
                 : true,
         );
         const onAnki = await applyToAnki(client, forAnki, vault, conversion);
+        // A note written here may have new cards (a cloze number added): its cards are read again
+        for (const record of onAnki.records) cache.noteCards.delete(record.noteId);
         storeRecords(state, onAnki.records);
         settlePendingAdds(state, onAnki.records);
         await save();
@@ -521,7 +532,7 @@ export class SyncRunner {
         }
 
         // Answers to Anki, then Anki's schedules, suspends and flags into the notes
-        const { linked } = await linkSegments(client, cards, state.links);
+        const { linked } = await linkSegments(client, cards, state.links, cache);
         const sent = await sendReviews(
             client,
             await this.host.reviewLog().readAllWithDevice(),
@@ -537,8 +548,20 @@ export class SyncRunner {
         report.reviewsSent = sent.sent;
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
 
-        const schedules = await pullSchedules(client, linked, { scheduler: settings.algorithm });
-        const states = await syncStates(client, linked, { cardStates: state.cardStates });
+        // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
+        for (const id of sent.cardIds) cache.cards.delete(id);
+        const seenMods =
+            state.pulledCardMods?.scheduler === settings.algorithm ? state.pulledCardMods.mods : {};
+        const schedules = await pullSchedules(client, linked, {
+            scheduler: settings.algorithm,
+            cardInfos: cache.cards,
+            seenMods,
+            force: new Set(sent.cardIds),
+        });
+        const states = await syncStates(client, linked, {
+            cardStates: state.cardStates,
+            cardInfos: cache.cards,
+        });
         for (const { cardId, error } of states.failed)
             report.errors.push(`Anki card ${cardId}: ${error}`);
         const onSchedules = await applyScheduleUpdates(vault, [...schedules, ...states.updates], {
@@ -546,14 +569,25 @@ export class SyncRunner {
         });
         // A card whose note could not be written keeps its old base, so it is compared again next time
         const notWritten = new Set<string>();
+        const notPulled = new Set<number>();
         for (const { update, error } of onSchedules.failed) {
             report.errors.push(`${placeOf(update.card)}: ${error}`);
+            for (const segment of linked)
+                if (segment.card === update.card && segment.segment === update.segment)
+                    notPulled.add(segment.ankiCardId);
             const ord = cardOrd(update.card, update.segment);
             if (update.card.guid !== null && ord !== null)
                 notWritten.add(cardStateKey(update.card.guid, ord));
         }
         for (const [key, value] of Object.entries(states.cardStates))
             if (!notWritten.has(key)) state.cardStates[key] = value;
+        // The `mod` each card's schedule was written at; a card not written is pulled again next time
+        const mods: Record<string, number> = {};
+        for (const { ankiCardId } of linked) {
+            const mod = cache.cards.get(ankiCardId)?.mod;
+            if (mod !== undefined && !notPulled.has(ankiCardId)) mods[String(ankiCardId)] = mod;
+        }
+        state.pulledCardMods = { scheduler: settings.algorithm, mods };
 
         state.lastSyncAt = Date.now();
         await save();

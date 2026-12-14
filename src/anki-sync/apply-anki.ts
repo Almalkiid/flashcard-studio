@@ -4,6 +4,7 @@ import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { cardHash, newGuid } from "src/anki-sync/card-text";
 import { ensureNoteTypes, fieldsFor, modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
+import { AnkiReadCache, cardInfos } from "src/anki-sync/review-sync";
 import { LinkRecord } from "src/anki-sync/sync-state";
 import { ankiMediaName, ExportMediaHost } from "src/import-export/anki-exporter";
 import { sanitizeMediaName } from "src/import-export/anki-importer";
@@ -147,14 +148,26 @@ function htmlOf(info: NoteInfo): { front: string; back: string } {
     return { front: ordered[0]?.value ?? "", back: ordered[1]?.value ?? "" };
 }
 
-function toView(info: NoteInfo, deck: string, conversion: FieldConversionContext): AnkiNoteView {
+/** Notes already converted to Markdown, by note id, with the `mod` they were converted at. */
+export type MarkdownCache = Map<number, { mod: number; sides: { front: string; back: string } }>;
+
+function toView(
+    info: NoteInfo,
+    deck: string,
+    conversion: FieldConversionContext,
+    converted?: MarkdownCache,
+): AnkiNoteView {
     const fsId = info.fields[FS_ID]?.value.trim() ?? "";
+    // A note Anki has not changed since it was last converted is not converted again
+    const cached = converted?.get(info.noteId);
+    const sides = cached?.mod === info.mod ? cached.sides : sidesOf(info, conversion);
+    converted?.set(info.noteId, { mod: info.mod, sides });
     return {
         noteId: info.noteId,
         fsId: fsId === "" ? null : fsId,
         deck,
         modelName: info.modelName,
-        fieldsMarkdown: sidesOf(info, conversion),
+        fieldsMarkdown: sides,
         fieldsHtml: htmlOf(info),
         tags: info.tags,
         mod: info.mod,
@@ -182,11 +195,18 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
  *
  * @param options.noteIds - Notes to read as well, wherever they are now (the sync's linked notes, so a note moved to
  *        another deck in Anki is found and moved back instead of looking deleted). Ids Anki does not have are left out.
+ * @param options.cache - Filled with every card of the notes read and the cards of each note, for the pass's later
+ *        steps (see `AnkiReadCache`).
+ * @param options.converted - Notes converted on an earlier pass: one whose `mod` is the same is not converted again.
  */
 export async function readAnkiNotes(
     client: AnkiConnect,
     ankiDecks: string[],
-    options: AnkiApplyOptions & { noteIds?: number[] } = {},
+    options: AnkiApplyOptions & {
+        noteIds?: number[];
+        cache?: AnkiReadCache;
+        converted?: MarkdownCache;
+    } = {},
 ): Promise<AnkiNoteView[]> {
     const extra = options.noteIds ?? [];
     if (ankiDecks.length === 0 && extra.length === 0) return [];
@@ -201,16 +221,19 @@ export async function readAnkiNotes(
               )) as number[][]);
     const ids = [...new Set([...found.flat(), ...extra])];
     const infos = [...(await notesInfo(client, ids)).values()];
-    const firstCards = infos.map((info) => info.cards[0]).filter((id) => id !== undefined);
-    const cards =
-        firstCards.length === 0
-            ? []
-            : await client.call<{ cardId?: number; deckName?: string }[]>("cardsInfo", {
-                  cards: firstCards,
-              });
-    const deckOfCard = new Map(cards.map((card) => [card.cardId, card.deckName ?? ""]));
+    // Every card of the notes when a cache is given (the pass's later steps need them), else only the first
+    for (const info of infos) options.cache?.noteCards.set(info.noteId, info.cards);
+    const cards = await cardInfos(
+        client,
+        infos.flatMap((info) =>
+            options.cache === undefined ? info.cards.slice(0, 1) : info.cards,
+        ),
+        options.cache?.cards,
+    );
     const conversion = conversionContext(options);
-    return infos.map((info) => toView(info, deckOfCard.get(info.cards[0]) ?? "", conversion));
+    return infos.map((info) =>
+        toView(info, cards.get(info.cards[0])?.deckName ?? "", conversion, options.converted),
+    );
 }
 
 /** Base64 text of bytes, for `storeMediaFile`. */
