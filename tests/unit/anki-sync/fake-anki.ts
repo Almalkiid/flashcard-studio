@@ -1,4 +1,13 @@
-import type { AnkiRequest } from "src/anki-sync/anki-connect";
+/**
+ * AnkiConnect's request function (`AnkiRequest` in src/anki-sync/anki-connect.ts), written out so the end-to-end spec
+ * can serve this fake without type-checking src/. The unit tests hand `request` to `AnkiConnect`, which checks it fits.
+ */
+type AnkiRequest = (p: {
+    url: string;
+    method: "POST";
+    body: string;
+    throw: false;
+}) => Promise<{ status: number; text: string }>;
 
 type Handler = (params: Record<string, unknown>) => unknown;
 
@@ -219,6 +228,15 @@ export class FakeAnki {
                 note.fields[name] = value;
             }
             note.mod = this.clock++;
+            return null;
+        });
+        this.on("deleteNotes", (p) => {
+            for (const id of p.notes as number[]) {
+                const note = this.notes.get(id);
+                if (note === undefined) continue;
+                for (const cardId of note.cards) this.cards.delete(cardId);
+                this.notes.delete(id);
+            }
             return null;
         });
         this.on("addTags", (p) => {

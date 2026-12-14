@@ -48,6 +48,11 @@ export interface SyncState {
      */
     lastSentReviewT: Record<string, number>;
     lastSyncAt: number;
+    /**
+     * What the user unlinked or ignored in the panel, so it is not listed again: cards by guid (left out of the sync)
+     * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
+     */
+    ignored?: { guids: string[]; noteIds: number[] };
 }
 
 function emptyState(profile: string): SyncState {
@@ -124,6 +129,12 @@ export class SyncStateStore {
                         : {},
                 lastSentReviewT: watermarks,
                 lastSyncAt,
+                ...(typeof data.ignored === "object" &&
+                data.ignored !== null &&
+                Array.isArray(data.ignored.guids) &&
+                Array.isArray(data.ignored.noteIds)
+                    ? { ignored: data.ignored }
+                    : {}),
             };
         } catch {
             await this.adapter.write(`${path}.bak`, text);

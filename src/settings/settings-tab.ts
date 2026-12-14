@@ -6,6 +6,7 @@ import { errorMessage, reportFailure } from "src/settings/actions";
 import { readControl, SettingsEnv, StoredKey, writeControl } from "src/settings/adapters";
 import type { SettingsContext } from "src/settings/context";
 import { aiGroup } from "src/settings/definitions/ai";
+import { ankiSyncGroup } from "src/settings/definitions/anki-sync";
 import { cardFormatsGroup } from "src/settings/definitions/card-formats";
 import { dataGroup } from "src/settings/definitions/data";
 import { displayGroup } from "src/settings/definitions/display";
@@ -31,6 +32,7 @@ const GROUPS: ((ctx: SettingsContext) => SettingDefinitionItem[])[] = [
     displayGroup,
     remindersGroup,
     aiGroup,
+    ankiSyncGroup,
     dataGroup,
 ];
 

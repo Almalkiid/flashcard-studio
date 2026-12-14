@@ -42,13 +42,18 @@ import {
     joinPath,
     tagLine,
 } from "src/import-export/deck-note";
-import { clozeNumbersOf, ExportKind, questionSides } from "src/import-export/export-collector";
+import {
+    clozeNumbersOf,
+    ExportKind,
+    LinkedCard,
+    questionSides,
+} from "src/import-export/export-collector";
 import {
     fieldToMarkdown,
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
-import { formatGuidComment } from "src/import-export/guid-comment";
+import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
 import {
     FSRS_COMMENT_PREFIX,
     FSRS_EMPTY_SCHEDULE_COMMENT,
@@ -544,6 +549,52 @@ export async function applyToNotes(
         }
     }
     return result;
+}
+
+const GUID_COMMENT = /^\s*<!--anki:(.*?)-->\s*$/;
+
+/**
+ * The text without a card: its lines and its `<!--anki:...-->` comment (its schedule comment is in its lines), or null
+ * when the card is not the one the planner saw (read as the collector reads it) or its comment no longer holds its
+ * guid. No other line is touched, blank lines around the card included.
+ */
+function withoutCard(text: string, card: LinkedCard, settings: StudioSettings): string | null {
+    const lines = text.split("\n");
+    const current = readCardAt(text, card.firstLine, settings);
+    if (
+        current === null ||
+        current.lastLine !== card.lastLine ||
+        current.kind !== card.kind ||
+        cardHash(current.front, current.back) !== cardHash(card.front, card.back)
+    )
+        return null;
+    let last = card.lastLine;
+    if (card.guidLine !== null) {
+        const found = GUID_COMMENT.exec(lines[card.guidLine] ?? "");
+        if (found === null || decodeGuid(found[1]) !== card.guid) return null;
+        last = Math.max(last, card.guidLine);
+    }
+    lines.splice(card.firstLine, last - card.firstLine + 1);
+    return lines.join("\n");
+}
+
+/**
+ * Deletes a card from its note, for the panel's "Delete in Obsidian" after the user confirmed it: the card's lines and
+ * its comments go, nothing else. Rejects with "changed since planning", leaving the note as it is, when the card is
+ * not the one the sync listed.
+ */
+export async function deleteCardLines(
+    vault: ImportHost,
+    card: LinkedCard,
+    settings: StudioSettings,
+): Promise<void> {
+    if (withoutCard(await vault.readText(card.sourcePath), card, settings) === null)
+        throw new Error(CHANGED_SINCE_PLANNING);
+    await vault.processText(card.sourcePath, (text) => {
+        const updated = withoutCard(text, card, settings);
+        if (updated === null) throw new Error(CHANGED_SINCE_PLANNING);
+        return updated;
+    });
 }
 
 export interface ScheduleApplyResult {

@@ -930,6 +930,75 @@ const en = {
     A11Y_WAITING: "Waiting for the next card, about ${time}.",
     A11Y_SESSION_COMPLETE: "Session complete, ${count} cards.",
     A11Y_CARD_REGION: "Flashcard",
+    // Two-way sync with Anki
+    ANKI_SYNC_NOW_CMD: "Sync with Anki now",
+    ANKI_SYNC_TITLE: "Sync with Anki",
+    ANKI_SYNC_OFF: "Anki sync is off. Turn it on in the settings, under Anki sync.",
+    ANKI_STATUS_CONNECTED: "Connected",
+    ANKI_STATUS_SYNCED: "Synced with Anki",
+    ANKI_STATUS_SYNCING: "Syncing with Anki…",
+    ANKI_STATUS_NOT_RUNNING: "Anki not open. Open Anki on this computer.",
+    ANKI_STATUS_NOT_ANKICONNECT:
+        "Something else is using this address. Install AnkiConnect in Anki, or check the address.",
+    ANKI_STATUS_TOO_OLD: "AnkiConnect is too old. Update it in Anki under Tools, Add-ons.",
+    ANKI_STATUS_NO_PROFILE: "Anki has no open profile. Open your profile in Anki.",
+    ANKI_STATUS_PAUSED_PROFILE:
+        "Paused: Anki has a different profile open. Open the linked profile, or link this one in the settings.",
+    ANKI_STATUS_ERROR: "The last sync had errors. Click to see them.",
+    ANKI_SYNC_DONE: "Anki sync: ${pushed} sent, ${pulled} received.",
+    ANKI_PANEL_LAST_SYNC: "Last sync ${time}",
+    ANKI_PANEL_NEVER: "No sync has run yet.",
+    ANKI_PANEL_COUNTS: "${pushed} sent to Anki, ${pulled} received, ${reviews} answers sent",
+    ANKI_PANEL_SYNC_NOW: "Sync now",
+    ANKI_PANEL_ALL_DONE: "Nothing needs you. Every linked card is in sync.",
+    ANKI_PANEL_SELECT_ALL: "Select all",
+    ANKI_PANEL_OBSIDIAN: "Obsidian",
+    ANKI_PANEL_ANKI: "Anki",
+    ANKI_PANEL_CONFLICTS: "Changed on both sides",
+    ANKI_PANEL_CONFLICTS_DESC: "Choose the text to keep. The other side gets it.",
+    ANKI_PANEL_GONE_OBSIDIAN: "Deleted in Obsidian",
+    ANKI_PANEL_GONE_OBSIDIAN_DESC:
+        "These cards are gone from your notes. Their notes are still in Anki.",
+    ANKI_PANEL_GONE_ANKI: "Deleted in Anki",
+    ANKI_PANEL_GONE_ANKI_DESC:
+        "These notes are gone from Anki. Their cards are still in your notes.",
+    ANKI_PANEL_NEEDS_LINKING: "Cards with no Anki note",
+    ANKI_PANEL_NEEDS_LINKING_DESC:
+        "These cards carry an Anki id, but Anki has no note with it and none that matches them.",
+    ANKI_PANEL_FILE_MISSING: "No longer in a linked deck",
+    ANKI_PANEL_FILE_MISSING_DESC:
+        "The note was renamed, deleted or lost its deck tag. Unlink to stop tracking these cards; their Anki notes stay.",
+    ANKI_PANEL_ORPHANS: "Notes only in Anki",
+    ANKI_PANEL_ORPHANS_DESC:
+        "These Anki notes came from Flashcard Studio, but no card in your notes has them.",
+    ANKI_PANEL_BY_HAND: "Fix by hand",
+    ANKI_PANEL_DUPLICATE:
+        "Several cards share one Anki id, usually a copied card. Delete the <!--anki:...--> line under each copy that should be a new card; it is added on the next sync.",
+    ANKI_PANEL_AMBIGUOUS:
+        "This card fits ${count} Anki notes with the same front (${notes}). Make the fronts differ in Anki or in your note, then sync.",
+    ANKI_PANEL_NOT_SYNCED: "Not synced",
+    ANKI_PANEL_NOT_SYNCED_DESC:
+        "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",
+    ANKI_PANEL_ERRORS: "Errors",
+    ANKI_PANEL_NOT_DONE: "Not done: ${error}",
+    ANKI_KEEP_OBSIDIAN: "Keep Obsidian",
+    ANKI_KEEP_ANKI: "Keep Anki",
+    ANKI_DELETE_IN_ANKI: "Delete in Anki",
+    ANKI_DELETE_IN_OBSIDIAN: "Delete in Obsidian",
+    ANKI_UNLINK: "Unlink",
+    ANKI_SEND: "Send to Anki",
+    ANKI_SEND_AGAIN: "Send to Anki again",
+    ANKI_BRING_IN: "Bring into Obsidian",
+    ANKI_IGNORE: "Ignore",
+    ANKI_CONFIRM_TITLE: "${choice} (${count})?",
+    ANKI_CONFIRM_KEEP_OBSIDIAN:
+        "The Anki text of ${count} card(s) is replaced by the text in your notes.",
+    ANKI_CONFIRM_KEEP_ANKI:
+        "The text of ${count} card(s) in your notes is replaced by the Anki text.",
+    ANKI_CONFIRM_DELETE_IN_ANKI:
+        "${count} note(s) are deleted in Anki, with their review history. This can't be undone here.",
+    ANKI_CONFIRM_DELETE_IN_OBSIDIAN:
+        "${count} card(s) are deleted from your notes, with their schedules. This can't be undone here.",
 };
 
 export type IBaseLocale = typeof en;

@@ -544,6 +544,7 @@ test("the groups follow each other in the order of the tab", () => {
         "Display",
         "Reminders",
         "AI cards",
+        "Anki sync",
         "Data",
         "Delete schedules",
         "Reset",

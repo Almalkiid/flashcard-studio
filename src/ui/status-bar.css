@@ -12,3 +12,26 @@
         }
     }
 }
+
+/* The Anki sync's dot: green synced, blue syncing, grey Anki not open, red a problem */
+.fs-anki-sync-dot {
+    .fs-anki-sync-dot-mark {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        background-color: var(--color-green);
+    }
+
+    &[data-look="syncing"] .fs-anki-sync-dot-mark {
+        background-color: var(--color-blue);
+    }
+
+    &[data-look="not-open"] .fs-anki-sync-dot-mark {
+        background-color: var(--text-faint);
+    }
+
+    &[data-look="error"] .fs-anki-sync-dot-mark {
+        background-color: var(--color-red);
+    }
+}

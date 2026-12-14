@@ -2,6 +2,7 @@ import { Platform } from "obsidian";
 
 import { AnkiConnect, checkConnection, ConnectionStatus } from "src/anki-sync/anki-connect";
 import {
+    AnkiApplyOptions,
     ankiMediaFetcher,
     ankiMediaLookup,
     applyToAnki,
@@ -9,9 +10,10 @@ import {
     errorText,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
-import { applyScheduleUpdates, applyToNotes } from "src/anki-sync/apply-notes";
+import { applyScheduleUpdates, applyToNotes, NotesApplyOptions } from "src/anki-sync/apply-notes";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { planSync, SyncAction } from "src/anki-sync/plan-sync";
+import { Resolution, resolveAction } from "src/anki-sync/resolve";
 import {
     cardOrd,
     cardStateKey,
@@ -35,6 +37,7 @@ import {
     collectLinkedCards,
     linkedAnkiDeckNames,
     LinkedCard,
+    NotSynced,
 } from "src/import-export/export-collector";
 
 /** How long after the last change to a linked note the sync runs. */
@@ -51,6 +54,7 @@ export const PULL_TARGET_FOLDER = "Flashcards/Imported";
  * What the sync is doing, for the status bar.
  * - `synced` / `error`: the last pass ended, without or with failures (see the report's `errors`).
  * - `paused-profile`: Anki has another profile open than the one this device syncs with; nothing is changed.
+ * - `no-profile`: Anki is open with no profile (its profile chooser); nothing is changed.
  * - `not-running`, `not-ankiconnect`, `too-old`: the connection check's answer.
  */
 export type RunnerStatus =
@@ -58,6 +62,7 @@ export type RunnerStatus =
     | "synced"
     | "error"
     | "paused-profile"
+    | "no-profile"
     | "not-running"
     | "not-ankiconnect"
     | "too-old";
@@ -74,8 +79,10 @@ export interface SyncReport {
     deletions: SyncAction[];
     /** Cards and notes that need the user to link them (every `unlinked` reason). */
     unlinked: SyncAction[];
-    /** Cards that cannot be synced (image occlusion, image cloze). */
+    /** Cards that cannot be synced (image occlusion, image cloze, a cloze that cannot be read). */
     notSynced: number;
+    /** Where those cards are. */
+    notSyncedCards: NotSynced[];
     errors: string[];
 }
 
@@ -114,6 +121,7 @@ function emptyReport(): SyncReport {
         deletions: [],
         unlinked: [],
         notSynced: 0,
+        notSyncedCards: [],
         errors: [],
     };
 }
@@ -145,7 +153,10 @@ const subjectOf = (action: SyncAction): string =>
  * stops halfway keeps what it finished and the next pass does the rest.
  */
 export class SyncRunner {
-    private readonly listeners: ((status: RunnerStatus) => void)[] = [];
+    private readonly listeners = new Set<(status: RunnerStatus) => void>();
+    private readonly reportListeners = new Set<(report: SyncReport) => void>();
+    /** Passes and the panel's choices, one at a time: each waits for the one before. */
+    private lock: Promise<void> = Promise.resolve();
     private running: Promise<SyncReport> | null = null;
     private queued: Promise<SyncReport> | null = null;
     private started = false;
@@ -156,14 +167,24 @@ export class SyncRunner {
     /** Whether the note types were made since Anki was last reached. */
     private noteTypesReady = false;
 
-    /** The report of the last pass that ended. */
+    /** The report of the last pass that ended, less the entries the user dealt with in the panel since. */
     lastReport: SyncReport | null = null;
+    /** When the last pass ended, epoch ms (0 before the first). */
+    lastReportAt = 0;
     status: RunnerStatus | null = null;
 
     constructor(private readonly host: SyncRunnerHost) {}
 
-    onStatus(listener: (status: RunnerStatus) => void): void {
-        this.listeners.push(listener);
+    /** Calls `listener` on every status change; returns the function that stops it. */
+    onStatus(listener: (status: RunnerStatus) => void): () => void {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    }
+
+    /** Calls `listener` with the report when a pass ends or an entry is dealt with; returns the function that stops it. */
+    onReport(listener: (report: SyncReport) => void): () => void {
+        this.reportListeners.add(listener);
+        return () => this.reportListeners.delete(listener);
     }
 
     /** Starts the timers and a first pass, on the desktop app with sync turned on; otherwise does nothing. */
@@ -186,7 +207,7 @@ export class SyncRunner {
 
     /** Settles when no pass is running or waiting to run (a replaced runner's passes end before the new one starts). */
     async idle(): Promise<void> {
-        await Promise.all([this.running, this.queued]);
+        await Promise.all([this.running, this.queued, this.lock]);
     }
 
     /** A note was changed: if it holds linked cards, a pass runs 5 s after its last change. */
@@ -202,7 +223,7 @@ export class SyncRunner {
     /** Runs a pass now, or once more after the one running (every call meanwhile shares that one). */
     syncNow(): Promise<SyncReport> {
         if (this.running === null) {
-            this.running = this.runPass().finally(() => {
+            this.running = this.exclusive(() => this.runPass()).finally(() => {
                 this.running = null;
             });
             return this.running;
@@ -214,6 +235,85 @@ export class SyncRunner {
             });
         }
         return this.queued;
+    }
+
+    /**
+     * Carries out the user's choice for one entry of the last report (see `resolveAction`), after any pass running,
+     * and takes the entry off the report. Rejects with words for the user, changing nothing, when Anki cannot be
+     * reached, has another profile open, or a side changed since the entry was listed.
+     */
+    resolve(action: SyncAction, choice: Resolution): Promise<void> {
+        return this.exclusive(() => this.resolveNow(action, choice));
+    }
+
+    private exclusive<T>(job: () => Promise<T>): Promise<T> {
+        const result = this.lock.then(job);
+        const settle = (): void => undefined;
+        this.lock = result.then(settle, settle);
+        return result;
+    }
+
+    private async resolveNow(action: SyncAction, choice: Resolution): Promise<void> {
+        const { client, store, vault } = this.host;
+        const settings = this.host.settings();
+        const connection = await checkConnection(client);
+        if (connection.status !== "connected")
+            throw new Error(
+                typeof connection.status === "object"
+                    ? connection.status.error
+                    : `Anki can't be reached (${connection.status})`,
+            );
+        const profile = connection.profile;
+        if (profile === undefined || profile === null || profile === "")
+            throw new Error("Anki has no open profile");
+        const linkedProfile = await store.linkedProfile();
+        if (linkedProfile !== profile)
+            throw new Error(
+                `Anki has the profile "${profile}" open; this vault syncs with "${linkedProfile ?? ""}"`,
+            );
+        const state = await store.load(profile);
+        try {
+            await resolveAction(
+                { client, vault, state, ...this.options(settings) },
+                action,
+                choice,
+            );
+        } finally {
+            await store.save(state);
+        }
+        const last = this.lastReport;
+        if (last !== null) {
+            const drop = (list: SyncAction[]) => list.filter((entry) => entry !== action);
+            this.lastReport = {
+                ...last,
+                conflicts: drop(last.conflicts),
+                deletions: drop(last.deletions),
+                unlinked: drop(last.unlinked),
+            };
+            this.tellReport(this.lastReport);
+        }
+    }
+
+    /** The executors' options, as a pass and the panel's choices give them. */
+    private options(settings: StudioSettings): {
+        ankiOptions: AnkiApplyOptions;
+        notesOptions: NotesApplyOptions;
+    } {
+        const media = ankiMediaLookup(this.host.vaultPaths());
+        const ankiOptions = { htmlToMarkdown: this.host.htmlToMarkdown, ankiMediaToVault: media };
+        const notesOptions = {
+            settings,
+            targetFolder: PULL_TARGET_FOLDER,
+            flashcardTag: settings.flashcardTags[0] ?? "#flashcards",
+            htmlToMarkdown: this.host.htmlToMarkdown,
+            retrieveMedia: ankiMediaFetcher(this.host.client),
+            ankiMediaToVault: media,
+        };
+        return { ankiOptions, notesOptions };
+    }
+
+    private tellReport(report: SyncReport): void {
+        for (const listener of this.reportListeners) listener(report);
     }
 
     private setStatus(status: RunnerStatus): void {
@@ -232,7 +332,9 @@ export class SyncRunner {
             status = "error";
         }
         this.lastReport = report;
+        this.lastReportAt = Date.now();
         this.setStatus(status === "synced" && report.errors.length > 0 ? "error" : status);
+        this.tellReport(report);
         return report;
     }
 
@@ -250,7 +352,7 @@ export class SyncRunner {
         if (profile === undefined || profile === null || profile === "") {
             // Nothing to link to: a profile recorded now would pause every later sync
             report.errors.push("Anki has no open profile");
-            return "error";
+            return "no-profile";
         }
         const linkedProfile = await store.linkedProfile();
         if (linkedProfile === null) await store.setLinkedProfile(profile);
@@ -262,6 +364,8 @@ export class SyncRunner {
 
         const state = await store.load(profile);
         const save = () => store.save(state);
+        const ignoredGuids = new Set(state.ignored?.guids ?? []);
+        const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
         const collect = async (): Promise<LinkedCard[]> => {
             const collected = await collectLinkedCards(
                 await this.host.deckRoot(),
@@ -269,15 +373,17 @@ export class SyncRunner {
                 settings.ankiLinkedDecks,
             );
             report.notSynced = collected.notSynced.length;
+            report.notSyncedCards = collected.notSynced;
             this.linkedPaths = new Set(collected.cards.map((card) => card.sourcePath));
-            return collected.cards;
+            // Cards the user unlinked in the panel are left out of the sync
+            return collected.cards.filter(
+                (card) => card.guid === null || !ignoredGuids.has(card.guid),
+            );
         };
 
         // Compare
         let cards = await collect();
-        const vaultPaths = this.host.vaultPaths();
-        const media = ankiMediaLookup(vaultPaths);
-        const conversion = { htmlToMarkdown: this.host.htmlToMarkdown, ankiMediaToVault: media };
+        const { ankiOptions: conversion, notesOptions } = this.options(settings);
         const notes = await readAnkiNotes(
             client,
             linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags),
@@ -299,19 +405,17 @@ export class SyncRunner {
         report.deletions = actions.filter(
             (action) => action.kind === "gone-in-anki" || action.kind === "gone-in-obsidian",
         );
-        report.unlinked = actions.filter((action) => action.kind === "unlinked");
+        // Notes the user chose to ignore in the panel are not listed again
+        report.unlinked = actions.filter(
+            (action) =>
+                action.kind === "unlinked" &&
+                !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
+        );
         recordPendingAdds(state, actions);
         await save();
 
         // The notes first: a new card has its guid before Anki has its note
-        const onNotes = await applyToNotes(vault, actions, {
-            settings,
-            targetFolder: PULL_TARGET_FOLDER,
-            flashcardTag: settings.flashcardTags[0] ?? "#flashcards",
-            htmlToMarkdown: this.host.htmlToMarkdown,
-            retrieveMedia: ankiMediaFetcher(client),
-            ankiMediaToVault: media,
-        });
+        const onNotes = await applyToNotes(vault, actions, notesOptions);
         storeRecords(state, onNotes.records);
         settlePendingAdds(state, onNotes.records);
         await save();

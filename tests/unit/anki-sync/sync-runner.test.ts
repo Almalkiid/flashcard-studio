@@ -336,13 +336,13 @@ describe("SyncRunner pass", () => {
         expect(report.deletions).toEqual([]);
     });
 
-    test("Anki with no open profile: an error, and no profile is linked", async () => {
+    test("Anki with no open profile: says so, and no profile is linked", async () => {
         const { fake, runner, store, statuses } = setup({
             [A]: "#flashcards/Spanish\n\nhola::hello\n",
         });
         fake.profile = "";
         const report = await runner.syncNow();
-        expect(statuses[statuses.length - 1]).toBe("error");
+        expect(statuses[statuses.length - 1]).toBe("no-profile");
         expect(report.errors).toEqual(["Anki has no open profile"]);
         expect(await store.linkedProfile()).toBeNull();
         expect(fake.notes.size).toBe(0);
@@ -502,5 +502,258 @@ describe("SyncRunner triggers", () => {
         } finally {
             platform.isDesktopApp = true;
         }
+    });
+});
+
+describe("SyncRunner resolve (the panel's choices)", () => {
+    const CARD = "#flashcards/Spanish\n\nhola::hello\n";
+
+    /** A card pushed to Anki, then edited on both sides: the pass lists one conflict. */
+    async function conflicted() {
+        const env = setup({ [A]: CARD });
+        await env.runner.syncNow();
+        const guid = guidIn(env.vault.texts.get(A), "hola::hello");
+        const note = noteWithGuid(env.fake, guid);
+        note.fields.Back = "hi there";
+        note.mod = 100_000;
+        env.vault.texts.set(A, env.vault.texts.get(A).replace("hola::hello", "hola::good day"));
+        const report = await env.runner.syncNow();
+        expect(report.conflicts).toHaveLength(1);
+        return { ...env, guid, note, conflict: report.conflicts[0] };
+    }
+
+    test("Keep Anki writes Anki's text into the card's line; the next pass has nothing to do", async () => {
+        const { runner, vault, conflict, guid } = await conflicted();
+        await runner.resolve(conflict, "keep-anki");
+        expect(vault.texts.get(A)).toBe(
+            `#flashcards/Spanish\n\nhola::hi there\n${formatGuidComment(guid)}\n`,
+        );
+        expect(runner.lastReport?.conflicts).toEqual([]);
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ pushed: 0, pulled: 0, conflicts: [], errors: [] });
+    });
+
+    test("Keep Obsidian writes the card into the Anki note; the next pass has nothing to do", async () => {
+        const { runner, note, conflict } = await conflicted();
+        await runner.resolve(conflict, "keep-obsidian");
+        expect(note.fields).toMatchObject({ Front: "hola", Back: "good day" });
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ pushed: 0, pulled: 0, conflicts: [], errors: [] });
+    });
+
+    test("Keep Obsidian refuses when the Anki note changed again since the list was made", async () => {
+        const { runner, note, conflict } = await conflicted();
+        note.fields.Back = "changed again";
+        note.mod = 200_000;
+        await expect(runner.resolve(conflict, "keep-obsidian")).rejects.toThrow(/changed/i);
+        expect(note.fields.Back).toBe("changed again");
+    });
+
+    test("Keep Anki refuses when the card changed since the list was made, and leaves the note", async () => {
+        const { runner, vault, conflict } = await conflicted();
+        const edited = vault.texts.get(A).replace("hola::good day", "hola::good evening");
+        vault.texts.set(A, edited);
+        await expect(runner.resolve(conflict, "keep-anki")).rejects.toThrow(/changed/i);
+        expect(vault.texts.get(A)).toBe(edited);
+    });
+
+    /** A card pushed to Anki, then deleted from its note (with its comment): listed as deleted in Obsidian. */
+    async function goneInObsidian() {
+        const env = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n\nadios::bye\n" });
+        await env.runner.syncNow();
+        const guid = guidIn(env.vault.texts.get(A), "hola::hello");
+        const note = noteWithGuid(env.fake, guid);
+        env.vault.texts.set(
+            A,
+            env.vault.texts.get(A).replace(`hola::hello\n${formatGuidComment(guid)}\n`, ""),
+        );
+        const report = await env.runner.syncNow();
+        expect(report.deletions).toEqual([expect.objectContaining({ kind: "gone-in-obsidian" })]);
+        return { ...env, guid, note, deletion: report.deletions[0] };
+    }
+
+    test("Delete in Anki deletes the note; the next pass lists nothing", async () => {
+        const { runner, fake, note, deletion } = await goneInObsidian();
+        await runner.resolve(deletion, "delete-in-anki");
+        expect(fake.notes.has(note.noteId)).toBe(false);
+        expect(runner.lastReport?.deletions).toEqual([]);
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ deletions: [], unlinked: [], errors: [], pulled: 0 });
+    });
+
+    test("Unlink keeps the Anki note and stops listing it (not even as a note only in Anki)", async () => {
+        const { runner, fake, note, deletion } = await goneInObsidian();
+        await runner.resolve(deletion, "unlink");
+        expect(fake.notes.has(note.noteId)).toBe(true);
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ deletions: [], unlinked: [], errors: [], pulled: 0 });
+    });
+
+    /** Two cards pushed to Anki, then the first note deleted in Anki: listed as deleted in Anki. */
+    async function goneInAnki(
+        text = "#flashcards/Spanish\n\nhola::hello\n\nadios::bye\n",
+        lastLine = "hola::hello",
+    ) {
+        const env = setup({ [A]: text });
+        await env.runner.syncNow();
+        const guid = guidIn(env.vault.texts.get(A), lastLine);
+        env.fake.notes.delete(noteWithGuid(env.fake, guid).noteId);
+        const report = await env.runner.syncNow();
+        expect(report.deletions).toEqual([expect.objectContaining({ kind: "gone-in-anki" })]);
+        return { ...env, guid, deletion: report.deletions[0] };
+    }
+
+    test("Delete in Obsidian removes only the card's lines and its comments", async () => {
+        const { runner, vault, deletion } = await goneInAnki();
+        const other = guidIn(vault.texts.get(A), "adios::bye");
+        await runner.resolve(deletion, "delete-in-obsidian");
+        expect(vault.texts.get(A)).toBe(
+            `#flashcards/Spanish\n\n\nadios::bye\n${formatGuidComment(other)}\n`,
+        );
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ deletions: [], unlinked: [], errors: [], pushed: 0 });
+    });
+
+    test("Delete in Obsidian takes the card's schedule comment with it", async () => {
+        const text =
+            "#flashcards/Spanish\n\nhola\n?\nhello\n<!--SR:!2026-12-20,3,250-->\n\nadios::bye\n";
+        const { runner, vault, deletion } = await goneInAnki(text, "<!--SR:!2026-12-20,3,250-->");
+        await runner.resolve(deletion, "delete-in-obsidian");
+        const after = vault.texts.get(A);
+        expect(after).not.toContain("hola");
+        expect(after).not.toContain("<!--SR:!2026-12-20");
+        expect(after).toMatch(/^#flashcards\/Spanish\n\n\nadios::bye\n<!--anki:/);
+    });
+
+    test("Delete in Obsidian refuses when the card changed since the list was made", async () => {
+        const { runner, vault, deletion } = await goneInAnki();
+        const edited = vault.texts.get(A).replace("hola::hello", "hola::hi");
+        vault.texts.set(A, edited);
+        await expect(runner.resolve(deletion, "delete-in-obsidian")).rejects.toThrow(/changed/i);
+        expect(vault.texts.get(A)).toBe(edited);
+    });
+
+    test("Send to Anki again adds a new note with the card's guid; the next pass lists nothing", async () => {
+        const { runner, fake, guid, deletion } = await goneInAnki();
+        await runner.resolve(deletion, "send-to-anki");
+        expect(noteWithGuid(fake, guid).fields).toMatchObject({ Front: "hola", Back: "hello" });
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ deletions: [], unlinked: [], errors: [], pushed: 0 });
+    });
+
+    test("Unlink of a card deleted in Anki keeps the card and stops syncing it", async () => {
+        const { runner, fake, vault, deletion } = await goneInAnki();
+        const before = vault.texts.get(A);
+        const notes = fake.notes.size;
+        await runner.resolve(deletion, "unlink");
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ deletions: [], unlinked: [], errors: [], pushed: 0 });
+        expect(vault.texts.get(A)).toBe(before);
+        expect(fake.notes.size).toBe(notes);
+    });
+
+    test("a card with a guid that fits no note: Send to Anki adds it, Unlink stops listing it", async () => {
+        const text = `#flashcards/Spanish\n\nhola::hello\n${formatGuidComment("abc123")}\n\nadios::bye\n${formatGuidComment("def456")}\n`;
+        const { runner, fake } = setup({ [A]: text });
+        const report = await runner.syncNow();
+        expect(report.unlinked).toHaveLength(2);
+        expect(
+            report.unlinked.every((a) => a.kind === "unlinked" && a.reason === "needs-linking"),
+        ).toBe(true);
+
+        await runner.resolve(report.unlinked[0], "send-to-anki");
+        await runner.resolve(report.unlinked[1], "unlink");
+        expect([...fake.notes.values()].map((n) => n.fields["FS id"])).toEqual(["abc123"]);
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ unlinked: [], errors: [], pushed: 0 });
+    });
+
+    test("a note only in Anki (FS id nobody has): Bring into Obsidian writes it with its own guid", async () => {
+        const { runner, fake, vault } = setup({ [A]: CARD });
+        fake.models.set("Flashcard Studio Basic", {
+            modelName: "Flashcard Studio Basic",
+            inOrderFields: ["Front", "Back", "FS id"],
+            css: "",
+            isCloze: false,
+            cardTemplates: [],
+        });
+        fake.addFakeNote({
+            deck: "Spanish",
+            modelName: "Flashcard Studio Basic",
+            fields: { Front: "gato", Back: "cat", "FS id": "orphan1" },
+        });
+        const report = await runner.syncNow();
+        const orphan = report.unlinked.find(
+            (a) => a.kind === "unlinked" && a.reason === "orphan-note",
+        );
+        expect(orphan).toBeDefined();
+        await runner.resolve(orphan, "bring-into-obsidian");
+        const path = "Flashcards/Imported/Spanish/Spanish.md";
+        expect(vault.texts.get(path)).toContain("gato");
+        expect(guidIn(vault.texts.get(path), "cat")).toBe("orphan1");
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ unlinked: [], errors: [], pushed: 0, pulled: 0 });
+    });
+
+    test("a note only in Anki: Ignore stops listing it and changes nothing", async () => {
+        const { runner, fake, vault } = setup({ [A]: CARD });
+        fake.addFakeNote({
+            deck: "Spanish",
+            modelName: "Flashcard Studio Basic",
+            fields: { Front: "gato", Back: "cat", "FS id": "orphan1" },
+        });
+        const report = await runner.syncNow();
+        const orphan = report.unlinked.find(
+            (a) => a.kind === "unlinked" && a.reason === "orphan-note",
+        );
+        const before = [...vault.texts.entries()];
+        await runner.resolve(orphan, "ignore");
+        expect(runner.lastReport?.unlinked).toEqual([]);
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ unlinked: [], errors: [], pulled: 0 });
+        expect([...vault.texts.entries()]).toEqual(before);
+    });
+
+    test("a note whose deck tag was removed: Unlink forgets it; its Anki note is not listed after", async () => {
+        const { runner, vault, fake } = setup({ [A]: CARD });
+        await runner.syncNow();
+        vault.texts.set(A, vault.texts.get(A).replace("#flashcards/Spanish", "#other"));
+        const report = await runner.syncNow();
+        expect(report.unlinked).toEqual([
+            expect.objectContaining({ kind: "unlinked", reason: "file-missing" }),
+        ]);
+        await runner.resolve(report.unlinked[0], "unlink");
+        const next = await runner.syncNow();
+        expect(next).toMatchObject({ unlinked: [], deletions: [], errors: [] });
+        expect(fake.notes.size).toBe(1);
+    });
+
+    test("a choice that does not fit the entry is refused", async () => {
+        const { runner, conflict } = await conflicted();
+        await expect(runner.resolve(conflict, "delete-in-anki")).rejects.toThrow();
+    });
+
+    test("nothing is done while Anki has another profile open", async () => {
+        const { runner, fake, note, conflict } = await conflicted();
+        fake.profile = "Someone else";
+        await expect(runner.resolve(conflict, "keep-obsidian")).rejects.toThrow(/profile/i);
+        expect(note.fields.Back).toBe("hi there");
+    });
+
+    test("a resolve asked for during a pass runs after it", async () => {
+        const { runner, conflict } = await conflicted();
+        const order: string[] = [];
+        const pass = runner.syncNow().then(() => order.push("pass"));
+        const resolved = runner.resolve(conflict, "keep-anki").then(() => order.push("resolve"));
+        await Promise.all([pass, resolved]);
+        expect(order).toEqual(["pass", "resolve"]);
+    });
+
+    test("the report lists where the cards are that are not synced", async () => {
+        const { runner } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n\n![[cell.png]]\n<!--occlusion\n{}\n-->\n",
+        });
+        const report = await runner.syncNow();
+        expect(report.notSyncedCards.length).toBe(report.notSynced);
     });
 });

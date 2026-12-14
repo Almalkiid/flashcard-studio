@@ -11,6 +11,10 @@ const mockRun = {
     order: [] as string[],
     ankiSyncEnabled: false,
     desktop: true,
+    /** What the status bar dot was told, in order. */
+    dot: [] as (string | null)[],
+    /** The status listeners of the runners made, newest last. */
+    statusListeners: [] as ((status: string) => void)[],
 };
 
 jest.mock("obsidian", () => ({
@@ -42,6 +46,10 @@ jest.mock("src/anki-sync/sync-runner", () => ({
         stop: jest.fn(() => mockRun.order.push("ankiSyncStop")),
         idle: () => Promise.resolve(),
         noteModified: jest.fn(),
+        onStatus: (listener: (status: string) => void) => {
+            mockRun.statusListeners.push(listener);
+            return (): void => undefined;
+        },
     })),
 }));
 jest.mock("src/anki-sync/anki-connect", () => ({
@@ -136,6 +144,7 @@ jest.mock("src/ui/studio-ui", () => ({
             return Promise.resolve();
         };
         onDataChanged = jest.fn();
+        renderAnkiSync = (status: string | null) => mockRun.dot.push(status);
         destroy = jest.fn();
         offerExamResume = jest.fn(() => Promise.resolve());
     },
@@ -162,6 +171,8 @@ beforeEach(() => {
     mockRun.order = [];
     mockRun.ankiSyncEnabled = false;
     mockRun.desktop = true;
+    mockRun.dot = [];
+    mockRun.statusListeners = [];
     (Notice as unknown as jest.Mock).mockClear();
     (registerStudioCommands as jest.Mock).mockClear();
     jest.spyOn(console, "error").mockImplementation(() => undefined);
@@ -313,6 +324,27 @@ describe("Anki sync", () => {
             "client http://127.0.0.1:8766",
             "ankiSyncStart",
         ]);
+    });
+
+    test("the status bar dot follows the running sync's status, and hides when the sync is turned off", async () => {
+        mockRun.ankiSyncEnabled = true;
+        const plugin = newPlugin();
+        await plugin.onload();
+        mockRun.layoutReady?.();
+        await tick();
+        const first = mockRun.statusListeners[0];
+        first("syncing");
+        first("not-running");
+        expect(mockRun.dot.slice(-2)).toEqual(["syncing", "not-running"]);
+
+        (
+            plugin.dataManager.settingsManager.settings as unknown as { ankiSyncEnabled: boolean }
+        ).ankiSyncEnabled = false;
+        plugin.restartAnkiSync();
+        expect(mockRun.dot[mockRun.dot.length - 1]).toBeNull();
+        // A runner that was replaced no longer moves the dot
+        first("synced");
+        expect(mockRun.dot[mockRun.dot.length - 1]).toBeNull();
     });
 
     test("restarting stops the old sync before the new one starts", async () => {

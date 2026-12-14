@@ -1,4 +1,4 @@
-import { Editor, MarkdownFileInfo, Notice, TFile } from "obsidian";
+import { Editor, MarkdownFileInfo, Notice, Platform, TFile } from "obsidian";
 
 import { openGenerateCards } from "src/ai/open-generate-cards";
 import { unburyAllInText, unsuspendAllInText } from "src/data/card-meta";
@@ -203,6 +203,16 @@ export function registerStudioCommands(plugin: FlashcardStudioPlugin): void {
             await plugin.dataManager.sync();
             const { AnkiExportModal } = await import("src/import-export/ui/anki-export-modal");
             new AnkiExportModal(plugin).open();
+        },
+    });
+    // The two-way Anki sync runs only on the desktop app, so the command is listed only there
+    plugin.addCommand({
+        id: "anki-sync-now",
+        name: t("ANKI_SYNC_NOW_CMD"),
+        checkCallback: (checking: boolean) => {
+            if (!Platform.isDesktopApp || !plugin.isInitialized) return false;
+            if (!checking) void plugin.ankiSyncNow();
+            return true;
         },
     });
 

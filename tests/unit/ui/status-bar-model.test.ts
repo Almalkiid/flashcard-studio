@@ -1,4 +1,9 @@
-import { isNewerVersion, StatusBarInput, statusItemStates } from "src/ui/status-bar-model";
+import {
+    ankiDotState,
+    isNewerVersion,
+    StatusBarInput,
+    statusItemStates,
+} from "src/ui/status-bar-model";
 
 const base: StatusBarInput = {
     show: true,
@@ -63,5 +68,32 @@ describe("isNewerVersion", () => {
         ["", "1.0.0", false],
     ])("%s against installed %s: %s", (latest, installed, expected) => {
         expect(isNewerVersion(latest, installed)).toBe(expected);
+    });
+});
+
+describe("ankiDotState", () => {
+    test("hidden while the sync is off (no status)", () => {
+        expect(ankiDotState(null).visible).toBe(false);
+    });
+
+    test("four looks: synced, syncing, Anki not open, error; the tooltip says what to do", () => {
+        expect(ankiDotState("synced")).toMatchObject({ visible: true, look: "synced" });
+        expect(ankiDotState("syncing")).toMatchObject({ visible: true, look: "syncing" });
+        expect(ankiDotState("not-running").look).toBe("not-open");
+        expect(ankiDotState("not-running").label).toMatch(/Anki not open/);
+        for (const status of [
+            "error",
+            "paused-profile",
+            "no-profile",
+            "not-ankiconnect",
+            "too-old",
+        ] as const)
+            expect(ankiDotState(status)).toMatchObject({ visible: true, look: "error" });
+        expect(ankiDotState("not-ankiconnect").label).toMatch(
+            /something else is using this address/i,
+        );
+        expect(ankiDotState("too-old").label).toMatch(/AnkiConnect.*too old/i);
+        expect(ankiDotState("no-profile").label).toMatch(/no open profile/i);
+        expect(ankiDotState("paused-profile").label).toMatch(/paused.*different profile/i);
     });
 });
