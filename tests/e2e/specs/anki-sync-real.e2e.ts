@@ -20,13 +20,14 @@ import { isMobile } from "../settings-helpers";
 //
 //   ANKI_REAL_URL=http://127.0.0.1:8766 pnpm test:e2e --spec tests/e2e/specs/anki-sync-real.e2e.ts
 //
-// It makes the Anki deck "Chemistry" and deletes it at the end. The sync's timers are stopped after the first pass,
+// It makes the Anki deck "FS-E2E-Chemistry" and deletes it at the end. It refuses to run when that deck already
+// exists with cards, and it never deletes a deck it did not make (only its own notes in it). The sync's timers are stopped after the first pass,
 // so every later pass runs when the spec asks for it (an answer in the review would otherwise start one 5 s later).
 
 const ANKI_URL = process.env.ANKI_REAL_URL;
 const TAG = "#syntax";
-const DECK_TAG = "#syntax/Chemistry";
-const ANKI_DECK = "Chemistry";
+const DECK_TAG = "#syntax/FS-E2E-Chemistry";
+const ANKI_DECK = "FS-E2E-Chemistry";
 const NOTE = "Chemistry.md";
 const NOTE_TEXT = [
     DECK_TAG,
@@ -196,12 +197,20 @@ async function answerNext(): Promise<string> {
 }
 
 (ANKI_URL ? describe : describe.skip)("Anki sync with a real Anki (ANKI_REAL_URL)", function () {
+    /** Set once the checks in `before` pass: only then does `after` clean up. */
+    let checked = false;
+    /** Whether the deck was there before the run (empty): then only the run's notes are deleted, not the deck. */
+    let deckExisted = false;
+
     before(async function () {
         if (await isMobile()) this.skip();
         await waitForPlugin();
-        // A run that stopped halfway leaves its deck behind
-        if ((await anki<string[]>("deckNames")).includes(ANKI_DECK))
-            await anki("deleteDecks", { decks: [ANKI_DECK], cardsToo: true });
+        deckExisted = (await anki<string[]>("deckNames")).includes(ANKI_DECK);
+        if (deckExisted && (await deckCardIds()).length > 0)
+            throw new Error(
+                `The Anki deck "${ANKI_DECK}" already has cards: refusing to run. Point ANKI_REAL_URL at a throwaway Anki profile, or delete that deck there by hand.`,
+            );
+        checked = true;
     });
 
     after(async function () {
@@ -221,7 +230,15 @@ async function answerNext(): Promise<string> {
             ankiLinkedDecks: [],
             flashcardTags: ["#flashcards"],
         });
-        await anki("deleteDecks", { decks: [ANKI_DECK], cardsToo: true });
+        if (!checked) return;
+        if (!deckExisted) {
+            if ((await anki<string[]>("deckNames")).includes(ANKI_DECK))
+                await anki("deleteDecks", { decks: [ANKI_DECK], cardsToo: true });
+        } else {
+            // The deck was empty before the run, so every note in it now is the run's own
+            const notes = await deckNoteIds();
+            if (notes.length > 0) await anki("deleteNotes", { notes });
+        }
     });
 
     it("links a deck, pulls an Anki edit, sends answers once, keeps Anki's state and settles", async function () {
@@ -251,7 +268,7 @@ async function answerNext(): Promise<string> {
         await setSettings({
             ankiConnectUrl: ANKI_URL,
             ankiSyncEnabled: true,
-            ankiLinkedDecks: ["syntax/Chemistry"],
+            ankiLinkedDecks: ["syntax/FS-E2E-Chemistry"],
         });
         await browser.executeObsidian(async ({ app }, id) => {
             type Plugin = {
