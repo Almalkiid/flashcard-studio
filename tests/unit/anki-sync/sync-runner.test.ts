@@ -526,6 +526,9 @@ describe("SyncRunner pass", () => {
         expect(report.errors).toEqual([]);
         expect(report.deletions).toEqual([]);
         expect(note.deck).toBe("Spanish");
+        // Noted in the panel
+        expect(report.movedBack).toEqual([{ deck: "Spanish", front: "hola" }]);
+        expect((await runner.syncNow()).movedBack).toEqual([]);
     });
 
     test("Anki's suspend comes into the note; a card whose note could not be written keeps no new base", async () => {

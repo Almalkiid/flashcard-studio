@@ -174,6 +174,7 @@ export class AnkiSyncPanel extends Modal {
             lists.every((list) => list.entries.length === 0) &&
             byHand.length === 0 &&
             report.notSyncedCards.length === 0 &&
+            report.movedBack.length === 0 &&
             report.ignoredCards.length === 0 &&
             report.errors.length === 0;
         if (nothing) {
@@ -183,6 +184,17 @@ export class AnkiSyncPanel extends Modal {
         for (const list of lists) if (list.entries.length > 0) this.renderList(list);
         if (byHand.length > 0) this.renderByHand(byHand);
         if (report.ignoredCards.length > 0) this.renderIgnored(report.ignoredCards);
+        if (report.movedBack.length > 0) {
+            const section = this.section(
+                "moved-back",
+                "ANKI_PANEL_MOVED_BACK",
+                "ANKI_PANEL_MOVED_BACK_DESC",
+            );
+            for (const { deck, front } of report.movedBack)
+                section
+                    .createDiv({ cls: "fs-anki-sync-row" })
+                    .createDiv({ cls: "fs-anki-sync-text", text: `${deck}: ${front}` });
+        }
         if (report.notSyncedCards.length > 0) this.renderNotSynced(report);
         if (report.errors.length > 0) {
             const section = this.section("errors", "ANKI_PANEL_ERRORS");

@@ -171,9 +171,11 @@ describe("Anki sync", function () {
             { timeoutMsg: `the Anki edit never reached the note:\n${readNote()}` },
         );
 
-        // 5–6. Edited on both sides: one conflict; "Keep Anki" writes Anki's text
+        // 5–6. Edited on both sides: one conflict; "Keep Anki" writes Anki's text. Moved to another deck in Anki:
+        // moved back, and noted in the panel
         code.fields.Back = "A double helix";
         code.mod = 2_000_000;
+        code.deck = "elsewhere";
         await editNote("Deoxyribonucleic acid", "Genetic material");
         await syncNow();
         const dot = browser.$(".fs-anki-sync-dot");
@@ -184,6 +186,9 @@ describe("Anki sync", function () {
         expect(await conflicts.$$(".fs-anki-sync-row")).toHaveLength(1);
         expect(await conflicts.$(".fs-anki-sync-obsidian").getText()).toContain("Genetic material");
         expect(await conflicts.$(".fs-anki-sync-anki").getText()).toContain("A double helix");
+        const movedBack = browser.$('.fs-anki-sync-panel [data-list="moved-back"]');
+        expect(await movedBack.$$(".fs-anki-sync-row")).toHaveLength(1);
+        expect(code.deck).toBe("biology");
 
         await conflicts.$('.fs-anki-sync-row button[data-choice="keep-anki"]').click();
         // Nothing is written before the confirmation

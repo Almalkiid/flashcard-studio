@@ -89,6 +89,8 @@ export interface SyncReport {
     deletions: SyncAction[];
     /** Cards and notes that need the user to link them (every `unlinked` reason). */
     unlinked: SyncAction[];
+    /** Notes moved to another deck in Anki that this pass moved back to their card's deck: noted, nothing to do. */
+    movedBack: { deck: string; front: string }[];
     /** Cards that cannot be synced (image occlusion, image cloze, a cloze that cannot be read). */
     notSynced: number;
     /** Where those cards are. */
@@ -132,6 +134,7 @@ function emptyReport(): SyncReport {
         conflicts: [],
         deletions: [],
         unlinked: [],
+        movedBack: [],
         notSynced: 0,
         notSyncedCards: [],
         ignoredCards: [],
@@ -533,6 +536,13 @@ export class SyncRunner {
         await save();
         for (const { action, error, unreachable } of onAnki.failed)
             addError(report, unreachable ? ANKI_UNREACHABLE : `${subjectOf(action)}: ${error}`);
+        const noteOf = new Map(notes.map((note) => [note.noteId, note]));
+        for (const action of onAnki.done)
+            if (action.kind === "move-back")
+                report.movedBack.push({
+                    deck: action.deck,
+                    front: noteOf.get(action.noteId)?.fieldsMarkdown.front ?? "",
+                });
         report.pushed = onAnki.done.filter(
             (action) => action.kind === "push-add" || action.kind === "push-update",
         ).length;

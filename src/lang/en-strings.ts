@@ -972,6 +972,9 @@ const en = {
     ANKI_PANEL_ORPHANS_DESC:
         "These Anki notes came from Flashcard Studio, but no card in your notes has them.",
     ANKI_PANEL_BY_HAND: "Fix by hand",
+    ANKI_PANEL_MOVED_BACK: "Moved back to their deck",
+    ANKI_PANEL_MOVED_BACK_DESC:
+        "These notes were moved to another deck in Anki. Decks follow your notes, so the sync moved them back.",
     ANKI_PANEL_DUPLICATE:
         "Several cards share one Anki id, usually a copied card. Delete the <!--anki:...--> line under each copy that should be a new card; it is added on the next sync.",
     ANKI_PANEL_AMBIGUOUS:
