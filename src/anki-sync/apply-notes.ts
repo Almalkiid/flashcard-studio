@@ -397,6 +397,27 @@ async function pullMarkdown(
 }
 
 /**
+ * The deck tag on the deck note an earlier import or pull made for each Anki deck (in `targetFolder`, at
+ * {@link deckNotePath}), by deck name: what {@link deckTags} needs as `existing` so a deck keeps the tag it was given.
+ */
+export async function existingDeckTags(
+    vault: Pick<ImportHost, "listNotes" | "readText">,
+    targetFolder: string,
+    decks: string[],
+    flashcardTag: string,
+): Promise<Map<string, string>> {
+    const existing = new Map<string, string>();
+    const paths = new Map(decks.map((name) => [deckNotePath(targetFolder, name), name]));
+    for (const notePath of await vault.listNotes(targetFolder)) {
+        const name = paths.get(notePath);
+        if (name === undefined) continue;
+        const tag = deckTagOfNote(await vault.readText(notePath), flashcardTag);
+        if (tag !== null) existing.set(name, tag);
+    }
+    return existing;
+}
+
+/**
  * Carries out the note side of a plan, never writing outside a card's own lines and its comments:
  *
  * - `pull-update`: media first (see `pullMarkdown`), then the file is read again. The card must still be the card the
@@ -513,21 +534,17 @@ export async function applyToNotes(
             } else {
                 if (tagOfDeck === null) {
                     // As the importer: a deck note made again keeps the tag the folder's notes have
-                    const existing = new Map<string, string>();
                     const decks = [...byDeck.keys()];
-                    const paths = new Map(
-                        decks.map((name) => [deckNotePath(options.targetFolder, name), name]),
-                    );
-                    for (const notePath of await vault.listNotes(options.targetFolder)) {
-                        const name = paths.get(notePath);
-                        if (name === undefined) continue;
-                        const tag = deckTagOfNote(
-                            await vault.readText(notePath),
+                    tagOfDeck = deckTags(
+                        options.flashcardTag,
+                        decks,
+                        await existingDeckTags(
+                            vault,
+                            options.targetFolder,
+                            decks,
                             options.flashcardTag,
-                        );
-                        if (tag !== null) existing.set(name, tag);
-                    }
-                    tagOfDeck = deckTags(options.flashcardTag, decks, existing);
+                        ),
+                    );
                 }
                 await vault.ensureFolder(path.slice(0, path.lastIndexOf("/")));
                 await vault.createText(

@@ -542,6 +542,24 @@ describe("SyncRunner pass", () => {
         expect(/<!--SR:![^>]*-->/.exec(vault.texts.get(A))?.[0]).toBe(pulled);
     });
 
+    test("two Anki decks of one tag: the deck is the one the import gave that tag (its deck note's tag)", async () => {
+        // An earlier import made "Irregular. Verbs" the deck of #flashcards/Spanish/Irregular-Verbs; "Irregular Verbs"
+        // came later in Anki. Without the deck note's tag, the new deck would take the tag and the card would go there
+        const B = "Flashcards/Imported/Spanish/Irregular. Verbs/Irregular. Verbs.md";
+        const { fake, vault, runner } = setup({
+            [B]: "#flashcards/Spanish/Irregular-Verbs\n\nir::to go\n",
+        });
+        fake.decks.add("Spanish::Irregular Verbs");
+        fake.decks.add("Spanish::Irregular. Verbs");
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pushed).toBe(1);
+        expect(noteWithGuid(fake, guidIn(vault.texts.get(B), "ir::to go")).deck).toBe(
+            "Spanish::Irregular. Verbs",
+        );
+    });
+
     test("a note moved to another deck in Anki is moved back, not reported as gone", async () => {
         const { fake, vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
         await runner.syncNow();

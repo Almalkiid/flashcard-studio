@@ -16,7 +16,12 @@ import {
     MarkdownCache,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
-import { applyScheduleUpdates, applyToNotes, NotesApplyOptions } from "src/anki-sync/apply-notes";
+import {
+    applyScheduleUpdates,
+    applyToNotes,
+    existingDeckTags,
+    NotesApplyOptions,
+} from "src/anki-sync/apply-notes";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { planSync, SyncAction } from "src/anki-sync/plan-sync";
 import { Resolution, resolveAction } from "src/anki-sync/resolve";
@@ -151,14 +156,18 @@ function connectionStatus(status: ConnectionStatus): RunnerStatus {
  * (`#flashcards/Spanish/Irregular-Verbs` is "Spanish::Irregular-Verbs"), and a tag cannot hold every character a deck
  * name can: an Anki deck whose tag, as the importer makes it ({@link deckTags}), gives that name is the deck meant
  * ("Spanish::Irregular Verbs"). A name Anki has as it is stays; one no deck gives stays too (a deck to create).
+ *
+ * @param existing - The tags on the deck notes earlier imports and pulls made (see `existingDeckTags`), so two Anki
+ *        decks of one tag are numbered as the import numbered them.
  */
 export function ankiDeckResolver(
     ankiDecks: string[],
     flashcardTags: string[],
+    existing: ReadonlyMap<string, string> = new Map(),
 ): (deck: string) => string {
     const exact = new Set(ankiDecks);
     const byName = new Map<string, string>();
-    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks);
+    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks, existing);
     for (const deck of [...ankiDecks].sort()) {
         const tag = tags.get(deck);
         if (tag === undefined) continue;
@@ -444,9 +453,16 @@ export class SyncRunner {
         const ignoredGuids = new Set(state.ignored?.guids ?? []);
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
         // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
+        const ankiDecks = await client.call<string[]>("deckNames");
         const ankiDeck = ankiDeckResolver(
-            await client.call<string[]>("deckNames"),
+            ankiDecks,
             settings.flashcardTags,
+            await existingDeckTags(
+                vault,
+                PULL_TARGET_FOLDER,
+                ankiDecks,
+                settings.flashcardTags[0] ?? "#flashcards",
+            ),
         );
         const collect = async (): Promise<LinkedCard[]> => {
             const collected = await collectLinkedCards(
