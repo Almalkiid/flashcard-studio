@@ -10,6 +10,8 @@ export interface AnkiNoteView {
     deck: string;
     modelName: string;
     fieldsMarkdown: { front: string; back: string };
+    /** The same two fields as Anki holds them (HTML), to find the media a pulled note needs. */
+    fieldsHtml?: { front: string; back: string };
     tags: string[];
     mod: number;
 }
@@ -21,7 +23,8 @@ export interface AnkiNoteView {
  * - `push-add`: a card with no guid; add a note to Anki and write the guid comment.
  * - `push-update`: Obsidian changed since the last sync; write the card into the note.
  * - `pull-update`: Anki changed since the last sync; write the note into the card's lines.
- * - `pull-add`: a note with no FS id that no card owns; add it to the deck's file, as the importer does.
+ * - `pull-add`: a note with no FS id that no card owns; add it to the deck's file, as the importer does. Its `guid`
+ *   (for the card's comment and the note's FS id) is filled by `assignGuids` before the executors run.
  * - `conflict`: both sides changed (or, with no record, the texts differ); neither side is touched.
  * - `relink`: card and note (by FS id) agree but no record exists (lost state); write a LinkRecord from both hashes.
  * - `match-imported`: an imported card matched once, by deck and front, to a note with no FS id.
@@ -38,7 +41,7 @@ export type SyncAction =
     | { kind: "push-add"; card: LinkedCard }
     | { kind: "push-update"; card: LinkedCard; noteId: number }
     | { kind: "pull-update"; card: LinkedCard; note: AnkiNoteView }
-    | { kind: "pull-add"; note: AnkiNoteView }
+    | { kind: "pull-add"; note: AnkiNoteView; guid?: string }
     | { kind: "conflict"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "move-back"; noteId: number; deck: string }
     | { kind: "gone-in-obsidian"; record: LinkRecord }
@@ -99,6 +102,26 @@ export function planSync(input: PlanInput): SyncAction[] {
 
     const cardGuids = new Set<string>();
     const importedCards: LinkedCard[] = [];
+    const pendingAdds = state.pendingAdds ?? {};
+
+    // An add whose note was made in Anki but whose guid never reached the card: the card (same file, deck and front,
+    // with no guid) gets the pending guid back and is re-linked, instead of being added a second time.
+    const resumed = new Map<LinkedCard, string>();
+    const allGuids = new Set(cards.flatMap((card) => (card.guid === null ? [] : [card.guid])));
+    for (const guid of Object.keys(pendingAdds).sort()) {
+        const note = notesByFsId.get(guid);
+        if (note === undefined || allGuids.has(guid) || state.links[guid] !== undefined) continue;
+        const { path, deck } = pendingAdds[guid];
+        const found = cards.filter(
+            (card) =>
+                card.guid === null &&
+                !resumed.has(card) &&
+                card.sourcePath === path &&
+                card.deck === deck &&
+                frontKey(card.front) === frontKey(note.fieldsMarkdown.front),
+        );
+        if (found.length === 1) resumed.set(found[0], guid);
+    }
 
     // A guid on two or more cards (a copied card) is not guessed at: each copy is listed and skipped.
     const guidCount = new Map<string, number>();
@@ -113,7 +136,17 @@ export function planSync(input: PlanInput): SyncAction[] {
 
     for (const card of [...cards].sort(byPlace)) {
         if (card.guid === null) {
-            add(cardKey(card), { kind: "push-add", card });
+            const guid = resumed.get(card);
+            if (guid !== undefined) {
+                const note = notesByFsId.get(guid);
+                claimed.add(note.noteId);
+                cardGuids.add(guid);
+                add(guid, { kind: "relink", card: { ...card, guid }, note });
+                if (note.deck !== card.deck)
+                    add(guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+            } else {
+                add(cardKey(card), { kind: "push-add", card });
+            }
             continue;
         }
         cardGuids.add(card.guid);
@@ -127,9 +160,11 @@ export function planSync(input: PlanInput): SyncAction[] {
         }
 
         if (record === undefined) {
+            const isPending = pendingAdds[card.guid] !== undefined;
             if (byFsId !== undefined) {
-                // Re-link after lost state: the note is still in Anki with this card's FS id.
-                if (cardHash(card.front, card.back) === noteHash(byFsId)) {
+                // Re-link after lost state: the note is still in Anki with this card's FS id. A pending add's note
+                // was made from this card, so a difference is only the conversion, not an edit.
+                if (isPending || cardHash(card.front, card.back) === noteHash(byFsId)) {
                     add(card.guid, { kind: "relink", card, note: byFsId });
                 } else {
                     add(card.guid, { kind: "conflict", card, note: byFsId });
@@ -137,6 +172,9 @@ export function planSync(input: PlanInput): SyncAction[] {
                 if (byFsId.deck !== card.deck) {
                     add(card.guid, { kind: "move-back", noteId: byFsId.noteId, deck: card.deck });
                 }
+            } else if (isPending) {
+                // The guid reached the card, but the note never reached Anki: add it again
+                add(card.guid, { kind: "push-add", card });
             } else {
                 importedCards.push(card);
             }

@@ -7,6 +7,7 @@ import { formatGuidComment } from "src/import-export/guid-comment";
 
 import { deckFromText } from "../import-export/helpers/deck-from-text";
 import { FakeHost } from "../import-export/helpers/fake-host";
+import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
 
 const settings: StudioSettings = { ...DEFAULT_SETTINGS };
@@ -17,10 +18,12 @@ beforeAll(() => {
 
 const PATH = "Notes/a.md";
 const options = {
+    settings,
     targetFolder: "Flashcards/Imported",
     flashcardTag: "#flashcards",
-    clozePatterns: settings.clozePatterns,
+    htmlToMarkdown: simpleHtmlToMarkdown,
 };
+const UNSUPPORTED = "card format not supported for sync";
 
 async function cardsOf(text: string): Promise<LinkedCard[]> {
     return (
@@ -213,9 +216,7 @@ describe("applyToNotes", () => {
             note: view({ fieldsMarkdown: { front: "hola", back: "two\nlines" } }),
         };
         const result = await applyToNotes(host, [action], options);
-        expect(result.failed).toEqual([
-            { action, error: expect.stringContaining("one-line") as string },
-        ]);
+        expect(result.failed).toEqual([{ action, error: UNSUPPORTED }]);
         expect(host.texts.get(PATH)).toBe(FILE);
     });
 
@@ -239,25 +240,245 @@ describe("applyToNotes", () => {
         expect(host.texts.get(PATH)).toBe(FILE.replace("?\ndog", "?\nstd:&#58;dog"));
     });
 
-    test("a cloze card gets its guid comment, but its text is not rewritten", async () => {
+    test("a cloze card gets its guid comment", async () => {
         const text = "#flashcards/Spanish\n\nLa ==casa== es roja\n";
         const host = hostWith(text);
         const [cloze] = await cardsOf(text);
-        expect(cloze.kind).toBe("cloze");
-        const pull: SyncAction = {
-            kind: "pull-update",
-            card: { ...cloze, guid: "c1" },
-            note: view({ fieldsMarkdown: { front: "La {{c1::casa}} es azul", back: "" } }),
-        };
         const add: SyncAction = { kind: "push-add", card: { ...cloze, guid: "c1" } };
-        const result = await applyToNotes(host, [pull, add], options);
+        const result = await applyToNotes(host, [add], options);
         expect(result.done).toEqual([add]);
-        expect(result.failed).toEqual([
-            { action: pull, error: expect.stringContaining("cloze") as string },
-        ]);
+        expect(host.texts.get(PATH)).toBe(text.replace("roja\n", "roja\n<!--anki:c1-->\n"));
+    });
+
+    test("cloze pull-update is written in the cloze syntax the card already uses", async () => {
+        const text = "#flashcards/Spanish\n\nLa ==casa== es roja\n<!--anki:c1-->\n\nnext::card\n";
+        const host = hostWith(text);
+        const [cloze] = await cardsOf(text);
+        expect(cloze.kind).toBe("cloze");
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: cloze,
+            note: view({
+                fsId: "c1",
+                modelName: "Flashcard Studio Cloze",
+                fieldsMarkdown: { front: "La {{c1::casita}} es azul", back: "" },
+            }),
+        };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.failed).toEqual([]);
         expect(host.texts.get(PATH)).toBe(
-            "#flashcards/Spanish\n\nLa ==casa== es roja\n<!--anki:c1-->\n",
+            text.replace("La ==casa== es roja", "La ==casita== es azul"),
         );
+        expect(result.records[0]).toMatchObject({
+            guid: "c1",
+            obsidianHash: cardHash("La {{c1::casita}} es azul", ""),
+        });
+    });
+
+    test("numbered clozes keep their numbers and hints", async () => {
+        const text = "#flashcards/Spanish\n\n==1;;uno== y ==2;;dos;;num==\n<!--anki:c2-->\n";
+        const host = hostWith(text);
+        const [cloze] = await cardsOf(text);
+        const result = await applyToNotes(
+            host,
+            [
+                {
+                    kind: "pull-update",
+                    card: cloze,
+                    note: view({
+                        fsId: "c2",
+                        fieldsMarkdown: { front: "{{c1::one}} y {{c2::two::number}}", back: "" },
+                    }),
+                },
+            ],
+            options,
+        );
+        expect(result.failed).toEqual([]);
+        expect(host.texts.get(PATH)).toBe(
+            text.replace("==1;;uno== y ==2;;dos;;num==", "==1;;one== y ==2;;two;;number=="),
+        );
+    });
+
+    test("a cloze the card's syntax cannot hold, and the settings cannot read, fails without writing", async () => {
+        const text = "#flashcards/Spanish\n\nLa ==casa== es roja\n<!--anki:c1-->\n";
+        const host = hostWith(text);
+        const [cloze] = await cardsOf(text);
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: cloze,
+            note: view({
+                fsId: "c1",
+                fieldsMarkdown: { front: "La {{c1::{{c2::casa}}}} es", back: "" },
+            }),
+        };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.failed).toEqual([{ action, error: UNSUPPORTED }]);
+        expect(host.texts.get(PATH)).toBe(text);
+    });
+
+    test("a pulled front that merges with the separator is not written", async () => {
+        const cards = await cardsOf(FILE);
+        const host = hostWith(FILE);
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: cards[2],
+            note: view({ fsId: "g3", fieldsMarkdown: { front: "gato:", back: "cat" } }),
+        };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.failed).toEqual([{ action, error: UNSUPPORTED }]);
+        expect(host.texts.get(PATH)).toBe(FILE);
+    });
+
+    test("a callout card whose lines cannot take the new text fails as unsupported, not as changed", async () => {
+        const text = "#flashcards/Spanish\n\n> [!card] hola\n> hello\n<!--anki:k-->\n";
+        const host = hostWith(text);
+        const [callout] = await cardsOf(text);
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: callout,
+            note: view({ fsId: "k", fieldsMarkdown: { front: "hola", back: "hi\nthere" } }),
+        };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.failed).toEqual([{ action, error: UNSUPPORTED }]);
+        expect(host.texts.get(PATH)).toBe(text);
+    });
+
+    test("push-add of a card that has its guid comment already (a retry) writes nothing and is done", async () => {
+        const cards = await cardsOf(FILE);
+        const host = hostWith(FILE);
+        const action: SyncAction = { kind: "push-add", card: cards[0] };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.done).toEqual([action]);
+        expect(host.texts.get(PATH)).toBe(FILE);
+    });
+
+    test("relink of a card with no guid comment writes the comment; one with a comment is not the note side's", async () => {
+        const cards = await cardsOf(FILE);
+        const host = hostWith(FILE);
+        const withComment: SyncAction = { kind: "relink", card: cards[0], note: view() };
+        const without: SyncAction = {
+            kind: "relink",
+            card: { ...cards[2], guid: "g3" },
+            note: view({ fsId: "g3" }),
+        };
+        const result = await applyToNotes(host, [withComment, without], options);
+        expect(result.done).toEqual([without]);
+        expect(result.records).toEqual([]);
+        expect(host.texts.get(PATH)).toBe(
+            FILE.replace("gato::cat\n", "gato::cat\n<!--anki:g3-->\n"),
+        );
+    });
+
+    test("pulled media not in the vault is downloaded into the attachments folder before the card is written", async () => {
+        const cards = await cardsOf(FILE);
+        const host = hostWith(FILE);
+        const fetched: string[] = [];
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: cards[1],
+            note: view({
+                fsId: "g2",
+                fieldsMarkdown: { front: "perro", back: "![[pic.png]]" },
+                fieldsHtml: { front: "perro", back: '<img src="pic.png">' },
+            }),
+        };
+        const result = await applyToNotes(host, [action], {
+            ...options,
+            retrieveMedia: async (name: string) => {
+                fetched.push(name);
+                return new Uint8Array([1, 2]);
+            },
+        });
+        expect(result.failed).toEqual([]);
+        expect(fetched).toEqual(["pic.png"]);
+        expect(host.binaries.get("Flashcards/Imported/attachments/pic.png")).toEqual(
+            new Uint8Array([1, 2]),
+        );
+        expect(host.texts.get(PATH)).toContain("?\n![[pic.png]]\n");
+    });
+
+    test("pulled media the vault has already is not downloaded", async () => {
+        const host = new FakeHost();
+        const fetched: string[] = [];
+        await applyToNotes(
+            host,
+            [
+                {
+                    kind: "pull-add",
+                    guid: "p1",
+                    note: view({
+                        fsId: null,
+                        fieldsMarkdown: { front: "foto", back: "![[pic.png]]" },
+                        fieldsHtml: { front: "foto", back: '<img src="pic.png">' },
+                    }),
+                },
+            ],
+            {
+                ...options,
+                mediaExists: () => true,
+                retrieveMedia: async (name: string) => {
+                    fetched.push(name);
+                    return new Uint8Array([1]);
+                },
+            },
+        );
+        expect(fetched).toEqual([]);
+        expect(host.binaries.size).toBe(0);
+    });
+
+    test("a pulled file whose name is taken by another file is saved under a new name, and the card names that", async () => {
+        const host = new FakeHost();
+        host.binaries.set("Flashcards/Imported/attachments/pic.png", new Uint8Array([9]));
+        const result = await applyToNotes(
+            host,
+            [
+                {
+                    kind: "pull-add",
+                    guid: "p1",
+                    note: view({
+                        fsId: null,
+                        fieldsMarkdown: { front: "foto", back: "![[pic.png]]" },
+                        fieldsHtml: { front: "foto", back: '<img src="pic.png">' },
+                    }),
+                },
+            ],
+            {
+                ...options,
+                mediaExists: () => false,
+                retrieveMedia: async () => new Uint8Array([1]),
+            },
+        );
+        expect(result.failed).toEqual([]);
+        expect(host.binaries.get("Flashcards/Imported/attachments/pic 2.png")).toEqual(
+            new Uint8Array([1]),
+        );
+        expect(host.texts.get("Flashcards/Imported/Spanish/Spanish.md")).toContain(
+            "![[pic 2.png]]",
+        );
+    });
+
+    test("a pulled file that cannot be downloaded fails the action and writes no card", async () => {
+        const cards = await cardsOf(FILE);
+        const host = hostWith(FILE);
+        const action: SyncAction = {
+            kind: "pull-update",
+            card: cards[1],
+            note: view({
+                fsId: "g2",
+                fieldsMarkdown: { front: "perro", back: "![[pic.png]]" },
+                fieldsHtml: { front: "perro", back: '<img src="pic.png">' },
+            }),
+        };
+        const result = await applyToNotes(host, [action], {
+            ...options,
+            retrieveMedia: async () => {
+                throw new Error("Anki closed");
+            },
+        });
+        expect(result.failed).toEqual([
+            { action, error: expect.stringContaining("pic.png") as string },
+        ]);
+        expect(host.texts.get(PATH)).toBe(FILE);
     });
 
     test("pull-add appends to the deck note as the importer does, and leaves its tag line alone", async () => {
@@ -266,6 +487,7 @@ describe("applyToNotes", () => {
         host.texts.set(deckNote, "#flashcards/Spanish #old\n\nuno::one\n<!--anki:u-->\n");
         const action: SyncAction = {
             kind: "pull-add",
+            guid: "fs-pulled",
             note: view({
                 fsId: null,
                 noteId: 5,
@@ -277,7 +499,7 @@ describe("applyToNotes", () => {
         const result = await applyToNotes(host, [action], options);
         expect(result.done).toEqual([action]);
         const guid = result.records[0].guid;
-        expect(guid).toMatch(/^fs-/);
+        expect(guid).toBe("fs-pulled");
         expect(host.texts.get(deckNote)).toBe(
             `#flashcards/Spanish #old\n\nuno::one\n<!--anki:u-->\n\ndos\n?\ntwo\n${formatGuidComment(guid)}\n`,
         );
@@ -300,6 +522,7 @@ describe("applyToNotes", () => {
             [
                 {
                     kind: "pull-add",
+                    guid: "v1",
                     note: view({
                         fsId: null,
                         noteId: 1,
@@ -309,6 +532,7 @@ describe("applyToNotes", () => {
                 },
                 {
                     kind: "pull-add",
+                    guid: "v2",
                     note: view({
                         fsId: null,
                         noteId: 2,
@@ -321,15 +545,27 @@ describe("applyToNotes", () => {
         );
         expect(result.failed).toEqual([]);
         const text = host.texts.get("Flashcards/Imported/Spanish/Verbs/Verbs.md");
-        expect(text?.startsWith("#flashcards/Spanish/Verbs\n\nir\n?\nto go\n<!--anki:")).toBe(true);
-        expect(text).toContain("\n\nser\n?\nto be\n<!--anki:");
+        expect(text).toBe(
+            "#flashcards/Spanish/Verbs\n\nir\n?\nto go\n<!--anki:v1-->\n\nser\n?\nto be\n<!--anki:v2-->\n",
+        );
         expect(result.records.map((r) => r.noteId)).toEqual([1, 2]);
+    });
+
+    test("pull-add with no guid fails: guids are assigned first", async () => {
+        const host = new FakeHost();
+        const action: SyncAction = { kind: "pull-add", note: view({ fsId: null }) };
+        const result = await applyToNotes(host, [action], options);
+        expect(result.failed).toEqual([
+            { action, error: expect.stringContaining("guid") as string },
+        ]);
+        expect(host.texts.size).toBe(0);
     });
 
     test("pull-add of an empty note fails", async () => {
         const host = new FakeHost();
         const action: SyncAction = {
             kind: "pull-add",
+            guid: "fs-pulled",
             note: view({ fsId: null, fieldsMarkdown: { front: "", back: "" } }),
         };
         const result = await applyToNotes(host, [action], options);

@@ -7,14 +7,14 @@
 /** The cloze pattern that reads the curly-bracket syntax. It is one of the plugin's cloze presets. */
 export const CURLY_CLOZE_PATTERN = "{{[123;;]answer[;;hint]}}";
 
-interface ClozeSpan {
+export interface ClozeSpan {
     text: string;
     /** The cloze numbers this text is hidden on. Text inside nested clozes is hidden on the numbers of all of them. */
     ids: number[];
     hint: string;
 }
 
-type Piece = string | ClozeSpan;
+export type Piece = string | ClozeSpan;
 
 const CLOZE_START = /^\{\{c(\d+(?:,\d+)*)::/;
 
@@ -31,7 +31,7 @@ export function hasAnkiCloze(text: string): boolean {
 }
 
 /** Splits text into plain text and cloze spans, flattening nested clozes. Null when the braces do not balance. */
-function splitClozes(text: string): Piece[] | null {
+export function splitClozes(text: string): Piece[] | null {
     const pieces: Piece[] = [];
     const open: { ids: number[]; firstSpan: number; hint: string | null }[] = [];
     let buffer = "";
@@ -83,7 +83,7 @@ function splitClozes(text: string): Piece[] | null {
 }
 
 /** An overlapping cloze's label: a letter for each card up to the last that asks it, `a` where asked, `s` where shown. */
-function overlappingLabel(ids: number[]): string {
+export function overlappingLabel(ids: number[]): string {
     const letters: string[] = [];
     for (const id of ids) {
         while (letters.length < id) letters.push("s");

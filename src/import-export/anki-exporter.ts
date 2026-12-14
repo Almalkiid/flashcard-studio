@@ -56,7 +56,7 @@ export const CLOZE_CSS = `.cloze {
  * `isValid` is Anki's own rule as ankipack applies it. Anki refuses a whole package for one name it does not accept,
  * so such a name is replaced by a plain one made from a hash.
  */
-function ankiMediaName(
+export function ankiMediaName(
     name: string,
     taken: Set<string>,
     isValid: (name: string) => boolean,
@@ -86,7 +86,7 @@ function ankiMediaName(
 }
 
 /** Converts the fronts and backs of notes to HTML, finding the files they embed. */
-export class NoteRenderer {
+class NoteRenderer {
     readonly media = new Map<string, string>();
     readonly missing = new Set<string>();
     private readonly taken = new Set<string>();

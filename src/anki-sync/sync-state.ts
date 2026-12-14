@@ -1,5 +1,6 @@
 import type { DataAdapter } from "obsidian";
 
+import type { SyncAction } from "src/anki-sync/plan-sync";
 import { sanitizeFileName } from "src/import-export/deck-note";
 import { cyrb53 } from "src/utils/hash";
 
@@ -18,12 +19,18 @@ export interface LinkRecord {
 export interface SyncState {
     profile: string;
     links: Record<string, LinkRecord>;
+    /**
+     * Adds that were started but have no record yet, by guid: written down before the executors run, so an add that
+     * stops halfway (the guid on the card but no note, or the note but no guid on the card) is finished on the next
+     * sync instead of being added twice. See `recordPendingAdds` and `settlePendingAdds`.
+     */
+    pendingAdds: Record<string, { path: string; deck: string }>;
     lastSentReviewT: number;
     lastSyncAt: number;
 }
 
 function emptyState(profile: string): SyncState {
-    return { profile, links: {}, lastSentReviewT: 0, lastSyncAt: 0 };
+    return { profile, links: {}, pendingAdds: {}, lastSentReviewT: 0, lastSyncAt: 0 };
 }
 
 export class SyncStateStore {
@@ -63,6 +70,11 @@ export class SyncStateStore {
             return {
                 profile,
                 links: data.links,
+                // Files from before pending adds have none
+                pendingAdds:
+                    typeof data.pendingAdds === "object" && data.pendingAdds !== null
+                        ? data.pendingAdds
+                        : {},
                 lastSentReviewT: Number(data.lastSentReviewT) || 0,
                 lastSyncAt: Number(data.lastSyncAt) || 0,
             };
@@ -79,4 +91,21 @@ export class SyncStateStore {
         if (await this.adapter.exists(path)) await this.adapter.remove(path);
         await this.adapter.rename(temp, path);
     }
+}
+
+/** Writes down every push-add that has its guid (call after `assignGuids`, before the executors, and save). */
+export function recordPendingAdds(state: SyncState, actions: SyncAction[]): void {
+    for (const action of actions) {
+        if (action.kind === "push-add" && action.card.guid !== null) {
+            state.pendingAdds[action.card.guid] = {
+                path: action.card.sourcePath,
+                deck: action.card.deck,
+            };
+        }
+    }
+}
+
+/** Forgets the pending adds that now have a record. */
+export function settlePendingAdds(state: SyncState, records: LinkRecord[]): void {
+    for (const record of records) delete state.pendingAdds[record.guid];
 }

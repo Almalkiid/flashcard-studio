@@ -51,7 +51,7 @@ function record(over: Partial<LinkRecord> = {}): LinkRecord {
 function state(...records: LinkRecord[]): SyncState {
     const links: Record<string, LinkRecord> = {};
     for (const r of records) links[r.guid] = r;
-    return { profile: "User 1", links, lastSentReviewT: 0, lastSyncAt: 0 };
+    return { profile: "User 1", links, pendingAdds: {}, lastSentReviewT: 0, lastSyncAt: 0 };
 }
 
 function plan(input: {
@@ -60,11 +60,12 @@ function plan(input: {
     records?: LinkRecord[];
     indexReady?: boolean;
     knownPaths?: string[];
+    pending?: SyncState["pendingAdds"];
 }): SyncAction[] {
     return planSync({
         cards: input.cards ?? [],
         notes: input.notes ?? [],
-        state: state(...(input.records ?? [])),
+        state: { ...state(...(input.records ?? [])), pendingAdds: input.pending ?? {} },
         indexReady: input.indexReady ?? true,
         knownPaths: new Set(input.knownPaths ?? ["Spanish.md"]),
     });
@@ -295,5 +296,36 @@ describe("planSync: extra cases", () => {
                       : a.kind,
             ),
         ).toEqual(["a", "b", 8, 9]);
+    });
+});
+
+describe("planSync: an add that did not finish (pendingAdds)", () => {
+    const pending = { g1: { path: "Spanish.md", deck: "Spanish" } };
+
+    test("guid written, note never made in Anki: the add is retried, not listed as needs-linking", () => {
+        const c = card({ guid: "g1" });
+        expect(plan({ cards: [c], pending })).toEqual([{ kind: "push-add", card: c }]);
+    });
+
+    test("guid written, note made, record lost: relink even when the texts differ after conversion", () => {
+        const c = card({ guid: "g1", front: "**hola**" });
+        const n = note({ fsId: "g1", fieldsMarkdown: { front: "hola", back: "hello" } });
+        expect(plan({ cards: [c], notes: [n], pending })).toEqual([
+            { kind: "relink", card: c, note: n },
+        ]);
+    });
+
+    test("note made in Anki, guid comment never written: the card is relinked with the pending guid", () => {
+        const c = card({ guid: null, guidLine: null });
+        const n = note({ fsId: "g1" });
+        expect(plan({ cards: [c], notes: [n], pending })).toEqual([
+            { kind: "relink", card: { ...c, guid: "g1" }, note: n },
+        ]);
+    });
+
+    test("note made, comment not written, but the card's front no longer matches: added again, note listed", () => {
+        const c = card({ guid: null, guidLine: null, front: "adios" });
+        const n = note({ fsId: "g1" });
+        expect(kinds(plan({ cards: [c], notes: [n], pending }))).toEqual(["push-add", "unlinked"]);
     });
 });

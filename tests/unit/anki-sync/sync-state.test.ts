@@ -1,6 +1,13 @@
 import type { DataAdapter } from "obsidian";
 
-import { SyncState, SyncStateStore } from "src/anki-sync/sync-state";
+import {
+    recordPendingAdds,
+    settlePendingAdds,
+    SyncState,
+    SyncStateStore,
+} from "src/anki-sync/sync-state";
+import { emptyCardMeta } from "src/data/card-meta";
+import type { LinkedCard } from "src/import-export/export-collector";
 import { cyrb53 } from "src/utils/hash";
 
 class MemoryAdapter {
@@ -39,6 +46,7 @@ const state: SyncState = {
             path: "Spanish.md",
         },
     },
+    pendingAdds: { g9: { path: "Spanish.md", deck: "Spanish" } },
     lastSentReviewT: 123,
     lastSyncAt: 456,
 };
@@ -57,6 +65,7 @@ describe("SyncStateStore", () => {
         expect(await store.load("P")).toEqual({
             profile: "P",
             links: {},
+            pendingAdds: {},
             lastSentReviewT: 0,
             lastSyncAt: 0,
         });
@@ -110,5 +119,66 @@ describe("SyncStateStore", () => {
         adapter.files.set(path, "{not json");
         expect((await store.load("User 1/Work")).links).toEqual({});
         expect(adapter.files.get(`${path}.bak`)).toBe("{not json");
+    });
+
+    test("a file from before pending adds loads with none", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const old = JSON.parse(adapter.files.get(path) ?? "") as Record<string, unknown>;
+        delete old.pendingAdds;
+        adapter.files.set(path, JSON.stringify(old));
+        const loaded = await store.load("User 1/Work");
+        expect(loaded.pendingAdds).toEqual({});
+        expect(loaded.links).toEqual(state.links);
+    });
+});
+
+describe("pending adds", () => {
+    const linked = (guid: string | null): LinkedCard => ({
+        deck: "Spanish",
+        kind: "basic",
+        front: "a",
+        back: "b",
+        tags: [],
+        guid,
+        sourcePath: "Spanish.md",
+        firstLine: 2,
+        lastLine: 2,
+        guidLine: null,
+        srSegments: 1,
+        clozeNumbers: [],
+        segments: [{ cardId: null, meta: emptyCardMeta() }],
+    });
+
+    test("recordPendingAdds remembers each push-add with a guid; settlePendingAdds forgets those with a record", () => {
+        const s: SyncState = {
+            profile: "P",
+            links: {},
+            pendingAdds: {},
+            lastSentReviewT: 0,
+            lastSyncAt: 0,
+        };
+        recordPendingAdds(s, [
+            { kind: "push-add", card: linked("n1") },
+            { kind: "push-add", card: linked("n2") },
+            { kind: "push-add", card: linked(null) },
+            { kind: "move-back", noteId: 1, deck: "Spanish" },
+        ]);
+        expect(s.pendingAdds).toEqual({
+            n1: { path: "Spanish.md", deck: "Spanish" },
+            n2: { path: "Spanish.md", deck: "Spanish" },
+        });
+        settlePendingAdds(s, [
+            {
+                guid: "n1",
+                noteId: 1,
+                ankiMod: 1,
+                obsidianHash: "",
+                ankiMarkdownHash: "",
+                path: "Spanish.md",
+            },
+        ]);
+        expect(s.pendingAdds).toEqual({ n2: { path: "Spanish.md", deck: "Spanish" } });
     });
 });

@@ -1,11 +1,17 @@
 import { AnkiConnect } from "src/anki-sync/anki-connect";
-import { applyToAnki, assignGuids, readAnkiNotes } from "src/anki-sync/apply-anki";
+import {
+    ankiMediaFetcher,
+    applyToAnki,
+    assignGuids,
+    readAnkiNotes,
+} from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
 import { emptyCardMeta } from "src/data/card-meta";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { LinkedCard } from "src/import-export/export-collector";
+import { cyrb53 } from "src/utils/hash";
 
 import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 import { FakeAnki } from "./fake-anki";
@@ -73,8 +79,10 @@ describe("assignGuids", () => {
             { kind: "push-add", card: fresh },
             { kind: "push-add", card: card({ guid: "kept" }) },
             { kind: "push-update", card: card(), noteId: 1 },
+            { kind: "pull-add", note: view({ fsId: null }) },
         ];
         const out = assignGuids(actions);
+        expect((out[3] as { guid?: string }).guid).toMatch(/^fs-/);
         expect(fresh.guid).toBeNull();
         const first = out[0] as { card: LinkedCard };
         expect(first.card.guid).toMatch(/^fs-/);
@@ -205,24 +213,115 @@ describe("applyToAnki", () => {
         expect(fake.notes.size).toBe(1);
     });
 
-    test("a picture embedded by two cards is uploaded once, and the fields name it", async () => {
+    test("a picture embedded by two cards is uploaded once, under a name stable for its vault path", async () => {
         const { fake, client } = await setup();
-        const vault = media({ "pic.png": [1, 2, 3] });
+        const vault = media({ "img/pic.png": [1, 2, 3] });
+        const name = `pic-${parseInt(cyrb53("img/pic.png"), 16).toString(36)}.png`;
         const result = await applyToAnki(
             client,
             [
-                { kind: "push-add", card: card({ guid: "a", front: "one ![[pic.png]]" }) },
-                { kind: "push-add", card: card({ guid: "b", back: "two ![[pic.png]]" }) },
+                { kind: "push-add", card: card({ guid: "a", front: "one ![[img/pic.png]]" }) },
+                { kind: "push-add", card: card({ guid: "b", back: "two ![[img/pic.png]]" }) },
             ],
             vault,
             options,
         );
         expect(result.failed).toEqual([]);
         expect(callsOf(fake, "storeMediaFile")).toHaveLength(1);
-        expect(vault.reads).toEqual(["pic.png"]);
-        expect(fake.media.get("pic.png")).toBe("AQID");
+        expect(vault.reads).toEqual(["img/pic.png"]);
+        expect(fake.media.get(name)).toBe("AQID");
         const fronts = [...fake.notes.values()].map((n) => n.fields.Front);
-        expect(fronts[0]).toContain('<img src="pic.png">');
+        expect(fronts[0]).toContain(`<img src="${name}">`);
+
+        // A later run names the same file the same way
+        const again = await applyToAnki(
+            client,
+            [{ kind: "push-add", card: card({ guid: "c", front: "![[img/pic.png]]" }) }],
+            vault,
+            options,
+        );
+        expect(again.failed).toEqual([]);
+        expect([...fake.media.keys()]).toEqual([name]);
+    });
+
+    test("two vault files of one name get two Anki names, so neither overwrites the other", async () => {
+        const { fake, client } = await setup();
+        const vault = media({ "a/pic.png": [1], "b/pic.png": [2] });
+        await applyToAnki(
+            client,
+            [
+                { kind: "push-add", card: card({ guid: "a", front: "![[a/pic.png]]" }) },
+                { kind: "push-add", card: card({ guid: "b", front: "![[b/pic.png]]" }) },
+            ],
+            vault,
+            options,
+        );
+        expect(fake.media.size).toBe(2);
+    });
+
+    test("a card that embeds a file the vault does not have fails, and Anki is not written", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: '<img src="old.png">', Back: "b", "FS id": "g1" },
+        });
+        const update: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "![[gone.png]]" }),
+            noteId: note.noteId,
+        };
+        const add: SyncAction = {
+            kind: "push-add",
+            card: card({ guid: "n", back: "![[gone.png]]" }),
+        };
+        const result = await applyToAnki(client, [update, add], media(), options);
+        expect(result.failed).toEqual([
+            { action: update, error: "embedded file not in vault: gone.png" },
+            { action: add, error: "embedded file not in vault: gone.png" },
+        ]);
+        expect(fake.notes.get(note.noteId)?.fields.Front).toBe('<img src="old.png">');
+        expect(fake.notes.size).toBe(1);
+    });
+
+    test("pull-add writes the guid into FS id when the note's type has it; the record is the note side's", async () => {
+        const { fake, client } = await setup();
+        const own = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "a", Back: "b", "FS id": "" },
+        });
+        const foreign = fake.addFakeNote({ deck: "Spanish", fields: { Front: "c", Back: "d" } });
+        const first: SyncAction = {
+            kind: "pull-add",
+            guid: "p1",
+            note: view({ noteId: own.noteId, fsId: null }),
+        };
+        const second: SyncAction = {
+            kind: "pull-add",
+            guid: "p2",
+            note: view({ noteId: foreign.noteId, fsId: null }),
+        };
+        const missing: SyncAction = {
+            kind: "pull-add",
+            note: view({ noteId: own.noteId, fsId: null }),
+        };
+        const result = await applyToAnki(client, [first, second, missing], media(), options);
+        expect(fake.notes.get(own.noteId)?.fields["FS id"]).toBe("p1");
+        expect(fake.notes.get(foreign.noteId)?.fields).toEqual({ Front: "c", Back: "d" });
+        expect(result.done).toEqual([first, second]);
+        expect(result.failed).toEqual([
+            { action: missing, error: expect.stringContaining("guid") as string },
+        ]);
+        expect(result.records).toEqual([]);
+    });
+
+    test("ankiMediaFetcher reads a file from Anki's media folder, or null when Anki has none", async () => {
+        const { fake, client } = await setup();
+        fake.media.set("x.png", "AQID");
+        const fetch = ankiMediaFetcher(client);
+        expect(await fetch("x.png")).toEqual(new Uint8Array([1, 2, 3]));
+        expect(await fetch("none.png")).toBeNull();
     });
 
     test("move-back moves the note's cards to the card's deck", async () => {
@@ -324,7 +423,6 @@ describe("applyToAnki", () => {
             { kind: "unlinked", reason: "file-missing", record },
             { kind: "unlinked", reason: "orphan-note", note: view() },
             { kind: "pull-update", card: card(), note: view() },
-            { kind: "pull-add", note: view({ fsId: null }) },
         ];
         const result = await applyToAnki(client, untouched, media(), options);
         expect(result).toEqual({ done: [], failed: [], records: [] });
@@ -362,6 +460,7 @@ describe("readAnkiNotes", () => {
             deck: "Spanish::Verbs",
             modelName: "Flashcard Studio Cloze",
             fieldsMarkdown: { front: "x **y**", back: "extra" },
+            fieldsHtml: { front: "x <b>y</b>", back: "extra" },
             tags: ["t"],
             mod: own.mod,
         });

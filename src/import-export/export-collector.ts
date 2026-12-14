@@ -106,6 +106,47 @@ function ankiTagsOf(fileTags: string[], settings: StudioSettings): string[] {
     return Array.from(new Set(tags)).sort();
 }
 
+/**
+ * The notes one question makes, as the export and the sync read it: one note per question, except an occlusion block,
+ * which is one note for each mask. Null when Anki cannot show the question (an image cloze, a cloze that cannot be
+ * read under the cloze patterns, or an occlusion block with `occlusion` set to `skip`).
+ */
+export function questionSides(
+    type: CardType,
+    text: string,
+    settings: StudioSettings,
+    occlusion: "export" | "skip",
+): { kind: ExportKind; front: string; back: string }[] | null {
+    const sides: { kind: ExportKind; front: string; back: string }[] = [];
+    // An image cloze has no Anki form yet, and the picture without its masks would give the answers away
+    if (
+        type === CardType.ImageCloze ||
+        (type === CardType.Cloze && hasImageClozeBlock(text)) ||
+        (type === CardType.ImageOcclusion && occlusion === "skip")
+    ) {
+        return null;
+    }
+    if (type === CardType.Cloze) {
+        const converted = convertClozesToAnki(text, settings.clozePatterns);
+        if (converted === null) return null;
+        const parts = splitClozeExtra(converted.trim());
+        sides.push({ kind: "cloze", front: parts.text, back: parts.extra });
+    } else if (type === CardType.ImageOcclusion) {
+        for (const side of occlusionSides(text)) sides.push({ kind: "basic", ...side });
+    } else {
+        const side = CardFrontBackUtil.expand(type, text, settings)[0];
+        sides.push({
+            kind:
+                type === CardType.SingleLineReversed || type === CardType.MultiLineReversed
+                    ? "reversed"
+                    : "basic",
+            front: side.front.trim(),
+            back: side.back.trim(),
+        });
+    }
+    return sides;
+}
+
 /** A question read from the deck hierarchy, with the notes it makes and the guid comment after it. */
 interface QuestionEntry {
     question: Question;
@@ -152,37 +193,10 @@ async function readQuestionEntries(
             const type = question.questionType;
             const text = question.questionText.actualQuestion;
             const path = question.note.filePath;
-            // One question is one note, except an occlusion block, which is one note for each mask
-            const sides: { kind: ExportKind; front: string; back: string }[] = [];
-            // An image cloze has no Anki form yet, and the picture without its masks would give the answers away
-            if (
-                type === CardType.ImageCloze ||
-                (type === CardType.Cloze && hasImageClozeBlock(text)) ||
-                (type === CardType.ImageOcclusion && occlusion === "skip")
-            ) {
+            const sides = questionSides(type, text, settings, occlusion);
+            if (sides === null) {
                 skipped.push({ path, line: question.lineNo });
                 continue;
-            }
-            if (type === CardType.Cloze) {
-                const converted = convertClozesToAnki(text, settings.clozePatterns);
-                if (converted === null) {
-                    skipped.push({ path, line: question.lineNo });
-                    continue;
-                }
-                const parts = splitClozeExtra(converted.trim());
-                sides.push({ kind: "cloze", front: parts.text, back: parts.extra });
-            } else if (type === CardType.ImageOcclusion) {
-                for (const side of occlusionSides(text)) sides.push({ kind: "basic", ...side });
-            } else {
-                const side = CardFrontBackUtil.expand(type, text, settings)[0];
-                sides.push({
-                    kind:
-                        type === CardType.SingleLineReversed || type === CardType.MultiLineReversed
-                            ? "reversed"
-                            : "basic",
-                    front: side.front.trim(),
-                    back: side.back.trim(),
-                });
             }
 
             if (!fileLines.has(path)) {
@@ -265,7 +279,7 @@ export interface NotSynced {
 }
 
 /** The cloze numbers (`{{c1::`) in an Anki cloze text, sorted and without repeats. */
-function clozeNumbersOf(text: string): number[] {
+export function clozeNumbersOf(text: string): number[] {
     const numbers = new Set<number>();
     for (const found of text.matchAll(/\{\{c(\d+)::/g)) numbers.add(Number(found[1]));
     return [...numbers].sort((a, b) => a - b);

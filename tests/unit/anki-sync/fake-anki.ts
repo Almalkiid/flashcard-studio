@@ -164,6 +164,8 @@ export class FakeAnki {
             this.media.set(p.filename as string, p.data as string);
             return p.filename;
         });
+        // Like real AnkiConnect: false for a file the media folder does not have
+        this.on("retrieveMediaFile", (p) => this.media.get(p.filename as string) ?? false);
         // Like real AnkiConnect: each sub-action is answered as a {result, error} envelope.
         this.on("multi", (p) =>
             (p.actions as { action: string; params?: Record<string, unknown> }[]).map(
