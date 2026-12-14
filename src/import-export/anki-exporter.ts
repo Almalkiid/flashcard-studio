@@ -34,7 +34,7 @@ export const STOCK_NOTETYPE_NAMES: Record<ExportKind, string> = {
     cloze: "Cloze",
 };
 
-const CARD_CSS = `.card {
+export const CARD_CSS = `.card {
     font-family: arial;
     font-size: 20px;
     text-align: center;
@@ -42,7 +42,7 @@ const CARD_CSS = `.card {
     background-color: white;
 }
 `;
-const CLOZE_CSS = `.cloze {
+export const CLOZE_CSS = `.cloze {
     font-weight: bold;
     color: blue;
 }
