@@ -21,8 +21,8 @@ review them in Anki on any device, fix a typo while reviewing in Anki: each chan
 The first sync links the Anki profile that is open (shown under **Anki profile**). If Anki later has another profile
 open, the sync pauses until you open the linked one, or choose **Use the open profile**.
 
-After that, the sync runs by itself: when Anki opens, 5 seconds after you change a note in a linked deck, and every
-minute. To run it at once, use the command **Sync with Anki now**.
+After that, the sync runs by itself: every minute, and 5 seconds after you change a note in a linked deck. So once
+you open Anki, the next sync comes within about a minute. To run it at once, use the command **Sync with Anki now**.
 
 ### The address
 
@@ -44,11 +44,15 @@ address**: give AnkiConnect a free port in its config, restart Anki, and enter t
 | Suspend and flag             | Yes                                               | Yes                                                 |
 | Pictures and sounds in cards | Copied into Anki's media                          | Copied into the vault                               |
 
-- Basic, reversed and cloze cards sync. Multiple-choice and typed-answer cards arrive in Anki as plain basic cards.
+- Basic, reversed and cloze cards sync. A multiple-choice card arrives in Anki as an ordinary card, with its choices
+  as a list on the back. Typing the answer is a Flashcard Studio review setting; Anki shows the card as usual.
 - Each card gets a hidden `<!--anki:...-->` line under it. It ties the card to its Anki note, so editing a card never
   makes a duplicate. Leave it in place.
 - The sync only writes a card's own lines and its hidden comments. It never changes other text in your notes, and
-  never changes your tags.
+  never changes their tags. Cards new in Anki go into a new note in `Flashcards/Imported`, or are added at the end of
+  that deck's note there.
+- Tags go one way: a note's tags are added to its cards in Anki and are never removed there. Tags changed in Anki
+  don't come back.
 
 ## The sync panel
 
