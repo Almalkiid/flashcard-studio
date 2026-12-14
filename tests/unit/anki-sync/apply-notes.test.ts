@@ -283,6 +283,8 @@ describe("applyToNotes", () => {
             guid: "c1",
             obsidianHash: cardHash("La {{c1::casita}} es azul", ""),
         });
+        // An update keeps the card's first link time: storeRecords keeps the stored one
+        expect(result.records[0].linkedAt).toBeUndefined();
     });
 
     test("numbered clozes keep their numbers and hints", async () => {
@@ -564,7 +566,7 @@ describe("applyToNotes", () => {
                 fieldsMarkdown: { front: "dos", back: "two" },
             }),
         };
-        const result = await applyToNotes(host, [action], options);
+        const result = await applyToNotes(host, [action], { ...options, now: 4242 });
         expect(result.done).toEqual([action]);
         const guid = result.records[0].guid;
         expect(guid).toBe("fs-pulled");
@@ -579,6 +581,7 @@ describe("applyToNotes", () => {
                 obsidianHash: cardHash("dos", "two"),
                 ankiMarkdownHash: cardHash("dos", "two"),
                 path: deckNote,
+                linkedAt: 4242,
             },
         ]);
     });

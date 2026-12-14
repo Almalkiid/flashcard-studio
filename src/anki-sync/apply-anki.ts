@@ -26,6 +26,8 @@ export interface ApplyResult {
 }
 
 export interface AnkiApplyOptions {
+    /** The time a card is linked (`LinkRecord.linkedAt`), epoch ms; now when not given. */
+    now?: number;
     /** Obsidian's `htmlToMarkdown` (the default); tests pass a stand-in. */
     htmlToMarkdown?: (html: string) => string;
     /** The vault file an Anki media name stands for (see {@link ankiMediaLookup}), so a pushed file reads back as its own embed. */
@@ -344,6 +346,7 @@ export async function applyToAnki(
         return html;
     };
 
+    const linkedAt = options.now ?? Date.now();
     for (const action of todo) {
         try {
             switch (action.kind) {
@@ -434,6 +437,7 @@ export async function applyToAnki(
                             note.fieldsMarkdown.back,
                         ),
                         path: card.sourcePath,
+                        linkedAt,
                     });
                     break;
                 }
@@ -467,6 +471,8 @@ export async function applyToAnki(
             obsidianHash: cardHash(card.front, card.back),
             ankiMarkdownHash: cardHash(sides.front, sides.back),
             path: card.sourcePath,
+            // A record that links the card; an update keeps the stored time (see storeRecords)
+            ...(action.kind === "push-update" ? {} : { linkedAt }),
         });
     }
     // Done in the order the actions came

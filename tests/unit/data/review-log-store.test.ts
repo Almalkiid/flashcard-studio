@@ -102,6 +102,18 @@ describe("ReviewLogStore", () => {
         expect(ReviewLogStore.parseFile("just a note\n" + serializeEntry(entry(1)))).toEqual([]);
     });
 
+    test("readAllWithDevice tags each entry with the device whose file it is in", async () => {
+        const adapter = new MemoryAdapter();
+        await new ReviewLogStore(adapter, "L", "mac-1").append(entry(OCT_02));
+        await new ReviewLogStore(adapter, "L", "phone 2").append(entry(SEP_15));
+        adapter.files.set("L/notes.md", "just a note");
+        const store = new ReviewLogStore(adapter, "L", "mac-1");
+        expect((await store.readAllWithDevice()).map((e) => [e.device, e.entry.t])).toEqual([
+            ["phone 2", SEP_15],
+            ["mac-1", OCT_02],
+        ]);
+    });
+
     test("readAll reads every review log in the folder and ignores other notes", async () => {
         const adapter = new MemoryAdapter();
         const store = new ReviewLogStore(adapter, "L", "d1");

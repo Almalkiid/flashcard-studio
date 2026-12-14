@@ -3,6 +3,7 @@ import type { Moment } from "moment";
 import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
 import type { CardState, LinkRecord } from "src/anki-sync/sync-state";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
+import type { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import type { LinkedCard } from "src/import-export/export-collector";
 import { easeToDifficulty, FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
@@ -33,6 +34,8 @@ export interface LinkedSegment {
     card: LinkedCard;
     segment: number;
     ankiCardId: number;
+    /** When the card was linked (`LinkRecord.linkedAt`, 0 when unknown): earlier answers are not sent. */
+    linkedAt: number;
 }
 
 /**
@@ -122,13 +125,13 @@ export async function linkSegments(
     const linked: LinkedSegment[] = [];
     const unmatched: { card: LinkedCard; segment: number }[] = [];
     for (const card of known) {
-        const noteId = links[card.guid].noteId;
+        const { noteId, linkedAt = 0 } = links[card.guid];
         for (let segment = 0; segment < card.srSegments; segment++) {
             const ord = cardOrd(card, segment);
             if (ord === null) continue;
             const ankiCardId = cardOf.get(`${noteId}:${ord}`);
             if (ankiCardId === undefined) unmatched.push({ card, segment });
-            else linked.push({ card, segment, ankiCardId });
+            else linked.push({ card, segment, ankiCardId, linkedAt });
         }
     }
     return { linked, unmatched };
@@ -194,65 +197,82 @@ async function answerCard(
 }
 
 export interface SendOptions {
-    /** The time of the newest entry already sent (`SyncState.lastSentReviewT`). */
-    lastSentReviewT: number;
+    /** The time of the newest entry already dealt with, per review-log device (`SyncState.lastSentReviewT`). */
+    lastSentReviewT: Record<string, number>;
     /**
-     * Called after each entry is dealt with (sent, dropped or refused), with its time: the new `lastSentReviewT`.
-     * The runner saves the sync state here, so a stop halfway resends nothing that was sent.
+     * Called after each entry is dealt with (sent, dropped or refused), with its device and the device's new
+     * watermark. The runner saves the sync state here, so a stop halfway resends nothing that was sent.
      */
-    onSent?: (lastT: number) => void | Promise<void>;
+    onSent?: (device: string, lastT: number) => void | Promise<void>;
 }
 
 export interface SendResult {
     sent: number;
     dropped: number;
-    /** The new `lastSentReviewT`. */
-    lastT: number;
+    /** The new `lastSentReviewT`, per device (devices with nothing new keep their value). */
+    lastT: Record<string, number>;
     /** Entries Anki refused (a card suspended, buried or missing in Anki), for the panel. */
-    refused: { entry: ReviewLogEntry; error: string }[];
+    refused: { device: string; entry: ReviewLogEntry; error: string }[];
 }
 
 /**
  * Sends the answers given in Flashcard Studio to Anki, oldest first, one at a time.
  *
- * - Only entries newer than `lastSentReviewT`, with a rating (0, a manual reset or reschedule, is skipped), of a card
- *   whose id is on a linked segment are sent. An entry of a card not linked when it is sent is passed over for good.
+ * - Sent: entries newer than their device's watermark (each device's log arrives through vault sync on its own
+ *   schedule, so a phone's answer that arrives after a later desktop sync is still sent), given after their card was
+ *   linked (`linkedAt`: the history from before is never replayed), with a rating (0, a manual reset or reschedule,
+ *   is skipped), of a card whose id is on a linked segment. An entry of a card not linked when it is sent is passed
+ *   over once its device's watermark moves past it.
  * - Never applied twice: Anki's review history of the cards is read first (`getReviewsOfCards`). An entry older than
  *   the card's newest review in Anki is dropped: the card was also reviewed in Anki, and Anki's state wins. An answer
  *   this sync sent but could not mark (a stop between the send and the save) is dropped the same way, because Anki
  *   records an answer at the time it is sent, which is later than the entry. The window left: a stop between one
  *   send and its save also drops the later unsent entries of that card (Anki's new review is newer than them), so
- *   at most the rest of one card's queue is lost, never sent twice.
+ *   at most the rest of one card's queue is lost, never sent twice. For the same reason a phone answer that arrives
+ *   after the card was answered in Anki (or sent from another device's log) is dropped.
  * - Answers count in Anki at the time they are sent; their original time cannot be kept.
  *
+ * @param entries - The review log with each entry's device (`ReviewLogStore.readAllWithDevice`).
  * @param linked - The linked segments (see `linkSegments`); an entry's card id (`c`) is the segment's `id=`.
  * @throws When a request fails (Anki closed, an error that is not about the card); `onSent` has been called for every
  *         entry before it.
  */
 export async function sendReviews(
     client: AnkiConnect,
-    entries: ReviewLogEntry[],
+    entries: DeviceReviewEntry[],
     linked: LinkedSegment[],
     options: SendOptions,
 ): Promise<SendResult> {
-    const cardOfId = new Map<string, number>();
-    for (const { card, segment, ankiCardId } of linked) {
-        const id = card.segments[segment]?.cardId;
-        if (id && !cardOfId.has(id)) cardOfId.set(id, ankiCardId);
+    const segmentOfId = new Map<string, LinkedSegment>();
+    for (const segment of linked) {
+        const id = segment.card.segments[segment.segment]?.cardId;
+        if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
     }
     const queue = entries
-        .filter(
-            (entry) => entry.t > options.lastSentReviewT && entry.r !== 0 && cardOfId.has(entry.c),
-        )
-        .sort((a, b) => a.t - b.t);
-    const result: SendResult = { sent: 0, dropped: 0, lastT: options.lastSentReviewT, refused: [] };
+        .filter(({ device, entry }) => {
+            const segment = segmentOfId.get(entry.c);
+            return (
+                segment !== undefined &&
+                entry.t > (options.lastSentReviewT[device] ?? 0) &&
+                entry.t > segment.linkedAt &&
+                entry.r !== 0
+            );
+        })
+        .sort((a, b) => a.entry.t - b.entry.t);
+    const result: SendResult = {
+        sent: 0,
+        dropped: 0,
+        lastT: { ...options.lastSentReviewT },
+        refused: [],
+    };
     if (queue.length === 0) return result;
+    const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
 
     // The newest review in Anki before this sync sends anything: the answers it sends are not counted against the
     // later entries of the same card
     const history = await reviewsOf(
         client,
-        queue.map((entry) => cardOfId.get(entry.c)),
+        queue.map(({ entry }) => cardOf(entry)),
     );
     const newest = new Map<number, number>();
     for (const [id, reviews] of history)
@@ -261,17 +281,17 @@ export async function sendReviews(
             reviews.reduce((latest, review) => Math.max(latest, review.id), 0),
         );
 
-    for (const entry of queue) {
-        const cardId = cardOfId.get(entry.c);
+    for (const { device, entry } of queue) {
+        const cardId = cardOf(entry);
         if ((newest.get(cardId) ?? 0) > entry.t) {
             result.dropped++;
         } else {
             const refusal = await answerCard(client, cardId, entry);
             if (refusal === null) result.sent++;
-            else result.refused.push({ entry, error: refusal });
+            else result.refused.push({ device, entry, error: refusal });
         }
-        result.lastT = Math.max(result.lastT, entry.t);
-        await options.onSent?.(result.lastT);
+        result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
+        await options.onSent?.(device, result.lastT[device]);
     }
     return result;
 }

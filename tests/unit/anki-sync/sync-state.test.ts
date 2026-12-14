@@ -3,6 +3,7 @@ import type { DataAdapter } from "obsidian";
 import {
     recordPendingAdds,
     settlePendingAdds,
+    storeRecords,
     SyncState,
     SyncStateStore,
 } from "src/anki-sync/sync-state";
@@ -44,11 +45,12 @@ const state: SyncState = {
             obsidianHash: "a",
             ankiMarkdownHash: "b",
             path: "Spanish.md",
+            linkedAt: 100,
         },
     },
     pendingAdds: { g9: { path: "Spanish.md", deck: "Spanish" } },
     cardStates: { "g1:0": { susp: true, flag: 3 } },
-    lastSentReviewT: 123,
+    lastSentReviewT: { "mac-3f9a": 123 },
     lastSyncAt: 456,
 };
 
@@ -68,7 +70,7 @@ describe("SyncStateStore", () => {
             links: {},
             pendingAdds: {},
             cardStates: {},
-            lastSentReviewT: 0,
+            lastSentReviewT: {},
             lastSyncAt: 0,
         });
     });
@@ -135,6 +137,31 @@ describe("SyncStateStore", () => {
         expect(loaded.links).toEqual(state.links);
     });
 
+    test("a file with one number as lastSentReviewT loads per device, and old links get it as linkedAt", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const old = JSON.parse(adapter.files.get(path) ?? "") as Record<string, unknown>;
+        old.lastSentReviewT = 777;
+        delete (old.links as { g1: Record<string, unknown> }).g1.linkedAt;
+        adapter.files.set(path, JSON.stringify(old));
+        const loaded = await store.load("User 1/Work");
+        expect(loaded.lastSentReviewT).toEqual({});
+        expect(loaded.links.g1.linkedAt).toBe(777);
+    });
+
+    test("a link without linkedAt in a new file gets the last sync time, so history is not replayed", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const old = JSON.parse(adapter.files.get(path) ?? "") as Record<string, unknown>;
+        delete (old.links as { g1: Record<string, unknown> }).g1.linkedAt;
+        adapter.files.set(path, JSON.stringify(old));
+        const loaded = await store.load("User 1/Work");
+        expect(loaded.links.g1.linkedAt).toBe(456);
+        expect(loaded.lastSentReviewT).toEqual({ "mac-3f9a": 123 });
+    });
+
     test("a file from before card states loads with none", async () => {
         const { store, adapter } = make();
         await store.save(state);
@@ -145,6 +172,20 @@ describe("SyncStateStore", () => {
         const loaded = await store.load("User 1/Work");
         expect(loaded.cardStates).toEqual({});
         expect(loaded.links).toEqual(state.links);
+    });
+});
+
+describe("storeRecords", () => {
+    test("stores records, keeping the linkedAt of a card already linked", () => {
+        const s: SyncState = {
+            ...state,
+            links: { ...state.links, g1: { ...state.links.g1, linkedAt: 50 } },
+        };
+        const fresh = { ...state.links.g1, ankiMod: 99 };
+        const added = { ...state.links.g1, guid: "g2", linkedAt: 900 };
+        storeRecords(s, [fresh, added]);
+        expect(s.links.g1).toMatchObject({ ankiMod: 99, linkedAt: 50 });
+        expect(s.links.g2.linkedAt).toBe(900);
     });
 });
 
@@ -171,7 +212,7 @@ describe("pending adds", () => {
             links: {},
             pendingAdds: {},
             cardStates: {},
-            lastSentReviewT: 0,
+            lastSentReviewT: {},
             lastSyncAt: 0,
         };
         recordPendingAdds(s, [

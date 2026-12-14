@@ -22,6 +22,12 @@ export interface LogFileAdapter {
 const FENCE_OPEN = "```srlog";
 const FRONTMATTER_MARKER = "flashcard-studio: review-log";
 
+/** A review-log entry with the device whose log file it is in. */
+export interface DeviceReviewEntry {
+    device: string;
+    entry: ReviewLogEntry;
+}
+
 /**
  * Append-only review history, one file per device per month: `<folder>/<YYYY-MM> <device>.md`.
  *
@@ -130,6 +136,25 @@ export class ReviewLogStore {
      */
     async readAll(): Promise<ReviewLogEntry[]> {
         return this.readPaths(await this.adapter.list(this.folder));
+    }
+
+    /**
+     * Reads every review log file in the folder, from every device, sorted by time, each entry with its device: the
+     * `device:` of the file's header (see `header`), else the file name after the month.
+     */
+    async readAllWithDevice(): Promise<DeviceReviewEntry[]> {
+        const out: DeviceReviewEntry[] = [];
+        for (const path of await this.adapter.list(this.folder)) {
+            const text = await this.adapter.read(path);
+            if (text === null || !ReviewLogStore.isReviewLog(text)) continue;
+            const header = text.slice(0, text.indexOf("\n---", 3));
+            const named = /^device: *(.+?) *$/m.exec(header)?.[1];
+            const device =
+                named ??
+                (path.split("/").pop() ?? path).replace(/\.md$/, "").replace(/^\d{4}-\d{2} /, "");
+            for (const entry of ReviewLogStore.parseFile(text)) out.push({ device, entry });
+        }
+        return out.sort((a, b) => a.entry.t - b.entry.t);
     }
 
     private async readPaths(paths: string[]): Promise<ReviewLogEntry[]> {

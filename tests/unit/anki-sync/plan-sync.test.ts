@@ -56,7 +56,7 @@ function state(...records: LinkRecord[]): SyncState {
         links,
         pendingAdds: {},
         cardStates: {},
-        lastSentReviewT: 0,
+        lastSentReviewT: {},
         lastSyncAt: 0,
     };
 }

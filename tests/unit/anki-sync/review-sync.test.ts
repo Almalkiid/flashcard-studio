@@ -11,6 +11,7 @@ import {
 } from "src/anki-sync/review-sync";
 import { LinkRecord } from "src/anki-sync/sync-state";
 import { ReviewLogEntry } from "src/data/review-log/review-log-entry";
+import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import { collectLinkedCards, LinkedCard } from "src/import-export/export-collector";
@@ -40,12 +41,26 @@ async function cardsOf(text: string): Promise<LinkedCard[]> {
         .cards;
 }
 
-function record(guid: string, noteId: number): LinkRecord {
-    return { guid, noteId, ankiMod: 1, obsidianHash: "", ankiMarkdownHash: "", path: PATH };
+function record(guid: string, noteId: number, linkedAt = 0): LinkRecord {
+    return {
+        guid,
+        noteId,
+        ankiMod: 1,
+        obsidianHash: "",
+        ankiMarkdownHash: "",
+        path: PATH,
+        linkedAt,
+    };
 }
 
-function entry(t: number, c: string, r: ReviewLogEntry["r"] = 3, ms = 4000): ReviewLogEntry {
-    return { t, c, r, k: 1, ivl: 1, li: 1, ms, dk: "S", f: PATH };
+function entry(
+    t: number,
+    c: string,
+    r: ReviewLogEntry["r"] = 3,
+    ms = 4000,
+    device = "mac",
+): DeviceReviewEntry {
+    return { device, entry: { t, c, r, k: 1, ivl: 1, li: 1, ms, dk: "S", f: PATH } };
 }
 
 const BASIC = [
@@ -150,9 +165,9 @@ describe("sendReviews", () => {
         ]);
         const { client, linked } = await linkedBasic(fake);
         const result = await sendReviews(client, [entry(4000, "aaa111")], linked, {
-            lastSentReviewT: 0,
+            lastSentReviewT: {},
         });
-        expect(result).toMatchObject({ sent: 0, dropped: 1, lastT: 4000 });
+        expect(result).toMatchObject({ sent: 0, dropped: 1, lastT: { mac: 4000 } });
         expect(fake.answers).toEqual([]);
     });
 
@@ -164,9 +179,9 @@ describe("sendReviews", () => {
             client,
             [entry(3000, "aaa111", 4), entry(1000, "aaa111", 1), entry(2000, "bbb222", 2)],
             linked,
-            { lastSentReviewT: 0, onSent: (t) => void saved.push(t) },
+            { lastSentReviewT: {}, onSent: (_device, t) => void saved.push(t) },
         );
-        expect(result).toMatchObject({ sent: 3, dropped: 0, lastT: 3000 });
+        expect(result).toMatchObject({ sent: 3, dropped: 0, lastT: { mac: 3000 } });
         expect(fake.answers.map((a) => [a.cardId, a.ease])).toEqual([
             [1000, 1],
             [2000, 2],
@@ -178,7 +193,9 @@ describe("sendReviews", () => {
     test("uses /api/v1 scheduling.predict then scheduling.answer, with elapsedMs from the entry", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);
-        await sendReviews(client, [entry(1000, "aaa111", 3, 6500)], linked, { lastSentReviewT: 0 });
+        await sendReviews(client, [entry(1000, "aaa111", 3, 6500)], linked, {
+            lastSentReviewT: {},
+        });
         expect(fake.rpcCalls.map((c) => c.method)).toEqual([
             "scheduling.predict",
             "scheduling.answer",
@@ -195,8 +212,10 @@ describe("sendReviews", () => {
         const fake = ankiForBasic();
         fake.rpc = false;
         const { client, linked } = await linkedBasic(fake);
-        await sendReviews(client, [entry(1000, "aaa111", 2)], linked, { lastSentReviewT: 0 });
-        await sendReviews(client, [entry(2000, "bbb222", 4)], linked, { lastSentReviewT: 1000 });
+        await sendReviews(client, [entry(1000, "aaa111", 2)], linked, { lastSentReviewT: {} });
+        await sendReviews(client, [entry(2000, "bbb222", 4)], linked, {
+            lastSentReviewT: { mac: 1000 },
+        });
         expect(fake.answers.map((a) => [a.cardId, a.ease, a.via])).toEqual([
             [1000, 2, "legacy"],
             [2000, 4, "legacy"],
@@ -217,9 +236,9 @@ describe("sendReviews", () => {
                 entry(1700, "bbb222"),
             ],
             linked,
-            { lastSentReviewT: 1000 },
+            { lastSentReviewT: { mac: 1000 } },
         );
-        expect(result).toMatchObject({ sent: 1, dropped: 0, lastT: 1700 });
+        expect(result).toMatchObject({ sent: 1, dropped: 0, lastT: { mac: 1700 } });
         expect(fake.answers.map((a) => a.cardId)).toEqual([2000]);
     });
 
@@ -227,10 +246,10 @@ describe("sendReviews", () => {
         const fake = ankiForBasic();
         fake.nowMs = 9000;
         const { client, linked } = await linkedBasic(fake);
-        await sendReviews(client, [entry(1000, "aaa111")], linked, { lastSentReviewT: 0 });
+        await sendReviews(client, [entry(1000, "aaa111")], linked, { lastSentReviewT: {} });
         // lastSentReviewT was never saved: the next sync starts from 0 again
         const again = await sendReviews(client, [entry(1000, "aaa111")], linked, {
-            lastSentReviewT: 0,
+            lastSentReviewT: {},
         });
         expect(again).toMatchObject({ sent: 0, dropped: 1 });
         expect(fake.answers).toHaveLength(1);
@@ -244,11 +263,56 @@ describe("sendReviews", () => {
             client,
             [entry(1000, "aaa111"), entry(2000, "bbb222")],
             linked,
-            { lastSentReviewT: 0 },
+            { lastSentReviewT: {} },
         );
         expect(result.sent).toBe(1);
         expect(result.refused.map((r) => r.entry.t)).toEqual([1000]);
         expect(fake.answers.map((a) => a.cardId)).toEqual([2000]);
+    });
+
+    test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        const nine = Date.UTC(2026, 11, 14, 9, 0);
+        const nineThirty = Date.UTC(2026, 11, 14, 9, 30);
+        // 09:31: the desktop syncs its own 09:30 answer; the phone's 09:00 answer has not arrived yet
+        const first = await sendReviews(
+            client,
+            [entry(nineThirty, "aaa111", 3, 4000, "mac")],
+            linked,
+            {
+                lastSentReviewT: {},
+            },
+        );
+        expect(first.lastT).toEqual({ mac: nineThirty });
+        // 10:00: the phone's log has synced into the vault
+        const second = await sendReviews(
+            client,
+            [entry(nineThirty, "aaa111", 3, 4000, "mac"), entry(nine, "bbb222", 4, 4000, "phone")],
+            linked,
+            { lastSentReviewT: first.lastT },
+        );
+        expect(second).toMatchObject({ sent: 1, lastT: { mac: nineThirty, phone: nine } });
+        expect(fake.answers.map((a) => [a.cardId, a.ease])).toEqual([
+            [1000, 3],
+            [2000, 4],
+        ]);
+    });
+
+    test("a card linked today sends none of its older history; an answer after linking is sent", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const linkedAt = 50_000;
+        const { linked } = await linkSegments(client, await cardsOf(BASIC), {
+            g1: record("g1", 100, linkedAt),
+            g2: record("g2", 200, linkedAt),
+        });
+        const old = Array.from({ length: 20 }, (_, at) => entry(1000 + at * 1000, "aaa111"));
+        const result = await sendReviews(client, [...old, entry(60_000, "aaa111", 2)], linked, {
+            lastSentReviewT: {},
+        });
+        expect(result.sent).toBe(1);
+        expect(fake.answers.map((a) => [a.cardId, a.ease])).toEqual([[1000, 2]]);
     });
 });
 
@@ -310,6 +374,52 @@ describe("pullSchedules", () => {
         ]);
     });
 });
+
+describe("no churn", () => {
+    test("two pulls with the same Anki data: the second writes nothing", async () => {
+        for (const scheduler of [SchedulerKind.SM2, SchedulerKind.FSRS]) {
+            const fake = ankiForBasic();
+            Object.assign(fake.cards.get(1000), {
+                fsrsMemory: { difficulty: 6.123456789, stabilityDays: 12.987654321 },
+            });
+            fake.revlog.set(1000, [
+                {
+                    id: 1_765_000_000_123,
+                    ease: 3,
+                    ivl: 5,
+                    lastIvl: 2,
+                    factor: 2500,
+                    time: 1,
+                    type: 1,
+                },
+            ]);
+            const h = new FakeHost();
+            h.texts.set(PATH, BASIC);
+            const sync = async () => {
+                const { client, linked } = await linkedFrom(fake, h.texts.get(PATH) ?? "");
+                const updates = await pullSchedules(client, linked, { scheduler });
+                return applyScheduleUpdates(h, updates, { settings });
+            };
+            await sync();
+            const afterFirst = h.texts.get(PATH);
+            expect(afterFirst).not.toBe(BASIC);
+            h.log.length = 0;
+            const second = await sync();
+            expect(second.failed).toEqual([]);
+            expect(h.log).toEqual([]);
+            expect(h.texts.get(PATH)).toBe(afterFirst);
+        }
+    });
+});
+
+async function linkedFrom(fake: FakeAnki, text: string) {
+    const client = new AnkiConnect("http://fake", fake.request);
+    const { linked } = await linkSegments(client, await cardsOf(text), {
+        g1: record("g1", 100),
+        g2: record("g2", 200),
+    });
+    return { client, linked };
+}
 
 describe("applyScheduleUpdates", () => {
     function host(text: string): FakeHost {

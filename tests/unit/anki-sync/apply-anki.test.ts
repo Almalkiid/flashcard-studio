@@ -61,7 +61,8 @@ function media(files: Record<string, number[]> = {}): ExportMediaHost & { reads:
     };
 }
 
-const options = { htmlToMarkdown: simpleHtmlToMarkdown };
+const NOW = 1_765_700_000_000;
+const options = { htmlToMarkdown: simpleHtmlToMarkdown, now: NOW };
 
 async function setup(): Promise<{ fake: FakeAnki; client: AnkiConnect }> {
     const fake = new FakeAnki();
@@ -118,6 +119,7 @@ describe("applyToAnki", () => {
                 obsidianHash: cardHash("hola", "hello"),
                 ankiMarkdownHash: cardHash("hola", "hello"),
                 path: "Spanish.md",
+                linkedAt: NOW,
             },
         ]);
     });
@@ -176,6 +178,8 @@ describe("applyToAnki", () => {
             obsidianHash: cardHash("new **front**", "hello"),
             ankiMarkdownHash: cardHash("new **front**", "hello"),
         });
+        // An update keeps the card's first link time: storeRecords keeps the stored one
+        expect(result.records[0].linkedAt).toBeUndefined();
     });
 
     test("push-update of an imported note writes its first two fields only, and adds tags without removing any", async () => {
@@ -360,6 +364,7 @@ describe("applyToAnki", () => {
                 obsidianHash: cardHash("hola", "hello"),
                 ankiMarkdownHash: cardHash("hola", "hello"),
                 path: "Spanish.md",
+                linkedAt: NOW,
             },
         ]);
     });
@@ -378,7 +383,12 @@ describe("applyToAnki", () => {
         );
         expect(callsOf(fake, "updateNoteFields")).toHaveLength(0);
         expect(result.records).toEqual([
-            expect.objectContaining({ guid: "imp", noteId: note.noteId, ankiMod: note.mod }),
+            expect.objectContaining({
+                guid: "imp",
+                noteId: note.noteId,
+                ankiMod: note.mod,
+                linkedAt: NOW,
+            }),
         ]);
     });
 
@@ -401,6 +411,7 @@ describe("applyToAnki", () => {
                 obsidianHash: cardHash("hola", "hello"),
                 ankiMarkdownHash: cardHash("hola", "hello"),
                 path: "Spanish.md",
+                linkedAt: NOW,
             },
         ]);
     });

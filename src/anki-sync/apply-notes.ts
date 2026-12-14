@@ -73,6 +73,8 @@ export interface NotesApplyOptions {
     retrieveMedia?: (name: string) => Promise<Uint8Array | null>;
     /** The vault file an Anki media name stands for (`ankiMediaLookup`): a file the sync pushed, kept as it is. */
     ankiMediaToVault?: (ankiName: string) => string | null;
+    /** The time a pulled card is linked (`LinkRecord.linkedAt`), epoch ms; now when not given. */
+    now?: number;
 }
 
 /** The card was edited (or moved) between planning and writing. */
@@ -537,6 +539,7 @@ export async function applyToNotes(
                 obsidianHash: cardHash(sides.front, sides.back),
                 ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
                 path,
+                linkedAt: options.now ?? Date.now(),
             });
         }
     }
