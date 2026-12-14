@@ -1,6 +1,7 @@
 import type { DataAdapter } from "obsidian";
 
 import { sanitizeFileName } from "src/import-export/deck-note";
+import { cyrb53 } from "src/utils/hash";
 
 /** What is known about one card that is linked to an Anki note. */
 export interface LinkRecord {
@@ -31,7 +32,7 @@ export class SyncStateStore {
     ) {}
 
     private path(profile: string): string {
-        return `${this.pluginDir}/anki-sync-${sanitizeFileName(this.deviceId)}-${sanitizeFileName(profile)}.json`;
+        return `${this.pluginDir}/anki-sync-${sanitizeFileName(this.deviceId)}-${sanitizeFileName(profile)}-${cyrb53(profile)}.json`;
     }
 
     async load(profile: string): Promise<SyncState> {
@@ -40,6 +41,14 @@ export class SyncStateStore {
         const text = await this.adapter.read(path);
         try {
             const data = JSON.parse(text) as Partial<SyncState> | null;
+            if (
+                data !== null &&
+                typeof data === "object" &&
+                typeof data.profile === "string" &&
+                data.profile !== profile
+            ) {
+                return emptyState(profile); // another profile's file: not ours to read or back up
+            }
             if (
                 data === null ||
                 typeof data !== "object" ||

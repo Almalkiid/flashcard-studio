@@ -1,6 +1,7 @@
 import type { DataAdapter } from "obsidian";
 
 import { SyncState, SyncStateStore } from "src/anki-sync/sync-state";
+import { cyrb53 } from "src/utils/hash";
 
 class MemoryAdapter {
     files = new Map<string, string>();
@@ -59,13 +60,38 @@ describe("SyncStateStore", () => {
         expect(await store.load("User 1/Work")).toEqual(state);
         const names = [...adapter.files.keys()];
         expect(names).toHaveLength(1);
-        expect(names[0]).toBe(`${DIR}/anki-sync-mac-3f9a-User 1-Work.json`);
+        expect(names[0]).toBe(
+            `${DIR}/anki-sync-mac-3f9a-User 1-Work-${cyrb53("User 1/Work")}.json`,
+        );
     });
 
     test("a different profile gives an empty state", async () => {
         const { store } = make();
         await store.save(state);
         expect((await store.load("Other")).links).toEqual({});
+    });
+
+    test("profiles whose names sanitize alike keep separate files", async () => {
+        const { store, adapter } = make();
+        await store.save({ ...state, profile: "A/B" });
+        expect((await store.load("A-B")).links).toEqual({});
+        await store.save({ ...state, profile: "A-B", lastSyncAt: 1 });
+        expect((await store.load("A/B")).lastSyncAt).toBe(456);
+        expect((await store.load("A-B")).lastSyncAt).toBe(1);
+        expect([...adapter.files.keys()].some((k) => k.endsWith(".bak"))).toBe(false);
+    });
+
+    test("a file holding another profile is not mine: empty state, no .bak, file untouched", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const before = adapter.files.get(path);
+        adapter.files.set(path, JSON.stringify({ ...state, profile: "Someone else" }));
+        const other = adapter.files.get(path);
+        expect((await store.load("User 1/Work")).links).toEqual({});
+        expect(adapter.files.size).toBe(1);
+        expect(adapter.files.get(path)).toBe(other);
+        expect(before).not.toBe(other);
     });
 
     test("a corrupt file gives an empty state and keeps a .bak copy", async () => {
