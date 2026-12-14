@@ -1,7 +1,7 @@
 import type { Moment } from "moment";
 
 import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
-import type { LinkRecord } from "src/anki-sync/sync-state";
+import type { CardState, LinkRecord } from "src/anki-sync/sync-state";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import type { LinkedCard } from "src/import-export/export-collector";
 import { easeToDifficulty, FsrsState } from "src/scheduling/schedule/fsrs-state";
@@ -438,29 +438,53 @@ export async function pullSchedules(
 }
 
 export interface StateOptions {
-    /** The modification time of each note file, epoch milliseconds, by path. */
-    noteMtime: Record<string, number>;
+    /** `SyncState.cardStates`: each card's suspend and flag as last synced, by `${guid}:${ord}`. */
+    cardStates: Record<string, CardState>;
 }
 
 export interface StateResult {
-    /** Changes for the notes (Anki's side was newer), to carry out with `applyScheduleUpdates`. */
+    /** Changes for the notes (only Anki changed, or both did), to carry out with `applyScheduleUpdates`. */
     updates: ScheduleUpdate[];
-    /** Anki cards suspended, unsuspended, and whose flag was set, because Obsidian's side was newer. */
+    /** Anki cards suspended, unsuspended, and whose flag was set, because only Obsidian changed them. */
     suspended: number[];
     unsuspended: number[];
     flagged: number[];
     /** Flags Anki did not take. */
     failed: { cardId: number; error: string }[];
+    /**
+     * The new base of every card looked at, by `${guid}:${ord}`: what both sides hold once the changes above are made.
+     * The runner merges it into `SyncState.cardStates` and saves it (after `applyScheduleUpdates`).
+     */
+    cardStates: Record<string, CardState>;
+}
+
+/** The key of a card in `SyncState.cardStates`. */
+export function cardStateKey(guid: string, ord: number): string {
+    return `${guid}:${ord}`;
 }
 
 /**
- * Suspend and flag, both ways. When the two sides differ, the newer side wins: Anki's time is the card's `mod`, the
- * note's is its file's modification time. Anki's side newer: the note gets an update (`susp`, `flag=`). The note's
- * side newer: `suspend` / `unsuspend` and `setSpecificValueOfCard` (`flags`). A flag is left alone when the
- * AnkiConnect version reports none. On a tie Anki wins.
+ * Which value one setting (suspend, or flag) ends with, from the note's value, Anki's, and the value both had after
+ * the last sync (`base`, undefined on the first sync of the card).
  *
- * The note's time is the whole file's: any later edit of the note (such as answering another card in it) makes its
- * suspend and flag the newer ones.
+ * - Only one side changed from the base: that side's value.
+ * - Both changed to different values: Anki's, the schedule's master.
+ * - First sync and the sides differ: the one that is set (suspended, flagged), so nothing the user set is lost; two
+ *   different flags: Anki's.
+ */
+function winner<T>(obsidian: T, anki: T, base: T | undefined, unset: T): T {
+    if (obsidian === anki) return anki;
+    if (base === undefined) return anki === unset ? obsidian : anki;
+    if (anki === base) return obsidian;
+    return anki;
+}
+
+/**
+ * Suspend and flag, both ways, by a three-way compare with the state stored after the last sync (see `winner`): a side
+ * that did not change since then never overrides one that did, so answering another card of the note (which changes
+ * the note file) does not undo a suspend made in Anki. Changes for Anki are made here (`suspend` / `unsuspend`,
+ * `setSpecificValueOfCard` with `flags`); changes for the notes are returned as updates. A flag is left alone when the
+ * AnkiConnect version reports none, and the note's flag is stored.
  */
 export async function syncStates(
     client: AnkiConnect,
@@ -477,50 +501,63 @@ export async function syncStates(
         unsuspended: [],
         flagged: [],
         failed: [],
+        cardStates: {},
     };
-    const flags: { cardId: number; flag: number }[] = [];
+    const flags: { cardId: number; flag: number; key: string; old: number }[] = [];
     for (const { card, segment, ankiCardId } of linked) {
         const info = infos.get(ankiCardId);
         const meta = card.segments[segment]?.meta;
-        if (info === undefined || typeof info.queue !== "number" || meta === undefined) continue;
+        const ord = cardOrd(card, segment);
+        if (
+            info === undefined ||
+            typeof info.queue !== "number" ||
+            meta === undefined ||
+            card.guid === null ||
+            ord === null
+        )
+            continue;
+        const key = cardStateKey(card.guid, ord);
+        const base = options.cardStates[key];
         const ankiSuspended = info.queue === -1;
-        const ankiFlag = typeof info.flags === "number" ? info.flags & 7 : meta.flag;
-        const suspendDiffers = ankiSuspended !== meta.suspended;
-        const flagDiffers = ankiFlag !== meta.flag;
-        if (!suspendDiffers && !flagDiffers) continue;
+        const flagKnown = typeof info.flags === "number";
+        const ankiFlag = flagKnown ? info.flags & 7 : meta.flag;
 
-        const ankiTime = (info.mod ?? 0) * 1000;
-        const noteTime = options.noteMtime[card.sourcePath] ?? 0;
-        if (noteTime > ankiTime) {
-            if (suspendDiffers)
-                (meta.suspended ? result.suspended : result.unsuspended).push(ankiCardId);
-            if (flagDiffers) flags.push({ cardId: ankiCardId, flag: meta.flag });
-        } else {
+        const susp = winner(meta.suspended, ankiSuspended, base?.susp, false);
+        const flag = flagKnown ? winner(meta.flag, ankiFlag, base?.flag, 0) : meta.flag;
+        result.cardStates[key] = { susp, flag };
+
+        if (susp !== ankiSuspended) (susp ? result.suspended : result.unsuspended).push(ankiCardId);
+        if (flag !== ankiFlag) flags.push({ cardId: ankiCardId, flag, key, old: ankiFlag });
+        if (susp !== meta.suspended || flag !== meta.flag)
             result.updates.push({
                 card,
                 segment,
                 srSegment: null,
-                meta: { suspended: ankiSuspended, flag: ankiFlag },
+                meta: { suspended: susp, flag },
             });
-        }
     }
     result.suspended = unique(result.suspended);
     result.unsuspended = unique(result.unsuspended);
     if (result.suspended.length > 0) await client.call("suspend", { cards: result.suspended });
     if (result.unsuspended.length > 0)
         await client.call("unsuspend", { cards: result.unsuspended });
-    for (const { cardId, flag } of flags) {
+    for (const { cardId, flag, key, old } of flags) {
         const reply = await client.call<unknown>("setSpecificValueOfCard", {
             card: cardId,
             keys: ["flags"],
             newValues: [flag],
         });
-        if (Array.isArray(reply) && reply.every((ok) => ok === true)) result.flagged.push(cardId);
-        else
+        if (Array.isArray(reply) && reply.every((ok) => ok === true)) {
+            result.flagged.push(cardId);
+        } else {
             result.failed.push({
                 cardId,
                 error: `Anki did not take flag ${flag}: ${JSON.stringify(reply)}`,
             });
+            // Anki still has its flag: the stored base stays as before, so the next sync tries again
+            const before = options.cardStates[key];
+            result.cardStates[key] = { ...result.cardStates[key], flag: before?.flag ?? old };
+        }
     }
     return result;
 }

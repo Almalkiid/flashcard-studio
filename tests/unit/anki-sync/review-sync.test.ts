@@ -399,39 +399,128 @@ describe("applyScheduleUpdates", () => {
 });
 
 describe("syncStates", () => {
-    test("Obsidian suspended and Anki not, with Obsidian newer: suspend is called", async () => {
-        const fake = ankiForBasic();
-        const text = BASIC.replace("id=bbb222", "id=bbb222,susp");
+    const links = { g1: record("g1", 100), g2: record("g2", 200) };
+    async function linkedFrom(fake: FakeAnki, text: string) {
         const client = new AnkiConnect("http://fake", fake.request);
-        const cards = await cardsOf(text);
-        const { linked } = await linkSegments(client, cards, {
-            g1: record("g1", 100),
-            g2: record("g2", 200),
-        });
-        const result = await syncStates(client, linked, { noteMtime: { [PATH]: 20_000 } });
+        const { linked } = await linkSegments(client, await cardsOf(text), links);
+        return { client, linked };
+    }
+    const pushes = (fake: FakeAnki) =>
+        fake.calls.filter((c) =>
+            ["suspend", "unsuspend", "setSpecificValueOfCard"].includes(c.action),
+        );
+    // BASIC: g1 (card 1000) has flag=2 and is not suspended; g2 (card 2000) has neither
+    const synced = {
+        "g1:0": { susp: false, flag: 2 },
+        "g2:0": { susp: false, flag: 0 },
+    };
+
+    test("only Obsidian changed: suspend and flag are pushed to Anki", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).flags = 2;
+        const text = BASIC.replace("id=bbb222", "id=bbb222,susp,flag=6");
+        const { client, linked } = await linkedFrom(fake, text);
+        const result = await syncStates(client, linked, { cardStates: synced });
         expect(fake.calls.filter((c) => c.action === "suspend").map((c) => c.params)).toEqual([
             { cards: [2000] },
         ]);
-        expect(fake.cards.get(2000).queue).toBe(-1);
-        expect(result.suspended).toEqual([2000]);
-        // Card 1000's flag 2 in Obsidian is newer than Anki's 0
-        expect(fake.cards.get(1000).flags).toBe(2);
-        expect(result.updates).toEqual([]);
+        expect(fake.cards.get(2000)).toMatchObject({ queue: -1, flags: 6 });
+        expect(result).toMatchObject({ suspended: [2000], flagged: [2000], updates: [] });
+        expect(result.cardStates).toEqual({
+            "g1:0": { susp: false, flag: 2 },
+            "g2:0": { susp: true, flag: 6 },
+        });
     });
 
-    test("Anki newer: Anki's suspend and flag come back as meta updates", async () => {
+    test("only Anki changed: Anki's suspend and flag come back as meta updates", async () => {
         const fake = ankiForBasic();
-        Object.assign(fake.cards.get(2000), { queue: -1, flags: 5, mod: 1_800_000_000 });
-        Object.assign(fake.cards.get(1000), { flags: 2 });
-        const { client, linked } = await linkedBasic(fake);
-        const result = await syncStates(client, linked, { noteMtime: { [PATH]: 20_000 } });
+        fake.cards.get(1000).flags = 2;
+        Object.assign(fake.cards.get(2000), { queue: -1, flags: 5 });
+        const { client, linked } = await linkedFrom(fake, BASIC);
+        const result = await syncStates(client, linked, { cardStates: synced });
         expect(result.updates.map((u) => [u.card.guid, u.segment, u.srSegment, u.meta])).toEqual([
             ["g2", 0, null, { suspended: true, flag: 5 }],
         ]);
-        expect(
-            fake.calls.filter((c) =>
-                ["suspend", "unsuspend", "setSpecificValueOfCard"].includes(c.action),
-            ),
-        ).toEqual([]);
+        expect(pushes(fake)).toEqual([]);
+        expect(result.cardStates["g2:0"]).toEqual({ susp: true, flag: 5 });
+    });
+
+    test("answering another card in the same note does not undo an Anki suspend", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).flags = 2;
+        fake.cards.get(2000).queue = -1; // suspended in Anki after the last sync
+        // Card g1 was answered in Obsidian since: its schedule changed, so the note file is newer than Anki
+        const text = BASIC.replace("!2026-12-10,4,250", "!2026-12-20,9,250");
+        const { client, linked } = await linkedFrom(fake, text);
+        const result = await syncStates(client, linked, { cardStates: synced });
+        expect(pushes(fake)).toEqual([]);
+        expect(fake.cards.get(2000).queue).toBe(-1);
+        expect(result.updates.map((u) => [u.card.guid, u.meta])).toEqual([
+            ["g2", { suspended: true, flag: 0 }],
+        ]);
+    });
+
+    test("both changed and differ: Anki wins", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).flags = 4; // Anki: 2 → 4
+        const text = BASIC.replace("flag=2", "flag=7"); // Obsidian: 2 → 7
+        const { client, linked } = await linkedFrom(fake, text);
+        const result = await syncStates(client, linked, { cardStates: synced });
+        expect(pushes(fake)).toEqual([]);
+        expect(result.updates.map((u) => [u.card.guid, u.meta])).toEqual([
+            ["g1", { suspended: false, flag: 4 }],
+        ]);
+        expect(result.cardStates["g1:0"]).toEqual({ susp: false, flag: 4 });
+    });
+
+    test("both changed the same way: nothing to do, the new value is stored", async () => {
+        const fake = ankiForBasic();
+        Object.assign(fake.cards.get(1000), { flags: 2, queue: -1 });
+        const text = BASIC.replace("id=aaa111", "id=aaa111,susp");
+        const { client, linked } = await linkedFrom(fake, text);
+        const result = await syncStates(client, linked, { cardStates: synced });
+        expect(pushes(fake)).toEqual([]);
+        expect(result.updates).toEqual([]);
+        expect(result.cardStates["g1:0"]).toEqual({ susp: true, flag: 2 });
+    });
+
+    test("first sync (no stored state): the set side wins, so nothing the user set is lost", async () => {
+        const fake = ankiForBasic();
+        // g1: flag 2 in Obsidian, none in Anki → Obsidian's flag goes to Anki; Anki suspended g1 → it comes back
+        fake.cards.get(1000).queue = -1;
+        // g2: Anki flag 3, Obsidian suspended → both are kept, each on the other side
+        fake.cards.get(2000).flags = 3;
+        const text = BASIC.replace("id=bbb222", "id=bbb222,susp");
+        const { client, linked } = await linkedFrom(fake, text);
+        const result = await syncStates(client, linked, { cardStates: {} });
+        expect(fake.cards.get(1000).flags).toBe(2);
+        expect(fake.cards.get(2000).queue).toBe(-1);
+        expect(result.updates.map((u) => [u.card.guid, u.meta])).toEqual([
+            ["g1", { suspended: true, flag: 2 }],
+            ["g2", { suspended: true, flag: 3 }],
+        ]);
+        expect(result.cardStates).toEqual({
+            "g1:0": { susp: true, flag: 2 },
+            "g2:0": { susp: true, flag: 3 },
+        });
+    });
+
+    test("first sync with two different flags: Anki wins", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).flags = 5;
+        const { client, linked } = await linkedFrom(fake, BASIC);
+        const result = await syncStates(client, linked, { cardStates: {} });
+        expect(pushes(fake)).toEqual([]);
+        expect(result.cardStates["g1:0"]).toEqual({ susp: false, flag: 5 });
+    });
+
+    test("an AnkiConnect without flags leaves the flag alone and stores Obsidian's", async () => {
+        const fake = ankiForBasic();
+        delete fake.cards.get(1000).flags;
+        const { client, linked } = await linkedFrom(fake, BASIC);
+        const result = await syncStates(client, linked, { cardStates: {} });
+        expect(pushes(fake)).toEqual([]);
+        expect(result.updates.filter((u) => u.card.guid === "g1")).toEqual([]);
+        expect(result.cardStates["g1:0"]).toEqual({ susp: false, flag: 2 });
     });
 });

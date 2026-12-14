@@ -51,7 +51,14 @@ function record(over: Partial<LinkRecord> = {}): LinkRecord {
 function state(...records: LinkRecord[]): SyncState {
     const links: Record<string, LinkRecord> = {};
     for (const r of records) links[r.guid] = r;
-    return { profile: "User 1", links, pendingAdds: {}, lastSentReviewT: 0, lastSyncAt: 0 };
+    return {
+        profile: "User 1",
+        links,
+        pendingAdds: {},
+        cardStates: {},
+        lastSentReviewT: 0,
+        lastSyncAt: 0,
+    };
 }
 
 function plan(input: {

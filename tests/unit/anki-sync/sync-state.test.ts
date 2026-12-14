@@ -47,6 +47,7 @@ const state: SyncState = {
         },
     },
     pendingAdds: { g9: { path: "Spanish.md", deck: "Spanish" } },
+    cardStates: { "g1:0": { susp: true, flag: 3 } },
     lastSentReviewT: 123,
     lastSyncAt: 456,
 };
@@ -66,6 +67,7 @@ describe("SyncStateStore", () => {
             profile: "P",
             links: {},
             pendingAdds: {},
+            cardStates: {},
             lastSentReviewT: 0,
             lastSyncAt: 0,
         });
@@ -132,6 +134,18 @@ describe("SyncStateStore", () => {
         expect(loaded.pendingAdds).toEqual({});
         expect(loaded.links).toEqual(state.links);
     });
+
+    test("a file from before card states loads with none", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const old = JSON.parse(adapter.files.get(path) ?? "") as Record<string, unknown>;
+        delete old.cardStates;
+        adapter.files.set(path, JSON.stringify(old));
+        const loaded = await store.load("User 1/Work");
+        expect(loaded.cardStates).toEqual({});
+        expect(loaded.links).toEqual(state.links);
+    });
 });
 
 describe("pending adds", () => {
@@ -156,6 +170,7 @@ describe("pending adds", () => {
             profile: "P",
             links: {},
             pendingAdds: {},
+            cardStates: {},
             lastSentReviewT: 0,
             lastSyncAt: 0,
         };

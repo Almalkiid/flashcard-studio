@@ -15,6 +15,12 @@ export interface LinkRecord {
     path: string;
 }
 
+/** A card's suspend and flag as last synced. */
+export interface CardState {
+    susp: boolean;
+    flag: number;
+}
+
 /** The sync memory for one device and one Anki profile. Lives beside the plugin, not in data.json. */
 export interface SyncState {
     profile: string;
@@ -25,12 +31,24 @@ export interface SyncState {
      * sync instead of being added twice. See `recordPendingAdds` and `settlePendingAdds`.
      */
     pendingAdds: Record<string, { path: string; deck: string }>;
+    /**
+     * Suspend and flag of each linked Anki card as both sides had them after the last sync, by `${guid}:${ord}`: the
+     * base `syncStates` tells which side changed from.
+     */
+    cardStates: Record<string, CardState>;
     lastSentReviewT: number;
     lastSyncAt: number;
 }
 
 function emptyState(profile: string): SyncState {
-    return { profile, links: {}, pendingAdds: {}, lastSentReviewT: 0, lastSyncAt: 0 };
+    return {
+        profile,
+        links: {},
+        pendingAdds: {},
+        cardStates: {},
+        lastSentReviewT: 0,
+        lastSyncAt: 0,
+    };
 }
 
 export class SyncStateStore {
@@ -74,6 +92,11 @@ export class SyncStateStore {
                 pendingAdds:
                     typeof data.pendingAdds === "object" && data.pendingAdds !== null
                         ? data.pendingAdds
+                        : {},
+                // Files from before card states have none
+                cardStates:
+                    typeof data.cardStates === "object" && data.cardStates !== null
+                        ? data.cardStates
                         : {},
                 lastSentReviewT: Number(data.lastSentReviewT) || 0,
                 lastSyncAt: Number(data.lastSyncAt) || 0,
