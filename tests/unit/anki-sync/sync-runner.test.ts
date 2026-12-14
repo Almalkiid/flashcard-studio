@@ -262,6 +262,20 @@ describe("SyncRunner pass", () => {
         expect(state.pendingAdds).toEqual({});
     });
 
+    test("Anki closing mid-pass gives one 'Anki can't be reached' line, not one per action", async () => {
+        const { fake, runner } = setup({
+            [A]: "#flashcards/Spanish\n\nuno::one\n\ndos::two\n\ntres::three\n",
+        });
+        const addNote = fake.handlers.get("addNote");
+        fake.on("addNote", (p) => {
+            const id = addNote(p);
+            fake.closed = true;
+            return id;
+        });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual(["Anki can't be reached"]);
+    });
+
     test("a different Anki profile pauses the sync without changes", async () => {
         const { fake, vault, runner, statuses } = setup({
             [A]: "#flashcards/Spanish\n\nhola::hello\n",

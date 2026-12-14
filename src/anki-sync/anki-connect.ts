@@ -30,6 +30,14 @@ export class AnkiConnectError extends Error {
     }
 }
 
+/** The request never reached AnkiConnect: Anki is closed, or nothing answers on the port. */
+export class AnkiUnreachableError extends Error {
+    constructor(cause: unknown) {
+        super(cause instanceof Error ? cause.message : String(cause));
+        this.name = "AnkiUnreachableError";
+    }
+}
+
 /** The port answers, but has no `/api/v1` JSON-RPC (an AnkiConnect older than its API v1). */
 export class AnkiRpcMissingError extends AnkiConnectError {
     constructor(status: number) {
@@ -54,6 +62,8 @@ export class AnkiConnect {
             method: "POST",
             body: JSON.stringify({ action, version: 6, params }),
             throw: false,
+        }).catch((error: unknown) => {
+            throw new AnkiUnreachableError(error);
         });
         let reply: { result?: unknown; error?: unknown };
         try {
@@ -83,6 +93,8 @@ export class AnkiConnect {
             method: "POST",
             body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
             throw: false,
+        }).catch((error: unknown) => {
+            throw new AnkiUnreachableError(error);
         });
         let reply: {
             jsonrpc?: unknown;

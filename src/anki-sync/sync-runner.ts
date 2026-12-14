@@ -1,6 +1,11 @@
 import { Platform } from "obsidian";
 
-import { AnkiConnect, checkConnection, ConnectionStatus } from "src/anki-sync/anki-connect";
+import {
+    AnkiConnect,
+    AnkiUnreachableError,
+    checkConnection,
+    ConnectionStatus,
+} from "src/anki-sync/anki-connect";
 import {
     AnkiApplyOptions,
     ankiMediaFetcher,
@@ -158,6 +163,14 @@ export function ankiDeckResolver(
         if (!byName.has(name)) byName.set(name, deck);
     }
     return (deck) => (exact.has(deck) ? deck : (byName.get(deck) ?? deck));
+}
+
+/** The one line for every failure whose cause is that Anki could not be reached (Anki closed mid-pass). */
+export const ANKI_UNREACHABLE = "Anki can't be reached";
+
+/** Adds an error line to a report; the line that Anki can't be reached only once. */
+function addError(report: SyncReport, line: string): void {
+    if (line !== ANKI_UNREACHABLE || !report.errors.includes(line)) report.errors.push(line);
 }
 
 /** Where a card is, for an error: its note and line. */
@@ -385,7 +398,10 @@ export class SyncRunner {
         try {
             status = await this.pass(report);
         } catch (error) {
-            report.errors.push(errorText(error));
+            addError(
+                report,
+                error instanceof AnkiUnreachableError ? ANKI_UNREACHABLE : errorText(error),
+            );
             status = "error";
         }
         this.lastReport = report;
@@ -493,8 +509,8 @@ export class SyncRunner {
         storeRecords(state, onNotes.records);
         settlePendingAdds(state, onNotes.records);
         await save();
-        for (const { action, error } of onNotes.failed)
-            report.errors.push(`${subjectOf(action)}: ${error}`);
+        for (const { action, error, unreachable } of onNotes.failed)
+            addError(report, unreachable ? ANKI_UNREACHABLE : `${subjectOf(action)}: ${error}`);
         report.pulled = onNotes.done.filter(
             (action) => action.kind === "pull-update" || action.kind === "pull-add",
         ).length;
@@ -515,8 +531,8 @@ export class SyncRunner {
         storeRecords(state, onAnki.records);
         settlePendingAdds(state, onAnki.records);
         await save();
-        for (const { action, error } of onAnki.failed)
-            report.errors.push(`${subjectOf(action)}: ${error}`);
+        for (const { action, error, unreachable } of onAnki.failed)
+            addError(report, unreachable ? ANKI_UNREACHABLE : `${subjectOf(action)}: ${error}`);
         report.pushed = onAnki.done.filter(
             (action) => action.kind === "push-add" || action.kind === "push-update",
         ).length;

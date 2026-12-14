@@ -2,7 +2,8 @@ import { ClozeTypeEnum } from "clozecraft";
 import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
 import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 
-import { ApplyResult, errorText, vaultFileName } from "src/anki-sync/apply-anki";
+import { AnkiUnreachableError } from "src/anki-sync/anki-connect";
+import { ApplyResult, errorText, failure, vaultFileName } from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
 import { modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
@@ -370,6 +371,7 @@ async function pullMarkdown(
         let name = pushed === null ? sanitizeMediaName(reference) : vaultFileName(pushed);
         if (pushed === null && options.retrieveMedia !== undefined) {
             const data = await options.retrieveMedia(reference).catch((error: unknown) => {
+                if (error instanceof AnkiUnreachableError) throw error;
                 throw new Error(`could not download ${reference} from Anki: ${errorText(error)}`);
             });
             if (data !== null) {
@@ -437,7 +439,7 @@ export async function applyToNotes(
             try {
                 pulled.set(action, await pullMarkdown(vault, action.note, options));
             } catch (error) {
-                result.failed.push({ action, error: errorText(error) });
+                result.failed.push(failure(action, error));
                 continue;
             }
         }

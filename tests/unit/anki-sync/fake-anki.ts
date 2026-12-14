@@ -101,6 +101,8 @@ export class FakeAnki {
         elapsedMs?: number;
         via: "rpc" | "legacy";
     }[] = [];
+    /** True to act as Anki closed: every request is refused, as the connection is. */
+    closed = false;
     /** Whether `/api/v1` exists (false: the port answers 404 there, as an older AnkiConnect). */
     rpc = true;
     readonly rpcHandlers = new Map<string, RpcHandler>();
@@ -469,6 +471,7 @@ export class FakeAnki {
     }
 
     readonly request: AnkiRequest = async (p) => {
+        if (this.closed) throw new Error("net::ERR_CONNECTION_REFUSED");
         if (p.url.endsWith("/api/v1")) return this.rpcReply(p.body);
         const body = JSON.parse(p.body) as { action: string; params?: Record<string, unknown> };
         if (!this.handlers.has(body.action)) {

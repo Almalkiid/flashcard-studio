@@ -1,6 +1,6 @@
 import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 
-import { AnkiConnect } from "src/anki-sync/anki-connect";
+import { AnkiConnect, AnkiUnreachableError } from "src/anki-sync/anki-connect";
 import { cardHash, newGuid } from "src/anki-sync/card-text";
 import { ensureNoteTypes, fieldsFor, modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
@@ -21,7 +21,8 @@ import { cyrb53 } from "src/utils/hash";
 /** What an executor did: the actions it carried out, the ones that failed, and the LinkRecords to save for them. */
 export interface ApplyResult {
     done: SyncAction[];
-    failed: { action: SyncAction; error: string }[];
+    /** `unreachable`: the action failed because Anki could not be reached (the panel says so once, not per action). */
+    failed: { action: SyncAction; error: string; unreachable?: true }[];
     /** One record per successful push-add, push-update, pull-update, pull-add, relink and match-imported. */
     records: LinkRecord[];
 }
@@ -47,6 +48,16 @@ interface NoteInfo {
     mod: number;
     cards: number[];
 }
+
+/** A failed action, marked when the cause is that Anki could not be reached. */
+export const failure = (
+    action: SyncAction,
+    error: unknown,
+): { action: SyncAction; error: string; unreachable?: true } => ({
+    action,
+    error: errorText(error),
+    ...(error instanceof AnkiUnreachableError ? { unreachable: true } : {}),
+});
 
 /** An error's message, for a failed action. */
 export const errorText = (error: unknown): string =>
@@ -289,8 +300,7 @@ export async function applyToAnki(
     options: AnkiApplyOptions = {},
 ): Promise<ApplyResult> {
     const result: ApplyResult = { done: [], failed: [], records: [] };
-    const fail = (action: SyncAction, error: unknown) =>
-        result.failed.push({ action, error: errorText(error) });
+    const fail = (action: SyncAction, error: unknown) => result.failed.push(failure(action, error));
     // Actions whose records need the note as Anki has it after the writes, read back at the end
     const pending: { action: SyncAction; card: LinkedCard; noteId: number }[] = [];
 
