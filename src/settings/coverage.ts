@@ -13,4 +13,7 @@ export const NOT_ON_SCREEN: Record<string, string> = {
     convertHighlightsToClozes: "Mirrors the cloze pattern list; the list is edited instead.",
     convertBoldTextToClozes: "Same.",
     convertCurlyBracketsToClozes: "Same.",
+    ankiSyncEnabled: "Anki sync settings screen is a later task.",
+    ankiConnectUrl: "Same.",
+    ankiLinkedDecks: "Same.",
 };
