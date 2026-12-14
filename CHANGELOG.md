@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Two-way sync with Anki desktop through the AnkiConnect add-on, for the decks you tick (desktop app only). Cards, edits, answers, suspend and flags reach the other side on their own; conflicts and deletions wait for your choice in the sync panel. See the [Sync with Anki](docs/docs/anki-sync.md) guide.
+
 ## [0.26.0]
 
 ### Added

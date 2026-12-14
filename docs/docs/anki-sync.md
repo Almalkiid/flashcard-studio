@@ -73,7 +73,8 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
 - **Image occlusion and image cloze cards are not synced.** They stay in Obsidian and are listed under **Not synced**.
 - **Answers count at the time they are sent.** An answer you gave while Anki was closed is recorded in Anki when the
   sync sends it, not at the time you answered.
-- **Anki keeps the schedule for linked decks.** After a sync, Anki's due dates replace Flashcard Studio's. If you
-  answer the same card in both places before a sync, Anki's answer wins and the other answer is not sent.
+- **Anki keeps the schedule for linked decks.** After a sync, Anki's due dates replace Flashcard Studio's. An answer
+  given in Flashcard Studio is not sent when Anki already has a later review of that card, so Anki's state is kept;
+  otherwise it is sent.
 - **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
   stays in Anki.
