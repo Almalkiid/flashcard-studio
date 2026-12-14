@@ -87,6 +87,16 @@ describe("SyncStateStore", () => {
         );
     });
 
+    test("a stop between removing the file and the rename keeps the links: load reads the .tmp file", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        // The crash window of save: the new state is in .tmp and the old file is gone
+        adapter.files.set(`${path}.tmp`, adapter.files.get(path));
+        adapter.files.delete(path);
+        expect(await store.load("User 1/Work")).toEqual(state);
+    });
+
     test("a different profile gives an empty state", async () => {
         const { store } = make();
         await store.save(state);

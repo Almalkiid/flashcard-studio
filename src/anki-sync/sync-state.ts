@@ -79,8 +79,13 @@ export class SyncStateStore {
 
     async load(profile: string): Promise<SyncState> {
         const path = this.path(profile);
-        if (!(await this.adapter.exists(path))) return emptyState(profile);
-        const text = await this.adapter.read(path);
+        // `save` removes the file before it renames the new one into place: a stop in between leaves only the .tmp
+        let source = path;
+        if (!(await this.adapter.exists(path))) {
+            source = `${path}.tmp`;
+            if (!(await this.adapter.exists(source))) return emptyState(profile);
+        }
+        const text = await this.adapter.read(source);
         try {
             const data = JSON.parse(text) as Partial<SyncState> | null;
             if (
