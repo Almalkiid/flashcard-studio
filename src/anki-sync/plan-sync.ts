@@ -26,8 +26,10 @@ export interface AnkiNoteView {
  * - `pull-add`: a note with no FS id that no card owns; add it to the deck's file, as the importer does. Its `guid`
  *   (for the card's comment and the note's FS id) is filled by `assignGuids` before the executors run.
  * - `conflict`: both sides changed (or, with no record, the texts differ); neither side is touched.
- * - `relink`: card and note (by FS id) agree but no record exists (lost state); write a LinkRecord from both hashes.
- * - `match-imported`: an imported card matched once, by deck and front, to a note with no FS id.
+ * - `relink`: card and note (by FS id) agree but no record exists (lost state), or both sides changed to the same
+ *   text; write a LinkRecord from both hashes.
+ * - `match-imported`: an imported card, or a card with no guid (a deck sent earlier with the .apkg export), matched
+ *   once, by deck and front, to a note with no FS id. A card with no guid gets one from `assignGuids`.
  * - `move-back`: the note is in another deck in Anki; move it back to the card's deck.
  * - `gone-in-obsidian` / `gone-in-anki`: one side deleted; listed until the user confirms.
  * - `unlinked`, by reason:
@@ -64,6 +66,11 @@ export interface PlanInput {
     indexReady: boolean;
     /** The files that exist and are still in a linked deck. A record whose file is not here is "unlinked". */
     knownPaths: Set<string>;
+    /**
+     * Guids of cards that are still in their notes but are not read for the sync (now an image cloze, or a cloze the
+     * cloze patterns no longer read): their records are left alone, never listed as deleted in Obsidian.
+     */
+    notSyncedGuids?: Set<string>;
 }
 
 const noteHash = (note: AnkiNoteView): string =>
@@ -83,12 +90,14 @@ function cardKey(card: LinkedCard): string {
  * - A card with a guid and no record whose note (by FS id) is still in Anki is re-linked after lost state: `relink`
  *   when the texts match, `conflict` when they differ (there is no evidence of which side is newer).
  * - An imported card (guid, no record, no note with that FS id) is matched once by deck and front to a note with no
- *   FS id. Two or more possible pairings are not guessed ("ambiguous-match"); no pairing is "needs-linking".
+ *   FS id. Two or more possible pairings are not guessed ("ambiguous-match"); no pairing is "needs-linking". A card
+ *   with no guid is matched the same way before it is added: no pairing is "push-add".
  * - Cards sharing a guid are each "duplicate-guid" and take part in no other rule.
  * - Only notes with no FS id are pulled as new; an unowned note with an FS id is an "orphan-note".
  */
 export function planSync(input: PlanInput): SyncAction[] {
     const { cards, notes, state, indexReady, knownPaths } = input;
+    const notSyncedGuids = input.notSyncedGuids ?? new Set<string>();
     const keyed: { key: string; group: number; action: SyncAction }[] = [];
     const add = (key: string, action: SyncAction, group = 0) => keyed.push({ key, group, action });
 
@@ -103,6 +112,7 @@ export function planSync(input: PlanInput): SyncAction[] {
 
     const cardGuids = new Set<string>();
     const importedCards: LinkedCard[] = [];
+    const newCards: LinkedCard[] = [];
     const pendingAdds = state.pendingAdds ?? {};
 
     // An add whose note was made in Anki but whose guid never reached the card: the card (same file, deck and front,
@@ -146,7 +156,9 @@ export function planSync(input: PlanInput): SyncAction[] {
                 if (note.deck !== card.deck)
                     add(guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
             } else {
-                add(cardKey(card), { kind: "push-add", card });
+                // Matched by deck and front first (a deck sent with the .apkg export has notes with no FS id), and
+                // added only when nothing fits
+                newCards.push(card);
             }
             continue;
         }
@@ -190,7 +202,10 @@ export function planSync(input: PlanInput): SyncAction[] {
         claimed.add(note.noteId);
         const obsidianChanged = cardHash(card.front, card.back) !== record.obsidianHash;
         const ankiChanged = note.mod > record.ankiMod && noteHash(note) !== record.ankiMarkdownHash;
-        if (obsidianChanged && ankiChanged) add(card.guid, { kind: "conflict", card, note });
+        // The same edit on both sides (or a pull-update written before its record was saved): nothing to merge
+        if (obsidianChanged && ankiChanged && cardHash(card.front, card.back) === noteHash(note))
+            add(card.guid, { kind: "relink", card, note });
+        else if (obsidianChanged && ankiChanged) add(card.guid, { kind: "conflict", card, note });
         else if (obsidianChanged)
             add(card.guid, { kind: "push-update", card, noteId: note.noteId });
         else if (ankiChanged) add(card.guid, { kind: "pull-update", card, note });
@@ -198,10 +213,10 @@ export function planSync(input: PlanInput): SyncAction[] {
             add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
     }
 
-    // Imported cards: match once by deck and front to a note with no FS id that no card owns.
+    // Imported cards and cards with no guid: match once by deck and front to a note with no FS id that no card owns.
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
     const suitors = new Map<number, number>();
-    for (const card of importedCards) {
+    for (const card of [...importedCards, ...newCards]) {
         const front = frontKey(card.front);
         const found = notes.filter(
             (note) =>
@@ -213,11 +228,12 @@ export function planSync(input: PlanInput): SyncAction[] {
         candidates.set(card, found);
         for (const note of found) suitors.set(note.noteId, (suitors.get(note.noteId) ?? 0) + 1);
     }
-    for (const card of importedCards) {
+    for (const card of [...importedCards, ...newCards]) {
         const found = candidates.get(card) ?? [];
         const guid = cardKey(card);
         if (found.length === 0) {
-            add(guid, { kind: "unlinked", reason: "needs-linking", card });
+            if (card.guid === null) add(guid, { kind: "push-add", card });
+            else add(guid, { kind: "unlinked", reason: "needs-linking", card });
         } else if (found.length === 1 && suitors.get(found[0].noteId) === 1) {
             add(guid, { kind: "match-imported", card, noteId: found[0].noteId });
         } else {
@@ -230,7 +246,7 @@ export function planSync(input: PlanInput): SyncAction[] {
     // Records whose card is no longer collected.
     if (indexReady) {
         for (const record of Object.values(state.links)) {
-            if (cardGuids.has(record.guid)) continue;
+            if (cardGuids.has(record.guid) || notSyncedGuids.has(record.guid)) continue;
             if (!knownPaths.has(record.path)) {
                 add(record.guid, { kind: "unlinked", reason: "file-missing", record });
             } else {

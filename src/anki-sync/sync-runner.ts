@@ -428,6 +428,11 @@ export class SyncRunner {
                 state,
                 indexReady: this.host.indexReady(),
                 knownPaths: new Set(this.host.linkedNotePaths()),
+                notSyncedGuids: new Set(
+                    report.notSyncedCards.flatMap((card) =>
+                        card.guid === undefined ? [] : [card.guid],
+                    ),
+                ),
             }),
         );
         report.conflicts = actions.filter((action) => action.kind === "conflict");
@@ -454,12 +459,13 @@ export class SyncRunner {
             (action) => action.kind === "pull-update" || action.kind === "pull-add",
         ).length;
 
-        // Then Anki, with only the adds and comment-writing relinks the notes side finished
+        // Then Anki, with only the adds and comment-writing relinks and matches the notes side finished
         const notesDone = new Set(onNotes.done);
         const forAnki = actions.filter((action) =>
             action.kind === "push-add" ||
             action.kind === "pull-add" ||
-            (action.kind === "relink" && action.card.guidLine === null)
+            ((action.kind === "relink" || action.kind === "match-imported") &&
+                action.card.guidLine === null)
                 ? notesDone.has(action)
                 : true,
         );

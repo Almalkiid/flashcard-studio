@@ -172,9 +172,9 @@ async function readQuestionEntries(
     settings: StudioSettings,
     occlusion: "export" | "skip",
     include: (deckName: string) => boolean = () => true,
-): Promise<{ entries: QuestionEntry[]; skipped: { path: string; line: number }[] }> {
+): Promise<{ entries: QuestionEntry[]; skipped: NotSynced[] }> {
     const entries: QuestionEntry[] = [];
-    const skipped: { path: string; line: number }[] = [];
+    const skipped: NotSynced[] = [];
     const seenQuestions = new Set<Question>();
     const fileLines = new Map<string, string[]>();
 
@@ -196,11 +196,6 @@ async function readQuestionEntries(
             const text = question.questionText.actualQuestion;
             const path = question.note.filePath;
             const sides = questionSides(type, text, settings, occlusion);
-            if (sides === null) {
-                skipped.push({ path, line: question.lineNo });
-                continue;
-            }
-
             if (!fileLines.has(path)) {
                 fileLines.set(path, (await question.note.file.cachedRead()).split("\n"));
             }
@@ -209,6 +204,14 @@ async function readQuestionEntries(
                 question.parsedQuestionInfo.firstLineNum,
                 question.parsedQuestionInfo.lastLineNum,
             );
+            if (sides === null) {
+                skipped.push({
+                    path,
+                    line: question.lineNo,
+                    ...(imported === null ? {} : { guid: imported.guid }),
+                });
+                continue;
+            }
             entries.push({ question, deckName, sides, path, imported });
         }
     }
@@ -274,10 +277,14 @@ export interface LinkedCard extends ExportNote {
     segments: { cardId: string | null; meta: CardMeta }[];
 }
 
-/** The cards of an image occlusion block or other kind Anki cannot show, by where they are. */
+/**
+ * The cards of an image occlusion block or other kind Anki cannot show, by where they are, with the guid of their
+ * `<!--anki:` comment when they have one (a card that was synced before it became one Anki cannot show).
+ */
 export interface NotSynced {
     path: string;
     line: number;
+    guid?: string;
 }
 
 /** The cloze numbers (`{{c1::`) in an Anki cloze text, sorted and without repeats. */

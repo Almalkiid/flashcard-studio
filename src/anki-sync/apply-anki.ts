@@ -56,13 +56,16 @@ export const errorText = (error: unknown): string =>
           : JSON.stringify(error);
 
 /**
- * Gives every `push-add` whose card has no guid a new one, so both executors write the same guid: the Anki side in
+ * Gives every `push-add` and `match-imported` whose card has no guid a new one, so both executors write the same guid: the Anki side in
  * the note's FS id, the note side in the `<!--anki:...-->` comment. Call once, before either executor. The input is
  * not changed; actions that need nothing are returned as they are.
  */
 export function assignGuids(actions: SyncAction[]): SyncAction[] {
     return actions.map((action) => {
-        if (action.kind === "push-add" && action.card.guid === null)
+        if (
+            (action.kind === "push-add" || action.kind === "match-imported") &&
+            action.card.guid === null
+        )
             return { ...action, card: { ...action.card, guid: newGuid() } };
         if (action.kind === "pull-add" && action.guid === undefined)
             return { ...action, guid: newGuid() };

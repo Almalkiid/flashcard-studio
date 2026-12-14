@@ -50,6 +50,32 @@ describe("ensureNoteTypes", () => {
         expect(created(fake)).toBe(2);
     });
 
+    test("existing type without FS id gets the field (a type the .apkg export made)", async () => {
+        const { fake, client } = setup();
+        fake.models.set("Flashcard Studio Basic", {
+            modelName: "Flashcard Studio Basic",
+            inOrderFields: ["Front", "Back"],
+            css: "",
+            isCloze: false,
+            cardTemplates: [{ Name: "Card 1", Front: "{{Front}}", Back: "{{Back}}" }],
+        });
+        const exported = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            fields: { Front: "hola", Back: "hello" },
+        });
+        await ensureNoteTypes(client);
+        expect(fake.models.get("Flashcard Studio Basic")?.inOrderFields).toEqual([
+            "Front",
+            "Back",
+            "FS id",
+        ]);
+        expect(exported.fields).toEqual({ Front: "hola", Back: "hello", "FS id": "" });
+        expect(created(fake)).toBe(2);
+        // Once added, it is not added again
+        await ensureNoteTypes(client);
+        expect(fake.calls.filter((c) => c.action === "modelFieldAdd")).toHaveLength(1);
+    });
+
     test("templates never show FS id", async () => {
         const { fake, client } = setup();
         await ensureNoteTypes(client);

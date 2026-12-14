@@ -210,7 +210,7 @@ interface LineEdits {
     records: ApplyResult["records"];
 }
 
-type LineAction = SyncAction & { kind: "pull-update" | "push-add" | "relink" };
+type LineAction = SyncAction & { kind: "pull-update" | "push-add" | "relink" | "match-imported" };
 
 /**
  * Applies the line edits of one file to its text, from the bottom of the file up so the line numbers of the ones above
@@ -404,14 +404,15 @@ async function pullMarkdown(
  *   action fails with "card format not supported for sync" and nothing is written.
  * - `push-add`: the guid comment goes on the line after the card's last line, after the same check. The card must
  *   have a guid already (see `assignGuids`). A card that has its comment already (a retried add) needs nothing.
- * - `relink` of a card with no guid comment (a card matched again to its pending add): the comment is written, as for
- *   a push-add. A relink of a card with a comment is the Anki side's alone.
+ * - `relink` of a card with no guid comment (a card matched again to its pending add), and `match-imported` of a card
+ *   with no guid comment (a card of a deck sent earlier with the .apkg export): the comment is written, as for a
+ *   push-add. With a comment, both are the Anki side's alone.
  * - `pull-add`: the note becomes a card at the end of its deck's note in the target folder, as the importer adds
  *   cards (a new deck note with the deck's tag when there is none). The tag line of an existing note is not changed.
  *   The card's comment holds the action's guid (see `assignGuids`), which the Anki side writes into the note's FS id.
  *
  * All edits to one file are made in one read-modify-write, bottom-up. Not carried out here, and returned neither
- * done nor failed: the Anki-side kinds (`push-update`, `move-back`, `match-imported`, a relink of a card with a
+ * done nor failed: the Anki-side kinds (`push-update`, `move-back`, a match-imported or relink of a card with a
  * comment), and `conflict`, `gone-*` and every `unlinked` reason, which go to the panel. Nothing is ever deleted.
  */
 export async function applyToNotes(
@@ -449,7 +450,8 @@ export async function applyToNotes(
         const isLineEdit =
             action.kind === "pull-update" ||
             action.kind === "push-add" ||
-            (action.kind === "relink" && action.card.guidLine === null);
+            ((action.kind === "relink" || action.kind === "match-imported") &&
+                action.card.guidLine === null);
         if (!isLineEdit) continue;
         const list = byFile.get(action.card.sourcePath) ?? [];
         list.push(action);

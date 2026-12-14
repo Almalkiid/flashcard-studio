@@ -68,6 +68,7 @@ function plan(input: {
     indexReady?: boolean;
     knownPaths?: string[];
     pending?: SyncState["pendingAdds"];
+    notSynced?: string[];
 }): SyncAction[] {
     return planSync({
         cards: input.cards ?? [],
@@ -75,6 +76,7 @@ function plan(input: {
         state: { ...state(...(input.records ?? [])), pendingAdds: input.pending ?? {} },
         indexReady: input.indexReady ?? true,
         knownPaths: new Set(input.knownPaths ?? ["Spanish.md"]),
+        notSyncedGuids: new Set(input.notSynced ?? []),
     });
 }
 
@@ -105,6 +107,37 @@ describe("planSync: the sync-loop table", () => {
         const n = note({ mod: 60, fieldsMarkdown: { front: "hola", back: "hi" } });
         expect(plan({ cards: [c], notes: [n], records: [record()] })).toEqual([
             { kind: "conflict", card: c, note: n },
+        ]);
+    });
+
+    it("both changed to the same text: the record is stored again (relink), no conflict", () => {
+        const c = card({ back: "hi" });
+        const n = note({ mod: 60, fieldsMarkdown: { front: "hola", back: "hi" } });
+        expect(plan({ cards: [c], notes: [n], records: [record()] })).toEqual([
+            { kind: "relink", card: c, note: n },
+        ]);
+    });
+
+    it("a card still in its note but no longer read (now an image cloze): not listed as deleted", () => {
+        expect(
+            plan({ notes: [note({ mod: 70 })], records: [record()], notSynced: ["g1"] }),
+        ).toEqual([]);
+    });
+
+    it("previously exported deck links without duplicates: a guid-less card pairs with its FS-id-less note", () => {
+        const c = card({ guid: null, guidLine: null });
+        const n = note({ fsId: null, modelName: "Flashcard Studio Basic" });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "match-imported", card: c, noteId: 100 },
+        ]);
+    });
+
+    it("a guid-less card fitting two FS-id-less notes: ambiguous-match, no add on either side", () => {
+        const c = card({ guid: null, guidLine: null });
+        const n1 = note({ noteId: 100, fsId: null });
+        const n2 = note({ noteId: 101, fsId: null });
+        expect(plan({ cards: [c], notes: [n1, n2] })).toEqual([
+            { kind: "unlinked", reason: "ambiguous-match", card: c, noteIds: [100, 101] },
         ]);
     });
 

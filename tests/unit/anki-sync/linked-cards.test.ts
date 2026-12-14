@@ -118,6 +118,26 @@ describe("collectLinkedCards", () => {
         expect(cards.map((c) => c.front)).toEqual(["plain"]);
         expect(notSynced).toEqual([{ path: "Notes/a.md", line: 2 }]);
     });
+
+    it("gives the guid of a card that was synced and is no longer read, so it is not taken as deleted", async () => {
+        const text = [
+            "#flashcards/Anatomy",
+            "",
+            "```image-occlusion",
+            "image: [[Heart.png]]",
+            "question: Name",
+            "mask: a rect 0 0 .5 .5 | Left",
+            "```",
+            "<!--anki:was-synced-->",
+            "",
+        ].join("\n");
+        const { notSynced } = await collectLinkedCards(
+            await deckFromText(text, settings),
+            settings,
+            ["Anatomy"],
+        );
+        expect(notSynced).toEqual([{ path: "Notes/a.md", line: 2, guid: "was-synced" }]);
+    });
 });
 
 describe("linkedDeckClash", () => {

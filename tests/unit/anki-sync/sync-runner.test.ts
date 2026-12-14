@@ -353,6 +353,57 @@ describe("SyncRunner pass", () => {
         expect(await store.linkedProfile()).toBe("User 1");
     });
 
+    test("previously exported deck links without duplicates on either side", async () => {
+        const { fake, vault, runner, store } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n\nadiós::bye\n",
+        });
+        // As the .apkg export leaves it: our type's name, no FS id field, notes with no FS id
+        fake.models.set("Flashcard Studio Basic", {
+            modelName: "Flashcard Studio Basic",
+            inOrderFields: ["Front", "Back"],
+            css: "",
+            isCloze: false,
+            cardTemplates: [{ Name: "Card 1", Front: "{{Front}}", Back: "{{Back}}" }],
+        });
+        for (const [front, back] of [
+            ["hola", "hello"],
+            ["adiós", "bye"],
+        ])
+            fake.addFakeNote({
+                modelName: "Flashcard Studio Basic",
+                deck: "Spanish",
+                fields: { Front: front, Back: back },
+            });
+
+        const first = await runner.syncNow();
+        expect(first.errors).toEqual([]);
+        expect(first).toMatchObject({ pulled: 0, conflicts: [], deletions: [], unlinked: [] });
+        expect(fake.calls.filter((call) => call.action === "addNote")).toEqual([]);
+        expect(fake.notes.size).toBe(2);
+        expect([...vault.texts.keys()]).toEqual([A]);
+        const text = vault.texts.get(A);
+        noteWithGuid(fake, guidIn(text, "hola::hello"));
+        noteWithGuid(fake, guidIn(text, "adiós::bye"));
+        expect(Object.keys((await store.load("User 1")).links)).toHaveLength(2);
+
+        const plan = jest.spyOn(planModule, "planSync");
+        await runner.syncNow();
+        expect(plan.mock.results[0].value).toEqual([]);
+    });
+
+    test("a linked card that is no longer read (now an occlusion block) is not listed as deleted", async () => {
+        const { vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+        await runner.syncNow();
+        const comment = /<!--anki:[^>]+-->/.exec(vault.texts.get(A))[0];
+        vault.texts.set(
+            A,
+            `#flashcards/Spanish\n\n\`\`\`image-occlusion\nimage: [[Heart.png]]\nquestion: Name\nmask: a rect 0 0 .5 .5 | Left\n\`\`\`\n${comment}\n`,
+        );
+        const report = await runner.syncNow();
+        expect(report.notSynced).toBe(1);
+        expect(report.deletions).toEqual([]);
+    });
+
     test("a note moved to another deck in Anki is moved back, not reported as gone", async () => {
         const { fake, vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
         await runner.syncNow();

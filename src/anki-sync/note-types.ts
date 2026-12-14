@@ -3,6 +3,7 @@ import { CARD_CSS, CLOZE_CSS, STOCK_NOTETYPE_NAMES } from "src/import-export/ank
 import type { ExportKind, LinkedCard } from "src/import-export/export-collector";
 
 const PREFIX = "Flashcard Studio ";
+const FS_ID_FIELD = "FS id";
 const BASIC_BACK = "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}";
 
 interface ModelSpec {
@@ -47,11 +48,27 @@ const SPECS: ModelSpec[] = [
     },
 ];
 
-/** Creates the plugin's own note types in Anki when missing. An existing one is never changed. */
+/**
+ * Creates the plugin's own note types in Anki when missing. An existing one is left as it is, except that one with no
+ * `FS id` field gets it (added last): the .apkg export makes types of the same names with only the text fields, and
+ * AnkiConnect drops a field the type does not have without an error, so the sync could not tell its notes apart.
+ */
 export async function ensureNoteTypes(client: AnkiConnect): Promise<void> {
     const existing = new Set(await client.call<string[]>("modelNames"));
     for (const spec of SPECS) {
-        if (!existing.has(spec.modelName)) await client.call("createModel", spec);
+        if (!existing.has(spec.modelName)) {
+            await client.call("createModel", spec);
+            continue;
+        }
+        const fields = await client.call<string[]>("modelFieldNames", {
+            modelName: spec.modelName,
+        });
+        if (!fields.includes(FS_ID_FIELD))
+            await client.call("modelFieldAdd", {
+                modelName: spec.modelName,
+                fieldName: FS_ID_FIELD,
+                index: fields.length,
+            });
     }
 }
 
