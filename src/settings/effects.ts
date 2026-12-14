@@ -109,6 +109,7 @@ const RELOAD_KEYS: readonly StoredKey[] = [
     "useCustomHotkeys",
     "hideScheduleCommentsWhileEditing",
     "ankiSyncEnabled",
+    "ankiConnectUrl",
 ];
 
 /** The effects the changed keys call for, each once, in a fixed order. */

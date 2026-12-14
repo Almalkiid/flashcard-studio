@@ -9,6 +9,7 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
+import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
 import { Note } from "src/note-review/note";
 import { TextDirection } from "src/utils/text";
@@ -97,6 +98,21 @@ async function deckOf(vault: MemoryVault): Promise<Deck> {
 
 const A = "Notes/a.md";
 
+/** The notes whose deck is linked, read from their tags as the plugin reads them from Obsidian's cache. */
+function linkedNotesOf(vault: MemoryVault, current: StudioSettings): string[] {
+    return [...vault.texts.entries()]
+        .filter(
+            ([path, text]) =>
+                path.endsWith(".md") &&
+                noteInLinkedDecks(
+                    new UnitTestNoteFile(text, path),
+                    current,
+                    current.ankiLinkedDecks,
+                ),
+        )
+        .map(([path]) => path);
+}
+
 function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}) {
     const fake = new FakeAnki();
     const vault = new MemoryVault();
@@ -116,6 +132,7 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
         deckRoot: () => deckOf(vault),
         indexReady: () => true,
         vaultPaths: () => [...vault.texts.keys(), ...vault.binaries.keys()],
+        linkedNotePaths: () => linkedNotesOf(vault, { ...settings, ...over }),
         reviewLog: () => ({ readAllWithDevice: () => Promise.resolve(entries) }),
         notesWritten: (paths) => {
             written.push(paths);
@@ -126,7 +143,7 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
     const statuses: RunnerStatus[] = [];
     runner.onStatus((status) => statuses.push(status));
     const passes = () => fake.calls.filter((call) => call.action === "version").length;
-    return { fake, vault, store, runner, statuses, passes, written };
+    return { fake, vault, store, runner, statuses, passes, written, over };
 }
 
 const guidIn = (text: string | undefined, front: string): string => {
@@ -243,6 +260,46 @@ describe("SyncRunner pass", () => {
         ]);
     });
 
+    test("a note whose deck tag was removed is unlinked, not listed for deletion", async () => {
+        const { vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+        await runner.syncNow();
+        vault.texts.set(A, vault.texts.get(A).replace("#flashcards/Spanish", "#notes"));
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.deletions).toEqual([]);
+        expect(report.unlinked).toEqual([
+            expect.objectContaining({ kind: "unlinked", reason: "file-missing" }),
+        ]);
+    });
+
+    test("a deck unlinked in the settings lists none of its cards for deletion", async () => {
+        const { runner, over } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+        await runner.syncNow();
+        over.ankiLinkedDecks = [];
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.deletions).toEqual([]);
+    });
+
+    test("Anki with no open profile: an error, and no profile is linked", async () => {
+        const { fake, runner, store, statuses } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n",
+        });
+        fake.profile = "";
+        const report = await runner.syncNow();
+        expect(statuses[statuses.length - 1]).toBe("error");
+        expect(report.errors).toEqual(["Anki has no open profile"]);
+        expect(await store.linkedProfile()).toBeNull();
+        expect(fake.notes.size).toBe(0);
+
+        fake.profile = "User 1";
+        await runner.syncNow();
+        expect(statuses[statuses.length - 1]).toBe("synced");
+        expect(await store.linkedProfile()).toBe("User 1");
+    });
+
     test("a note moved to another deck in Anki is moved back, not reported as gone", async () => {
         const { fake, vault, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
         await runner.syncNow();
@@ -318,6 +375,7 @@ describe("SyncRunner pass", () => {
             deckRoot: () => deckOf(vault),
             indexReady: () => true,
             vaultPaths: () => [...vault.texts.keys()],
+            linkedNotePaths: () => linkedNotesOf(vault, settings),
             reviewLog: () => ({ readAllWithDevice: () => Promise.resolve([]) }),
         });
         runner.onStatus((status) => statuses.push(status));

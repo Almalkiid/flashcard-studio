@@ -3,7 +3,9 @@ import { hasImageClozeBlock } from "src/cards/image-cloze-question";
 import { CardMeta, emptyCardMeta, parseCommentMeta } from "src/data/card-meta";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
+import type { INoteFile } from "src/data/data-structures/file/vault-note";
 import { Deck } from "src/data/decks/deck";
+import { TopicPath } from "src/data/decks/topic-path";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { hasAnkiCloze } from "src/import-export/anki-cloze";
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
@@ -298,6 +300,34 @@ function inLinkedDeck(deckName: string, linkedNames: string[]): boolean {
     );
 }
 
+/** The Anki deck names of linked Flashcard Studio deck paths (`/` or `::` between the levels), each once. */
+export function linkedAnkiDeckNames(linkedDecks: string[], flashcardTags: string[]): string[] {
+    const names = linkedDecks.map((path) =>
+        ankiDeckName(
+            path.split(/\/|::/).filter((level) => level !== ""),
+            flashcardTags,
+        ),
+    );
+    return [...new Set(names)];
+}
+
+/**
+ * Whether a note's deck (its tag or folder, as {@link TopicPath.getTopicPathOfFile} reads it) is a linked deck or one of
+ * its subdecks, by the same rule as {@link collectLinkedCards}.
+ */
+export function noteInLinkedDecks(
+    file: Pick<INoteFile, "path" | "getAllTagsFromCache">,
+    settings: StudioSettings,
+    linkedDecks: string[],
+): boolean {
+    const deck = TopicPath.getTopicPathOfFile(file as INoteFile, settings);
+    if (deck.isEmptyPath) return false;
+    return inLinkedDeck(
+        ankiDeckName(deck.path, settings.flashcardTags),
+        linkedAnkiDeckNames(linkedDecks, settings.flashcardTags),
+    );
+}
+
 /**
  * Reads the cards of the linked decks (and their subdecks) as notes with their places in the note files, for the sync.
  * Reuses the card loop of the export, so a card is read the same way for both. A question that makes several notes
@@ -311,12 +341,7 @@ export async function collectLinkedCards(
     settings: StudioSettings,
     linkedDecks: string[],
 ): Promise<{ cards: LinkedCard[]; notSynced: NotSynced[] }> {
-    const linkedNames = linkedDecks.map((path) =>
-        ankiDeckName(
-            path.split(/\/|::/).filter((level) => level !== ""),
-            settings.flashcardTags,
-        ),
-    );
+    const linkedNames = linkedAnkiDeckNames(linkedDecks, settings.flashcardTags);
     const { entries, skipped } = await readQuestionEntries(root, settings, "skip", (name) =>
         inLinkedDeck(name, linkedNames),
     );

@@ -10,7 +10,7 @@ import "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell.cs
 import "src/ui/obsidian-ui-components/content-container/desktop/desktop-home.css";
 import "src/occlusion/occlusion.css";
 import { Extension } from "@codemirror/state";
-import { getLanguage, Notice, Platform, Plugin } from "obsidian";
+import { getAllTags, getLanguage, Notice, Platform, Plugin } from "obsidian";
 
 import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { SyncRunner } from "src/anki-sync/sync-runner";
@@ -22,6 +22,7 @@ import { getDeviceId } from "src/data/review-log/device-id";
 import { PluginDataManager, SettingsManager } from "src/data/stored-data";
 import { setScheduleCommentHider } from "src/editor/schedule-comment-hider";
 import { registerStudioIcon } from "src/icons/studio-icon";
+import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
 import { setLocale, t } from "src/lang/translate";
 import { setClozeMathMacro } from "src/math/cloze-macro";
@@ -261,6 +262,23 @@ export default class FlashcardStudioPlugin extends Plugin {
             },
             indexReady: () => this.isInitialized && data.isVaultIndexLoaded(),
             vaultPaths: () => this.app.vault.getFiles().map((file) => file.path),
+            linkedNotePaths: () => {
+                const current = data.settingsManager.settings;
+                return this.app.vault
+                    .getMarkdownFiles()
+                    .filter((file) =>
+                        noteInLinkedDecks(
+                            {
+                                path: file.path,
+                                getAllTagsFromCache: () =>
+                                    getAllTags(this.app.metadataCache.getFileCache(file)) ?? [],
+                            },
+                            current,
+                            current.ankiLinkedDecks,
+                        ),
+                    )
+                    .map((file) => file.path);
+            },
             reviewLog: () => data.reviewLog,
             notesWritten: (paths) => vault.waitForIndexing(paths),
             registerInterval: (id) => this.registerInterval(id),

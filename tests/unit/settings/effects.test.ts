@@ -319,6 +319,16 @@ describe("applyReloadedSettings: everything a reload of the settings has to redo
         expect(settings.aiModel).toBe("keep-me");
     });
 
+    test("the Anki sync is restarted on every reload, so a new address or deck list is used", () => {
+        const { host, calls } = fakeHost();
+        applyReloadedSettings(
+            { ...cloneDefaultSettings(), ankiConnectUrl: "http://127.0.0.1:8766" },
+            host,
+            desktop,
+        );
+        expect(calls.filter((call) => call === "restartAnkiSync")).toHaveLength(1);
+    });
+
     test("an effect that throws is reported and the others still run", () => {
         const { host, calls } = fakeHost();
         host.rebuildScheduler = () => {

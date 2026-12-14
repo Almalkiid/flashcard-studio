@@ -31,7 +31,11 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost } from "src/import-export/anki-importer";
-import { ankiDeckName, collectLinkedCards, LinkedCard } from "src/import-export/export-collector";
+import {
+    collectLinkedCards,
+    linkedAnkiDeckNames,
+    LinkedCard,
+} from "src/import-export/export-collector";
 
 /** How long after the last change to a linked note the sync runs. */
 export const NOTE_CHANGE_DELAY_MS = 5_000;
@@ -87,6 +91,11 @@ export interface SyncRunnerHost {
     indexReady(): boolean;
     /** The path of every file in the vault. */
     vaultPaths(): string[];
+    /**
+     * The notes that are still in a linked deck (by their tag or folder, see `noteInLinkedDecks`): a link whose note is
+     * not among them was unlinked (deck tag removed, deck unlinked, file renamed), not deleted.
+     */
+    linkedNotePaths(): string[];
     reviewLog(): Pick<ReviewLogStore, "readAllWithDevice">;
     /** Told the notes a pass wrote, before they are collected again (the plugin waits for Obsidian to index them). */
     notesWritten?(paths: string[]): Promise<void>;
@@ -111,17 +120,6 @@ function emptyReport(): SyncReport {
 
 function connectionStatus(status: ConnectionStatus): RunnerStatus {
     return typeof status === "object" ? "error" : (status as RunnerStatus);
-}
-
-/** The Anki deck names of the linked decks, as `collectLinkedCards` reads them. */
-function linkedAnkiDecks(settings: StudioSettings): string[] {
-    const names = settings.ankiLinkedDecks.map((path) =>
-        ankiDeckName(
-            path.split(/\/|::/).filter((level) => level !== ""),
-            settings.flashcardTags,
-        ),
-    );
-    return [...new Set(names)];
 }
 
 /** Where a card is, for an error: its note and line. */
@@ -248,7 +246,12 @@ export class SyncRunner {
             if (typeof connection.status === "object") report.errors.push(connection.status.error);
             return connectionStatus(connection.status);
         }
-        const profile = connection.profile ?? "";
+        const profile = connection.profile;
+        if (profile === undefined || profile === null || profile === "") {
+            // Nothing to link to: a profile recorded now would pause every later sync
+            report.errors.push("Anki has no open profile");
+            return "error";
+        }
         const linkedProfile = await store.linkedProfile();
         if (linkedProfile === null) await store.setLinkedProfile(profile);
         else if (linkedProfile !== profile) return "paused-profile";
@@ -275,17 +278,21 @@ export class SyncRunner {
         const vaultPaths = this.host.vaultPaths();
         const media = ankiMediaLookup(vaultPaths);
         const conversion = { htmlToMarkdown: this.host.htmlToMarkdown, ankiMediaToVault: media };
-        const notes = await readAnkiNotes(client, linkedAnkiDecks(settings), {
-            ...conversion,
-            noteIds: Object.values(state.links).map((link) => link.noteId),
-        });
+        const notes = await readAnkiNotes(
+            client,
+            linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags),
+            {
+                ...conversion,
+                noteIds: Object.values(state.links).map((link) => link.noteId),
+            },
+        );
         const actions = assignGuids(
             planSync({
                 cards,
                 notes,
                 state,
                 indexReady: this.host.indexReady(),
-                knownPaths: new Set(vaultPaths),
+                knownPaths: new Set(this.host.linkedNotePaths()),
             }),
         );
         report.conflicts = actions.filter((action) => action.kind === "conflict");

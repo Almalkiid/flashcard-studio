@@ -44,9 +44,16 @@ jest.mock("src/anki-sync/sync-runner", () => ({
         noteModified: jest.fn(),
     })),
 }));
-jest.mock("src/anki-sync/anki-connect", () => ({ AnkiConnect: class {} }));
+jest.mock("src/anki-sync/anki-connect", () => ({
+    AnkiConnect: class {
+        constructor(url: string) {
+            mockRun.order.push(`client ${url}`);
+        }
+    },
+}));
 jest.mock("src/anki-sync/sync-state", () => ({ SyncStateStore: class {} }));
 jest.mock("src/import-export/obsidian-vault-host", () => ({ ObsidianVaultHost: class {} }));
+jest.mock("src/import-export/export-collector", () => ({ noteInLinkedDecks: jest.fn() }));
 jest.mock("src/data/review-log/device-id", () => ({ getDeviceId: () => "test-device" }));
 jest.mock("src/icons/studio-icon", () => ({ registerStudioIcon: jest.fn() }));
 jest.mock("src/commands/answer-commands", () => ({
@@ -262,7 +269,10 @@ describe("Anki sync", () => {
         mockRun.layoutReady?.();
         await tick();
 
-        expect(mockRun.order.slice(-2)).toEqual(["sync", "ankiSyncStart"]);
+        expect(mockRun.order.filter((step) => !step.startsWith("client")).slice(-2)).toEqual([
+            "sync",
+            "ankiSyncStart",
+        ]);
         plugin.onunload();
         expect(mockRun.order[mockRun.order.length - 1]).toBe("ankiSyncStop");
     });
@@ -284,6 +294,27 @@ describe("Anki sync", () => {
         }
     });
 
+    test("a restart (as a reload of the settings does) talks to the address the settings hold now", async () => {
+        mockRun.ankiSyncEnabled = true;
+        const plugin = newPlugin();
+        await plugin.onload();
+        mockRun.layoutReady?.();
+        await tick();
+        expect(mockRun.order).toContain("client http://127.0.0.1:8765");
+
+        (
+            plugin.dataManager.settingsManager.settings as unknown as { ankiConnectUrl: string }
+        ).ankiConnectUrl = "http://127.0.0.1:8766";
+        mockRun.order = [];
+        plugin.restartAnkiSync();
+        await tick();
+        expect(mockRun.order).toEqual([
+            "ankiSyncStop",
+            "client http://127.0.0.1:8766",
+            "ankiSyncStart",
+        ]);
+    });
+
     test("restarting stops the old sync before the new one starts", async () => {
         mockRun.ankiSyncEnabled = true;
         const plugin = newPlugin();
@@ -295,7 +326,10 @@ describe("Anki sync", () => {
         plugin.restartAnkiSync();
         await tick();
 
-        expect(mockRun.order).toEqual(["ankiSyncStop", "ankiSyncStart"]);
+        expect(mockRun.order.filter((step) => !step.startsWith("client"))).toEqual([
+            "ankiSyncStop",
+            "ankiSyncStart",
+        ]);
     });
 });
 
