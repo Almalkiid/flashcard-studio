@@ -1,0 +1,264 @@
+import { cardHash } from "src/anki-sync/card-text";
+import { AnkiNoteView, planSync, SyncAction } from "src/anki-sync/plan-sync";
+import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
+import { emptyCardMeta } from "src/data/card-meta";
+import { LinkedCard } from "src/import-export/export-collector";
+
+function card(over: Partial<LinkedCard> = {}): LinkedCard {
+    return {
+        deck: "Spanish",
+        kind: "basic",
+        front: "hola",
+        back: "hello",
+        tags: [],
+        guid: "g1",
+        sourcePath: "Spanish.md",
+        firstLine: 2,
+        lastLine: 2,
+        guidLine: 3,
+        srSegments: 1,
+        clozeNumbers: [],
+        segments: [{ cardId: null, meta: emptyCardMeta() }],
+        ...over,
+    };
+}
+
+function note(over: Partial<AnkiNoteView> = {}): AnkiNoteView {
+    return {
+        noteId: 100,
+        fsId: "g1",
+        deck: "Spanish",
+        modelName: "Flashcard Studio Basic",
+        fieldsMarkdown: { front: "hola", back: "hello" },
+        tags: [],
+        mod: 50,
+        ...over,
+    };
+}
+
+function record(over: Partial<LinkRecord> = {}): LinkRecord {
+    return {
+        guid: "g1",
+        noteId: 100,
+        ankiMod: 50,
+        obsidianHash: cardHash("hola", "hello"),
+        ankiMarkdownHash: cardHash("hola", "hello"),
+        path: "Spanish.md",
+        ...over,
+    };
+}
+
+function state(...records: LinkRecord[]): SyncState {
+    const links: Record<string, LinkRecord> = {};
+    for (const r of records) links[r.guid] = r;
+    return { profile: "User 1", links, lastSentReviewT: 0, lastSyncAt: 0 };
+}
+
+function plan(input: {
+    cards?: LinkedCard[];
+    notes?: AnkiNoteView[];
+    records?: LinkRecord[];
+    indexReady?: boolean;
+    knownPaths?: string[];
+}): SyncAction[] {
+    return planSync({
+        cards: input.cards ?? [],
+        notes: input.notes ?? [],
+        state: state(...(input.records ?? [])),
+        indexReady: input.indexReady ?? true,
+        knownPaths: new Set(input.knownPaths ?? ["Spanish.md"]),
+    });
+}
+
+const kinds = (actions: SyncAction[]) => actions.map((a) => a.kind);
+
+describe("planSync: the sync-loop table", () => {
+    it("does nothing when neither side changed", () => {
+        expect(plan({ cards: [card()], notes: [note()], records: [record()] })).toEqual([]);
+    });
+
+    it("Obsidian changed, Anki not: push-update", () => {
+        const c = card({ back: "hi" });
+        expect(plan({ cards: [c], notes: [note()], records: [record()] })).toEqual([
+            { kind: "push-update", card: c, noteId: 100 },
+        ]);
+    });
+
+    it("Anki changed, Obsidian not: pull-update", () => {
+        const c = card();
+        const n = note({ mod: 60, fieldsMarkdown: { front: "hola", back: "hi" } });
+        expect(plan({ cards: [c], notes: [n], records: [record()] })).toEqual([
+            { kind: "pull-update", card: c, note: n },
+        ]);
+    });
+
+    it("both changed: conflict, nothing else", () => {
+        const c = card({ back: "hi there" });
+        const n = note({ mod: 60, fieldsMarkdown: { front: "hola", back: "hi" } });
+        expect(plan({ cards: [c], notes: [n], records: [record()] })).toEqual([
+            { kind: "conflict", card: c, note: n },
+        ]);
+    });
+
+    it("card new in Obsidian (no guid): push-add", () => {
+        const c = card({ guid: null, guidLine: null });
+        expect(plan({ cards: [c] })).toEqual([{ kind: "push-add", card: c }]);
+    });
+
+    it("card with a guid but no record and no note: push-add", () => {
+        const c = card({ guid: "fs-new" });
+        expect(plan({ cards: [c] })).toEqual([{ kind: "push-add", card: c }]);
+    });
+
+    it("note new in Anki: pull-add", () => {
+        const n = note({
+            noteId: 200,
+            fsId: null,
+            fieldsMarkdown: { front: "adiós", back: "bye" },
+        });
+        expect(plan({ notes: [n] })).toEqual([{ kind: "pull-add", note: n }]);
+    });
+
+    it("card gone from Obsidian, file still there: gone-in-obsidian", () => {
+        const r = record();
+        expect(plan({ notes: [note()], records: [r] })).toEqual([
+            { kind: "gone-in-obsidian", record: r },
+        ]);
+    });
+
+    it("note gone from Anki: gone-in-anki", () => {
+        const c = card();
+        expect(plan({ cards: [c], records: [record()] })).toEqual([
+            { kind: "gone-in-anki", card: c },
+        ]);
+    });
+});
+
+describe("planSync: extra cases", () => {
+    it("Anki mod newer but Markdown hash unchanged: no action", () => {
+        expect(plan({ cards: [card()], notes: [note({ mod: 99 })], records: [record()] })).toEqual(
+            [],
+        );
+    });
+
+    it("Anki Markdown differs only in whitespace: no action", () => {
+        const n = note({ mod: 99, fieldsMarkdown: { front: " hola ", back: "hello\n" } });
+        expect(plan({ cards: [card()], notes: [n], records: [record()] })).toEqual([]);
+    });
+
+    it("Anki text differs but mod not newer: no action", () => {
+        const n = note({ mod: 50, fieldsMarkdown: { front: "hola", back: "other" } });
+        expect(plan({ cards: [card()], notes: [n], records: [record()] })).toEqual([]);
+    });
+
+    it("note's deck in Anki differs: move-back", () => {
+        expect(
+            plan({ cards: [card()], notes: [note({ deck: "Other" })], records: [record()] }),
+        ).toEqual([{ kind: "move-back", noteId: 100, deck: "Spanish" }]);
+    });
+
+    it("move-back comes with a text action when both apply", () => {
+        const c = card({ back: "hi" });
+        expect(
+            kinds(plan({ cards: [c], notes: [note({ deck: "Other" })], records: [record()] })),
+        ).toEqual(["push-update", "move-back"]);
+    });
+
+    it("indexReady false: no gone-* actions", () => {
+        expect(plan({ notes: [note()], records: [record()], indexReady: false })).toEqual([]);
+        expect(plan({ cards: [card()], records: [record()], indexReady: false })).toEqual([]);
+    });
+
+    it("card's file is gone but its guid is known: unlinked, not gone-in-obsidian", () => {
+        const r = record({ path: "Old name.md" });
+        expect(plan({ notes: [note()], records: [r], knownPaths: ["New name.md"] })).toEqual([
+            { kind: "unlinked", reason: "file-missing", record: r },
+        ]);
+    });
+
+    it("imported card with no FS id note, deck and front match: match-imported", () => {
+        const c = card({ guid: "anki-orig" });
+        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: " hola", back: "x" } });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "match-imported", card: c, noteId: 300 },
+        ]);
+    });
+
+    it("imported card front matches a note in another deck: no match", () => {
+        const c = card({ guid: "anki-orig" });
+        const n = note({ noteId: 300, fsId: null, deck: "French" });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "push-add", card: c },
+            { kind: "pull-add", note: n },
+        ]);
+    });
+
+    it("imported card matching two notes: unlinked ambiguous-match, no pull-add", () => {
+        const c = card({ guid: "anki-orig" });
+        const a = note({ noteId: 300, fsId: null });
+        const b = note({ noteId: 301, fsId: null });
+        expect(plan({ cards: [c], notes: [b, a] })).toEqual([
+            { kind: "unlinked", reason: "ambiguous-match", card: c, noteIds: [300, 301] },
+        ]);
+    });
+
+    it("two imported cards matching one note: both ambiguous", () => {
+        const c1 = card({ guid: "a1" });
+        const c2 = card({ guid: "a2", firstLine: 5, lastLine: 5 });
+        const n = note({ noteId: 300, fsId: null });
+        expect(plan({ cards: [c2, c1], notes: [n] })).toEqual([
+            { kind: "unlinked", reason: "ambiguous-match", card: c1, noteIds: [300] },
+            { kind: "unlinked", reason: "ambiguous-match", card: c2, noteIds: [300] },
+        ]);
+    });
+
+    it("re-link after lost state: same text, no action", () => {
+        expect(plan({ cards: [card()], notes: [note()] })).toEqual([]);
+    });
+
+    it("re-link after lost state: text differs, push-update only", () => {
+        const c = card({ back: "hi" });
+        expect(plan({ cards: [c], notes: [note()] })).toEqual([
+            { kind: "push-update", card: c, noteId: 100 },
+        ]);
+    });
+
+    it("re-link after lost state: deck differs, move-back", () => {
+        expect(plan({ cards: [card()], notes: [note({ deck: "Other" })] })).toEqual([
+            { kind: "move-back", noteId: 100, deck: "Spanish" },
+        ]);
+    });
+
+    it("a note claimed by a record is never pulled as new, even without FS id", () => {
+        const c = card({ guid: "anki-orig" });
+        const r = record({ guid: "anki-orig", noteId: 300 });
+        const n = note({ noteId: 300, fsId: null });
+        expect(plan({ cards: [c], notes: [n], records: [r] })).toEqual([]);
+    });
+
+    it("a note whose FS id has neither card nor record: pull-add", () => {
+        const n = note({ noteId: 400, fsId: "fs-other-device" });
+        expect(plan({ notes: [n] })).toEqual([{ kind: "pull-add", note: n }]);
+    });
+
+    it("orders actions by guid and note id", () => {
+        const cA = card({ guid: "b", back: "changed" });
+        const cB = card({ guid: "a", back: "changed" });
+        const rA = record({ guid: "b", noteId: 2 });
+        const rB = record({ guid: "a", noteId: 1 });
+        const nA = note({ noteId: 2, fsId: "b" });
+        const nB = note({ noteId: 1, fsId: "a" });
+        const n9 = note({ noteId: 9, fsId: null, fieldsMarkdown: { front: "z", back: "z" } });
+        const n8 = note({ noteId: 8, fsId: null, fieldsMarkdown: { front: "y", back: "y" } });
+        const actions = plan({ cards: [cA, cB], notes: [n9, nA, n8, nB], records: [rA, rB] });
+        expect(
+            actions.map((a) =>
+                a.kind === "pull-add"
+                    ? a.note.noteId
+                    : a.kind === "push-update"
+                      ? a.card.guid
+                      : a.kind,
+            ),
+        ).toEqual(["a", "b", 8, 9]);
+    });
+});

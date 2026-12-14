@@ -29,7 +29,16 @@ class MemoryAdapter {
 const DIR = ".obsidian/plugins/flashcard-studio";
 const state: SyncState = {
     profile: "User 1/Work",
-    links: { g1: { guid: "g1", noteId: 5, ankiMod: 9, obsidianHash: "a", ankiMarkdownHash: "b" } },
+    links: {
+        g1: {
+            guid: "g1",
+            noteId: 5,
+            ankiMod: 9,
+            obsidianHash: "a",
+            ankiMarkdownHash: "b",
+            path: "Spanish.md",
+        },
+    },
     lastSentReviewT: 123,
     lastSyncAt: 456,
 };

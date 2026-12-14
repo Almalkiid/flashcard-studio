@@ -1,0 +1,178 @@
+import { cardHash } from "src/anki-sync/card-text";
+import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
+import { LinkedCard } from "src/import-export/export-collector";
+
+/** One Anki note as the sync sees it: its fields already converted to Markdown. */
+export interface AnkiNoteView {
+    noteId: number;
+    /** The note's "FS id" field, or null for a note that has none (made in Anki, or imported). */
+    fsId: string | null;
+    deck: string;
+    modelName: string;
+    fieldsMarkdown: { front: string; back: string };
+    tags: string[];
+    mod: number;
+}
+
+/**
+ * What one sync should do. The planner only decides; nothing is changed here. Deleting is never an action: the
+ * `gone-*` and `unlinked` kinds only put a card on a list for the user.
+ */
+export type SyncAction =
+    | { kind: "push-add"; card: LinkedCard }
+    | { kind: "push-update"; card: LinkedCard; noteId: number }
+    | { kind: "pull-update"; card: LinkedCard; note: AnkiNoteView }
+    | { kind: "pull-add"; note: AnkiNoteView }
+    | { kind: "conflict"; card: LinkedCard; note: AnkiNoteView }
+    | { kind: "move-back"; noteId: number; deck: string }
+    | { kind: "gone-in-obsidian"; record: LinkRecord }
+    | { kind: "gone-in-anki"; card: LinkedCard }
+    | { kind: "unlinked"; reason: "file-missing"; record: LinkRecord }
+    | { kind: "unlinked"; reason: "ambiguous-match"; card: LinkedCard; noteIds: number[] }
+    | { kind: "match-imported"; card: LinkedCard; noteId: number };
+
+export interface PlanInput {
+    cards: LinkedCard[];
+    /** The notes in the linked decks, plus the notes of every record (wherever they are now). */
+    notes: AnkiNoteView[];
+    state: SyncState;
+    /** False until the deck index is built: then no card or note is reported as gone. */
+    indexReady: boolean;
+    /** The files that exist and are still in a linked deck. A record whose file is not here is "unlinked". */
+    knownPaths: Set<string>;
+}
+
+const noteHash = (note: AnkiNoteView): string =>
+    cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
+const frontKey = (front: string): string => cardHash(front, "");
+
+/** A key that orders the actions the same way every time: card actions by guid, then new notes by note id. */
+function cardKey(card: LinkedCard): string {
+    return card.guid ?? `￿${card.sourcePath}\u0000${String(card.firstLine).padStart(9, "0")}`;
+}
+
+/**
+ * Decides what a sync does, from Obsidian's cards, Anki's notes and what was true at the last sync.
+ *
+ * - "Obsidian changed": the card's hash differs from the record's. "Anki changed": the note's `mod` is newer than the
+ *   record's AND its Markdown hash differs. Both: conflict, neither side is touched.
+ * - A card with a guid and no record whose note (by FS id) is still in Anki is re-linked after lost state: only a
+ *   `push-update` if the texts differ, nothing destructive.
+ * - An imported card (guid, no record, no note with that FS id) is matched once by deck and front to a note with no
+ *   FS id. Two or more possible pairings are not guessed: the card is "unlinked" with reason "ambiguous-match".
+ */
+export function planSync(input: PlanInput): SyncAction[] {
+    const { cards, notes, state, indexReady, knownPaths } = input;
+    const keyed: { key: string; group: number; action: SyncAction }[] = [];
+    const add = (key: string, action: SyncAction, group = 0) => keyed.push({ key, group, action });
+
+    const notesById = new Map(notes.map((note) => [note.noteId, note]));
+    const notesByFsId = new Map<string, AnkiNoteView>();
+    for (const note of notes)
+        if (note.fsId !== null && !notesByFsId.has(note.fsId)) notesByFsId.set(note.fsId, note);
+
+    // Notes that belong to a card already, so they are never pulled as new.
+    const claimed = new Set<number>();
+    for (const record of Object.values(state.links)) claimed.add(record.noteId);
+
+    const cardGuids = new Set<string>();
+    const importedCards: LinkedCard[] = [];
+
+    for (const card of cards) {
+        if (card.guid === null) {
+            add(cardKey(card), { kind: "push-add", card });
+            continue;
+        }
+        cardGuids.add(card.guid);
+        const record = state.links[card.guid];
+        const byFsId = notesByFsId.get(card.guid);
+        if (byFsId !== undefined) claimed.add(byFsId.noteId);
+
+        if (record === undefined) {
+            if (byFsId !== undefined) {
+                // Re-link after lost state: the note is still in Anki with this card's FS id.
+                if (cardHash(card.front, card.back) !== noteHash(byFsId)) {
+                    add(card.guid, { kind: "push-update", card, noteId: byFsId.noteId });
+                }
+                if (byFsId.deck !== card.deck) {
+                    add(card.guid, { kind: "move-back", noteId: byFsId.noteId, deck: card.deck });
+                }
+            } else {
+                importedCards.push(card);
+            }
+            continue;
+        }
+
+        const note = notesById.get(record.noteId) ?? byFsId;
+        if (note === undefined) {
+            if (indexReady) add(card.guid, { kind: "gone-in-anki", card });
+            continue;
+        }
+        claimed.add(note.noteId);
+        const obsidianChanged = cardHash(card.front, card.back) !== record.obsidianHash;
+        const ankiChanged = note.mod > record.ankiMod && noteHash(note) !== record.ankiMarkdownHash;
+        if (obsidianChanged && ankiChanged) add(card.guid, { kind: "conflict", card, note });
+        else if (obsidianChanged)
+            add(card.guid, { kind: "push-update", card, noteId: note.noteId });
+        else if (ankiChanged) add(card.guid, { kind: "pull-update", card, note });
+        if (note.deck !== card.deck)
+            add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+    }
+
+    // Imported cards: match once by deck and front to a note with no FS id that no card owns.
+    const candidates = new Map<LinkedCard, AnkiNoteView[]>();
+    const suitors = new Map<number, number>();
+    for (const card of importedCards) {
+        const front = frontKey(card.front);
+        const found = notes.filter(
+            (note) =>
+                note.fsId === null &&
+                !claimed.has(note.noteId) &&
+                note.deck === card.deck &&
+                frontKey(note.fieldsMarkdown.front) === front,
+        );
+        candidates.set(card, found);
+        for (const note of found) suitors.set(note.noteId, (suitors.get(note.noteId) ?? 0) + 1);
+    }
+    for (const card of importedCards) {
+        const found = candidates.get(card) ?? [];
+        const guid = cardKey(card);
+        if (found.length === 0) {
+            add(guid, { kind: "push-add", card });
+        } else if (found.length === 1 && suitors.get(found[0].noteId) === 1) {
+            add(guid, { kind: "match-imported", card, noteId: found[0].noteId });
+        } else {
+            const noteIds = found.map((note) => note.noteId).sort((a, b) => a - b);
+            add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });
+        }
+    }
+    for (const found of candidates.values()) for (const note of found) claimed.add(note.noteId);
+
+    // Records whose card is no longer collected.
+    if (indexReady) {
+        for (const record of Object.values(state.links)) {
+            if (cardGuids.has(record.guid)) continue;
+            if (!knownPaths.has(record.path)) {
+                add(record.guid, { kind: "unlinked", reason: "file-missing", record });
+            } else if (notesById.has(record.noteId) || notesByFsId.has(record.guid)) {
+                add(record.guid, { kind: "gone-in-obsidian", record });
+            }
+        }
+    }
+
+    // Notes new in Anki.
+    for (const note of notes) {
+        if (claimed.has(note.noteId)) continue;
+        if (
+            note.fsId !== null &&
+            (cardGuids.has(note.fsId) || state.links[note.fsId] !== undefined)
+        )
+            continue;
+        add(String(note.noteId).padStart(16, "0"), { kind: "pull-add", note }, 1);
+    }
+
+    return keyed
+        .map((entry, at) => ({ ...entry, at }))
+        .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : a.at - b.at))
+        .map((entry) => entry.action);
+}

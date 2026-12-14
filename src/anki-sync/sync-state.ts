@@ -10,6 +10,8 @@ export interface LinkRecord {
     ankiMod: number;
     obsidianHash: string;
     ankiMarkdownHash: string;
+    /** The file the card was in at the last sync, to tell a deleted card from one whose file was renamed. */
+    path: string;
 }
 
 /** The sync memory for one device and one Anki profile. Lives beside the plugin, not in data.json. */
