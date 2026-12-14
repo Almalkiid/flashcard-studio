@@ -429,7 +429,7 @@ describe("applyToAnki", () => {
         };
         const untouched: SyncAction[] = [
             { kind: "conflict", card: card(), note: view() },
-            { kind: "gone-in-obsidian", record },
+            { kind: "gone-in-obsidian", record, noteMod: record.ankiMod },
             { kind: "gone-in-anki", card: card() },
             { kind: "unlinked", reason: "file-missing", record },
             { kind: "unlinked", reason: "orphan-note", note: view() },

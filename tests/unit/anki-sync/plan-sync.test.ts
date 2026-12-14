@@ -129,10 +129,10 @@ describe("planSync: the sync-loop table", () => {
         expect(plan({ notes: [n] })).toEqual([{ kind: "pull-add", note: n }]);
     });
 
-    it("card gone from Obsidian, file still there: gone-in-obsidian", () => {
+    it("card gone from Obsidian, file still there: gone-in-obsidian, with the note's mod as listed", () => {
         const r = record();
-        expect(plan({ notes: [note()], records: [r] })).toEqual([
-            { kind: "gone-in-obsidian", record: r },
+        expect(plan({ notes: [note({ mod: 70 })], records: [r] })).toEqual([
+            { kind: "gone-in-obsidian", record: r, noteMod: 70 },
         ]);
     });
 

@@ -728,7 +728,7 @@ describe("SyncRunner resolve (the panel's choices)", () => {
         expect(fake.notes.size).toBe(1);
     });
 
-    test("Delete in Anki refuses when the note was edited in Anki since it was last synced", async () => {
+    test("Delete in Anki refuses an Anki edit made after the card was listed; after Sync again it deletes", async () => {
         const { runner, fake, note, deletion } = await goneInObsidian();
         note.fields.Back = "edited in Anki";
         note.mod = 500_000;
@@ -736,6 +736,14 @@ describe("SyncRunner resolve (the panel's choices)", () => {
             /changed in Anki since the last sync\. Sync again, then choose/,
         );
         expect(fake.notes.has(note.noteId)).toBe(true);
+
+        // The next pass lists it again with the edit seen, so the user chooses knowing it
+        const next = await runner.syncNow();
+        expect(next.deletions).toEqual([
+            expect.objectContaining({ kind: "gone-in-obsidian", noteMod: 500_000 }),
+        ]);
+        await runner.resolve(next.deletions[0], "delete-in-anki");
+        expect(fake.notes.has(note.noteId)).toBe(false);
     });
 
     test("Delete in Anki refuses when the note is already gone from Anki", async () => {

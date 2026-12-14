@@ -169,8 +169,9 @@ export async function resolveAction(
         case "gone-in-obsidian": {
             const { record } = action;
             if (choice === "delete-in-anki") {
-                // Only the note as it was last synced: an edit made in Anki since is never deleted unseen
-                await expectUnchanged(client, record.noteId, record.ankiMod);
+                // Only the note as it was listed: an Anki edit made since is never deleted unseen. The next pass
+                // lists it again with the new mod, so "Sync again, then choose" works.
+                await expectUnchanged(client, record.noteId, action.noteMod);
                 await client.call("deleteNotes", { notes: [record.noteId] });
             }
             // Unlinked: the note stays in Anki and is not listed as a note only in Anki

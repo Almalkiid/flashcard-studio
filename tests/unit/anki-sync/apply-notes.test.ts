@@ -665,7 +665,7 @@ describe("applyToNotes", () => {
                 { kind: "relink", card: cards[0], note: view() },
                 { kind: "match-imported", card: cards[0], noteId: 1 },
                 { kind: "conflict", card: cards[0], note: view() },
-                { kind: "gone-in-obsidian", record },
+                { kind: "gone-in-obsidian", record, noteMod: record.ankiMod },
                 { kind: "gone-in-anki", card: cards[0] },
                 { kind: "unlinked", reason: "needs-linking", card: cards[0] },
             ],

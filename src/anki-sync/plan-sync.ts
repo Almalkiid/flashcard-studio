@@ -44,7 +44,8 @@ export type SyncAction =
     | { kind: "pull-add"; note: AnkiNoteView; guid?: string }
     | { kind: "conflict"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "move-back"; noteId: number; deck: string }
-    | { kind: "gone-in-obsidian"; record: LinkRecord }
+    /** `noteMod`: the Anki note's `mod` when this was planned, so "Delete in Anki" deletes only the note listed. */
+    | { kind: "gone-in-obsidian"; record: LinkRecord; noteMod: number }
     | { kind: "gone-in-anki"; card: LinkedCard }
     | { kind: "unlinked"; reason: "file-missing"; record: LinkRecord }
     | { kind: "unlinked"; reason: "ambiguous-match"; card: LinkedCard; noteIds: number[] }
@@ -232,8 +233,10 @@ export function planSync(input: PlanInput): SyncAction[] {
             if (cardGuids.has(record.guid)) continue;
             if (!knownPaths.has(record.path)) {
                 add(record.guid, { kind: "unlinked", reason: "file-missing", record });
-            } else if (notesById.has(record.noteId) || notesByFsId.has(record.guid)) {
-                add(record.guid, { kind: "gone-in-obsidian", record });
+            } else {
+                const note = notesById.get(record.noteId) ?? notesByFsId.get(record.guid);
+                if (note !== undefined)
+                    add(record.guid, { kind: "gone-in-obsidian", record, noteMod: note.mod });
             }
         }
     }
