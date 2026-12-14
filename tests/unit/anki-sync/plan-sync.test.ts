@@ -105,9 +105,11 @@ describe("planSync: the sync-loop table", () => {
         expect(plan({ cards: [c] })).toEqual([{ kind: "push-add", card: c }]);
     });
 
-    it("card with a guid but no record and no note: push-add", () => {
+    it("card with a guid but no record and no match: unlinked needs-linking, not push-add", () => {
         const c = card({ guid: "fs-new" });
-        expect(plan({ cards: [c] })).toEqual([{ kind: "push-add", card: c }]);
+        expect(plan({ cards: [c] })).toEqual([
+            { kind: "unlinked", reason: "needs-linking", card: c },
+        ]);
     });
 
     it("note new in Anki: pull-add", () => {
@@ -188,7 +190,7 @@ describe("planSync: extra cases", () => {
         const c = card({ guid: "anki-orig" });
         const n = note({ noteId: 300, fsId: null, deck: "French" });
         expect(plan({ cards: [c], notes: [n] })).toEqual([
-            { kind: "push-add", card: c },
+            { kind: "unlinked", reason: "needs-linking", card: c },
             { kind: "pull-add", note: n },
         ]);
     });
@@ -212,20 +214,51 @@ describe("planSync: extra cases", () => {
         ]);
     });
 
-    it("re-link after lost state: same text, no action", () => {
-        expect(plan({ cards: [card()], notes: [note()] })).toEqual([]);
+    it("re-link after lost state: same text, relink", () => {
+        const c = card();
+        const n = note();
+        expect(plan({ cards: [c], notes: [n] })).toEqual([{ kind: "relink", card: c, note: n }]);
     });
 
-    it("re-link after lost state: text differs, push-update only", () => {
+    it("re-link after lost state: text differs, conflict (no evidence which side is newer)", () => {
         const c = card({ back: "hi" });
-        expect(plan({ cards: [c], notes: [note()] })).toEqual([
-            { kind: "push-update", card: c, noteId: 100 },
+        const n = note();
+        expect(plan({ cards: [c], notes: [n] })).toEqual([{ kind: "conflict", card: c, note: n }]);
+    });
+
+    it("re-link after lost state: deck differs, relink and move-back", () => {
+        const c = card();
+        const n = note({ deck: "Other" });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "relink", card: c, note: n },
+            { kind: "move-back", noteId: 100, deck: "Spanish" },
         ]);
     });
 
-    it("re-link after lost state: deck differs, move-back", () => {
-        expect(plan({ cards: [card()], notes: [note({ deck: "Other" })] })).toEqual([
-            { kind: "move-back", noteId: 100, deck: "Spanish" },
+    it("duplicate guid with a record: unlinked duplicate-guid per copy, no pushes", () => {
+        const c1 = card({ back: "one" });
+        const c2 = card({ back: "two", firstLine: 7, lastLine: 7 });
+        expect(plan({ cards: [c2, c1], notes: [note()], records: [record()] })).toEqual([
+            { kind: "unlinked", reason: "duplicate-guid", card: c1 },
+            { kind: "unlinked", reason: "duplicate-guid", card: c2 },
+        ]);
+    });
+
+    it("duplicate guid without a record or note: no push-add, no gone", () => {
+        const c1 = card({ guid: "fs-x" });
+        const c2 = card({ guid: "fs-x", firstLine: 7, lastLine: 7 });
+        expect(plan({ cards: [c1, c2] })).toEqual([
+            { kind: "unlinked", reason: "duplicate-guid", card: c1 },
+            { kind: "unlinked", reason: "duplicate-guid", card: c2 },
+        ]);
+    });
+
+    it("duplicate guid whose note is gone: no gone-in-anki", () => {
+        const c1 = card();
+        const c2 = card({ firstLine: 7, lastLine: 7 });
+        expect(kinds(plan({ cards: [c1, c2], records: [record()] }))).toEqual([
+            "unlinked",
+            "unlinked",
         ]);
     });
 
@@ -236,9 +269,11 @@ describe("planSync: extra cases", () => {
         expect(plan({ cards: [c], notes: [n], records: [r] })).toEqual([]);
     });
 
-    it("a note whose FS id has neither card nor record: pull-add", () => {
+    it("a note whose FS id has neither card nor record: unlinked orphan-note, not pull-add", () => {
         const n = note({ noteId: 400, fsId: "fs-other-device" });
-        expect(plan({ notes: [n] })).toEqual([{ kind: "pull-add", note: n }]);
+        expect(plan({ notes: [n] })).toEqual([
+            { kind: "unlinked", reason: "orphan-note", note: n },
+        ]);
     });
 
     it("orders actions by guid and note id", () => {
