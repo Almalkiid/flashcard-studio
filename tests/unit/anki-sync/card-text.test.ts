@@ -71,3 +71,11 @@ describe("the .apkg round trip keeps the back's hash (first pairing needs the sa
         expect(cardHash("q", viaApkg(back))).toBe(cardHash("q", back));
     });
 });
+
+describe("cardHash: fenced code blocks", () => {
+    test("literal underscores in a fenced code block are not considered Markdown italics", () => {
+        const before = "```python\n_value_\n```";
+        const after = "```python\n*value*\n```";
+        expect(cardHash(before, "answer")).not.toBe(cardHash(after, "answer"));
+    });
+});

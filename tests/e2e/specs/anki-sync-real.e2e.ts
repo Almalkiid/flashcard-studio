@@ -66,6 +66,7 @@ const EXPORT_CARDS: [string, string, "basic" | "cloze"][] = [
     ["Name three", "- one\n- two\n- three", "basic"],
     ["Two lines", "first line\nsecond line", "basic"],
     ["The symbol for gold is {{c1::Au}}.", "", "cloze"],
+    ["Python guard", "```python\nif ok:\n    _value_ = run()\n    finish()\n```", "basic"],
 ];
 const exportFileText = (): string =>
     [

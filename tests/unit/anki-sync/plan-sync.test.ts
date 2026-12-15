@@ -487,3 +487,17 @@ describe("planSync: an add that did not finish (pendingAdds)", () => {
         expect(kinds(plan({ cards: [c], notes: [n], pending }))).toEqual(["push-add", "unlinked"]);
     });
 });
+
+describe("planSync: code blocks", () => {
+    test("changing significant indentation in a fenced Python block creates a sync action", () => {
+        const before = "```python\nif ok:\n    run()\n    finish()\n```";
+        const after = "```python\nif ok:\n    run()\nfinish()\n```";
+        const hash = cardHash(before, "hello");
+        const actions = plan({
+            cards: [card({ front: after })],
+            notes: [note({ fieldsMarkdown: { front: before, back: "hello" } })],
+            records: [record({ obsidianHash: hash, ankiMarkdownHash: hash })],
+        });
+        expect(kinds(actions)).toContain("push-update");
+    });
+});
