@@ -18,6 +18,22 @@ describe("cardHash", () => {
         expect(cardHash("_Q_", "A")).toBe(cardHash("*Q*", "A"));
     });
 
+    it.each([
+        ["math", "so $(a)_{i} (b)_{j}$ holds", "so $(a)*{i} (b)*{j}$ holds"],
+        ["display math", "so $$(a)_{i} (b)_{j}$$ holds", "so $$(a)*{i} (b)*{j}$$ holds"],
+        ["a code span", "call `_init_` first", "call `*init*` first"],
+        ["a URL", "see https://x.com/_foo_/bar now", "see https://x.com/*foo*/bar now"],
+        ["two lines", "_one\ntwo_", "*one\ntwo*"],
+    ])("keeps _..._ as written inside %s", (_name, withUnderscore, withStar) => {
+        expect(cardHash("Q", withUnderscore)).not.toBe(cardHash("Q", withStar));
+    });
+
+    it("still reads _italic_ as *italic* beside maths, code and a URL", () => {
+        expect(cardHash("Q", "_it_ and $x_{1}$ and `a` at https://x.com/y")).toBe(
+            cardHash("Q", "*it* and $x_{1}$ and `a` at https://x.com/y"),
+        );
+    });
+
     it("leaves underscores inside words alone", () => {
         expect(cardHash("Q", "a snake_case_word")).not.toBe(cardHash("Q", "a snake*case*word"));
         expect(cardHash("Q", "x_1 and y_2")).not.toBe(cardHash("Q", "x*1 and y*2"));
