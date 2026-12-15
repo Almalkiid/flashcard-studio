@@ -58,7 +58,8 @@ export function matchAcrossDecks(
  * - `relink`: card and note (by FS id) agree but no record exists (lost state), or both sides changed to the same
  *   text; write a LinkRecord from both hashes.
  * - `match-imported`: an imported card, or a card with no guid (a deck sent earlier with the .apkg export), matched
- *   once, by deck, front and back, to a note with no FS id. A card with no guid gets one from `assignGuids`.
+ *   once, by deck, front and back, to a note with no FS id. A card with no guid gets one from `assignGuids`. A card in
+ *   a note with no single deck (unresolved, mixed, conflict or none) is never matched by its text.
  * - `move-back`: the note is in another deck in Anki; move it back to the card's deck. In a deck note (see
  *   `PlanInput.noteDecks`) only out of the owner's deck tree, never for a note with no single deck, and only under the
  *   whole-note rule (see `whole-note-move`).
@@ -68,7 +69,7 @@ export function matchAcrossDecks(
  *   - `ambiguous-match`: an imported card fits 2+ notes, or a note fits 2+ cards (carries the card and note ids);
  *   - `back-differs`: an imported card (or one with no guid) and a note with no FS id have the same deck and front but
  *     not the same back, so they are not linked; the user makes one side match (carries the card and the note id; `taken` when
- *     another card is being linked to that note);
+ *     another card is being linked to that note). Never for a card in a note with no single deck;
  *   - `needs-linking`: an imported card (guid, no record, no note with that FS id) that fits no note (carries the card);
  *   - `shared-id`: two or more linked cards have the same `id=` token (a copied card keeps the original's); each is
  *     listed (carries the card). Answers cannot tell them apart, so they wait and Anki's schedule is not pulled;

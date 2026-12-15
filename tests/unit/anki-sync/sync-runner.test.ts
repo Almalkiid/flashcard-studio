@@ -454,8 +454,8 @@ describe("SyncRunner pass", () => {
         );
         const note = fake.addFakeNote({ deck: "C#", fields: { Front: "q", Back: "a" } });
         fake.addFakeNote({ deck: "C?", fields: { Front: "x", Back: "y" } });
-        // The card was linked to its note in C# earlier (a held note's card is never linked by its text in a pass: the
-        // user linked it in the panel)
+        // A link record from an earlier version or an earlier manual link puts the card's note in C# (a held note's
+        // card is never linked by its text in a pass)
         const state = await store.load("User 1");
         state.links.Zz9 = {
             guid: "Zz9",

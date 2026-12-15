@@ -19,7 +19,7 @@ import { FakeHost } from "../import-export/helpers/fake-host";
 import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
 import { FakeAnki, FakeNote } from "./fake-anki";
-import { settings, setup } from "./sync-setup";
+import { MemoryAdapter, settings, setup } from "./sync-setup";
 
 beforeAll(() => {
     unitTestSetupStandardDataStoreAlgorithm(settings);
@@ -52,6 +52,7 @@ interface VaultNote {
 }
 
 interface AnkiCardSnap {
+    id: number;
     deck: string | null;
     type: number;
     queue: number;
@@ -74,13 +75,22 @@ interface AnkiNoteSnap {
     cards: AnkiCardSnap[];
 }
 
+/** A link record as the sync keeps it: its Anki note, the hashes and mod it was last in step with, its accepted deck. */
+interface LinkSnap {
+    noteId: number;
+    ankiMod: number;
+    obsidianHash: string;
+    ankiMarkdownHash: string;
+    acceptedDeck?: string;
+}
+
 interface Snapshot {
     vault: Map<string, VaultNote>;
     files: string[];
     anki: Map<number, AnkiNoteSnap>;
     decks: string[];
     ankiMedia: string[];
-    links: Map<string, { noteId: number; acceptedDeck?: string }>;
+    links: Map<string, LinkSnap>;
 }
 
 type Env = ReturnType<typeof setup>;
@@ -139,6 +149,7 @@ async function snapshot(env: Pick<Env, "vault" | "fake" | "store">): Promise<Sna
             cards: note.cards.map((id): AnkiCardSnap => {
                 const card = fake.cards.get(id);
                 return {
+                    id,
                     // Only a card not in its note's deck (a note with cards in two decks)
                     deck: fake.cardDecks.get(id) ?? null,
                     type: card?.type ?? 0,
@@ -158,12 +169,16 @@ async function snapshot(env: Pick<Env, "vault" | "fake" | "store">): Promise<Sna
     const links = new Map(
         Object.entries(state.links)
             .sort(([a], [b]) => (a < b ? -1 : 1))
-            .map(([guid, link]): [string, { noteId: number; acceptedDeck?: string }] => [
-                guid,
-                link.acceptedDeck === undefined
-                    ? { noteId: link.noteId }
-                    : { noteId: link.noteId, acceptedDeck: link.acceptedDeck },
-            ]),
+            .map(([guid, link]): [string, LinkSnap] => {
+                const kept: LinkSnap = {
+                    noteId: link.noteId,
+                    ankiMod: link.ankiMod,
+                    obsidianHash: link.obsidianHash,
+                    ankiMarkdownHash: link.ankiMarkdownHash,
+                };
+                if (link.acceptedDeck !== undefined) kept.acceptedDeck = link.acceptedDeck;
+                return [guid, kept];
+            }),
     );
     return {
         vault: notes,
@@ -240,6 +255,8 @@ function changes(before: Snapshot, after: Snapshot): string[] {
         if (!after.decks.includes(deck)) out.push(`anki - deck ${deck}`);
     for (const name of after.ankiMedia)
         if (!before.ankiMedia.includes(name)) out.push(`anki + media ${name}`);
+    for (const name of before.ankiMedia)
+        if (!after.ankiMedia.includes(name)) out.push(`anki - media ${name}`);
 
     const linkLabel = (snap: Snapshot, noteId: number): string => {
         const note = snap.anki.get(noteId);
@@ -250,8 +267,16 @@ function changes(before: Snapshot, after: Snapshot): string[] {
         const target = linkLabel(after, link.noteId);
         if (old === undefined) out.push(`link + ${target}`);
         else if (old.noteId !== link.noteId) out.push(`link ~ ${target} note`);
-        else if (old.acceptedDeck !== link.acceptedDeck)
-            out.push(`link ~ ${target} accepted ${link.acceptedDeck ?? "none"}`);
+        else {
+            if (old.acceptedDeck !== link.acceptedDeck)
+                out.push(`link ~ ${target} accepted ${link.acceptedDeck ?? "none"}`);
+            if (
+                old.ankiMod !== link.ankiMod ||
+                old.obsidianHash !== link.obsidianHash ||
+                old.ankiMarkdownHash !== link.ankiMarkdownHash
+            )
+                out.push(`link ~ ${target} record`);
+        }
     }
     for (const [guid, link] of before.links)
         if (!after.links.has(guid)) out.push(`link - ${linkLabel(before, link.noteId)}`);
@@ -437,7 +462,14 @@ describe("deck map sequences", () => {
         expect(first).toMatchObject({ pushed: 1, pulled: 1 });
         const settled = await snapshot(env);
         const report = listed(first);
+        // The sync state's file: pass 2 clears the `recheck` mark the first pass's writes set on their records (a
+        // change, written once); from pass 3 on it is never written
+        let stateWrites: jest.SpyInstance[] = [];
         for (let run = 2; run <= 10; run++) {
+            if (run === 3)
+                stateWrites = ["write", "remove", "rename"].map((method) =>
+                    jest.spyOn(MemoryAdapter.prototype, method as "write"),
+                );
             env.vault.log.length = 0;
             env.fake.calls.length = 0;
             const again = await pass(env);
@@ -446,6 +478,8 @@ describe("deck map sequences", () => {
             expect(again).toMatchObject({ pushed: 0, pulled: 0, reviewsSent: 0 });
             expect(listed(again)).toEqual(report);
         }
+        expect(stateWrites).toHaveLength(3);
+        for (const spy of stateWrites) expect(spy).not.toHaveBeenCalled();
         expect(changes(settled, await snapshot(env))).toEqual([]);
         expect(env.vault.texts.get(C)).toBe(older);
     });
@@ -1038,10 +1072,8 @@ describe("deck map sequences", () => {
         expect(ankiWrites(env.fake)).toEqual([]);
     });
 
-    // Open question (report): both cards fit the subdeck's Anki note (the parent's tree holds the subdeck), so neither
-    // is linked and both are listed; the brief asked for the subdeck's card to be linked. Linking the closer deck's
-    // card is a tie-break the design does not give, so this test checks the guarantees that hold: never two links to
-    // the note, nothing added to Anki, and the pair listed for the user, the same on every pass.
+    // Settled by ruling R18: nothing is guessed. Both cards fit the subdeck's Anki note (the parent's tree holds the
+    // subdeck), so neither is linked and both wait under Fix by hand: never two links, nothing added to Anki.
     test("owner deck A and A::Sub, each with an owned note holding the same card text: the subdeck's Anki note is never linked to two cards, nothing is added twice", async () => {
         const top = `${IMPORTED}/Anatomy/Anatomy.md`;
         const sub = `${IMPORTED}/Anatomy/Heart/Heart.md`;
@@ -1379,6 +1411,7 @@ describe("the adversarial review's cases, as sequences", () => {
             expect(listed(report)).toEqual({ ...NOTHING_LISTED, previews: ["Physics 1"] });
         }
         expect(changes(before, await snapshot(env))).toEqual([
+            'link ~ "force" record',
             `vault ~ ${path} + card "force::F = ma"`,
             `vault ~ ${path} - card "force::mass times acceleration"`,
         ]);
