@@ -91,6 +91,7 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
   the sync off later.
 - **Answers on a copied card go to the original until you change the copy's id.** The review log records only the
   card's `id=` token, so while a copy and its original share it, answers wait, and they are then sent to the card
-  that keeps the id. Delete the `id=…` part on the copy to give it its own.
+  that keeps the id. Delete the `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its
+  answers go to the original for the same reason.
 - **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
   stays in Anki.
