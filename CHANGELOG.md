@@ -10,6 +10,9 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ### Fixed
 
+- Anki import and sync now agree on which note is a deck's. Nothing is guessed: a note that can't be placed waits under **Fix by hand**, in the sync panel or the import result, until you choose.
+- Anki import never adds a card that is already anywhere in your vault, and holds a deck it can't place instead of adding to the wrong note.
+- Sync with Anki no longer moves the cards of a whole note without asking; you see the cards first, and can leave them where they are.
 - Undo can be tried again after the note could not be saved (after three failed tries that answer is skipped, so older answers can still be undone), and a failed undo no longer leaves the card's schedule, review log and daily limit out of step with the note.
 - An edit that could not be saved is undone in full, so the next answer no longer saves it.
 - Sync with Anki no longer overwrites a note you edited in Anki while a sync was running; the edit is picked up on the next pass.

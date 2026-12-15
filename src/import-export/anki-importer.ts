@@ -108,6 +108,8 @@ export interface ImportResult {
         notePath: string;
         reason: NonNullable<NoteResult["reason"]>;
         candidates: string[];
+        /** True when the held deck's new note would go where a different note already is. */
+        collision?: true;
     }[];
 }
 
@@ -319,6 +321,7 @@ export async function importNotes(
                 notePath: entry.path,
                 reason: "other-deck",
                 candidates: [entry.deck],
+                collision: true,
             });
             heldKeys.add(key);
         } else {

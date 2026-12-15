@@ -21,6 +21,29 @@ function nameList(names: string[], shown = 5): string {
     return names.slice(0, shown).join(", ") + more;
 }
 
+const HELD_SHOWN = 10;
+
+/** The sentence for a held deck: why it got nothing, in plain words. */
+export function heldSentence(held: ImportResult["held"][number]): string {
+    const values = { deck: held.deck, note: held.notePath };
+    if (held.collision === true) return t("ANKI_IMPORT_HELD_COLLISION", values);
+    if (held.notePath === "") return t("ANKI_IMPORT_HELD_NO_NOTE", values);
+    switch (held.reason) {
+        case "two-owners":
+            return t("ANKI_IMPORT_HELD_TWO_OWNERS", values);
+        case "other-deck":
+            return t("ANKI_IMPORT_HELD_OTHER_DECK", values);
+        case "several-decks":
+            return t("ANKI_IMPORT_HELD_SEVERAL", values);
+        case "owner-has-note":
+            return t("ANKI_IMPORT_HELD_OWNER_HAS_NOTE", values);
+        case "held-by-other":
+            return t("ANKI_IMPORT_HELD_BY_OTHER", values);
+        default:
+            return t("ANKI_IMPORT_HELD_NO_EVIDENCE", values);
+    }
+}
+
 /** What to tell the user after an import. */
 export function summariseImport(
     result: ImportResult,
@@ -62,9 +85,11 @@ export function summariseImport(
         details.push(t("ANKI_IMPORT_RESULT_REFUSED", { names: nameList(result.refusedDecks) }));
     }
     if (result.held.length > 0) {
-        details.push(
-            t("ANKI_IMPORT_RESULT_HELD", { names: nameList(result.held.map((held) => held.deck)) }),
-        );
+        for (const held of result.held.slice(0, HELD_SHOWN))
+            details.push(t("ANKI_IMPORT_HELD_NOTHING_ADDED", { sentence: heldSentence(held) }));
+        if (result.held.length > HELD_SHOWN)
+            details.push(t("ANKI_IMPORT_HELD_MORE", { count: result.held.length - HELD_SHOWN }));
+        details.push(t("ANKI_IMPORT_HELD_HOW"));
     }
     if (result.hasClozes) details.push(t("ANKI_IMPORT_RESULT_CLOZE"));
     if (clozePatternAdded) details.push(t("ANKI_IMPORT_CLOZE_PATTERN_ADDED"));

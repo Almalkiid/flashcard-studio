@@ -545,8 +545,30 @@ const en = {
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Not in the package, so left out: ${names}",
     ANKI_IMPORT_RESULT_REFUSED:
         "Not added, because the cards would not read back as the same cards in the note: ${names}",
-    ANKI_IMPORT_RESULT_HELD:
-        "Held back, nothing added: ${names}. A note already in the vault may be theirs, and the package cannot show which.",
+    ANKI_IMPORT_HELD_NOTHING_ADDED: "${sentence} Nothing was added.",
+    ANKI_IMPORT_HELD_TWO_OWNERS: "${deck}: two notes say they are this deck's.",
+    ANKI_IMPORT_HELD_NO_EVIDENCE:
+        "${deck}: ${note} may be this deck's, and the package cannot show which.",
+    ANKI_IMPORT_HELD_OTHER_DECK: "${deck}: ${note} looks like it is for a deck with another name.",
+    ANKI_IMPORT_HELD_SEVERAL: "${deck}: ${note} holds cards of several decks.",
+    ANKI_IMPORT_HELD_OWNER_HAS_NOTE:
+        "${deck}: this deck has a note already. ${note} can only be an extra note of it.",
+    ANKI_IMPORT_HELD_BY_OTHER: "${deck}: it waits for ${note}, which may be for the same deck.",
+    ANKI_IMPORT_HELD_NO_NOTE: "${deck}: it waits for a note of the same deck to be settled.",
+    ANKI_IMPORT_HELD_COLLISION:
+        "${deck}: a different note already sits where this deck's note would go (${note}).",
+    ANKI_IMPORT_HELD_MORE: "Not listed: ${count} more.",
+    ANKI_IMPORT_HELD_HOW:
+        "Choose below, or fix the note by hand, then import the file again to add their cards.",
+    ANKI_IMPORT_HELD_TITLE: "Held decks",
+    ANKI_IMPORT_HELD_DESC:
+        "These choices only write the note's deck line. No Anki is needed and no cards are moved; any moves are offered on the next Anki sync.",
+    ANKI_IMPORT_HELD_THIS_DECK: "This note is ${deck}'s",
+    ANKI_IMPORT_HELD_EXTRA: "Extra note of ${deck}",
+    ANKI_IMPORT_HELD_MIXED: "Cards of several decks",
+    ANKI_IMPORT_HELD_NONE: "Cards of no deck",
+    ANKI_IMPORT_HELD_DONE: "Saved. Import the file again to add this deck's cards.",
+    ANKI_IMPORT_HELD_FAILED: "Not saved: ${error}",
     ANKI_IMPORT_RESULT_CLOZE: "Cloze notes were written as {{1;;answer;;hint}}.",
     ANKI_IMPORT_CLOZE_PATTERN_ADDED:
         "Turned on the cloze pattern {{[123;;]answer[;;hint]}} in the settings, which imported cloze cards need.",

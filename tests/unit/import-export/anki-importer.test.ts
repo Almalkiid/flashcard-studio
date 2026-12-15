@@ -881,6 +881,7 @@ describe("importNotes through the shared deck map", () => {
                 notePath: "Flashcards/Imported/D/D.md",
                 reason: "other-deck",
                 candidates: ["D"],
+                collision: true,
             },
         ]);
         expect(host.texts.get("Flashcards/Imported/D/D.md")).toBe("my own notes\n");

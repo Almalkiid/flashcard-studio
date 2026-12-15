@@ -43,17 +43,53 @@ describe("summariseImport", () => {
         expect(summary.details).toEqual(["The notes are in Target."]);
     });
 
-    test("names the decks held back, the first few of them", () => {
-        const held = ["A", "B", "C", "D", "E", "F", "G"].map((deck) => ({
+    test("the import summary lists each held note with its reason", () => {
+        const held = [
+            {
+                deck: "Biology",
+                notePath: "Flashcards/Imported/Bio/Bio.md",
+                reason: "no-evidence" as const,
+                candidates: ["Biology"],
+            },
+            {
+                deck: "Chemistry",
+                notePath: "Flashcards/Imported/Chem/Chem.md",
+                reason: "two-owners" as const,
+                candidates: ["Chemistry"],
+            },
+            {
+                deck: "Spanish",
+                notePath: "Flashcards/Imported/Spanish/Spanish.md",
+                reason: "other-deck" as const,
+                candidates: ["Spanish"],
+                collision: true as const,
+            },
+        ];
+        const summary = summariseImport({ ...result, held }, "Target", false);
+        expect(summary.details).toContain(
+            "Biology: Flashcards/Imported/Bio/Bio.md may be this deck's, and the package cannot show which. Nothing was added.",
+        );
+        expect(summary.details).toContain(
+            "Chemistry: two notes say they are this deck's. Nothing was added.",
+        );
+        expect(summary.details).toContain(
+            "Spanish: a different note already sits where this deck's note would go (Flashcards/Imported/Spanish/Spanish.md). Nothing was added.",
+        );
+        expect(summary.details.join(" ")).not.toContain("Held back");
+    });
+
+    test("lists the first few held notes and counts the rest", () => {
+        const held = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"].map((deck) => ({
             deck,
             notePath: `Notes/${deck}/${deck}.md`,
             reason: "no-evidence" as const,
             candidates: [deck],
         }));
-        const summary = summariseImport({ ...result, held }, "Target", false);
-        expect(summary.details).toContain(
-            "Held back, nothing added: A, B, C, D, E, +2. A note already in the vault may be theirs, and the package cannot show which.",
+        const lines = summariseImport({ ...result, held }, "Target", false).details.filter(
+            (line) => line.includes("Nothing was added") || line.startsWith("Not listed"),
         );
+        expect(lines).toHaveLength(11);
+        expect(lines[10]).toBe("Not listed: 2 more.");
     });
 
     test("names skipped notes, missing media, clozes and the settings change", () => {

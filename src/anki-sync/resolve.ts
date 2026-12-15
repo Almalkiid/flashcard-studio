@@ -421,7 +421,7 @@ const sameLine = (a: DeckLine | null, b: DeckLine | null): boolean =>
  * is not a tag line, or when line 2 is not `expected` (the note changed since it was listed); `expected` is a test,
  * given as a function for a whole-note move, whose line is not known exactly.
  */
-async function writeDeckLine(
+export async function writeDeckLine(
     vault: ImportHost,
     path: string,
     expected: DeckLine | null | ((line: DeckLine | null) => boolean),
