@@ -66,3 +66,26 @@ describe("the fence rules the parser and the AI insertion share", () => {
         expect(closesFence("    ```", "```")).toBe(false);
     });
 });
+
+test("a block closes only at a column-0 fence: an indented fence pair inside it does not end it", () => {
+    const note = [
+        "#flashcards",
+        "",
+        "Example::",
+        "```markdown",
+        "- item",
+        "  ```js",
+        "  code",
+        "  ```",
+        "```",
+        "",
+        "Q1::A1",
+        "",
+        "Q2::A2",
+    ].join("\n");
+    expect(parse(note, options).map((card) => card.text.split("\n")[0])).toEqual([
+        "Example::",
+        "Q1::A1",
+        "Q2::A2",
+    ]);
+});

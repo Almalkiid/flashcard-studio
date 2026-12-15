@@ -422,14 +422,10 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
             (current.startsWith("```") || current.startsWith("~~~")) &&
             !(isOcclusionFenceStart(current) && fenceClose === -1)
         ) {
-            // A line like ```a`b is not a fence in CommonMark, but the parser has always read its run as one
-            const fence = openingFence(current) ?? /^(`+|~+)/.exec(current)?.[1] ?? "";
+            // The parser's own rule, unchanged: a block ends at a line that starts with the opening run, at column 0
+            const fence = /^(`+|~+)/.exec(current)?.[1] ?? "";
             let close = index + 1;
-            // The parser has always closed a block at a line that starts with the fence, text after it or not
-            while (
-                close < lines.length &&
-                !(closesFence(read[close], fence) || read[close].startsWith(fence))
-            ) {
+            while (close < lines.length && !read[close].startsWith(fence)) {
                 cardText += "\n" + lines[close];
                 close++;
             }
