@@ -594,7 +594,11 @@ export class SyncRunner {
 
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
         for (const id of sent.cardIds) cache.cards.delete(id);
-        const seen: { mods: Record<string, number>; schedules?: Record<string, string> } =
+        const seen: {
+            mods: Record<string, number>;
+            schedules?: Record<string, string>;
+            fromAnki?: Record<string, true>;
+        } =
             state.pulledCardMods?.scheduler === (settings.algorithm as string)
                 ? state.pulledCardMods
                 : { mods: {}, schedules: {} };
@@ -611,6 +615,7 @@ export class SyncRunner {
             cardInfos: cache.cards,
             seenMods: seen.mods,
             force,
+            previouslyPulled: new Set(Object.keys(seen.fromAnki ?? {}).map(Number)),
         });
         const states = await syncStates(client, linked, {
             cardStates: state.cardStates,
@@ -656,10 +661,24 @@ export class SyncRunner {
                 ) ?? scheduleOf(segment);
             if (schedule !== undefined) pulledSchedules[String(id)] = schedule;
         }
+        // The cards whose schedule is pulled from Anki while it is not new: if one is new in Anki later, it was reset
+        // there. A card now new in Anki is forgotten once its note is cleared (or kept, when that failed).
+        const fromAnki: Record<string, true> = {};
+        for (const segment of linked) {
+            const key = String(segment.ankiCardId);
+            const type = cache.cards.get(segment.ankiCardId)?.type;
+            const failed = notPulled.has(segment.ankiCardId);
+            if (
+                (typeof type === "number" && type !== 0 && !failed) ||
+                ((typeof type !== "number" || failed) && seen.fromAnki?.[key] === true)
+            )
+                fromAnki[key] = true;
+        }
         state.pulledCardMods = {
             scheduler: settings.algorithm,
             mods,
             schedules: pulledSchedules,
+            fromAnki,
         };
 
         state.lastSyncAt = Date.now();

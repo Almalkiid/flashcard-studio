@@ -542,6 +542,53 @@ describe("SyncRunner pass", () => {
         expect(/<!--SR:![^>]*-->/.exec(vault.texts.get(A))?.[0]).toBe(pulled);
     });
 
+    test("a card reset to new in Anki becomes new in the note; one only ever new in Anki keeps its schedule", async () => {
+        const { fake, vault, runner } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n\nperro::dog\n",
+        });
+        await runner.syncNow();
+        const text = vault.texts.get(A);
+        const hola = noteWithGuid(fake, guidIn(text, "hola::hello"));
+        const perro = noteWithGuid(fake, guidIn(text, "perro::dog"));
+        // hola was reviewed in Anki; perro is new in Anki but has history in Obsidian
+        fake.addFakeCard({
+            cardId: hola.cards[0],
+            note: hola.noteId,
+            type: 2,
+            queue: 2,
+            due: fake.todayIndex + 5,
+            interval: 5,
+            factor: 2500,
+        });
+        vault.texts.set(
+            A,
+            vault.texts.get(A).replace("perro::dog\n", "perro::dog\n<!--SR:!2030-01-01,9,130-->\n"),
+        );
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toMatch(/,5,250/);
+        expect(vault.texts.get(A)).toContain("!2030-01-01,9,130");
+
+        // Reset in Anki: hola is new again (its mod moves on)
+        Object.assign(fake.cards.get(hola.cards[0]), {
+            type: 0,
+            queue: 0,
+            due: 3,
+            interval: 0,
+            reps: 0,
+            mod: 99_999,
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).not.toMatch(/,5,250/);
+        expect(vault.texts.get(A)).toContain("!2000-01-01,");
+        expect(vault.texts.get(A)).toContain("!2030-01-01,9,130");
+        expect(perro.cards).toHaveLength(1);
+
+        // Nothing more to do on the next pass
+        const settled = vault.texts.get(A);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toBe(settled);
+    });
+
     test("two Anki decks of one tag: the deck is the one the import gave that tag (its deck note's tag)", async () => {
         // An earlier import made "Irregular. Verbs" the deck of #flashcards/Spanish/Irregular-Verbs; "Irregular Verbs"
         // came later in Anki. Without the deck note's tag, the new deck would take the tag and the card would go there

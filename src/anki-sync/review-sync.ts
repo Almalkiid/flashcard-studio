@@ -45,6 +45,8 @@ export interface LinkedSegment {
  *           metadata tokens (`id=`, `susp`, `flag=`, unknown ones) are kept from the note. Null keeps the schedule.
  * @property keepFields - Fields of `srSegment` (by index after the `!`, `fsrs` being 0) to take from the note's
  *           current segment instead, when that segment is in the same format: what Anki did not report.
+ * @property toNew - Make the segment a never-reviewed card's (a card reset to new in Anki): `srSegment` is null, the
+ *           metadata tokens are kept.
  * @property meta - Suspended and flag to set (from `syncStates`); left out, they stay as they are.
  */
 export interface ScheduleUpdate {
@@ -52,6 +54,7 @@ export interface ScheduleUpdate {
     segment: number;
     srSegment: string | null;
     keepFields?: number[];
+    toNew?: true;
     meta?: { suspended?: boolean; flag?: number };
 }
 
@@ -451,6 +454,12 @@ export interface PullOptions {
      */
     seenMods?: Record<string, number>;
     force?: Set<number>;
+    /**
+     * Anki cards whose schedule this sync has pulled from Anki while it was not new (`pulledCardMods.fromAnki`). A card
+     * that is new in Anki now is cleared to new only if it is here: a card just linked that is new in Anki but has
+     * Obsidian history is never wiped.
+     */
+    previouslyPulled?: Set<number>;
 }
 
 /**
@@ -458,7 +467,8 @@ export interface PullOptions {
  * (see `applyScheduleUpdates`, which writes them). Nothing is written here.
  *
  * - Due day, interval, ease (SM-2), state, reps and lapses come from `cardsInfo`. A learning card due in minutes is
- *   due today (the date only). A card that is new in Anki gets no update: its segment stays as it is.
+ *   due today (the date only). A card that is new in Anki gets no update, its segment stays as it is, unless it was
+ *   pulled from Anki before (`previouslyPulled`): then it was reset in Anki, and its segment is cleared (`toNew`).
  * - FSRS stability and difficulty come from `/api/v1` `cards.getMany` when Anki has them; otherwise the note's old
  *   values are kept (`keepFields`). The last review is the newest answer in Anki's history (kept when it has none).
  *   The learning step is kept for a learning card and 0 otherwise.
@@ -502,7 +512,12 @@ export async function pullSchedules(
     const updates: ScheduleUpdate[] = [];
     for (const { card, segment, ankiCardId } of linked) {
         const info = infos.get(ankiCardId);
-        if (info === undefined || typeof info.type !== "number" || info.type === 0) continue;
+        if (info === undefined || typeof info.type !== "number") continue;
+        if (info.type === 0) {
+            if (options.previouslyPulled?.has(ankiCardId) === true)
+                updates.push({ card, segment, srSegment: null, toNew: true });
+            continue;
+        }
         const due = dueDay(info, today, todayIndex);
         if (due === null) continue;
         const keepFields: number[] = [];

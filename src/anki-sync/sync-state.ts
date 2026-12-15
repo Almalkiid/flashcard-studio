@@ -70,6 +70,11 @@ export interface SyncState {
         scheduler: string;
         mods: Record<string, number>;
         schedules?: Record<string, string>;
+        /**
+         * The Anki cards (by card id) whose schedule was pulled from Anki while it was not new: proof that a card
+         * that is new in Anki now was reset there, and not just linked (see `pullSchedules`). Files from before have none.
+         */
+        fromAnki?: Record<string, true>;
     };
 }
 

@@ -469,6 +469,59 @@ describe("pullSchedules", () => {
     });
 });
 
+describe("pullSchedules: a card reset to new in Anki", () => {
+    async function resetCard() {
+        const fake = ankiForBasic();
+        Object.assign(fake.cards.get(1000), { type: 0, queue: 0, due: 7, interval: 0, reps: 0 });
+        return linkedBasic(fake);
+    }
+
+    test("pulled from Anki before, new in Anki now: its schedule is cleared to new", async () => {
+        const { client, linked } = await resetCard();
+        const updates = await pullSchedules(client, linked, {
+            scheduler: SchedulerKind.SM2,
+            previouslyPulled: new Set([1000]),
+        });
+        const cleared = updates.filter((u) => u.toNew === true);
+        expect(cleared.map((u) => [u.card.guid, u.segment, u.srSegment])).toEqual([
+            ["g1", 0, null],
+        ]);
+    });
+
+    test("never pulled (a card just linked, with Obsidian history): left alone", async () => {
+        const { client, linked } = await resetCard();
+        const updates = await pullSchedules(client, linked, {
+            scheduler: SchedulerKind.SM2,
+            previouslyPulled: new Set([2000]),
+        });
+        expect(updates.map((u) => u.card.guid)).toEqual(["g2"]);
+        const none = await pullSchedules(client, linked, { scheduler: SchedulerKind.SM2 });
+        expect(none.map((u) => u.card.guid)).toEqual(["g2"]);
+    });
+
+    test("a cleared segment is written as a never-reviewed card is, keeping its id, suspend and flag", async () => {
+        for (const [algorithm, placeholder] of [
+            [SchedulerKind.SM2, "!2000-01-01,1,"],
+            [SchedulerKind.FSRS, "!fsrs,-,0,0,0,0,0,0,0,-,"],
+        ] as const) {
+            const cards = await cardsOf(BASIC);
+            const h = new FakeHost();
+            h.texts.set(PATH, BASIC);
+            const result = await applyScheduleUpdates(
+                h,
+                [{ card: cards[0], segment: 0, srSegment: null, toNew: true }],
+                { settings: { ...settings, algorithm } },
+            );
+            expect(result.failed).toEqual([]);
+            const comment = /<!--SR:(.*?)-->/.exec(h.texts.get(PATH) ?? "")?.[1] ?? "";
+            const first = comment.split("!").filter((piece) => piece !== "")[0];
+            expect(`!${first}`).toContain(placeholder.slice(0, -1));
+            expect(first).toMatch(/,id=aaa111,flag=2,extra7$/);
+            expect(first).not.toContain("2026-12-10");
+        }
+    });
+});
+
 describe("no churn", () => {
     test("two pulls with the same Anki data: the second writes nothing", async () => {
         for (const scheduler of [SchedulerKind.SM2, SchedulerKind.FSRS]) {
