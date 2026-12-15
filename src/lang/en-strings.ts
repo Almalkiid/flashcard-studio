@@ -1031,6 +1031,7 @@ const en = {
         "${count} Anki cards would go to the note for ${deck}; ${same} of them have the same question as cards already in your vault.",
     ANKI_PANEL_ALREADY_IN_VAULT:
         "This Anki card is already in your vault. Link it so it isn't added twice.",
+    ANKI_PANEL_DECK_HAS_NOTE: "${deck} has a note already: make this one an extra note of it.",
     ANKI_PANEL_NOT_LINKABLE: "Its note is not in a linked deck. Link that deck, then sync.",
     ANKI_PANEL_ERRORS: "Errors",
     ANKI_PANEL_NOT_DONE: "Not done: ${error}",
@@ -1062,8 +1063,7 @@ const en = {
     ANKI_LINK_EXISTING: "Link it",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
     ANKI_CONFIRM_THIS_DECK: "Line 2 of the note says it is ${deck}'s.",
-    ANKI_CONFIRM_MOVES:
-        "${count} card(s) would move in Anki to ${deck}, from ${moves}. The next sync moves them, or lists them for you to confirm when there are many.",
+    ANKI_CONFIRM_MOVES: "${count} card(s) are moved now in Anki to ${deck}, from ${moves}.",
     ANKI_CONFIRM_NO_MOVES: "No card moves in Anki.",
     ANKI_CONFIRM_ALL_TEXT:
         "${notes} notes become their decks' notes: ${cards} cards in all, ${moves} card moves in Anki.",

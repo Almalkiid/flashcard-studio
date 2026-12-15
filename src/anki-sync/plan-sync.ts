@@ -126,6 +126,8 @@ export type SyncAction =
           path: string;
           ownerDeck: string;
           cards: { guid: string; deck: string }[];
+          /** The decks of `cards` that another note owns already (set by the sync): the note can only be their extra. */
+          owned?: string[];
       }
     | { kind: "unlinked"; reason: "no-single-deck"; card: LinkedCard }
     | { kind: "pull-preview"; deck: string; notes: AnkiNoteView[]; sameQuestion: AnkiNoteView[] }
@@ -141,8 +143,11 @@ export type SyncAction =
           line: DeckLine | null;
           /** False when line 1 is not a tag line: then no deck line can be written. */
           tagLine: boolean;
-          /** Each guid card, with the Anki decks of its note's cards (none when Anki tells nothing of it). */
-          cards: { guid: string; decks: string[] }[];
+          /**
+           * Each guid card, with the Anki decks of its note's cards (none when Anki tells nothing of it), and the deck
+           * the user chose to leave it in, if any (`LinkRecord.acceptedDeck`).
+           */
+          cards: { guid: string; decks: string[]; acceptedDeck?: string }[];
           /**
            * The decks the note can be made the note of (its candidates and evidence decks that Anki has), most cards
            * first: per deck, its cards in this note; `owned`, when another note is that deck's already.

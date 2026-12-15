@@ -5,6 +5,7 @@ import {
     applyToAnki,
     assignGuids,
     errorText,
+    fsIdQuery,
 } from "src/anki-sync/apply-anki";
 import {
     applyToNotes,
@@ -82,12 +83,19 @@ export function writesDeckLine(choice: Resolution): boolean {
     );
 }
 
+/** The decks a card would move from if its note were `deck`'s: outside `deck`'s tree, and not where the user left it. */
+const movedFrom = (card: DeckNoteEntry["cards"][number], deck: string): string[] =>
+    card.decks.filter(
+        (from) =>
+            !isUnder(from, deck) &&
+            (card.acceptedDeck === undefined || deckKey(card.acceptedDeck) !== deckKey(from)),
+    );
+
 /** The cards that would move in Anki if the note were `deck`'s: per Anki deck outside `deck`'s tree, its cards. */
 export function movesTo(entry: DeckNoteEntry, deck: string): { deck: string; cards: number }[] {
     const moves = new Map<string, { deck: string; cards: number }>();
     for (const card of entry.cards)
-        for (const from of card.decks) {
-            if (isUnder(from, deck)) continue;
+        for (const from of movedFrom(card, deck)) {
             const move = moves.get(deckKey(from)) ?? { deck: from, cards: 0 };
             move.cards++;
             moves.set(deckKey(from), move);
@@ -128,11 +136,17 @@ export function choicesFor(action: SyncAction): Resolution[] {
                     const decks = new Map<string, string>();
                     for (const { deck } of action.cards)
                         if (!decks.has(deckKey(deck))) decks.set(deckKey(deck), deck);
+                    // A deck another note owns can only take this note as an extra: making it the owner is shown, disabled
+                    const owned = new Set((action.owned ?? []).map(deckKey));
                     return [
                         "move-to-owner",
                         ...[...decks.values()]
                             .sort()
-                            .map((deck) => `make-note-deck:${deck}` as const),
+                            .flatMap((deck) =>
+                                owned.has(deckKey(deck))
+                                    ? [`make-note-deck:${deck}` as const, `extra:${deck}` as const]
+                                    : [`make-note-deck:${deck}` as const],
+                            ),
                         "leave-cards",
                     ];
                 }
@@ -355,7 +369,10 @@ export async function resolveAction(
         }
         case "deck-note": {
             if (choice === "open-both") return;
-            await writeDeckLine(vault, action.path, action.line, deckLineOf(action, choice));
+            const line = deckLineOf(action, choice);
+            await writeDeckLine(vault, action.path, action.line, line);
+            // The note is the deck's: the cards the confirmation listed are moved to it now, not asked for again
+            if (line.kind === "owner") await moveCardsTo(ctx, action, line.deck);
             return;
         }
         case "pull-preview": {
@@ -457,8 +474,12 @@ async function settleWholeNote(
         throwIfFailed(await applyToAnki(ctx.client, moves, ctx.vault, ctx.ankiOptions));
         return;
     }
-    // The note is still the owner's (or an extra of it), as when it was listed
-    const deck = choice.slice("make-note-deck:".length);
+    // The note is still the owner's (or an extra of it), as when it was listed. A deck another note owns takes it only
+    // as an extra: two owners would be a conflict
+    const extra = choice.startsWith("extra:");
+    const deck = choice.slice(extra ? "extra:".length : "make-note-deck:".length);
+    if (!extra && (action.owned ?? []).some((owned) => deckKey(owned) === deckKey(deck)))
+        throw new Error(`${deck} has a note already. Make this one an extra note of it.`);
     await writeDeckLine(
         ctx.vault,
         action.path,
@@ -466,8 +487,29 @@ async function settleWholeNote(
             line !== null &&
             (line.kind === "owner" || line.kind === "extra") &&
             deckKey(line.deck) === deckKey(action.ownerDeck),
-        { kind: "owner", deck },
+        { kind: extra ? "extra" : "owner", deck },
     );
+}
+
+/**
+ * Moves a deck note's cards that are outside `deck`'s tree (and not where the user left them) to `deck`, with the
+ * pass's `move-back` executor: the moves the confirmation listed. A card's Anki note is its link's, else the one with
+ * its guid as FS id.
+ */
+async function moveCardsTo(ctx: ResolveContext, entry: DeckNoteEntry, deck: string): Promise<void> {
+    const moves: SyncAction[] = [];
+    for (const card of entry.cards) {
+        if (movedFrom(card, deck).length === 0) continue;
+        let noteId = ctx.state.links[card.guid]?.noteId;
+        if (noteId === undefined)
+            [noteId] = await ctx.client.call<number[]>("findNotes", {
+                query: fsIdQuery(card.guid),
+            });
+        if (noteId === undefined) throw inWords(CHANGED_SINCE_PLANNING);
+        moves.push({ kind: "move-back", noteId, deck });
+    }
+    if (moves.length > 0)
+        throwIfFailed(await applyToAnki(ctx.client, moves, ctx.vault, ctx.ankiOptions));
 }
 
 /** Adds a card that has a guid to Anki as a new note, as the pass adds one (pending first, then both executors). */

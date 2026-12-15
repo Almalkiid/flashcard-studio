@@ -224,7 +224,9 @@ describe("resolveAction: deck notes write line 2 and nothing else", () => {
         "%s inserts its deck line after the tag line of an older note",
         async (choice, want) => {
             const { ctx, vault } = context({ [PATH]: OLDER });
-            await resolveAction(ctx, entry(), choice);
+            // Cards Anki tells nothing of: no move, only the line (moves: see "Rulings" below)
+            const cards = ["g1", "g2", "g3"].map((guid) => ({ guid, decks: [] as string[] }));
+            await resolveAction(ctx, entry({ cards }), choice);
             expect(vault.texts.get(PATH)).toBe(`#flashcards/C\n${formatDeckLine(want)}${BODY}`);
             expect(vault.log).toEqual([`process ${PATH}`]);
             expect(ctx.state.links).toEqual({});
@@ -288,6 +290,7 @@ describe("resolveAction: deck notes write line 2 and nothing else", () => {
                 outcome: "unresolved",
                 reason: "text-short",
                 bulk: true,
+                cards: [{ guid: "g1", decks: [] }],
                 decks: [{ deck: "C#", cards: 0, owned: false }],
             }),
             "confirm-all",
@@ -396,5 +399,97 @@ describe("resolveAction: whole-note move", () => {
         );
         expect(fake.calls).toEqual([]);
         expect(ctx.state.links).toEqual({});
+    });
+});
+
+describe("Rulings: moves with this-deck, and never a second owner", () => {
+    test("movesTo leaves a card where the user accepted it", () => {
+        expect(
+            movesTo(
+                entry({
+                    cards: [
+                        { guid: "g1", decks: ["C#"] },
+                        { guid: "g2", decks: ["Archive"], acceptedDeck: "Archive" },
+                        { guid: "g3", decks: ["C?"] },
+                    ],
+                }),
+                "C#",
+            ),
+        ).toEqual([{ deck: "C?", cards: 1 }]);
+    });
+
+    test("this-deck writes the line and moves the listed cards to the deck in the same action", async () => {
+        const { ctx, vault, fake } = context({ [PATH]: OLDER });
+        const linked = fake.addFakeNote({
+            deck: "C?",
+            fields: { Front: "q3", Back: "a3", "FS id": "g3" },
+        });
+        const byFsId = fake.addFakeNote({
+            deck: "Old",
+            fields: { Front: "q2", Back: "a2", "FS id": "g2" },
+        });
+        const kept = fake.addFakeNote({
+            deck: "Archive",
+            fields: { Front: "q1", Back: "a1", "FS id": "g1" },
+        });
+        ctx.state.links.g3 = {
+            guid: "g3",
+            noteId: linked.noteId,
+            ankiMod: 1,
+            obsidianHash: "h",
+            ankiMarkdownHash: "h",
+            path: PATH,
+        };
+        await resolveAction(
+            ctx,
+            entry({
+                cards: [
+                    { guid: "g1", decks: ["Archive"], acceptedDeck: "Archive" },
+                    { guid: "g2", decks: ["Old"] },
+                    { guid: "g3", decks: ["C?"] },
+                ],
+            }),
+            "this-deck:C#",
+        );
+        expect(findDeckLine(vault.texts.get(PATH) ?? "")).toEqual({ kind: "owner", deck: "C#" });
+        expect([linked.deck, byFsId.deck, kept.deck]).toEqual(["C#", "C#", "Archive"]);
+    });
+
+    const owned: SyncAction = {
+        kind: "unlinked",
+        reason: "whole-note-move",
+        path: PATH,
+        ownerDeck: "Medicine",
+        cards: [
+            { guid: "m0", deck: "Archive" },
+            { guid: "m1", deck: "Old" },
+        ],
+        owned: ["Archive"],
+    };
+
+    test("a deck with a note of its own is offered as extra; making the note its owner is still listed, to be shown disabled", () => {
+        expect(choicesFor(owned)).toEqual([
+            "move-to-owner",
+            "make-note-deck:Archive",
+            "extra:Archive",
+            "make-note-deck:Old",
+            "leave-cards",
+        ]);
+    });
+
+    test("make-note-deck is refused for a deck that has a note: no choice makes a conflict", async () => {
+        const text = `#flashcards/Medicine\n${formatDeckLine({ kind: "owner", deck: "Medicine" })}\n\nq::a\n`;
+        const { ctx, vault } = context({ [PATH]: text });
+        await expect(resolveAction(ctx, owned, "make-note-deck:Archive")).rejects.toThrow(/note/i);
+        expect(vault.texts.get(PATH)).toBe(text);
+    });
+
+    test("extra:<deck> on a whole-note move writes the extra line", async () => {
+        const text = `#flashcards/Medicine\n${formatDeckLine({ kind: "owner", deck: "Medicine" })}\n\nq::a\n`;
+        const { ctx, vault } = context({ [PATH]: text });
+        await resolveAction(ctx, owned, "extra:Archive");
+        expect(vault.texts.get(PATH)).toBe(
+            "#flashcards/Medicine\n<!--anki-deck-extra:Archive-->\n\nq::a\n",
+        );
     });
 });

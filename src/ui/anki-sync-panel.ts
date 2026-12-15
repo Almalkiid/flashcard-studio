@@ -165,6 +165,14 @@ function disabledWhy(choice: Resolution, entry: SyncAction): string | null {
         return t("ANKI_PANEL_NO_TAG_LINE");
     if (choice === "link-existing" && !("card" in entry && entry.card !== undefined))
         return t("ANKI_PANEL_NOT_LINKABLE");
+    if (
+        choice.startsWith("make-note-deck:") &&
+        entry.kind === "unlinked" &&
+        entry.reason === "whole-note-move"
+    ) {
+        const deck = choice.slice("make-note-deck:".length);
+        if ((entry.owned ?? []).includes(deck)) return t("ANKI_PANEL_DECK_HAS_NOTE", { deck });
+    }
     return null;
 }
 

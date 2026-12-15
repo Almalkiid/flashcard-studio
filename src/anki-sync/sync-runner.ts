@@ -292,6 +292,36 @@ const inPullFolder = (path: string): boolean =>
 const plainPathDecks = (path: string, decks: string[]): string[] =>
     decks.filter((deck) => keyOf(deckNotePath(PULL_TARGET_FOLDER, deck)) === keyOf(path));
 
+/** The deck another note than `path` owns, by deck key, from the deck map (none for a deck with no owned note). */
+function otherOwner(map: DeckMap, deck: string, path: string): string | undefined {
+    for (const entry of map.decks.values())
+        if (
+            entry.status === "owned" &&
+            deckKey(entry.deck) === deckKey(deck) &&
+            entry.path !== path
+        )
+            return entry.path ?? undefined;
+    return undefined;
+}
+
+/** A whole-note move with the decks of its cards that another note owns (`owned`): those take the note only as an extra. */
+function withOwnedDecks(action: SyncAction, map: DeckMap): SyncAction {
+    if (action.kind !== "unlinked" || action.reason !== "whole-note-move") return action;
+    const owned = [...new Set(action.cards.map(({ deck }) => deck))]
+        .filter((deck) => otherOwner(map, deck, action.path) !== undefined)
+        .sort(byText);
+    return owned.length === 0 ? action : { ...action, owned };
+}
+
+/** The deck a choice makes a note the owner of, or null for a choice that makes no owner. */
+function ownerChosen(action: SyncAction, choice: Resolution): string | null {
+    if (choice.startsWith("this-deck:")) return choice.slice("this-deck:".length);
+    if (choice.startsWith("make-note-deck:")) return choice.slice("make-note-deck:".length);
+    if (choice === "confirm-all" && action.kind === "deck-note")
+        return action.decks[0]?.deck ?? null;
+    return null;
+}
+
 /**
  * The deck notes the deck map does not settle, as Fix by hand lists them (one `deck-note` each, in path order): the
  * unresolved and conflict notes, and the notes mixed by their cards' decks (a note the user keeps as mixed is not
@@ -301,6 +331,7 @@ const plainPathDecks = (path: string, decks: string[]): string[] =>
 export async function listDeckNotes(
     deckNotes: Pick<PassDeckMap, "map" | "facts" | "evidence" | "textMatches" | "ankiDecks">,
     vault: Pick<ImportHost, "readText">,
+    links: SyncState["links"] = {},
 ): Promise<SyncAction[]> {
     const { map, evidence, textMatches } = deckNotes;
     const inAnki = new Set(deckNotes.ankiDecks.map(deckKey));
@@ -319,7 +350,14 @@ export async function listDeckNotes(
             !(outcome === "mixed" && result.reason !== undefined)
         )
             continue;
-        const cards = fact.guids.map((guid) => ({ guid, decks: [...(evidence.get(guid) ?? [])] }));
+        const cards = fact.guids.map((guid) => {
+            const accepted = links[guid]?.acceptedDeck;
+            return {
+                guid,
+                decks: [...(evidence.get(guid) ?? [])],
+                ...(accepted === undefined ? {} : { acceptedDeck: accepted }),
+            };
+        });
         const candidates = new Set(result.candidates.map(deckKey));
         // A card in a subdeck of a candidate counts for the candidate, as the deck map counts it
         const countOf = (deck: string): number =>
@@ -554,6 +592,15 @@ export class SyncRunner {
         const settings = this.host.settings();
         await this.withLinkedState(async (state) => {
             const options = this.options(settings);
+            // A choice never makes a second owner: the deck must have no other note now, not only when it was listed
+            const owner = ownerChosen(action, choice);
+            if (owner !== null && "path" in action) {
+                const { map } = await this.readDeckMap(state, settings, options.ankiOptions);
+                if (otherOwner(map, owner, action.path) !== undefined)
+                    throw new Error(
+                        `${owner} has a note already. Make this one an extra note of it, or sync again.`,
+                    );
+            }
             // A note brought in from Anki goes where the deck map puts its deck's cards, as in a pass
             if (action.kind === "unlinked" && action.reason === "orphan-note")
                 options.notesOptions.deckMap = (
@@ -973,7 +1020,7 @@ export class SyncRunner {
         // Which note each deck's new cards go to, and which decks wait for the user, before anything is compared. A
         // failed Anki call here stops the pass: nothing is written, as no deck can be placed without the evidence
         const deckNotes = await this.readDeckMap(state, settings, conversion);
-        report.deckNotes = await listDeckNotes(deckNotes, vault);
+        report.deckNotes = await listDeckNotes(deckNotes, vault, state.links);
         const ankiDeck = tagDeckResolver(
             deckNotes.ankiDecks,
             settings.flashcardTags,
@@ -1072,12 +1119,14 @@ export class SyncRunner {
             (action) => action.kind === "gone-in-anki" || action.kind === "gone-in-obsidian",
         );
         // Notes the user chose to ignore in the panel are not listed again
-        report.unlinked = actions.filter(
-            (action) =>
-                action.kind === "unlinked" &&
-                action.reason !== "no-single-deck" &&
-                !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
-        );
+        report.unlinked = actions
+            .filter(
+                (action) =>
+                    action.kind === "unlinked" &&
+                    action.reason !== "no-single-deck" &&
+                    !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
+            )
+            .map((action) => withOwnedDecks(action, deckNotes.map));
         // Cards with no link in a note with no single deck are not sent to Anki: listed under Not synced
         noSingleDeck = actions.flatMap((action): NotSynced[] =>
             action.kind === "unlinked" && action.reason === "no-single-deck"

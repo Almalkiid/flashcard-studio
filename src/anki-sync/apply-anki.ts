@@ -230,7 +230,7 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
 }
 
 /** A guid as an Anki field search term: the FS id field, with quotes, backslashes and wildcards escaped. */
-function fsIdQuery(guid: string): string {
+export function fsIdQuery(guid: string): string {
     return `"${FS_ID}:${guid.replace(/[\\"*_:]/g, "\\$&")}"`;
 }
 

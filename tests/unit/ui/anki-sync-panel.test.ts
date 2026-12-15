@@ -332,4 +332,38 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         link?.click();
         expect(resolve).toHaveBeenCalledWith(already, "link-existing");
     });
+
+    test("make-note-deck is disabled for a deck that has a note, with Extra note of it offered", () => {
+        const move: SyncAction = {
+            kind: "unlinked",
+            reason: "whole-note-move",
+            path: PATH,
+            ownerDeck: "Medicine",
+            cards: [{ guid: "m0", deck: "Archive" }],
+            owned: ["Archive"],
+        };
+        const { el, button, resolve } = open(report({ unlinked: [move] }));
+        expect(button("make-note-deck:Archive")?.disabled).toBe(true);
+        expect(el.textContent).toMatch(/has a note/);
+        const extra = button("extra:Archive");
+        expect(extra?.disabled).toBe(false);
+        extra?.click();
+        expect(confirms).toEqual([]);
+        expect(resolve).toHaveBeenCalledWith(move, "extra:Archive");
+    });
+
+    test("this-deck says the cards are moved now, and leaves accepted cards out", () => {
+        const entry = deckNote({
+            cards: [
+                { guid: "g1", decks: ["C#"] },
+                { guid: "g2", decks: ["Archive"], acceptedDeck: "Archive" },
+                { guid: "g3", decks: ["C?"] },
+            ],
+        });
+        const { button } = open(report({ deckNotes: [entry] }));
+        button("this-deck:C#")?.click();
+        expect(confirms[0].text).toContain("C? (1)");
+        expect(confirms[0].text).not.toContain("Archive");
+        expect(confirms[0].text).toMatch(/moved now/);
+    });
 });

@@ -2537,13 +2537,14 @@ describe("SyncRunner: Fix by hand for deck notes (the panel's choices)", () => {
         expect(changeDecks(fake)).toEqual([]);
     });
 
-    test("this-deck writes the owner line, the entry goes, and the next pass owns the note", async () => {
-        const { runner, vault, fake } = mixedOlder();
+    test("this-deck writes the owner line, moves C?'s card to C#, the entry goes, and the next pass owns the note", async () => {
+        const { runner, vault, fake, notes } = mixedOlder();
         const report = await runner.syncNow();
         await runner.resolve(report.deckNotes[0], "this-deck:C#");
         expect(vault.texts.get(C)).toBe(`#flashcards/C\n${owner("C#")}${BODY}`);
         expect(runner.lastReport?.deckNotes).toEqual([]);
-        expect(changeDecks(fake)).toEqual([]);
+        expect(notes.map((note) => note.deck)).toEqual(["C#", "C#", "C#"]);
+        expect(changeDecks(fake)).toHaveLength(1);
         const next = await runner.syncNow();
         expect(next.errors).toEqual([]);
         expect(next.deckNotes).toEqual([]);
@@ -2606,6 +2607,74 @@ describe("SyncRunner: Fix by hand for deck notes (the panel's choices)", () => {
         const next = await runner.syncNow();
         expect(next.errors).toEqual([]);
         expect(next.unlinked).toEqual([]);
+    });
+
+    test("ruling 1: this-deck moves the confirmed cards in the same action; the next pass lists nothing for the note", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const body = Array.from(
+            { length: 5 },
+            (_, i) => `\nword ${i}::meaning ${i}\n${formatGuidComment(`s${i}`)}\n`,
+        ).join("");
+        const { runner, vault, fake } = setup(
+            { [spanish]: `#flashcards/Spanish${body}` },
+            { ankiLinkedDecks: ["flashcards/Spanish"] },
+        );
+        fake.decks.add("Spanish");
+        const notes = Array.from({ length: 5 }, (_, i) =>
+            fake.addFakeNote({
+                deck: "Español",
+                fields: { Front: `word ${i}`, Back: `meaning ${i}`, "FS id": `s${i}` },
+            }),
+        );
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
+        const listed = report.deckNotes.find((entry) => entry.kind === "deck-note");
+        expect(listed).toMatchObject({ path: spanish, reason: "other-deck" });
+        await runner.resolve(listed, "this-deck:Spanish");
+        expect(vault.texts.get(spanish)).toBe(`#flashcards/Spanish\n${owner("Spanish")}${body}`);
+        expect(notes.map((note) => note.deck)).toEqual(Array(5).fill("Spanish"));
+        const next = await runner.syncNow();
+        expect(next.errors).toEqual([]);
+        expect(next.deckNotes).toEqual([]);
+        expect(next.unlinked).toEqual([]);
+        expect(next.movedBack).toEqual([]);
+    });
+
+    test("ruling 3: a whole-note move into a deck that has a note offers that deck as extra, and extra settles it", async () => {
+        const MED = `${IMPORTED}/Medicine/Medicine.md`;
+        const archive = `${IMPORTED}/Archive/Archive.md`;
+        const cards = Array.from(
+            { length: 4 },
+            (_, i) => `organ ${i}::part ${i}\n${formatGuidComment(`m${i}`)}\n`,
+        ).join("\n");
+        const { runner, vault, fake } = setup(
+            {
+                [MED]: `#flashcards/Medicine\n${owner("Medicine")}\n\n${cards}`,
+                [archive]: `#flashcards/Archive\n${owner("Archive")}\n`,
+            },
+            { ankiLinkedDecks: ["flashcards/Medicine"] },
+        );
+        fake.decks.add("Archive");
+        const notes = Array.from({ length: 4 }, (_, i) =>
+            fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: `organ ${i}`, Back: `part ${i}`, "FS id": `m${i}` },
+            }),
+        );
+        expect((await runner.syncNow()).errors).toEqual([]);
+        for (const note of notes) note.deck = "Archive";
+        const listed = await runner.syncNow();
+        const move = listed.unlinked.find((action) => reasonOf(action) === "whole-note-move");
+        expect(move).toMatchObject({ owned: ["Archive"] });
+        await expect(runner.resolve(move, "make-note-deck:Archive")).rejects.toThrow();
+        await runner.resolve(move, "extra:Archive");
+        expect(vault.texts.get(MED)?.split("\n")[1]).toBe("<!--anki-deck-extra:Archive-->");
+        const next = await runner.syncNow();
+        expect(next.errors).toEqual([]);
+        expect(next.unlinked).toEqual([]);
+        expect(next.deckNotes).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
     });
 
     describe("a released deck", () => {
