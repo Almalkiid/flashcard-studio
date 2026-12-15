@@ -60,11 +60,21 @@ export interface ExistingDeckNote {
     guids: ReadonlySet<string>;
 }
 
-/** What decides whether an older deck note, one without the deck comment, is a deck's. */
+/** What shows that an older deck note, one without the deck comment, is a deck's. */
 export interface DeckOwnership {
     flashcardTag: string;
     /** The Anki guids each deck brings, by deck name, whether or not they are new. */
     guids: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+/** Whether an older deck note holds a guid that `deck` brings: the one proof of ownership that is kept. */
+export function sharesGuid(
+    note: ExistingDeckNote,
+    ownership: Pick<DeckOwnership, "guids"> | undefined,
+    deck: string,
+): boolean {
+    const brings = ownership?.guids.get(deck);
+    return brings !== undefined && Array.from(note.guids).some((guid) => brings.has(guid));
 }
 
 /** The vault operations that finding the notes of decks needs. */
@@ -168,27 +178,35 @@ export function deckNotePaths(
         paths.set(deck, joinPath(targetFolder, ...names, `${names[names.length - 1]}.md`));
     }
 
-    // A note an earlier import made, for another deck, is not written to: the deck gets a number after its name. The
-    // names are compared in lower case, as most disks do. A note that names its deck belongs to that deck. An older
-    // note, which does not, belongs to the deck if it holds a note the deck brings, or has the tag the deck would get
-    // on its own; with no `ownership` to go by, it belongs to a deck whose name is a file name as it is.
-    const legacyTags = ownership === undefined ? null : deckTags(ownership.flashcardTag, decks);
-    const belongsTo = (deck: string, note: ExistingDeckNote | undefined): boolean => {
+    // A note that is already there, for another deck, is not written to: the deck gets a number after its name. The
+    // names are compared in lower case, as most disks do. A note that names its deck (`<!--anki-deck:-->`) belongs to
+    // that deck only. An older note, which does not, belongs to the deck whose plain path (see `deckNotePath`) it is
+    // at, as the first version of the import had it; when several decks of this import have that path, to the one
+    // that brings a guid the note has, else to the first of them that has the path.
+    const plainPath = (deck: string): string => deckNotePath(targetFolder, deck).toLowerCase();
+    const olderOwner = new Map<string, string>();
+    for (const [lower, note] of existing) {
+        if (note.deck !== null) continue;
+        const candidates = Array.from(paths.keys()).filter((deck) => plainPath(deck) === lower);
+        const proven = candidates.find((deck) => sharesGuid(note, ownership, deck));
+        const owner =
+            proven ??
+            candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
+            candidates[0];
+        if (owner !== undefined) olderOwner.set(lower, owner);
+    }
+    const belongsTo = (deck: string, at: string): boolean => {
+        const note = existing.get(at.toLowerCase());
         if (note === undefined) return true;
-        if (note.deck !== null) return note.deck === deck;
-        if (ownership === undefined || legacyTags === null) {
-            return deckLevels(deck).every((level) => level === sanitizeFileName(level));
-        }
-        const brings = ownership.guids.get(deck);
-        return (
-            (brings !== undefined && Array.from(note.guids).some((guid) => brings.has(guid))) ||
-            (note.tag !== null && note.tag === legacyTags.get(deck))
-        );
+        return note.deck !== null ? note.deck === deck : olderOwner.get(at.toLowerCase()) === deck;
     };
+    // The deck that owns an older note takes its path, wherever the numbering of the batch put it
+    for (const owner of new Set(olderOwner.values()))
+        paths.set(owner, deckNotePath(targetFolder, owner));
     const usedPaths = new Set(Array.from(paths.values(), (path) => path.toLowerCase()));
     for (const [deck, path] of paths) {
         let current = path;
-        for (let number = 2; !belongsTo(deck, existing.get(current.toLowerCase())); number++) {
+        for (let number = 2; !belongsTo(deck, current); number++) {
             const parts = path.split("/");
             const name = parts[parts.length - 2];
             const numbered = `${name} ${number}`;

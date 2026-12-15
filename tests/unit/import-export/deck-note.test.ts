@@ -260,4 +260,26 @@ describe("allocateDeckNotePaths", () => {
         );
         expect(read.mock.calls).toEqual([["T/A/A.md"]]);
     });
+
+    test("gives exactly deckNotePath to a deck that collides with nothing, whatever the numbers in the tags", async () => {
+        const files = {
+            "T/C/C.md": "#flashcards/C\n\nQ\n?\nA\n<!--anki:c1-->\n",
+            "T/C++/C++.md": "#flashcards/C-2\n\nQ\n?\nA\n<!--anki:p1-->\n",
+        };
+        const decks = ["C", "C++", "Spanish", "A::B"];
+        const paths = await allocateDeckNotePaths(vault(files), "T", decks, ownership);
+        for (const deck of decks) expect(paths.get(deck)).toBe(deckNotePath("T", deck));
+    });
+
+    test("a sync-like call, one deck with only new guids and an older numbered-tag note, finds that note", async () => {
+        const files = {
+            "T/C/C.md": "#flashcards/C\n\nQ\n?\nA\n<!--anki:c1-->\n",
+            "T/C++/C++.md": "#flashcards/C-2\n\nQ\n?\nA\n<!--anki:p1-->\n",
+        };
+        const paths = await allocateDeckNotePaths(vault(files), "T", ["C++"], {
+            flashcardTag: "#flashcards",
+            guids: new Map([["C++", new Set(["p2"])]]),
+        });
+        expect(paths.get("C++")).toBe("T/C++/C++.md");
+    });
 });

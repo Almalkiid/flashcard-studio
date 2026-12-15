@@ -24,6 +24,7 @@ import {
     ImportedCard,
     joinPath,
     sanitizeFileName,
+    sharesGuid,
     tagLine,
 } from "src/import-export/deck-note";
 import {
@@ -350,6 +351,13 @@ export async function importNotes(
         const path = notePaths.get(deckName);
         const tags = Array.from(deck.tags).sort();
         const exists = await host.exists(path);
+        // An older note is marked with its deck only when a guid in it proves it is the deck's; a note that was only
+        // taken to be the deck's by its path is looked at afresh each time
+        const older = noteDecks.get(path.toLowerCase());
+        const stamp =
+            older !== undefined && older.deck === null && sharesGuid(older, ownership, deckName)
+                ? deckName
+                : undefined;
         let proposed: string | null = null;
         const propose = (text: string): string => {
             proposed = proposeNote(text, exists ? "append" : "new");
@@ -360,7 +368,7 @@ export async function importNotes(
                 how === "new"
                     ? [formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards, deckName)]
                     : [
-                          appendToDeckNote(existing, deck.cards, tags, "", deckName),
+                          appendToDeckNote(existing, deck.cards, tags, "", stamp),
                           ...(markers.end === ""
                               ? []
                               : [

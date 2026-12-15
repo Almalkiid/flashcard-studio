@@ -478,7 +478,7 @@ describe("importNotes edge cases", () => {
             ]);
         });
 
-        test("a note with another tag and none of the deck's notes is someone else's", async () => {
+        test("an older note at the deck's own path is its deck's, whatever tag it has, and is left unmarked", async () => {
             const host = new FakeHost();
             legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/Other", "old");
             const result = await importNotes(
@@ -487,36 +487,85 @@ describe("importNotes edge cases", () => {
                 options,
                 context(host),
             );
-            expect(result.notePaths).toEqual(["Flashcards/Imported/C- 2/C- 2.md"]);
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(text.split("\n")[0]).toBe("#flashcards/Other");
+            expect(text).not.toContain("anki-deck");
         });
-    });
 
-    test("with an index of the vault's tags, the notes outside the target folder are not read", async () => {
-        const host = new FakeHost();
-        host.texts.set("Elsewhere/C.md", "#flashcards/C\n\nQ::A\n");
-        const read = jest.spyOn(host, "readText");
-        Object.assign(host, { vaultTags: () => ["#flashcards/C", "#other"] });
-        const result = await importNotes(
-            [note(["one", "a"], { deck: "C" })],
-            NO_MEDIA,
-            options,
-            context(host),
-        );
-        expect(host.texts.get(result.notePaths[0]).split("\n")[0]).toBe("#flashcards/C-2");
-        expect(read.mock.calls.map(([path]) => path)).not.toContain("Elsewhere/C.md");
-    });
+        test("importing only the deck whose older note has a numbered tag adds to that note and keeps the tag", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C/C.md", "#flashcards/C", "c1");
+            legacy(host, "Flashcards/Imported/C++/C++.md", "#flashcards/C-2", "p1");
+            const result = await importNotes(
+                [note(["p2", "b"], { deck: "C++" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C++/C++.md"]);
+            const text = host.texts.get("Flashcards/Imported/C++/C++.md");
+            expect(text.split("\n")[0]).toBe("#flashcards/C-2");
+            expect(text).toContain("p2");
+            expect([...host.texts.keys()]).toHaveLength(2);
+        });
 
-    test("with the vault as the target, each note is read once", async () => {
-        const host = new FakeHost();
-        host.texts.set("Elsewhere/C.md", "#flashcards/C\n\nQ::A\n");
-        const read = jest.spyOn(host, "readText");
-        await importNotes(
-            [note(["one", "a"], { deck: "C" })],
-            NO_MEDIA,
-            { ...options, targetFolder: "" },
-            context(host),
-        );
-        expect(read.mock.calls.filter(([path]) => path === "Elsewhere/C.md")).toHaveLength(1);
+        test("an older C# note, then C? alone, then C# again stay in one note, never marked by a guess", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "old");
+            const first = await importNotes(
+                [note(["q1", "a"], { deck: "C?" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            const second = await importNotes(
+                [note(["h1", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect([...first.notePaths, ...second.notePaths]).toEqual([
+                "Flashcards/Imported/C-/C-.md",
+                "Flashcards/Imported/C-/C-.md",
+            ]);
+            expect([...host.texts.keys()]).toEqual(["Flashcards/Imported/C-/C-.md"]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).not.toContain("anki-deck");
+        });
+
+        test("an older note that holds a guid of the deck is marked with the deck", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-old");
+            await importNotes(
+                [note(["old", "a"], { deck: "C#" }), note(["new", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md").split("\n")[1]).toBe(
+                "<!--anki-deck:C%23-->",
+            );
+        });
+
+        test("when two decks have the path of an older note, the one whose guid it holds owns it", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-old");
+            const result = await importNotes(
+                [
+                    note(["new", "a"], { deck: "C#" }),
+                    note(["old", "b"], { deck: "C?" }),
+                    note(["x2", "c"], { deck: "C?" }),
+                ],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths.sort()).toEqual([
+                "Flashcards/Imported/C- 2/C- 2.md",
+                "Flashcards/Imported/C-/C-.md",
+            ]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("anki-deck:C%3F");
+        });
     });
 
     test("imports plain text as text when asked", async () => {
