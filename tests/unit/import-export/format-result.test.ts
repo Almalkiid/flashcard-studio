@@ -11,6 +11,7 @@ const result: ImportResult = {
     missingMedia: [],
     notePaths: [],
     refusedDecks: [],
+    held: [],
 };
 
 describe("countOf", () => {
@@ -40,6 +41,19 @@ describe("summariseImport", () => {
         );
         expect(summary.headline).toBe("Imported 1 card in 1 deck.");
         expect(summary.details).toEqual(["The notes are in Target."]);
+    });
+
+    test("names the decks held back, the first few of them", () => {
+        const held = ["A", "B", "C", "D", "E", "F", "G"].map((deck) => ({
+            deck,
+            notePath: `Notes/${deck}/${deck}.md`,
+            reason: "no-evidence" as const,
+            candidates: [deck],
+        }));
+        const summary = summariseImport({ ...result, held }, "Target", false);
+        expect(summary.details).toContain(
+            "Held back, nothing added: A, B, C, D, E, +2. A note already in the vault may be theirs, and the package cannot show which.",
+        );
     });
 
     test("names skipped notes, missing media, clozes and the settings change", () => {

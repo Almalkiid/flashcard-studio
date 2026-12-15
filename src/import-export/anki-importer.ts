@@ -11,21 +11,16 @@ import {
     DEFAULT_SEPARATORS,
     NO_MARKERS,
 } from "src/import-export/card-builder";
+import { DeckEntry, NoteResult, resolveDeckMap } from "src/import-export/deck-map";
+import { deckKey } from "src/import-export/deck-map-paths";
 import {
-    ancestorTags,
     ankiTagToObsidianTag,
     appendToDeckNote,
-    deckNotePaths,
-    DeckOwnership,
     deckTagOfNote,
-    deckTags,
-    describeDeckNote,
-    ExistingDeckNote,
     formatDeckNote,
     ImportedCard,
     joinPath,
     sanitizeFileName,
-    sharesGuid,
     tagLine,
 } from "src/import-export/deck-note";
 import {
@@ -33,6 +28,8 @@ import {
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
+import { setDeckLine } from "src/import-export/guid-comment";
+import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
 export interface ImportHost {
@@ -71,7 +68,7 @@ export interface ImportOptions {
 export type ImportPhase = "scanning" | "media" | "converting" | "writing";
 
 export interface ImportContext {
-    host: ImportHost;
+    host: ImportHost & FactsVault;
     /** Obsidian's `htmlToMarkdown`. */
     htmlToMarkdown: (html: string) => string;
     /** The tag that makes a note flashcards, from the settings (`#flashcards`). */
@@ -102,6 +99,16 @@ export interface ImportResult {
     notePaths: string[];
     /** Decks left out because their cards would not have read back as the same cards in the note. */
     refusedDecks: string[];
+    /**
+     * Decks that got nothing, because a note in the vault may be theirs and the package cannot show which, or because a
+     * file is where their note would go. `notePath` is that note, and `candidates` the decks it may be for.
+     */
+    held: {
+        deck: string;
+        notePath: string;
+        reason: NonNullable<NoteResult["reason"]>;
+        candidates: string[];
+    }[];
 }
 
 export const MEDIA_FOLDER = "attachments";
@@ -220,35 +227,80 @@ export async function importNotes(
         missingMedia: [],
         notePaths: [],
         refusedDecks: [],
+        held: [],
     };
 
-    // Notes that came in before, and notes repeated in this batch, are left out
-    const knownGuids = new Set<string>();
-    // The deck tags on the notes there, by path
-    const noteTags = new Map<string, string>();
-    // What each of them says of itself, by path in lower case
-    const noteDecks = new Map<string, ExistingDeckNote>();
-    const existingNotes = await host.listNotes(options.targetFolder);
-    for (const [index, path] of existingNotes.entries()) {
-        progress("scanning", index, existingNotes.length);
-        const text = await host.readText(path);
-        const described = describeDeckNote(text, context.flashcardTag);
-        for (const guid of described.guids) knownGuids.add(guid);
-        if (described.tag !== null) noteTags.set(path, described.tag);
-        noteDecks.set(path.toLowerCase(), described);
-    }
-    // The tags on notes anywhere in the vault are in use too. The host's index has them; without one, the notes
-    // outside the target folder are read (those inside have been read above)
+    // What every note of the vault says of itself: the cards in any of them are not brought again, and the deck
+    // lines and older notes decide which note each deck of the batch goes to
+    const { facts, vaultGuids } = await new NoteFactsCache().read(host, context.flashcardTag);
+    if (facts.length > 0) progress("scanning", facts.length, facts.length);
     const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
-    const fresh: AnkiNote[] = [];
+    const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
+    const lineDecks = facts.flatMap(({ line }) =>
+        line !== null && (line.kind === "owner" || line.kind === "extra") ? [line.deck] : [],
+    );
+    const evidence = new Map<string, string[]>();
+    for (const note of notes)
+        evidence.set(note.guid, [...(evidence.get(note.guid) ?? []), note.deck]);
+    const deckMap = resolveDeckMap({
+        folder: options.targetFolder,
+        flashcardTag: context.flashcardTag,
+        facts,
+        knownDecks: [...batchDecks, ...lineDecks],
+        evidence,
+        textMatches: new Map(),
+        complete: false,
+        vaultTags,
+    });
+    const entries = new Map(
+        Array.from(deckMap.decks.values(), (entry): [string, DeckEntry] => [
+            deckKey(entry.deck),
+            entry,
+        ]),
+    );
+    const entryOf = (deck: string): DeckEntry | undefined => entries.get(deckKey(deck));
+
+    const seen = new Set<string>();
+    const unseen: AnkiNote[] = [];
     for (const note of notes) {
-        if (knownGuids.has(note.guid)) {
+        if (vaultGuids.has(note.guid) || seen.has(note.guid)) {
             result.duplicates++;
         } else {
-            knownGuids.add(note.guid);
-            fresh.push(note);
+            seen.add(note.guid);
+            unseen.push(note);
         }
     }
+
+    // A deck whose note is held, or whose new note's path has a file in it, gets nothing and is reported
+    const writable = new Map<string, DeckEntry>();
+    const heldKeys = new Set<string>();
+    for (const deck of new Set(unseen.map((note) => note.deck))) {
+        const entry = entryOf(deck);
+        if (entry === undefined) continue;
+        const key = deckKey(deck);
+        if (entry.status === "held") {
+            const holder = deckMap.notes.get(entry.heldBy ?? "");
+            result.held.push({
+                deck: entry.deck,
+                notePath: entry.heldBy ?? "",
+                reason: holder?.reason ?? "held-by-other",
+                candidates: holder?.candidates ?? [entry.deck],
+            });
+            heldKeys.add(key);
+        } else if (entry.status === "new" && (await host.exists(entry.path))) {
+            result.held.push({
+                deck: entry.deck,
+                notePath: entry.path,
+                reason: "other-deck",
+                candidates: [entry.deck],
+            });
+            heldKeys.add(key);
+        } else {
+            writable.set(key, entry);
+        }
+    }
+    result.held.sort((a, b) => (a.deck < b.deck ? -1 : a.deck > b.deck ? 1 : 0));
+    const fresh = unseen.filter((note) => !heldKeys.has(deckKey(note.deck)));
 
     // Media, one file at a time: only what the new notes use, each read, written and let go before the next
     const packageNames = new Set(media.mediaNames);
@@ -316,7 +368,8 @@ export async function importNotes(
             continue;
         }
         result.hasClozes ||= card.clozeNeedsCurlyPattern;
-        const deck = decks.get(note.deck) ?? { cards: [], tags: new Set<string>() };
+        // Anki has one deck for names that differ only in case, as the map has
+        const deck = decks.get(deckKey(note.deck)) ?? { cards: [], tags: new Set<string>() };
         const frame = cardFrame(card, markers) ?? undefined;
         deck.cards.push({ markdown: card.markdown, guid: note.guid, frame });
         if (options.keepTags) {
@@ -325,72 +378,40 @@ export async function importNotes(
                 if (converted !== null) deck.tags.add(converted);
             }
         }
-        decks.set(note.deck, deck);
+        decks.set(deckKey(note.deck), deck);
         result.cards++;
         if (index % 50 === 49) await yieldToUi();
     }
 
-    // A deck of the batch that has a note keeps the tag on it, and a new deck note gets a tag none of those has. The
-    // numbers are given over every deck of the batch, not only those with new notes, so that a deck note made again
-    // gets the tag it had. The tags on notes for decks that are not in the batch are kept back from it.
-    const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
-    const ownership: DeckOwnership = {
-        flashcardTag: context.flashcardTag,
-        guids: new Map(
-            batchDecks.map((deck) => [
-                deck,
-                new Set(notes.filter((note) => note.deck === deck).map((note) => note.guid)),
-            ]),
-        ),
-    };
-    const notePaths = deckNotePaths(options.targetFolder, batchDecks, noteDecks, ownership);
-    // A note there is kept under the name it has, whatever the case of the deck's name now
-    const nameOnDisk = new Map(existingNotes.map((path) => [path.toLowerCase(), path]));
-    for (const [deckName, path] of notePaths) {
-        notePaths.set(deckName, nameOnDisk.get(path.toLowerCase()) ?? path);
-    }
-    // The tag of a parent deck that has a note is that deck's, so a child deck is tagged under it
-    const existingTags = ancestorTags(options.targetFolder, batchDecks, noteDecks);
-    const batchPaths = new Set(notePaths.values());
-    for (const deckName of batchDecks) {
-        const tag = noteTags.get(notePaths.get(deckName));
-        if (tag !== undefined) existingTags.set(deckName, tag);
-    }
-    // The tags of the notes there that are for other decks are not given again
-    const reserved = [
-        ...Array.from(noteTags)
-            .filter(([path]) => !batchPaths.has(path))
-            .map(([, tag]) => tag),
-        ...vaultTags,
-    ];
-    const tagOfDeck = deckTags(context.flashcardTag, batchDecks, existingTags, reserved);
+    // The cards of each deck go to its note in one write, with the deck line the map gives that note
+    const stampOf = new Map(deckMap.stamps.map(({ path, line }) => [path, line]));
+    const notesOfDecks = Array.from(decks)
+        .map(([key, deck]) => ({ deck, entry: writable.get(key) }))
+        .filter((item): item is typeof item & { entry: DeckEntry } => item.entry !== undefined)
+        .map((item) => ({ ...item, name: item.entry.deck }))
+        .sort((a, b) => a.name.localeCompare(b.name));
     let written = 0;
-    for (const [deckName, deck] of Array.from(decks).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const { name: deckName, deck, entry } of notesOfDecks) {
         progress("writing", written++, decks.size);
-        const path = notePaths.get(deckName);
+        const path = entry.path;
         const tags = Array.from(deck.tags).sort();
-        const exists = await host.exists(path);
-        // An older note is marked with its deck only when a guid in it proves it is the deck's; a note that was only
-        // taken to be the deck's by its path is looked at afresh each time
-        const older = noteDecks.get(path.toLowerCase());
-        const stamp =
-            older !== undefined && older.deck === null && sharesGuid(older, ownership, deckName)
-                ? deckName
-                : undefined;
+        const stamp = stampOf.get(path);
+        const exists = entry.status === "owned";
         let proposed: string | null = null;
         const propose = (text: string): string => {
             proposed = proposeNote(text, exists ? "append" : "new");
-            return proposed ?? text;
+            if (proposed === null) return stamp === undefined ? text : setDeckLine(text, stamp);
+            return stamp === undefined ? proposed : setDeckLine(proposed, stamp);
         };
         const proposeNote = (existing: string, how: "append" | "new"): string | null => {
             const candidates =
                 how === "new"
-                    ? [formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards, deckName)]
+                    ? [formatDeckNote(tagLine(entry.tag, tags), deck.cards, deckName)]
                     : [
-                          appendToDeckNote(existing, deck.cards, tags, "", stamp),
+                          appendToDeckNote(existing, deck.cards, tags, ""),
                           ...(markers.end === ""
                               ? []
-                              : [appendToDeckNote(existing, deck.cards, tags, markers.end, stamp)]),
+                              : [appendToDeckNote(existing, deck.cards, tags, markers.end)]),
                       ];
             return candidates.find((text) => readsBack(existing, text, deck.cards)) ?? null;
         };
@@ -410,6 +431,11 @@ export async function importNotes(
         }
         result.notePaths.push(path);
         result.decks++;
+    }
+    // A note the map marks with its deck that gets no card now is marked all the same
+    const withCards = new Set(notesOfDecks.map(({ entry }) => entry.path));
+    for (const [path, line] of stampOf) {
+        if (!withCards.has(path)) await host.processText(path, (text) => setDeckLine(text, line));
     }
     progress("writing", decks.size, decks.size);
     return result;

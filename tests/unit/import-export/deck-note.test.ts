@@ -225,6 +225,23 @@ describe("deck notes", () => {
         );
     });
 
+    test("appendToDeckNote keeps the deck line a note has, whatever kind, and adds one only to a note with none", () => {
+        for (const line of [
+            "<!--anki-deck-extra:C%23-->",
+            "<!--anki-deck-mixed-->",
+            "<!--anki-deck-none-->",
+            "<!--anki-deck:Other-->",
+        ]) {
+            const existing = `#flashcards/C\n${line}\n\nOld::card\n<!--anki:old-->\n`;
+            expect(appendToDeckNote(existing, [cards[0]], [], "", "C#")).toBe(
+                `#flashcards/C\n${line}\n\nOld::card\n<!--anki:old-->\n\nQ\n?\nA\n<!--anki:g1-->\n`,
+            );
+        }
+        expect(appendToDeckNote("#flashcards/C\n\nOld\n", [cards[0]], [], "", "C#")).toContain(
+            "#flashcards/C\n<!--anki-deck:C%23-->\n",
+        );
+    });
+
     test("appendToDeckNote leaves a first line that is not a tag line alone", () => {
         expect(appendToDeckNote("My own notes\n", [cards[1]], ["x"])).toBe(
             "My own notes\n\nB::C\n<!--anki:g%2D2-->\n",

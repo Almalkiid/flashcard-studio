@@ -61,6 +61,11 @@ export function summariseImport(
     if (result.refusedDecks.length > 0) {
         details.push(t("ANKI_IMPORT_RESULT_REFUSED", { names: nameList(result.refusedDecks) }));
     }
+    if (result.held.length > 0) {
+        details.push(
+            t("ANKI_IMPORT_RESULT_HELD", { names: nameList(result.held.map((held) => held.deck)) }),
+        );
+    }
     if (result.hasClozes) details.push(t("ANKI_IMPORT_RESULT_CLOZE"));
     if (clozePatternAdded) details.push(t("ANKI_IMPORT_CLOZE_PATTERN_ADDED"));
     if (result.cards > 0)

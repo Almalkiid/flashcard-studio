@@ -1,5 +1,6 @@
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
 import {
+    findDeckLine,
     findDeckName,
     findGuids,
     formatDeckComment,
@@ -449,7 +450,7 @@ export function appendToDeckNote(
         const missing = tags.map((tag) => `#${tag}`).filter((tag) => !known.has(tag));
         if (missing.length > 0) lines[0] = `${lines[0]} ${missing.join(" ")}`;
         // An older note is marked with its deck now, so that it is known from here on
-        if (deck !== undefined && findDeckName(existing) === null) {
+        if (deck !== undefined && findDeckLine(existing) === null) {
             lines.splice(1, 0, formatDeckComment(deck));
         }
     }
