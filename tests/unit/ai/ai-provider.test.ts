@@ -311,6 +311,40 @@ describe("requestAiReply", () => {
             expect((error as AiError).message).not.toContain(key);
         }
     });
+
+    test("a key that the shortening of the reason would cut in two is taken out first", async () => {
+        const key = "AIzaSyTestKeyWithNoKnownPrefix0123456789";
+        const error = await requestAiReply(settings, key, prompt, () =>
+            Promise.resolve({
+                status: 400,
+                text: JSON.stringify({ error: { message: "x".repeat(190) + key } }),
+            }),
+        ).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(AiError);
+        expect((error as AiError).message).not.toContain(key.slice(0, 8));
+    });
+
+    test("a key with characters JSON escapes is taken out in its escaped form too", async () => {
+        const key = 'custom"key\\with-escapes-0123456789';
+        const escaped = JSON.stringify(key).slice(1, -1);
+        const error = await requestAiReply(settings, key, prompt, () =>
+            Promise.resolve({ status: 500, text: `{"error": "bad ${escaped}"` }),
+        ).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(AiError);
+        expect((error as AiError).message).not.toContain(escaped);
+        expect((error as AiError).message).not.toContain(key);
+    });
+
+    test("a key in a short JSON reason is taken out, quotes and all", async () => {
+        const key = 'ab"cdefgh-0123456789';
+        const error = await requestAiReply(settings, key, prompt, () =>
+            Promise.resolve({
+                status: 400,
+                text: JSON.stringify({ error: { message: `rejected ${key}` } }),
+            }),
+        ).catch((e: unknown) => e);
+        expect((error as AiError).message).not.toContain(key);
+    });
 });
 
 describe("aiSetupProblem", () => {

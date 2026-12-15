@@ -58,6 +58,9 @@ export function summariseImport(
             t("ANKI_IMPORT_RESULT_MISSING_MEDIA", { names: nameList(result.missingMedia) }),
         );
     }
+    if (result.refusedDecks.length > 0) {
+        details.push(t("ANKI_IMPORT_RESULT_REFUSED", { names: nameList(result.refusedDecks) }));
+    }
     if (result.hasClozes) details.push(t("ANKI_IMPORT_RESULT_CLOZE"));
     if (clozePatternAdded) details.push(t("ANKI_IMPORT_CLOZE_PATTERN_ADDED"));
     if (result.cards > 0)

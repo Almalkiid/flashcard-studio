@@ -11,6 +11,14 @@ export interface CardSeparators {
     multiLineReversed: string;
 }
 
+/** The markers that frame a card of several lines, from the settings; an empty one is not set. */
+export interface CardMarkers {
+    start: string;
+    end: string;
+}
+
+export const NO_MARKERS: CardMarkers = { start: "", end: "" };
+
 export const DEFAULT_SEPARATORS: CardSeparators = {
     singleLine: "::",
     singleLineReversed: ":::",
@@ -44,9 +52,17 @@ function protectSeparator(text: string, separator: string): string {
     const at = Math.min(1, separator.length - 1);
     const protectedSeparator =
         separator.slice(0, at) + `&#${separator.charCodeAt(at)};` + separator.slice(at + 1);
+    // The parser takes a fenced code block whole, so the lines in it are not read for separators and keep their text
+    let fence: string | null = null;
     return text
         .split("\n")
         .map((line) => {
+            if (fence !== null) {
+                if (line.startsWith(fence)) fence = null;
+                return line;
+            }
+            fence = /^(`+|~+)/.exec(line)?.[1] ?? null;
+            if (fence !== null && fence.length < 3) fence = null;
             const first = line.indexOf(separator);
             if (first === -1 || insideInlineCode(line, first, separator.length)) return line;
             return line.split(separator).join(protectedSeparator);
@@ -60,6 +76,20 @@ export function protectSeparators(text: string, separators: CardSeparators): str
         protectSeparator(text, separators.singleLine),
         separators.singleLineReversed,
     );
+}
+
+/**
+ * The lines to write before and after a card so that it reads back as that one card. A card of several lines or a
+ * cloze card goes on over blank lines up to the end marker, or is only read inside a region when there is a start
+ * marker: it gets the marker lines. A card of one line needs none.
+ */
+export function cardFrame(
+    card: { markdown: string; clozeNeedsCurlyPattern: boolean },
+    markers: CardMarkers,
+): { before: string; after: string } | null {
+    if (!card.clozeNeedsCurlyPattern && !card.markdown.includes("\n")) return null;
+    if (markers.start !== "") return { before: markers.start, after: markers.end || markers.start };
+    return markers.end !== "" ? { before: "", after: markers.end } : null;
 }
 
 /** A `#word` at the very start of a card is read as the card's deck. */

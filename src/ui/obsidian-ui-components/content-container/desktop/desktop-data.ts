@@ -101,12 +101,14 @@ export interface CardInfoData {
 
 /**
  * The card info of the side panel, from the same pieces the card info window uses: the card's statistics
- * (`toStatsCard`), its retrievability and its answers in the review log.
+ * (`toStatsCard`), its retrievability and its answers in the review log. `weights` are the FSRS weights of the
+ * settings (`fsrsWeightsOf`).
  */
 export function buildCardInfoData(
     stats: StatsCard,
     entries: readonly ReviewLogEntry[],
     nowMs: number,
+    weights: readonly number[],
 ): CardInfoData {
     const answers =
         stats.id === null || stats.id === ""
@@ -121,7 +123,7 @@ export function buildCardInfoData(
         state: stats.state,
         lastSeenMs: stats.lastReviewMs ?? (last === null ? null : last.t),
         stabilityDays: stats.isFsrs && stats.stability > 0 ? stats.stability : null,
-        recall: retrievability(stats, nowMs),
+        recall: retrievability(stats, nowMs, weights),
         lapses,
         lastAnswers: answers.slice(-LAST_ANSWERS_SHOWN).map((entry) => entry.r),
     };

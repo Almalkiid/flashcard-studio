@@ -170,6 +170,13 @@ describe("what buildCard writes is read back by the plugin's parser", () => {
         expect(sides[0].back).toBe("A");
     });
 
+    test("a fenced code block in the front keeps its text, separators and all", () => {
+        const front = "Example:\n```cpp\nstd::vector<int> v;\n```";
+        const { type, sides } = roundTrip("basic", [front, "A container"], "single");
+        expect(type).toBe(CardType.MultiLineBasic);
+        expect(sides).toEqual([{ front, back: "A container" }]);
+    });
+
     test.each([
         ["basic", ["Capital of France:", "Paris"], CardType.MultiLineBasic],
         ["basic", ["Define", ":)"], CardType.MultiLineBasic],

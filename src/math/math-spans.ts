@@ -14,14 +14,14 @@ const PLACEHOLDER = new RegExp(`${PLACEHOLDER_OPEN}(\\d+)${PLACEHOLDER_CLOSE}`, 
 const FENCE_OPENER = /^ *(`{3,}|~{3,})/;
 
 /** Length of the run of `char` that starts at `at`. */
-function runLength(line: string, at: number, char: string): number {
+export function runLength(line: string, at: number, char: string): number {
     let end = at;
     while (line[end] === char) end++;
     return end - at;
 }
 
 /** Where the code span opened by the backtick run at `at` ends, or -1 when the line never closes it. */
-function codeSpanEnd(line: string, at: number, ticks: number): number {
+export function codeSpanEnd(line: string, at: number, ticks: number): number {
     for (let from = at + ticks; from < line.length;) {
         if (line[from] !== "`") {
             from++;

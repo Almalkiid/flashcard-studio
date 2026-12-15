@@ -4,7 +4,7 @@ import { Deck } from "src/data/decks/deck";
 import { TICKS_PER_DAY } from "src/data/formats";
 import { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { LimitOverride } from "src/data/stored-data";
-import { ExtraAllowance } from "src/scheduling/daily-limits";
+import { ExtraAllowance, monthsCovering } from "src/scheduling/daily-limits";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 
 /**
@@ -193,25 +193,10 @@ export function buildCustomStudyTree(
 // #region -> Review log
 
 /**
- * The review log months (`YYYY-MM`) from the one containing `startMs` to the one containing `endMs`, so a
- * "last N days" question reads every log file that can hold an answer.
+ * The review log months (`YYYY-MM`) that can hold an answer from `startMs` to `endMs`, so a "last N days" question
+ * reads every log file that can. The same rule as for today's limits (`monthsCovering`), which has the reasons.
  */
-export function monthsBetween(startMs: number, endMs: number): string[] {
-    const months: string[] = [];
-    const start = new Date(startMs);
-    const end = new Date(endMs);
-    let year = start.getFullYear();
-    let month = start.getMonth();
-    while (year < end.getFullYear() || (year === end.getFullYear() && month <= end.getMonth())) {
-        months.push(`${year}-${String(month + 1).padStart(2, "0")}`);
-        month++;
-        if (month > 11) {
-            month = 0;
-            year++;
-        }
-    }
-    return months;
-}
+export const monthsBetween = monthsCovering;
 
 /**
  * The ids of the cards answered Again at or after `sinceMs`, from any device.

@@ -1,4 +1,8 @@
+import { default_w as defaultWeights, forgetting_curve as forgettingCurve } from "ts-fsrs";
+
 import { Deck } from "src/data/decks/deck";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import {
     buildCardInfoData,
@@ -154,13 +158,28 @@ describe("buildCardInfoData", () => {
             lastReviewMs: now - 6 * DAY_MS,
             lapses: 1,
         });
-        const data = buildCardInfoData(stats, [], now);
+        const data = buildCardInfoData(stats, [], now, defaultWeights);
         expect(data.state).toBe("review");
         expect(data.lastSeenMs).toBe(now - 6 * DAY_MS);
         expect(data.stabilityDays).toBe(5.8);
         expect(data.recall).toBeGreaterThan(0.5);
         expect(data.recall).toBeLessThan(1);
         expect(data.lapses).toBe(1);
+    });
+
+    test("recall follows the FSRS weights it is given, as the review order does", () => {
+        const stats = statsCard({
+            id: "c1",
+            state: "review",
+            stability: 5.8,
+            lastReviewMs: now - 30 * DAY_MS,
+        });
+        const weights = [...defaultWeights];
+        weights[20] = 0.8;
+        const settings = { ...DEFAULT_SETTINGS, fsrsWeights: weights.join(",") };
+        const custom = buildCardInfoData(stats, [], now, fsrsWeightsOf(settings)).recall;
+        expect(custom).toBeCloseTo(forgettingCurve(weights, 30, 5.8), 10);
+        expect(custom).not.toBeCloseTo(buildCardInfoData(stats, [], now, defaultWeights).recall, 3);
     });
 
     test("the last five answers of this card only, oldest first", () => {
@@ -170,7 +189,7 @@ describe("buildCardInfoData", () => {
         );
         const other = entry({ c: "other", r: 4, t: 99_000 });
         const manual = entry({ c: "c1", r: 0, k: 4, t: 98_000 });
-        const data = buildCardInfoData(stats, [...answers, other, manual], now);
+        const data = buildCardInfoData(stats, [...answers, other, manual], now, defaultWeights);
         expect(data.lastAnswers).toEqual([3, 2, 3, 4, 1]);
     });
 
@@ -183,7 +202,7 @@ describe("buildCardInfoData", () => {
             reps: 0,
             lapses: 0,
         });
-        const data = buildCardInfoData(stats, [entry({ c: "" })], now);
+        const data = buildCardInfoData(stats, [entry({ c: "" })], now, defaultWeights);
         expect(data).toEqual({
             state: "new",
             lastSeenMs: null,
@@ -201,7 +220,7 @@ describe("buildCardInfoData", () => {
             entry({ c: "c1", r: 1, k: 1, t: 2000 }),
             entry({ c: "c1", r: 3, k: 2, t: 3000 }),
         ];
-        const data = buildCardInfoData(stats, entries, now);
+        const data = buildCardInfoData(stats, entries, now, defaultWeights);
         expect(data.lastSeenMs).toBe(3000);
         expect(data.stabilityDays).toBeNull();
         expect(data.recall).toBeNull();

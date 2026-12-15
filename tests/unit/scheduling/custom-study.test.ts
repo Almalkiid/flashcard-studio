@@ -347,7 +347,7 @@ describe("review log helpers", () => {
             monthsBetween(new Date(2026, 0, 31).getTime(), new Date(2026, 2, 1).getTime()),
         ).toEqual(["2026-01", "2026-02", "2026-03"]);
         expect(
-            monthsBetween(new Date(2026, 8, 10).getTime(), new Date(2026, 8, 29).getTime()),
+            monthsBetween(new Date(2026, 8, 10).getTime(), new Date(2026, 8, 20).getTime()),
         ).toEqual(["2026-09"]);
         expect(
             monthsBetween(new Date(2025, 11, 20).getTime(), new Date(2026, 0, 3).getTime()),

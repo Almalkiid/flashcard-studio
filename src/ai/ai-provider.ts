@@ -322,8 +322,11 @@ function maskKeyLikeText(text: string): string {
     return text.replace(/\b(?:sk|pk|rk|key|sess)[-_][A-Za-z0-9_*.\u2026-]{3,}/gi, "…");
 }
 
-/** The reason a provider gives in the body of an error reply, shortened, or "" when it gives none. */
-function providerDetail(body: string): string {
+/**
+ * The reason a provider gives in the body of an error reply, shortened, or "" when it gives none. The key is taken out
+ * before the reason is shortened, as a cut could leave only the start of it, which the later search would not find.
+ */
+function providerDetail(body: string, key: string): string {
     let parsed: unknown;
     try {
         parsed = JSON.parse(body);
@@ -336,7 +339,11 @@ function providerDetail(body: string): string {
     if (typeof error === "string") message = error;
     else if (isRecord(error) && typeof error.message === "string") message = error.message;
     if (typeof message !== "string") return "";
-    const flat = maskKeyLikeText(message.replace(/\s+/g, " ").trim());
+    const clean =
+        key === ""
+            ? message
+            : message.split(key).join("…").split(JSON.stringify(key).slice(1, -1)).join("…");
+    const flat = maskKeyLikeText(clean.replace(/\s+/g, " ").trim());
     return flat.length > MAX_DETAIL_LENGTH ? `${flat.slice(0, MAX_DETAIL_LENGTH)}…` : flat;
 }
 
@@ -344,9 +351,9 @@ function providerDetail(body: string): string {
  * A reply with an error status as a clear error. Providers sometimes repeat part of a rejected key in the reason for
  * a 401, so an auth error never includes the provider's text.
  */
-export function aiErrorFromStatus(status: number, body: string): AiError {
+export function aiErrorFromStatus(status: number, body: string, key: string = ""): AiError {
     if (status === 401 || status === 403) return new AiError("auth", t("AI_ERR_AUTH"));
-    const reason = providerDetail(body);
+    const reason = providerDetail(body, key);
     const detail = reason === "" ? "" : ` ${reason}`;
     if (status === 429) return new AiError("rate-limit", t("AI_ERR_RATE_LIMIT", { detail }));
     if (status >= 500) return new AiError("server", t("AI_ERR_SERVER", { status, detail }));
@@ -418,7 +425,7 @@ export async function requestAiReply(
             );
         }
 
-        if (response.status >= 400) throw aiErrorFromStatus(response.status, response.text);
+        if (response.status >= 400) throw aiErrorFromStatus(response.status, response.text, key);
 
         let json: unknown;
         try {
@@ -430,7 +437,9 @@ export async function requestAiReply(
     } catch (error) {
         if (error instanceof AiError) {
             // A provider or a network layer may echo the key back in its own words
-            const message = key === "" ? error.message : error.message.split(key).join("…");
+            // The key as it stands, and as it is written inside a JSON string
+            const forms = key === "" ? [] : [key, JSON.stringify(key).slice(1, -1)];
+            const message = forms.reduce((text, form) => text.split(form).join("…"), error.message);
             throw new AiError(error.kind, message);
         }
         throw error;

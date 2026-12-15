@@ -35,6 +35,17 @@ export function formatGuidComment(guid: string): string {
     return `<!--anki:${encodeGuid(guid)}-->`;
 }
 
+/** The comment that remembers which Anki deck a deck note is for, as the name is not always what its file is called. */
+export function formatDeckComment(deck: string): string {
+    return `<!--anki-deck:${encodeGuid(deck)}-->`;
+}
+
+/** The Anki deck a deck note says it is for, or null for a note without the comment. */
+export function findDeckName(text: string): string | null {
+    const found = /^<!--anki-deck:(.*?)-->/m.exec(text.split("\n").slice(0, 3).join("\n"));
+    return found === null ? null : decodeGuid(found[1]);
+}
+
 /** Every Anki guid recorded in a note's text. */
 export function findGuids(text: string): string[] {
     return Array.from(text.matchAll(GUID_COMMENT_FINDER), (match) => decodeGuid(match[1]));

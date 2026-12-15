@@ -3,6 +3,9 @@
  */
 import type { SqlJsStatic } from "sql.js";
 
+import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import {
     importNotes,
     ImportOptions,
@@ -299,6 +302,302 @@ describe("importNotes edge cases", () => {
         expect(firstLine("Flashcards/Imported/C/C.md")).toBe("#flashcards/C");
         expect(firstLine("Flashcards/Imported/C++/C++.md")).toBe("#flashcards/C-2");
         expect(firstLine("Flashcards/Imported/C-/C-.md")).toBe("#flashcards/C-3");
+    });
+
+    test("decks whose names make the same file name get a note each", async () => {
+        const host = new FakeHost();
+        const result = await importNotes(
+            [note(["one", "a"], { deck: "C#" }), note(["two", "b"], { deck: "C?" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(result.cards).toBe(2);
+        expect(Array.from(new Set(result.notePaths)).sort()).toEqual([
+            "Flashcards/Imported/C- 2/C- 2.md",
+            "Flashcards/Imported/C-/C-.md",
+        ]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("one");
+        expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")).toContain("two");
+    });
+
+    test("a later import does not take a deck tag a note in the vault has", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"], { deck: "C" })], NO_MEDIA, options, context(host));
+        await importNotes([note(["two", "b"], { deck: "C++" })], NO_MEDIA, options, context(host));
+        const firstLine = (path: string) => host.texts.get(path).split("\n")[0];
+        expect(firstLine("Flashcards/Imported/C/C.md")).toBe("#flashcards/C");
+        expect(firstLine("Flashcards/Imported/C++/C++.md")).toBe("#flashcards/C-2");
+    });
+
+    test.each([
+        ["an end marker", "", "+++"],
+        ["region markers", "+++", "+++"],
+        ["different start and end markers", "<<<", ">>>"],
+    ])("with %s set, the cards written read back as the same cards", async (_label, start, end) => {
+        const host = new FakeHost();
+        const cloze = note(["{{c1::one}} two", ""], { kind: "cloze", guid: "g-cloze" });
+        const result = await importNotes(
+            [note(["one", "a"]), note(["two", "b"]), cloze],
+            NO_MEDIA,
+            options,
+            { ...context(host), markers: { start, end } },
+        );
+        expect(result.cards).toBe(3);
+        const text = [...host.texts.values()][0];
+        const settings = {
+            ...DEFAULT_SETTINGS,
+            clozePatterns: [...DEFAULT_SETTINGS.clozePatterns],
+            multilineCardStartMarker: start,
+            multilineCardEndMarker: end,
+        };
+        ensureCurlyClozePattern(settings);
+        expect(parse(text, parserOptionsFromSettings(settings))).toHaveLength(3);
+    });
+
+    test("a later import of a deck with the same file name gets a note and a tag of its own", async () => {
+        const host = new FakeHost();
+        const first = await importNotes(
+            [note(["one", "a"], { deck: "C#" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        const second = await importNotes(
+            [note(["two", "b"], { deck: "C?" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(first.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+        expect(second.notePaths).toEqual(["Flashcards/Imported/C- 2/C- 2.md"]);
+        const firstLine = (path: string) => host.texts.get(path).split("\n")[0];
+        expect(firstLine(first.notePaths[0])).toBe("#flashcards/C");
+        expect(firstLine(second.notePaths[0])).toBe("#flashcards/C-2");
+        expect(host.texts.get(first.notePaths[0])).not.toContain("two");
+    });
+
+    test("two decks of one import whose names differ only in case get a note each", async () => {
+        const host = new FakeHost();
+        const result = await importNotes(
+            [note(["one", "a"], { deck: "cats" }), note(["two", "b"], { deck: "Cats" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(result.notePaths.map((path) => path.toLowerCase()).sort()).toEqual([
+            "flashcards/imported/cats 2/cats 2.md",
+            "flashcards/imported/cats/cats.md",
+        ]);
+    });
+
+    test("a deck renamed in Anki by case only still adds to its note", async () => {
+        const host = new FakeHost();
+        await importNotes(
+            [note(["one", "a"], { deck: "Spanish" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        const again = await importNotes(
+            [note(["two", "b"], { deck: "spanish" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(again.notePaths).toEqual(["Flashcards/Imported/Spanish/Spanish.md"]);
+        expect(host.texts.get("Flashcards/Imported/Spanish/Spanish.md")).toContain("two");
+    });
+
+    test("the same deck imported again adds to its note", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"], { deck: "C#" })], NO_MEDIA, options, context(host));
+        const again = await importNotes(
+            [note(["two", "b"], { deck: "C#" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(again.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("two");
+    });
+
+    test("a deck tag on a note outside the target folder is not given again", async () => {
+        const host = new FakeHost();
+        host.texts.set("Elsewhere/C.md", "#flashcards/C\n\nQ::A\n");
+        const result = await importNotes(
+            [note(["one", "a"], { deck: "C" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(host.texts.get(result.notePaths[0]).split("\n")[0]).toBe("#flashcards/C-2");
+    });
+
+    test("cards added to a note whose last card an end marker would extend are closed off from it", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"])], NO_MEDIA, options, context(host));
+        const markers = { start: "", end: "+++" };
+        const result = await importNotes(
+            [note(["two", "b"]), note(["three", "c"])],
+            NO_MEDIA,
+            options,
+            { ...context(host), markers },
+        );
+        expect(result).toMatchObject({ cards: 2, refusedDecks: [] });
+        const settings = { ...DEFAULT_SETTINGS, multilineCardEndMarker: "+++" };
+        const text = host.texts.get("Flashcards/Imported/D/D.md");
+        expect(parse(text, parserOptionsFromSettings(settings))).toHaveLength(3);
+    });
+
+    test("a deck whose cards would not read back in its note is left out and said so", async () => {
+        const host = new FakeHost();
+        host.texts.set("Flashcards/Imported/D/D.md", "#flashcards/D\n\n```\nunclosed code\n");
+        const result = await importNotes([note(["one", "a"])], NO_MEDIA, options, context(host));
+        expect(result).toMatchObject({ cards: 0, decks: 0, refusedDecks: ["D"] });
+        expect(host.texts.get("Flashcards/Imported/D/D.md")).toBe(
+            "#flashcards/D\n\n```\nunclosed code\n",
+        );
+    });
+
+    describe("a note an earlier version wrote, which does not name its deck", () => {
+        const legacy = (host: FakeHost, path: string, tag: string, guid: string) =>
+            host.texts.set(path, `${tag}\n\nQ\n?\nA\n<!--anki:${guid}-->\n`);
+
+        test("a deck imported again adds to its note, which then names the deck", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-one");
+            const result = await importNotes(
+                [note(["one", "a"], { deck: "C#" }), note(["two", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(text).toContain("two");
+            expect(text.split("\n")[1]).toBe("<!--anki-deck:C%23-->");
+        });
+
+        test("a deck with a new note and no guid in common is known by its tag", async () => {
+            const host = new FakeHost();
+            legacy(
+                host,
+                "Flashcards/Imported/Spanish- Verbs/Spanish- Verbs.md",
+                "#flashcards/Spanish-Verbs",
+                "old",
+            );
+            const result = await importNotes(
+                [note(["new", "b"], { deck: "Spanish: Verbs" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual([
+                "Flashcards/Imported/Spanish- Verbs/Spanish- Verbs.md",
+            ]);
+        });
+
+        test("an older note at the deck's own path is its deck's, whatever tag it has, and is left unmarked", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/Other", "old");
+            const result = await importNotes(
+                [note(["new", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(text.split("\n")[0]).toBe("#flashcards/Other");
+            expect(text).not.toContain("anki-deck");
+        });
+
+        test("importing only the deck whose older note has a numbered tag adds to that note and keeps the tag", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C/C.md", "#flashcards/C", "c1");
+            legacy(host, "Flashcards/Imported/C++/C++.md", "#flashcards/C-2", "p1");
+            const result = await importNotes(
+                [note(["p2", "b"], { deck: "C++" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C++/C++.md"]);
+            const text = host.texts.get("Flashcards/Imported/C++/C++.md");
+            expect(text.split("\n")[0]).toBe("#flashcards/C-2");
+            expect(text).toContain("p2");
+            expect([...host.texts.keys()]).toHaveLength(2);
+        });
+
+        test("an older C# note, then C? alone, then C# again stay in one note, never marked by a guess", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "old");
+            const first = await importNotes(
+                [note(["q1", "a"], { deck: "C?" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            const second = await importNotes(
+                [note(["h1", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect([...first.notePaths, ...second.notePaths]).toEqual([
+                "Flashcards/Imported/C-/C-.md",
+                "Flashcards/Imported/C-/C-.md",
+            ]);
+            expect([...host.texts.keys()]).toEqual(["Flashcards/Imported/C-/C-.md"]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).not.toContain("anki-deck");
+        });
+
+        test("with an end marker, an older note taken by its path alone is still not marked", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "old");
+            await importNotes([note(["q1", "a"], { deck: "C?" })], NO_MEDIA, options, {
+                ...context(host),
+                markers: { start: "", end: "+++" },
+            });
+            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(text).toContain("q1");
+            expect(text).not.toContain("anki-deck");
+        });
+
+        test("an older note that holds a guid of the deck is marked with the deck", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-old");
+            await importNotes(
+                [note(["old", "a"], { deck: "C#" }), note(["new", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md").split("\n")[1]).toBe(
+                "<!--anki-deck:C%23-->",
+            );
+        });
+
+        test("when two decks have the path of an older note, the one whose guid it holds owns it", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-old");
+            const result = await importNotes(
+                [
+                    note(["new", "a"], { deck: "C#" }),
+                    note(["old", "b"], { deck: "C?" }),
+                    note(["x2", "c"], { deck: "C?" }),
+                ],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths.sort()).toEqual([
+                "Flashcards/Imported/C- 2/C- 2.md",
+                "Flashcards/Imported/C-/C-.md",
+            ]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("anki-deck:C%3F");
+        });
     });
 
     test("imports plain text as text when asked", async () => {

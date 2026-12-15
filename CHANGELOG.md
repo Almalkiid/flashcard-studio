@@ -18,6 +18,17 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 - Sync with Anki keeps the answers and the reset record of a card whose deck you untick for a while, and sends answers in the order they were given.
 - Sync with Anki no longer overwrites a note edited in Anki while pictures were being prepared, and code blocks keep their indentation and underscores when a card is compared.
 - Answers given while two cards shared one id are no longer sent to either card; the sync result says how many.
+- An answer that could not be saved no longer changes the card: it stays on screen with a notice, and you can answer again.
+- **Delete scheduling data** no longer touches code blocks, inline code or frontmatter values other than the tags.
+- Anki import keeps decks whose names make the same file name in separate notes, and no longer reuses a deck tag that a note in your vault already has.
+- An imported Anki deck no longer merges into a hand-made deck with the same tag; it gets its own tag, for example `#flashcards/Spanish-2`.
+- Anki import writes cards with your end marker or region markers, so they read back as the same cards.
+- Anki import no longer turns `::` inside a fenced code block into a character reference.
+- Cards added by AI go outside nested code blocks, and no longer join a multi-line card at the end of the note when an end marker is set.
+- An API key echoed in an error from an AI provider is hidden even when the message is long.
+- The recall shown in card info and the statistics follows your custom FSRS weights.
+- Today's review count includes answers from a device in another time zone near the turn of the month.
+- Closing a Studio tab while a session is loading no longer opens a session in the closed tab.
 
 ## [0.26.0]
 

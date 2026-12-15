@@ -74,19 +74,32 @@ export function countToday(entries: ReviewLogEntry[], dayStartMs: number): Today
     return counts;
 }
 
+const MS_PER_DAY = 86_400_000;
+/** Time zones differ by up to 26 hours (UTC-12 to UTC+14): two days on each side cover every writer's month. */
+const ZONE_PADDING_MS = 2 * MS_PER_DAY;
+
 function monthKey(epochMs: number): string {
     const date = new Date(epochMs);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /**
- * The review log months (`YYYY-MM`) that can hold entries for today. Two months when the day boundary means
- * "today" started in the previous month, e.g. at 02:00 on the 1st with the day starting at 04:00.
+ * The review log months (`YYYY-MM`) that can hold entries for the range from `dayStartMs` to `nowMs`. A log file is
+ * named for the month of its writer's own time zone, so an answer given on another device can sit in the month before
+ * or after the one it is in here. The month next to it is read as well when the range is within two days of the edge
+ * of a month, which covers every time zone (they differ by up to 26 hours), and the day boundary that starts "today" in the previous month.
  */
 export function monthsCovering(dayStartMs: number, nowMs: number): string[] {
-    const first = monthKey(dayStartMs);
-    const last = monthKey(nowMs);
-    return first === last ? [first] : [first, last];
+    const months: string[] = [];
+    const last = monthKey(nowMs + ZONE_PADDING_MS);
+    for (
+        let at = new Date(dayStartMs - ZONE_PADDING_MS);
+        monthKey(at.getTime()) <= last;
+        at = new Date(at.getFullYear(), at.getMonth() + 1, 1)
+    ) {
+        months.push(monthKey(at.getTime()));
+    }
+    return months;
 }
 
 /**

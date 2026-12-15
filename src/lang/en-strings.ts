@@ -212,6 +212,12 @@ const en = {
     NOTHING_TO_UNDO: "Nothing to undo",
     UNDO_FAILED_NOTE_CHANGED: "Couldn't undo, because the note changed after the answer.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "Couldn't save this answer: the note changed. Review it again.",
+    ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
+    ANSWER_SAVED_THEN_FAILED:
+        "Your answer was saved, but a step after it failed. Don't answer this card again.",
+    ANSWER_SAVED_BURY_FAILED: "Answer saved, but burying its siblings failed.",
+    CHANGE_NOT_SAVED_TRY_AGAIN: "Couldn't save this change. Try again.",
+    CHANGE_SAVED_THEN_FAILED: "The change was saved, but a step after it failed.",
     CHANGE_NOT_SAVED_NOTE_CHANGED:
         "Couldn't save this change: the note changed. Try again after it reloads.",
     EDIT_CHANGES_CARD_COUNT:
@@ -530,6 +536,8 @@ const en = {
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} skipped because they have no front, no back or a broken cloze.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Not in the package, so left out: ${names}",
+    ANKI_IMPORT_RESULT_REFUSED:
+        "Not added, because the cards would not read back as the same cards in the note: ${names}",
     ANKI_IMPORT_RESULT_CLOZE: "Cloze notes were written as {{1;;answer;;hint}}.",
     ANKI_IMPORT_CLOZE_PATTERN_ADDED:
         "Turned on the cloze pattern {{[123;;]answer[;;hint]}} in the settings, which imported cloze cards need.",
@@ -632,6 +640,8 @@ const en = {
     AI_ERR_NOT_JSON: "The provider's reply was not JSON. Check the provider and the base URL.",
     AI_ERR_NO_CARDS:
         "The reply did not contain any usable cards. Try again, or ask for fewer cards.",
+    AI_ERR_NO_SAFE_PLACE:
+        "Couldn't add the cards safely to this note: they would not read back as they are. Nothing was written. Add them to a new note instead.",
     AI_ERR_WRITE: "The cards could not be added to the note.",
     AI_ERR_EMPTY_SOURCE: "There is no text to make cards from.",
     AI_FEWER: "Fewer cards",

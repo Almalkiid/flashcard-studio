@@ -47,6 +47,8 @@ export class FakeHost implements ImportHost {
     }
 
     async listNotes(folder: string): Promise<string[]> {
-        return Array.from(this.texts.keys()).filter((path) => path.startsWith(folder + "/"));
+        return Array.from(this.texts.keys()).filter(
+            (path) => folder === "" || path.startsWith(folder + "/"),
+        );
     }
 }

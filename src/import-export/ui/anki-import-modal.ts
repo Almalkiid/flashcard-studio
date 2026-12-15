@@ -8,7 +8,8 @@ import {
     Setting,
 } from "obsidian";
 
-import { ensureCurlyClozePattern } from "src/import-export/anki-cloze";
+import { parserOptionsFromSettings } from "src/cards/parse";
+import { CURLY_CLOZE_PATTERN, ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import {
     importNotes,
     ImportOptions,
@@ -262,6 +263,14 @@ export class AnkiImportModal extends Modal {
                     singleLineReversed: settings.singleLineReversedCardSeparator,
                     multiLine: settings.multilineCardSeparator,
                     multiLineReversed: settings.multilineReversedCardSeparator,
+                },
+                parserOptions: parserOptionsFromSettings({
+                    ...settings,
+                    clozePatterns: [...settings.clozePatterns, CURLY_CLOZE_PATTERN],
+                }),
+                markers: {
+                    start: settings.multilineCardStartMarker ?? "",
+                    end: settings.multilineCardEndMarker,
                 },
                 onProgress: (phase, done, total) =>
                     this.showStatus(this.progressText(phase, done, total)),

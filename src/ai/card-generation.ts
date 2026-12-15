@@ -2,7 +2,7 @@ import { ClozeCrafter, IClozeFormatter } from "clozecraft";
 
 import { AiError } from "src/ai/ai-provider";
 import { CardFrontBackUtil } from "src/cards/expand";
-import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { closesFence, openingFence, parse, parserOptionsFromSettings } from "src/cards/parse";
 import { CardType } from "src/data/data-structures/card/question";
 import type { StudioSettings } from "src/data/settings-model";
 import { t } from "src/lang/translate";
@@ -529,13 +529,25 @@ export function capCards(
 
 const FLASHCARDS_HEADING = "## Flashcards";
 
-function isFence(line: string): boolean {
-    return /^\s*(```|~~~)/.test(line);
+/** The fence that is open after a line, given the one open before it (null for none), by the parser's own rule. */
+function nextFence(line: string, open: string | null): string | null {
+    if (open === null) return openingFence(line);
+    return closesFence(line, open) ? null : open;
 }
+
+/** The cards of a text, as the parser reads them. */
+const cardTexts = (text: string, settings: StudioSettings): string[] =>
+    parse(text, parserOptionsFromSettings(settings)).map((card) => card.text);
 
 /**
  * The note with the cards added at the end of its "Flashcards" section (level 2 heading), or in a new section at the
  * end of the note when there is none. A heading inside a code block does not count.
+ *
+ * With `settings`, the whole note is read back by the parser: the cards that were there must be the same cards, and
+ * the new ones must read as themselves. An end marker can make a card at the end of the section go on into the new
+ * cards. When that happens the end marker is written after the old cards; and if that does not help, the cards go in a
+ * new section at the end of the note. When no place reads back right, the result is null and nothing should be
+ * written.
  *
  * @param tag - A flashcard tag to put above the new cards, for a note that has none; null for none.
  */
@@ -543,37 +555,82 @@ export function insertFlashcardsSection(
     noteText: string,
     cardsText: string,
     tag: string | null,
-): string {
+    settings?: StudioSettings,
+): string | null {
     // A note keeps its own line endings: with Windows ones, the heading has a "\r" after it to look through
     const eol = noteText.includes("\r\n") ? "\r\n" : "\n";
     const block = `${tag === null ? "" : `${tag}\n\n`}${cardsText}\n`.replace(/\n/g, eol);
     const lines = noteText.split(/\r?\n/);
 
     let heading = -1;
-    let inFence = false;
+    let fence: string | null = null;
     for (let i = 0; i < lines.length && heading < 0; i++) {
-        if (isFence(lines[i])) inFence = !inFence;
-        else if (!inFence && /^##[ \t]+Flashcards[ \t]*#*[ \t]*$/i.test(lines[i])) heading = i;
+        const inside = fence !== null;
+        fence = nextFence(lines[i], fence);
+        if (!inside && fence === null && /^##[ \t]+Flashcards[ \t]*#*[ \t]*$/i.test(lines[i]))
+            heading = i;
     }
 
-    if (heading < 0) {
+    const marker = settings?.multilineCardEndMarker ?? "";
+    // The note with the block after `before`, and `after` below it; `closing` is a marker line that ends the old cards
+    const joined = (before: string, after: string[], closing: boolean): string => {
+        const closed = closing ? `${before}${eol}${marker}` : before;
+        return `${closed}${eol}${eol}${block}${after.length === 0 ? "" : `${eol}${after.join(eol)}`}`;
+    };
+    const atEnd = (closing: boolean): string => {
         const body = noteText.trimEnd();
         const section = `${FLASHCARDS_HEADING}${eol}${eol}${block}`;
-        return body === "" ? section : `${body}${eol}${eol}${section}`;
-    }
+        if (body === "") return section;
+        return `${closing ? `${body}${eol}${marker}` : body}${eol}${eol}${section}`;
+    };
 
-    let end = lines.length;
-    inFence = false;
-    for (let i = heading + 1; i < lines.length; i++) {
-        if (isFence(lines[i])) inFence = !inFence;
-        else if (!inFence && /^#{1,2}[ \t]/.test(lines[i])) {
-            end = i;
-            break;
+    const candidates: (() => string)[] = [];
+    if (heading < 0) {
+        candidates.push(
+            () => atEnd(false),
+            () => atEnd(true),
+        );
+    } else {
+        let end = lines.length;
+        fence = null;
+        for (let i = heading + 1; i < lines.length; i++) {
+            const inside = fence !== null;
+            fence = nextFence(lines[i], fence);
+            if (!inside && fence === null && /^#{1,2}[ \t]/.test(lines[i])) {
+                end = i;
+                break;
+            }
         }
+        const before = lines.slice(0, end).join(eol).trimEnd();
+        const after = lines.slice(end);
+        candidates.push(
+            () => joined(before, after, false),
+            () => joined(before, after, true),
+            () => atEnd(false),
+            () => atEnd(true),
+        );
     }
-    const before = lines.slice(0, end).join(eol).trimEnd();
-    const after = lines.slice(end);
-    return `${before}${eol}${eol}${block}${after.length === 0 ? "" : `${eol}${after.join(eol)}`}`;
+    if (settings === undefined) return candidates[0]();
+
+    const existing = cardTexts(noteText, settings);
+    const added = cardTexts(cardsText, settings);
+    const readsBack = (text: string): boolean => {
+        const found = cardTexts(text, settings);
+        return found.some(
+            (_card, at) =>
+                found.slice(at, at + added.length).join("\0") === added.join("\0") &&
+                [...found.slice(0, at), ...found.slice(at + added.length)].join("\0") ===
+                    existing.join("\0") &&
+                found.length === existing.length + added.length,
+        );
+    };
+    for (const candidate of marker === ""
+        ? candidates.filter((_c, i) => i % 2 === 0)
+        : candidates) {
+        const text = candidate();
+        if (readsBack(text)) return text;
+    }
+    return null;
 }
 
 /** The text of a new note that holds only the cards. */

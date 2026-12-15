@@ -32,6 +32,8 @@ export class StudioTabView extends ItemView {
     // Builds run one after another: a resize or a new session during a build waits for it
     private building: Promise<void> = Promise.resolve();
     private setUp = false;
+    /** Set when the tab closes: a build still waiting its turn then makes no content, and takes no keyboard. */
+    private closed = false;
 
     constructor(
         leaf: WorkspaceLeaf,
@@ -92,6 +94,7 @@ export class StudioTabView extends ItemView {
     }
 
     protected onClose(): Promise<void> {
+        this.closed = true;
         // An exam tab needs the same room at the bottom, so it keeps what this tab changed
         if (this.app.workspace.getLeavesOfType(EXAM_VIEW_TYPE).length === 0) restoreMobileChrome();
         this.resizeObserver?.disconnect();
@@ -147,7 +150,7 @@ export class StudioTabView extends ItemView {
     }
 
     private async buildNow(stayOnDeckList: boolean): Promise<void> {
-        if (this.loader === null) return;
+        if (this.loader === null || this.closed) return;
         // A resize that queued this build may have been answered by an earlier one
         if (stayOnDeckList && this.wantsDesktopLayout() === this.desktopLayout) return;
 

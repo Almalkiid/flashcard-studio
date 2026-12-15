@@ -2,6 +2,7 @@ import {
     AbstractScheduler,
     Card,
     checkParameters,
+    default_w as DEFAULT_WEIGHTS,
     DefaultInitSeedStrategy,
     FSRSParameters,
     migrateParameters,
@@ -48,6 +49,17 @@ export function hasStepOfADayOrMore(steps: readonly StepUnit[]): boolean {
 
 export function relearningStepCount(settings: StudioSettings): number {
     return (parseFsrsSteps(settings.fsrsRelearningSteps) ?? DEFAULT_RELEARNING_STEPS).length;
+}
+
+/**
+ * The FSRS weights the settings ask for, as the scheduler reads them: the defaults when the text is empty or not
+ * weights. Everything that works out a card's recall uses these.
+ */
+export function fsrsWeightsOf(
+    settings: Pick<StudioSettings, "fsrsWeights" | "fsrsRelearningSteps">,
+): readonly number[] {
+    const steps = parseFsrsSteps(settings.fsrsRelearningSteps) ?? DEFAULT_RELEARNING_STEPS;
+    return parseFsrsWeights(settings.fsrsWeights, steps.length).weights ?? DEFAULT_WEIGHTS;
 }
 
 /** What the settings ask of ts-fsrs. The scheduler freezes these when it is built. */

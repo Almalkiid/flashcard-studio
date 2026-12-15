@@ -1,3 +1,5 @@
+import { default_w as defaultWeights } from "ts-fsrs";
+
 import { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { makeDayKeyFn } from "src/stats/day-keys";
 import { buildStatsReport, ReportOptions } from "src/stats/report";
@@ -14,6 +16,7 @@ function options(overrides: Partial<ReportOptions> = {}): ReportOptions {
         weekStart: 0,
         deck: "",
         range: "1m",
+        weights: defaultWeights,
         ...overrides,
     };
 }

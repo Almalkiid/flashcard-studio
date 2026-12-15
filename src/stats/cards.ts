@@ -1,4 +1,4 @@
-import { default_w as DEFAULT_WEIGHTS, forgetting_curve as forgettingCurve } from "ts-fsrs";
+import { forgetting_curve as forgettingCurve } from "ts-fsrs";
 
 import { DayKeyFn, diffDays, makeDayKeyFn, MS_PER_DAY } from "src/stats/day-keys";
 import { MATURE_INTERVAL_DAYS, StatsCard } from "src/stats/types";
@@ -246,7 +246,7 @@ export function difficultyHistogram(cards: StatsCard[]): FsrsHistogram {
 export function retrievability(
     card: StatsCard,
     nowMs: number,
-    weights: readonly number[] = DEFAULT_WEIGHTS,
+    weights: readonly number[],
 ): number | null {
     if (!card.isFsrs || card.state === "new" || card.stability <= 0 || card.lastReviewMs === null) {
         return null;
@@ -266,7 +266,7 @@ export interface RetrievabilityResult extends FsrsHistogram {
 export function retrievabilityHistogram(
     cards: StatsCard[],
     nowMs: number,
-    weights: readonly number[] = DEFAULT_WEIGHTS,
+    weights: readonly number[],
 ): RetrievabilityResult {
     let expectedKnown = 0;
     const result = fsrsHistogram(

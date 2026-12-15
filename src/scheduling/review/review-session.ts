@@ -28,6 +28,14 @@ import type { IScheduler } from "src/scheduling/schedule/scheduler-kind";
 import { UndoHistory, UndoResult } from "src/scheduling/undo-history";
 import { globalDateProvider } from "src/utils/clock";
 
+/** The note could not be written, so nothing was saved and the card is as it was: the same action can be tried again. */
+export class NoteWriteError extends Error {
+    constructor(readonly reason: unknown) {
+        super(reason instanceof Error ? reason.message : "The note could not be written");
+        this.name = "NoteWriteError";
+    }
+}
+
 // The session's whole surface from one module, as callers have always imported it
 export { DeckStats, FlashcardReviewMode };
 
@@ -409,7 +417,16 @@ export class ReviewSession implements IReviewSession {
             removeFromSession = card.meta.suspended;
             requeue = removeFromSession ? "none" : requeueOf(card.scheduleInfo);
 
-            if (!(await DataStore.getInstance().writeSchedule(question))) {
+            let written: boolean;
+            try {
+                written = await DataStore.getInstance().writeSchedule(question);
+            } catch (error) {
+                // A write that threw saved nothing: the card keeps its schedule, so the answer can be tried again
+                card.scheduleInfo = oldSchedule;
+                card.meta = prevMeta;
+                throw new NoteWriteError(error);
+            }
+            if (!written) {
                 // The question's text is stale, so later answers could not be saved either: it leaves this session
                 card.scheduleInfo = oldSchedule;
                 card.meta = prevMeta;
@@ -565,7 +582,13 @@ export class ReviewSession implements IReviewSession {
     private async burySiblings(question: Question): Promise<void> {
         if (this.currentDeck.getQuestionReviewItemCount(question) > 1) {
             this.postponed.add(question);
-            await this.postponed.write();
+            try {
+                await this.postponed.write();
+            } catch (error) {
+                // The answer is saved; the burying holds for this session and is only not kept for later ones
+                console.error("Flashcard Studio: could not save the buried cards", error);
+                new Notice(t("ANSWER_SAVED_BURY_FAILED"));
+            }
         }
     }
 
@@ -775,7 +798,14 @@ export class ReviewSession implements IReviewSession {
         const card = this.currentCard;
         const previous = cloneCardMeta(card.meta);
         mutate(card.meta);
-        if (!(await DataStore.getInstance().writeSchedule(card.question))) {
+        let written: boolean;
+        try {
+            written = await DataStore.getInstance().writeSchedule(card.question);
+        } catch (error) {
+            card.meta = previous;
+            throw new NoteWriteError(error);
+        }
+        if (!written) {
             card.meta = previous;
             new Notice(t("CHANGE_NOT_SAVED_NOTE_CHANGED"));
             return;

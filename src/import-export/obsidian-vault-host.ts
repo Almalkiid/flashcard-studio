@@ -1,4 +1,4 @@
-import { App, normalizePath, TFile, Vault } from "obsidian";
+import { App, getAllTags, normalizePath, TFile, Vault } from "obsidian";
 
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost } from "src/import-export/anki-importer";
@@ -72,6 +72,15 @@ export class ObsidianVaultHost implements ImportHost, ExportMediaHost {
                 .map((file) => file.path)
                 .filter((path) => path.startsWith(prefix)),
         );
+    }
+
+    vaultTags(): string[] {
+        const tags = new Set<string>();
+        for (const file of this.vault.getMarkdownFiles()) {
+            const cache = this.app.metadataCache.getFileCache(file);
+            for (const tag of (cache === null ? null : getAllTags(cache)) ?? []) tags.add(tag);
+        }
+        return Array.from(tags);
     }
 
     /** The vault path of the file a link in a note points at, or null. */

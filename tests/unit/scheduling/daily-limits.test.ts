@@ -60,8 +60,20 @@ describe("monthsCovering", () => {
         ).toEqual(["2026-09", "2026-10"]);
     });
 
-    test("a day within one month covers one month", () => {
-        expect(monthsCovering(DAY_START, DAY_START + 3600e3)).toEqual(["2026-10"]);
+    test("a day well inside one month covers one month", () => {
+        const midMonth = new Date(2026, 9, 15, 4).getTime();
+        expect(monthsCovering(midMonth, midMonth + 3600e3)).toEqual(["2026-10"]);
+    });
+
+    test("a day within a day of the start or the end of a month also covers the month next to it", () => {
+        expect(monthsCovering(DAY_START, DAY_START + 3600e3)).toEqual(["2026-09", "2026-10"]);
+        const lastDay = new Date(2026, 9, 31, 12).getTime();
+        expect(monthsCovering(lastDay, lastDay + 3600e3)).toEqual(["2026-10", "2026-11"]);
+    });
+
+    test("a day that is the second to last of a month still reaches a writer 26 hours ahead", () => {
+        const secondToLast = new Date(2026, 9, 30, 12).getTime();
+        expect(monthsCovering(secondToLast, secondToLast + 3600e3)).toEqual(["2026-10", "2026-11"]);
     });
 });
 
