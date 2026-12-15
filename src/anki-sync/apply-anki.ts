@@ -214,12 +214,15 @@ const GUID_BATCH = 50;
  * note with cards in two decks gives both). A guid with a link record is the linked note's; one without is looked
  * for by FS id (AnkiConnect cannot search by guid). A guid no note has gives nothing. A card in a filtered deck
  * contributes nothing (the filtered deck is not where the card lives). Every guid is looked up, in batches; a failed
- * call throws, so the caller can pass empty evidence.
+ * call throws.
+ *
+ * @param gone - Filled with the guids that have a link record whose note Anki no longer has (deleted there).
  */
 export async function guidDecksOf(
     client: AnkiConnect,
     guids: string[],
     links: Record<string, { noteId: number }>,
+    gone?: Set<string>,
 ): Promise<Map<string, string[]>> {
     const result = new Map<string, string[]>();
     const unique = [...new Set(guids)];
@@ -261,7 +264,10 @@ export async function guidDecksOf(
         }
         for (const [guid, noteId] of noteOf) {
             const info = infos.get(noteId);
-            if (info === undefined) continue;
+            if (info === undefined) {
+                if (links[guid] !== undefined) gone?.add(guid);
+                continue;
+            }
             // A note found by FS id is the guid's only when the field says so
             if (links[guid] === undefined && info.fields[FS_ID]?.value.trim() !== guid) continue;
             const decks = new Set<string>();

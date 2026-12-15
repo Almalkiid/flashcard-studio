@@ -69,7 +69,12 @@ export function matchAcrossDecks(
  *   - `shared-id`: two or more linked cards have the same `id=` token (a copied card keeps the original's); each is
  *     listed (carries the card). Answers cannot tell them apart, so they wait and Anki's schedule is not pulled;
  *   - `duplicate-guid`: two or more cards share one guid; each copy is listed and skipped (carries the card);
- *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note).
+ *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note);
+ *   - `already-in-vault`: a note new in Anki whose text is exactly that of one card in the vault that is not linked
+ *     yet (`path` is that card's note): never pulled, so the card is not written twice; the user links it.
+ * - `pull-preview`: the new notes of a deck released by a mixed or none deck line, or pointed to by the text of a note
+ *   that waits in Fix by hand, listed instead of pulled (`sameQuestion`: those whose front is a vault card's front).
+ *   Made by the sync from the `pull-add`s, never by the planner.
  */
 export type SyncAction =
     | { kind: "push-add"; card: LinkedCard }
@@ -96,6 +101,8 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
     | { kind: "unlinked"; reason: "shared-id"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
+    | { kind: "unlinked"; reason: "already-in-vault"; note: AnkiNoteView; path: string }
+    | { kind: "pull-preview"; deck: string; notes: AnkiNoteView[]; sameQuestion: AnkiNoteView[] }
     | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "match-imported"; card: LinkedCard; noteId: number };
 

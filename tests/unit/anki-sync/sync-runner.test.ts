@@ -1,6 +1,7 @@
 import { DataAdapter, Platform } from "obsidian";
 
 import { AnkiConnect } from "src/anki-sync/anki-connect";
+import { cardHash } from "src/anki-sync/card-text";
 import * as planModule from "src/anki-sync/plan-sync";
 import { RunnerStatus, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
@@ -12,7 +13,7 @@ import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { importNotes, NO_MEDIA } from "src/import-export/anki-importer";
 import { AnkiNote } from "src/import-export/anki-types";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
-import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
+import { decodeGuid, formatDeckLine, formatGuidComment } from "src/import-export/guid-comment";
 import { Note } from "src/note-review/note";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { TextDirection } from "src/utils/text";
@@ -527,7 +528,7 @@ describe("SyncRunner pass", () => {
         expect(cards).toHaveLength(2);
     });
 
-    test("known limit: an older note holding C#'s guids is C?'s when C# is renamed Csharp in Anki, but nothing moves in Anki and the note is not marked", async () => {
+    test("an older note holding C#'s guids, C# renamed Csharp in Anki: the note waits for the user, nothing moves, nothing is pulled into it, it is not marked", async () => {
         const older = "#flashcards/C\n\nq::a\n<!--anki:g1-->\n";
         const { fake, vault, runner } = setup(
             { "Flashcards/Imported/C-/C-.md": older },
@@ -544,7 +545,8 @@ describe("SyncRunner pass", () => {
         expect(
             fake.calls.filter((call) => call.action === "changeDeck" && call.params.deck === "C?"),
         ).toEqual([]);
-        expect(vault.texts.get("Flashcards/Imported/C-/C-.md")).not.toContain("anki-deck");
+        expect(vault.texts.get("Flashcards/Imported/C-/C-.md")).toBe(older);
+        expect([...vault.texts.keys()]).toEqual(["Flashcards/Imported/C-/C-.md"]);
     });
 
     test("an older imported note (Anki's own guid, no FS id in Anki, no record) stays its deck's: no second note, no move, nothing gone", async () => {
@@ -600,7 +602,7 @@ describe("SyncRunner pass", () => {
         expect(vault.texts.get(path)).toBe(older);
     });
 
-    test("a rename with no record and no FS id cannot be told: the older note is the plain path's deck (the known limit)", async () => {
+    test("a rename with no record and no FS id is seen by the card's text: the older note waits for the user and C?'s card is not pulled into it", async () => {
         const path = "Flashcards/Imported/C-/C-.md";
         const { fake, vault, runner } = setup(
             { [path]: "#flashcards/C\n\nq::a\n<!--anki:Zz9-->\n" },
@@ -1409,5 +1411,572 @@ describe("SyncRunner: answers of cards that are never sent to Anki", () => {
         const after = await store.load("User 1");
         expect(after.refusedReviews).toEqual([]);
         expect(after.cardIds).toEqual({});
+    });
+});
+
+describe("SyncRunner: deck notes through the shared deck map", () => {
+    const IMPORTED = "Flashcards/Imported";
+    const owner = (deck: string): string => formatDeckLine({ kind: "owner", deck });
+    const extra = (deck: string): string => formatDeckLine({ kind: "extra", deck });
+    const MIXED = formatDeckLine({ kind: "mixed" });
+    const C = `${IMPORTED}/C-/C-.md`;
+    const changeDecks = (fake: FakeAnki) =>
+        fake.calls.filter((call) => call.action === "changeDeck");
+    const reasons = (actions: planModule.SyncAction[]) =>
+        actions.map((action) => (action.kind === "unlinked" ? action.reason : action.kind)).sort();
+    const count = (vault: FakeHost, needle: string): number =>
+        [...vault.texts.values()].reduce((n, text) => n + text.split(needle).length - 1, 0);
+    const pkgNote = (guid: string, deck: string, front: string, back = "answer"): AnkiNote => ({
+        guid,
+        deck,
+        kind: "basic",
+        noteTypeName: "Basic",
+        fieldNames: ["Front", "Back"],
+        fields: [front, back],
+        tags: [],
+    });
+    const importInto = (host: FakeHost, notes: AnkiNote[], targetFolder = IMPORTED) =>
+        importNotes(
+            notes,
+            NO_MEDIA,
+            { targetFolder, basicStyle: "multi", keepTags: true },
+            { host, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+        );
+
+    test("pull-add goes only into owned notes or new notes of owned decks", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const extraNote = "Notes/more spanish.md";
+        const extraText = `#flashcards/Spanish\n${extra("Spanish")}\n\nuno::one\n<!--anki:g2-->\n`;
+        const { fake, vault, runner } = setup(
+            {
+                [spanish]: `#flashcards/Spanish\n${owner("Spanish")}\n\nhola::hello\n<!--anki:g1-->\n`,
+                [extraNote]: extraText,
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/French"] },
+        );
+        fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "uno", Back: "one", "FS id": "g2" } });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+        fake.addFakeNote({ deck: "French", fields: { Front: "bonjour", Back: "hello" } });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(2);
+        expect(vault.texts.get(spanish)).toContain("adios");
+        expect(vault.texts.get(extraNote)).toBe(extraText);
+        const french = vault.texts.get(`${IMPORTED}/French/French.md`);
+        expect(french?.split("\n").slice(0, 2)).toEqual(["#flashcards/French", owner("French")]);
+        expect(french).toContain("bonjour");
+        expect(vault.texts.size).toBe(3);
+    });
+
+    test("nothing is pulled for a held deck", async () => {
+        const older = "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n";
+        const { fake, vault, runner } = setup(
+            { [C]: older },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a" } });
+        fake.addFakeNote({ deck: "C?", fields: { Front: "z", Back: "new" } });
+        fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect([...vault.texts.keys()]).toEqual([C]);
+        expect(vault.texts.get(C)).toBe(older);
+        expect(changeDecks(fake)).toEqual([]);
+    });
+
+    test("an Anki note exactly matching an unlinked vault card is listed already-in-vault, not pulled", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const old = `${IMPORTED}/Old/Old.md`;
+        const { fake, vault, runner } = setup({
+            [spanish]: `#flashcards/Spanish\n${owner("Spanish")}\n\nhola::hello\n<!--anki:g1-->\n`,
+            // A note the user settled as mixed: its cards are in the vault, not linked
+            [old]: `#flashcards/Old\n${MIXED}\n\nperro::dog\n<!--anki:g9-->\n`,
+        });
+        fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        const perro = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "perro", Back: "dog" },
+        });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(count(vault, "perro")).toBe(1);
+        const listed = report.unlinked.filter(
+            (action) => action.kind === "unlinked" && action.reason === "already-in-vault",
+        );
+        expect(listed).toEqual([
+            {
+                kind: "unlinked",
+                reason: "already-in-vault",
+                note: expect.objectContaining({ noteId: perro.noteId }) as unknown,
+                path: old,
+            },
+        ]);
+        // Listed again, never pulled, on the next pass
+        const again = await runner.syncNow();
+        expect(again.pulled).toBe(0);
+        expect(count(vault, "perro")).toBe(1);
+    });
+
+    test("the first pull-add into a released deck is a preview, not carried out", async () => {
+        const biology = `${IMPORTED}/Biology/Biology.md`;
+        // Settled as mixed by the user: Biology is released and gets a note of its own for new cards
+        const mixed = `#flashcards/Science\n${MIXED}\n\ncell::unit of life\n<!--anki:g1-->\n\natom::smallest unit\n<!--anki:g2-->\n`;
+        const { fake, vault, runner } = setup(
+            { [biology]: mixed },
+            { ankiLinkedDecks: ["flashcards/Biology"] },
+        );
+        const cell = fake.addFakeNote({
+            deck: "Biology",
+            fields: { Front: "cell", Back: "unit of life" },
+        });
+        const edited = fake.addFakeNote({
+            deck: "Biology",
+            fields: { Front: "atom", Back: "tiny particle" },
+        });
+        const mitosis = fake.addFakeNote({
+            deck: "Biology",
+            fields: { Front: "mitosis", Back: "cell division" },
+        });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect([...vault.texts.keys()]).toEqual([biology]);
+        expect(vault.texts.get(biology)).toBe(mixed);
+        expect(report.unlinked).toEqual([
+            {
+                kind: "unlinked",
+                reason: "already-in-vault",
+                note: expect.objectContaining({ noteId: cell.noteId }) as unknown,
+                path: biology,
+            },
+        ]);
+        expect(report.previews).toEqual([
+            {
+                kind: "pull-preview",
+                deck: "Biology",
+                notes: [
+                    expect.objectContaining({ noteId: edited.noteId }),
+                    expect.objectContaining({ noteId: mitosis.noteId }),
+                ] as unknown,
+                sameQuestion: [expect.objectContaining({ noteId: edited.noteId })] as unknown,
+            },
+        ]);
+
+        // Accepted (Fix by hand makes Biology's note): from then on its new cards are pulled, with no preview
+        const own = `${IMPORTED}/Biology 2/Biology 2.md`;
+        vault.texts.set(own, `#flashcards/Biology-2\n${owner("Biology")}\n`);
+        const next = await runner.syncNow();
+        expect(next.errors).toEqual([]);
+        expect(next.previews).toEqual([]);
+        expect(next.pulled).toBe(2);
+        expect(vault.texts.get(own)).toContain("mitosis");
+        expect(count(vault, "cell\n")).toBe(0);
+        expect(count(vault, "cell::")).toBe(1);
+    });
+
+    test("the first pull-add into a hinted deck is a preview", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const espanol = `${IMPORTED}/Español/Español.md`;
+        const older =
+            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n";
+        const { fake, vault, runner } = setup(
+            {
+                [spanish]: older,
+                [espanol]: `#flashcards/Español\n${owner("Español")}\n`,
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/Español"] },
+        );
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+        // Moved to Español in Anki: the older note's card points there by its text
+        fake.addFakeNote({ deck: "Español", fields: { Front: "adios", Back: "bye" } });
+        const gracias = fake.addFakeNote({
+            deck: "Español",
+            fields: { Front: "gracias", Back: "thanks" },
+        });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(count(vault, "gracias")).toBe(0);
+        expect(vault.texts.get(spanish)).toBe(older);
+        expect(report.previews).toEqual([
+            {
+                kind: "pull-preview",
+                deck: "Español",
+                notes: [expect.objectContaining({ noteId: gracias.noteId })] as unknown,
+                sameQuestion: [],
+            },
+        ]);
+        expect(changeDecks(fake)).toEqual([]);
+    });
+
+    test("stamps are written in the same write as the pulled cards", async () => {
+        const path = `${IMPORTED}/Spanish Verbs/Spanish Verbs.md`;
+        const { fake, vault, runner } = setup(
+            { [path]: "#flashcards/Spanish-Verbs\n\nhablar::to speak\n<!--anki:Abc123xyz-->\n" },
+            { ankiLinkedDecks: ["flashcards/Spanish-Verbs"] },
+        );
+        fake.addFakeNote({ deck: "Spanish Verbs", fields: { Front: "hablar", Back: "to speak" } });
+        fake.addFakeNote({ deck: "Spanish Verbs", fields: { Front: "ir", Back: "to go" } });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(1);
+        expect(vault.log.filter((entry) => entry.endsWith(path))).toEqual([`process ${path}`]);
+        const text = vault.texts.get(path);
+        expect(text).toBe(
+            `#flashcards/Spanish-Verbs\n${owner("Spanish Verbs")}\n\nhablar::to speak\n<!--anki:Abc123xyz-->\n\nir\n?\nto go\n${formatGuidComment(guidIn(text, "to go"))}\n`,
+        );
+    });
+
+    test("a stamp with no cards to pull gets a write of its own, once", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const { fake, vault, runner } = setup({
+            [path]: "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n",
+        });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(path)).toBe(
+            `#flashcards/Spanish\n${owner("Spanish")}\n\nhola::hello\n<!--anki:a1-->\n`,
+        );
+        vault.log.length = 0;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.log).toEqual([]);
+    });
+
+    test("a 0.26 import-only user's first sync settles unedited decks with no entries", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const french = `${IMPORTED}/French/French.md`;
+        const { fake, vault, runner, store } = setup(
+            {
+                [spanish]:
+                    "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n",
+                [french]: "#flashcards/French\n\nbonjour::hello\n<!--anki:b1-->\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/French"] },
+        );
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+        fake.addFakeNote({ deck: "French", fields: { Front: "bonjour", Back: "hello" } });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report).toMatchObject({
+            pulled: 0,
+            pushed: 0,
+            unlinked: [],
+            previews: [],
+            conflicts: [],
+            deletions: [],
+        });
+        expect(vault.texts.get(spanish)?.split("\n")[1]).toBe(owner("Spanish"));
+        expect(vault.texts.get(french)?.split("\n")[1]).toBe(owner("French"));
+        expect(vault.texts.size).toBe(2);
+        expect(Object.keys((await store.load("User 1")).links).sort()).toEqual(["a1", "a2", "b1"]);
+        expect(changeDecks(fake)).toEqual([]);
+
+        vault.log.length = 0;
+        const again = await runner.syncNow();
+        expect(again.errors).toEqual([]);
+        expect(vault.log).toEqual([]);
+    });
+
+    test("a file where a new deck's note would go holds the deck: nothing is written into it", async () => {
+        const path = `${IMPORTED}/French/French.md`;
+        const mine = "#flashcards/French\n\nMy own notes.\n";
+        const { fake, vault, runner } = setup(
+            { [path]: mine },
+            { ankiLinkedDecks: ["flashcards/French"] },
+        );
+        // A file the vault's list does not have yet (made by another device's sync while the deck map was read)
+        const listed = vault.listAllNotes.bind(vault);
+        vault.listAllNotes = async () => (await listed()).filter((note) => note.path !== path);
+        fake.addFakeNote({ deck: "French", fields: { Front: "bonjour", Back: "hello" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(vault.texts.get(path)).toBe(mine);
+        expect(count(vault, "bonjour")).toBe(0);
+    });
+
+    test("a linked card whose Anki note is gone does not keep its older note from its deck", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const { fake, vault, runner, store } = setup({
+            [path]: "#flashcards/Spanish\n\nhola::hello\n<!--anki:g1-->\n\nadios::bye\n<!--anki:a2-->\n",
+        });
+        await store.setLinkedProfile("User 1");
+        const state = await store.load("User 1");
+        // hola was linked; its Anki note was deleted since
+        state.links.g1 = {
+            guid: "g1",
+            noteId: 999,
+            ankiMod: 1,
+            obsidianHash: cardHash("hola", "hello"),
+            ankiMarkdownHash: cardHash("hola", "hello"),
+            path,
+        };
+        await store.save(state);
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(vault.texts.get(path)?.split("\n")[1]).toBe(owner("Spanish"));
+    });
+
+    test("a filtered deck gets no deck note: a new note whose card is in one is not pulled there", async () => {
+        const { fake, vault, runner } = setup({});
+        fake.decks.add("Custom Study Session");
+        const note = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello" },
+        });
+        fake.cardDecks.set(note.cards[0], "Custom Study Session");
+        fake.filteredCards.add(note.cards[0]);
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(vault.texts.has(`${IMPORTED}/Custom Study Session/Custom Study Session.md`)).toBe(
+            false,
+        );
+    });
+
+    test("a deck line naming a deck not in Anki holds the decks of its cards", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const text = `#flashcards/Spanish\n${owner("Español")}\n\nhola::hello\n<!--anki:g1-->\n`;
+        const { fake, vault, runner } = setup({ [path]: text });
+        fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(count(vault, "adios")).toBe(0);
+        expect(vault.texts.get(path)).toBe(text);
+    });
+
+    test("a new deck's note keeps its own tag though a hand-made note has that tag (C8)", async () => {
+        const { fake, vault, runner } = setup(
+            { [A]: "#flashcards/French\n\nMy own notes.\n" },
+            {
+                ankiLinkedDecks: ["flashcards/French"],
+            },
+        );
+        fake.addFakeNote({ deck: "French", fields: { Front: "bonjour", Back: "hello" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(`${IMPORTED}/French/French.md`)?.split("\n")[0]).toBe(
+            "#flashcards/French",
+        );
+    });
+
+    test("Anki failing while the deck map is read stops the pass before anything is written (C12)", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const older = "#flashcards/Spanish\n\nhola::hello\n<!--anki:g1-->\n";
+        const { fake, vault, runner } = setup({ [path]: older });
+        fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+        const findCards = fake.handlers.get("findCards");
+        fake.on("findCards", (p) => {
+            if (String(p.query).startsWith("cid:")) throw new Error("collection busy");
+            return findCards(p);
+        });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([expect.stringContaining("collection busy")]);
+        expect(runner.status).toBe("error");
+        expect(vault.log).toEqual([]);
+        expect(vault.texts.get(path)).toBe(older);
+    });
+
+    // The audit reproductions (audit-senior-older-notes, audit-senior-deck-note), as the shared deck map settles them
+
+    test("S1: first sync after a 0.26 import of C? alone, with C# also in Anki: the note is held, nothing moves or is pulled", async () => {
+        const older = "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n";
+        const { fake, vault, runner } = setup(
+            { [C]: older },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        const question = fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a" } });
+        fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(question.deck).toBe("C?");
+        expect(changeDecks(fake)).toEqual([]);
+        // Unsettled (two decks share the path): the note is not stamped and takes no card of either deck
+        expect([...vault.texts.keys()]).toEqual([C]);
+        expect(vault.texts.get(C)).toBe(older);
+    });
+
+    test("S1b: on later passes the held note stays as it is and C#'s card is never pulled", async () => {
+        const older = "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n";
+        const { fake, vault, runner } = setup(
+            { [C]: older },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a" } });
+        fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        const first = await runner.syncNow();
+        const second = await runner.syncNow();
+        expect(second.errors).toEqual([]);
+        expect(vault.texts.get(C)).toBe(older);
+        expect([...vault.texts.keys()]).toEqual([C]);
+        expect(reasons(second.unlinked)).toEqual(reasons(first.unlinked));
+    });
+
+    test("S3: older C? note stamped by sync; then import C# alone; then sync: one x card, nothing unlinked, nothing moved", async () => {
+        const { fake, vault, runner } = setup(
+            { [C]: "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n" },
+            { ankiLinkedDecks: ["flashcards/C", "flashcards/C-2"] },
+        );
+        fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(C)?.split("\n")[1]).toBe(owner("C?"));
+        const sharp = fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        await importInto(vault, [pkgNote("Xg", "C#", "x", "y")]);
+        expect(vault.texts.get(C)).not.toContain("<!--anki:Xg-->");
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.unlinked).toEqual([]);
+        expect(count(vault, "\nx")).toBe(1);
+        expect(sharp.deck).toBe("C#");
+        expect(changeDecks(fake)).toEqual([]);
+    });
+
+    test("S3b: a card an older import put into C?'s owned note is never pulled again from C#: it is listed already-in-vault", async () => {
+        const { fake, vault, runner } = setup(
+            { [C]: "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n" },
+            { ankiLinkedDecks: ["flashcards/C", "flashcards/C-2"] },
+        );
+        fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        // As an import before the shared deck map could leave it: C#'s card in C?'s note
+        vault.texts.set(C, `${vault.texts.get(C)}\nx::y\n<!--anki:Xg-->\n`);
+        const sharp = fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect([...vault.texts.keys()]).toEqual([C]);
+        expect(count(vault, "x::y")).toBe(1);
+        expect(reasons(report.unlinked)).toContain("already-in-vault");
+        expect(sharp.deck).toBe("C#");
+        expect(changeDecks(fake)).toEqual([]);
+    });
+
+    test("S4: a deck note the user renamed in its folder keeps getting its deck's cards (importer and sync agree)", async () => {
+        const moved = `${IMPORTED}/Spanish/My Spanish.md`;
+        const text = `#flashcards/Spanish\n${owner("Spanish")}\n\nhola::hello\n<!--anki:g1-->\n`;
+        const host = new FakeHost();
+        host.texts.set(moved, text);
+        await importInto(host, [pkgNote("g2", "Spanish", "adios", "bye")]);
+        expect([...host.texts.keys()]).toEqual([moved]);
+        const { fake, vault, runner } = setup({ [moved]: text });
+        fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(1);
+        expect([...vault.texts.keys()]).toEqual([moved]);
+        expect(vault.texts.get(moved)).toContain("adios");
+    });
+
+    test("D3: an import of C# alone never takes an older note holding C?'s card; after sync, import and sync give C# the same note", async () => {
+        const older = "#flashcards/C\n\nq::a\n<!--anki:g1-->\n";
+        const { fake, vault, runner } = setup(
+            { [C]: older },
+            { ankiLinkedDecks: ["flashcards/C", "flashcards/C-2"] },
+        );
+        // Before any sync: the package cannot show whose the note is, so C# waits
+        const held = await importInto(vault, [pkgNote("x1", "C#", "x", "y")]);
+        expect(held.held.map((entry) => entry.deck)).toEqual(["C#"]);
+        expect(vault.texts.get(C)).toBe(older);
+        fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a", "FS id": "g1" } });
+        fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        const sharp = `${IMPORTED}/C- 2/C- 2.md`;
+        expect(vault.texts.get(C)?.split("\n")[1]).toBe(owner("C?"));
+        expect(vault.texts.get(sharp)?.split("\n").slice(0, 2)).toEqual([
+            "#flashcards/C-2",
+            owner("C#"),
+        ]);
+        const after = await importInto(vault, [pkgNote("x2", "C#", "w", "v")]);
+        expect(after.notePaths).toEqual([sharp]);
+        expect(vault.texts.get(C)).not.toContain("w\n");
+    });
+
+    // ChatGPT's reproductions (audit-recheck-sync-import, audit-storage-recheck-identity)
+
+    test("two colliding deck names imported into separate notes relink without duplicate pull-adds", async () => {
+        const { fake, vault, runner, store, over } = setup({}, { ankiLinkedDecks: ["flashcards"] });
+        const imported = await importInto(vault, [
+            pkgNote("g-one", "C#", "one", "Answer"),
+            pkgNote("g-two", "C?", "two", "Answer"),
+        ]);
+        expect(new Set(imported.notePaths).size).toBe(2);
+        over.ankiLinkedDecks = [...vault.texts.values()].map((text) =>
+            text.split("\n")[0].replace(/^#/, ""),
+        );
+        const first = fake.addFakeNote({ deck: "C#", fields: { Front: "one", Back: "Answer" } });
+        const second = fake.addFakeNote({ deck: "C?", fields: { Front: "two", Back: "Answer" } });
+        const report = await runner.syncNow();
+        const state = await store.load("User 1");
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect([state.links["g-one"]?.noteId, state.links["g-two"]?.noteId]).toEqual([
+            first.noteId,
+            second.noteId,
+        ]);
+        expect(count(vault, "<!--anki:")).toBe(2);
+    });
+
+    test("adding a colliding deck to the next package keeps the original deck's note", async () => {
+        const host = new FakeHost();
+        const note = (guid: string, deck: string) => pkgNote(guid, deck, guid, "Answer");
+        const first = await importInto(host, [note("old-question", "C?")], "Imports");
+        const originalPath = first.notePaths[0];
+        expect(host.texts.get(originalPath)?.split("\n")[1]).toBe(owner("C?"));
+        const second = await importInto(
+            host,
+            [note("old-question", "C?"), note("new-question", "C?"), note("other-question", "C#")],
+            "Imports",
+        );
+        expect(second).toMatchObject({ cards: 2, decks: 2, duplicates: 1, refusedDecks: [] });
+        expect(host.texts.get(originalPath)).toContain("new-question");
+        expect(host.texts.size).toBe(2);
+        expect(
+            [...host.texts.values()].filter((text) => text.split("\n")[1] === owner("C?")),
+        ).toHaveLength(1);
+    });
+
+    test("a separately imported child belongs under its existing marked parent deck", async () => {
+        const host = new FakeHost();
+        const note = (guid: string, deck: string) => pkgNote(guid, deck, guid, "Answer");
+        const first = await importInto(host, [note("parent-question", "Spanish")], "Imports");
+        expect(host.texts.get(first.notePaths[0])?.split("\n").slice(0, 2)).toEqual([
+            "#flashcards/Spanish",
+            owner("Spanish"),
+        ]);
+        const child = await importInto(host, [note("child-question", "Spanish::Verbs")], "Imports");
+        expect(child).toMatchObject({ cards: 1, decks: 1, refusedDecks: [] });
+        expect(host.texts.get(child.notePaths[0])?.split("\n")[0]).toBe(
+            "#flashcards/Spanish/Verbs",
+        );
     });
 });

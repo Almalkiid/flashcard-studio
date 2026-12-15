@@ -341,6 +341,7 @@ export class FakeAnki {
             return keys.map(() => true);
         });
         this.on("findCards", (p) => {
+            if (p.query === "deck:filtered") return [...this.filteredCards];
             const filtered = /^cid:([\d,]+) deck:filtered$/.exec(p.query as string);
             if (filtered !== null)
                 return filtered[1]

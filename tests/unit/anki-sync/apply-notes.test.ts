@@ -5,13 +5,15 @@ import {
     applyToAnki,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
-import { applyToNotes, deckNoteLayout } from "src/anki-sync/apply-notes";
+import { applyToNotes, guidCardsOf } from "src/anki-sync/apply-notes";
 import { cardHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
+import { DeckMap, DeckMapInput, resolveDeckMap } from "src/import-export/deck-map";
 import { collectLinkedCards, LinkedCard } from "src/import-export/export-collector";
-import { formatGuidComment } from "src/import-export/guid-comment";
+import { formatDeckLine, formatGuidComment } from "src/import-export/guid-comment";
+import { NoteFactsCache } from "src/import-export/note-facts";
 
 import { deckFromText } from "../import-export/helpers/deck-from-text";
 import { FakeHost } from "../import-export/helpers/fake-host";
@@ -39,6 +41,27 @@ async function cardsOf(text: string): Promise<LinkedCard[]> {
     return (
         await collectLinkedCards(await deckFromText(text, settings, PATH), settings, ["Spanish"])
     ).cards;
+}
+
+/** The deck map a sync would read for the host's notes, with every deck known in Anki. */
+async function mapOf(
+    host: FakeHost,
+    knownDecks: string[],
+    over: Partial<DeckMapInput> = {},
+): Promise<DeckMap> {
+    const { facts } = await new NoteFactsCache().read(host, "#flashcards");
+    return resolveDeckMap({
+        folder: options.targetFolder,
+        flashcardTag: options.flashcardTag,
+        facts,
+        knownDecks,
+        evidence: new Map(),
+        textMatches: new Map(),
+        complete: true,
+        ankiDecks: new Set(knownDecks),
+        vaultTags: [],
+        ...over,
+    });
 }
 
 function hostWith(text: string): FakeHost {
@@ -440,7 +463,11 @@ describe("applyToNotes", () => {
                     }),
                 },
             ],
-            { ...options, retrieveMedia: async () => new Uint8Array([1]) },
+            {
+                ...options,
+                retrieveMedia: async () => new Uint8Array([1]),
+                deckMap: await mapOf(host, ["Spanish"]),
+            },
         );
         expect(result.failed).toEqual([]);
         expect([...host.binaries.keys()]).toEqual(["Flashcards/Imported/attachments/pic.png"]);
@@ -524,7 +551,11 @@ describe("applyToNotes", () => {
                     }),
                 },
             ],
-            { ...options, retrieveMedia: async () => new Uint8Array([1]) },
+            {
+                ...options,
+                retrieveMedia: async () => new Uint8Array([1]),
+                deckMap: await mapOf(host, ["Spanish"]),
+            },
         );
         expect(result.failed).toEqual([]);
         expect(host.binaries.get("Flashcards/Imported/attachments/pic 2.png")).toEqual(
@@ -574,18 +605,18 @@ describe("applyToNotes", () => {
                 fieldsMarkdown: { front: "dos", back: "two" },
             }),
         };
-        const result = await applyToNotes(host, [action], {
-            ...options,
-            now: 4242,
-            // The note holds a guid of the deck, so it is the deck's
-            deckGuids: new Map([["Spanish", new Set(["u"])]]),
-        });
+        // The note holds a guid of the deck, so the map makes it the deck's and stamps it
+        const deckMap = await mapOf(host, ["Spanish"], { evidence: new Map([["u", ["Spanish"]]]) });
+        const result = await applyToNotes(host, [action], { ...options, now: 4242, deckMap });
         expect(result.done).toEqual([action]);
         const guid = result.records[0].guid;
         expect(guid).toBe("fs-pulled");
         expect(host.texts.get(deckNote)).toBe(
             `#flashcards/Spanish #old\n<!--anki-deck:Spanish-->\n\nuno::one\n<!--anki:u-->\n\ndos\n?\ntwo\n${formatGuidComment(guid)}\n`,
         );
+        // The stamp and the card in one write
+        expect(host.log).toEqual([`process ${deckNote}`]);
+        expect(result.stamped).toEqual([deckNote]);
         expect(result.records).toEqual([
             {
                 guid,
@@ -626,7 +657,7 @@ describe("applyToNotes", () => {
                     }),
                 },
             ],
-            options,
+            { ...options, deckMap: await mapOf(host, ["Spanish::Verbs"]) },
         );
         expect(result.failed).toEqual([]);
         const text = host.texts.get("Flashcards/Imported/Spanish/Verbs/Verbs.md");
@@ -634,6 +665,68 @@ describe("applyToNotes", () => {
             "#flashcards/Spanish/Verbs\n<!--anki-deck:Spanish%3A%3AVerbs-->\n\nir\n?\nto go\n<!--anki:v1-->\n\nser\n?\nto be\n<!--anki:v2-->\n",
         );
         expect(result.records.map((r) => r.noteId)).toEqual([1, 2]);
+    });
+
+    test("pull-add without a deck map, or for a deck the map holds, fails and writes nothing", async () => {
+        const host = new FakeHost();
+        const older = "#flashcards/C\n\nq::a\n<!--anki:g1-->\n";
+        host.texts.set("Flashcards/Imported/C-/C-.md", older);
+        const action: SyncAction = {
+            kind: "pull-add",
+            guid: "v1",
+            note: view({ fsId: null, noteId: 1, deck: "C?" }),
+        };
+        const none = await applyToNotes(host, [action], options);
+        expect(none.failed).toEqual([
+            { action, error: expect.stringContaining("deck map") as string },
+        ]);
+        // Two decks share the older note's path and no guid tells which: both are held
+        const deckMap = await mapOf(host, ["C#", "C?"]);
+        expect(deckMap.decks.get("C?")?.status).toBe("held");
+        const held = await applyToNotes(host, [action], { ...options, deckMap });
+        expect(held.failed).toEqual([
+            { action, error: expect.stringContaining("by hand") as string },
+        ]);
+        expect(host.log).toEqual([]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(older);
+    });
+
+    test("pull-add into a new note whose path has a file already fails and writes nothing into the file", async () => {
+        const host = new FakeHost();
+        const deckMap = await mapOf(host, ["French"]);
+        const path = "Flashcards/Imported/French/French.md";
+        expect(deckMap.decks.get("French")?.path).toBe(path);
+        host.texts.set(path, "My own notes\n");
+        const action: SyncAction = {
+            kind: "pull-add",
+            guid: "v1",
+            note: view({ fsId: null, noteId: 1, deck: "French" }),
+        };
+        const result = await applyToNotes(host, [action], { ...options, deckMap });
+        expect(result.failed).toEqual([{ action, error: expect.stringContaining(path) as string }]);
+        expect(host.texts.get(path)).toBe("My own notes\n");
+    });
+
+    test("a deck line with no card to pull is written alone, only when it changes the note", async () => {
+        const host = new FakeHost();
+        const path = "Flashcards/Imported/Spanish/Spanish.md";
+        host.texts.set(path, "#flashcards/Spanish\n\nuno::one\n<!--anki:u-->\n");
+        const deckMap = await mapOf(host, ["Spanish"], { evidence: new Map([["u", ["Spanish"]]]) });
+        const result = await applyToNotes(host, [], { ...options, deckMap });
+        expect(result.stamped).toEqual([path]);
+        expect(host.texts.get(path)).toBe(
+            `#flashcards/Spanish\n${formatDeckLine({ kind: "owner", deck: "Spanish" })}\n\nuno::one\n<!--anki:u-->\n`,
+        );
+        host.log.length = 0;
+        expect((await applyToNotes(host, [], { ...options, deckMap })).stamped).toEqual([]);
+        expect(host.log).toEqual([]);
+    });
+
+    test("guidCardsOf reads a note's guid cards as the collector reads them", () => {
+        expect(guidCardsOf(FILE, settings)).toEqual([
+            { guid: "g1", front: "hola", back: "hello" },
+            { guid: "g2", front: "perro", back: "dog" },
+        ]);
     });
 
     describe("pull-add: decks whose names make the same note name", () => {
@@ -653,7 +746,10 @@ describe("applyToNotes", () => {
             const host = new FakeHost();
             const own = "#flashcards/C\n<!--anki-deck:C#-->\n\nold\n?\ncard\n<!--anki:old1-->\n";
             host.texts.set("Flashcards/Imported/C-/C-.md", own);
-            const result = await applyToNotes(host, [pull("C?", "v1", 1)], { ...options, decks });
+            const result = await applyToNotes(host, [pull("C?", "v1", 1)], {
+                ...options,
+                deckMap: await mapOf(host, decks),
+            });
             expect(result.failed).toEqual([]);
             expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(own);
             const other = [...host.texts].find(([path]) => path !== "Flashcards/Imported/C-/C-.md");
@@ -670,29 +766,17 @@ describe("applyToNotes", () => {
             const c2 = "#flashcards/C-2\n<!--anki-deck:C%3F-->\n\nq\n?\nb\n<!--anki:g2-->\n";
             host.texts.set("Flashcards/Imported/C-/C-.md", c1);
             host.texts.set("Flashcards/Imported/C- 2/C- 2.md", c2);
+            const before = await mapOf(host, decks);
             for (const extra of ["C*", "C!", "C"]) {
-                const before = await deckNoteLayout(
-                    host,
-                    options.targetFolder,
-                    decks,
-                    "#flashcards",
-                );
-                const after = await deckNoteLayout(
-                    host,
-                    options.targetFolder,
-                    [extra, ...decks],
-                    "#flashcards",
-                );
-                for (const deck of decks) {
-                    expect(after.paths.get(deck)).toBe(before.paths.get(deck));
-                    expect(after.tags.get(deck)).toBe(before.tags.get(deck));
-                }
-                expect(after.paths.get(extra)).not.toBe(before.paths.get("C#"));
-                expect(after.paths.get(extra)).not.toBe(before.paths.get("C?"));
+                const after = await mapOf(host, [extra, ...decks]);
+                for (const deck of decks)
+                    expect(after.decks.get(deck)).toEqual(before.decks.get(deck));
+                expect(after.decks.get(extra)?.path).not.toBe(before.decks.get("C#")?.path);
+                expect(after.decks.get(extra)?.path).not.toBe(before.decks.get("C?")?.path);
             }
             const result = await applyToNotes(host, [pull("C*", "v9", 9)], {
                 ...options,
-                decks: ["C*", ...decks],
+                deckMap: await mapOf(host, ["C*", ...decks]),
             });
             expect(result.failed).toEqual([]);
             expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(c1);
@@ -705,48 +789,36 @@ describe("applyToNotes", () => {
             const host = new FakeHost();
             const older = "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n";
             host.texts.set("Flashcards/Imported/C-/C-.md", older);
-            const deckGuids = new Map([["C?", new Set(["g1"])]]);
-            const layout = await deckNoteLayout(
-                host,
-                options.targetFolder,
-                decks,
-                "#flashcards",
-                deckGuids,
-            );
-            expect(layout.paths.get("C?")).toBe("Flashcards/Imported/C-/C-.md");
-            expect(layout.paths.get("C#")).toBe("Flashcards/Imported/C- 2/C- 2.md");
-            expect(layout.tags.get("C?")).toBe("#flashcards/C");
+            const deckMap = await mapOf(host, decks, { evidence: new Map([["g1", ["C?"]]]) });
+            expect(deckMap.decks.get("C?")?.path).toBe("Flashcards/Imported/C-/C-.md");
+            expect(deckMap.decks.get("C#")?.path).toBe("Flashcards/Imported/C- 2/C- 2.md");
+            expect(deckMap.decks.get("C?")?.tag).toBe("#flashcards/C");
             // A pull for C? joins its note, and the note is marked as C?'s (a guid in it proves it)
-            await applyToNotes(host, [pull("C?", "v1", 1)], { ...options, decks, deckGuids });
+            await applyToNotes(host, [pull("C?", "v1", 1)], { ...options, deckMap });
             expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain(
                 "<!--anki-deck:C%3F-->",
             );
         });
 
-        test("known limit: an older note holding the guids of a renamed deck is still C?'s, at its plain path, and is not marked", async () => {
+        test("an older note holding the guids of a renamed deck holds C?: nothing is pulled into it or a new note", async () => {
             const host = new FakeHost();
             const older = "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n";
             host.texts.set("Flashcards/Imported/C-/C-.md", older);
             // C# was renamed Csharp in Anki: its guid is there, not in C?
-            const deckGuids = new Map([["Csharp", new Set(["g1"])]]);
-            const result = await applyToNotes(host, [pull("C?", "v1", 1)], {
-                ...options,
-                decks: ["C?", "Csharp"],
-                deckGuids,
+            const deckMap = await mapOf(host, ["C?", "Csharp"], {
+                evidence: new Map([["g1", ["Csharp"]]]),
             });
-            expect(result.failed).toEqual([]);
-            const kept = host.texts.get("Flashcards/Imported/C-/C-.md");
-            expect(kept).toContain("<!--anki:v1-->");
-            expect(kept).not.toContain("anki-deck");
-            expect(host.texts.has("Flashcards/Imported/C- 2/C- 2.md")).toBe(false);
+            const result = await applyToNotes(host, [pull("C?", "v1", 1)], { ...options, deckMap });
+            expect(result.done).toEqual([]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(older);
+            expect(host.texts.size).toBe(1);
         });
 
         test("a new deck takes no tag that a hand-made deck of the vault has", async () => {
             const host = new FakeHost();
             await applyToNotes(host, [pull("C#", "v1", 1), pull("C?", "v2", 2)], {
                 ...options,
-                decks,
-                vaultTags: ["#flashcards/C-2"],
+                deckMap: await mapOf(host, decks, { vaultTags: ["#flashcards/C-2"] }),
             });
             expect(host.texts.get("Flashcards/Imported/C-/C-.md")?.split("\n")[0]).toBe(
                 "#flashcards/C",
@@ -764,7 +836,7 @@ describe("applyToNotes", () => {
             );
             await applyToNotes(host, [pull("Spanish::Verbs", "v1", 1)], {
                 ...options,
-                decks: ["Spanish::Verbs"],
+                deckMap: await mapOf(host, ["Spanish", "Spanish::Verbs"]),
             });
             expect(
                 host.texts.get("Flashcards/Imported/Spanish/Verbs/Verbs.md")?.split("\n")[0],
@@ -782,8 +854,9 @@ describe("applyToNotes", () => {
                 [pull("Spanish", "v1", 1), pull("French", "v2", 2)],
                 {
                     ...options,
-                    decks: ["Spanish", "French"],
-                    deckGuids: new Map([["Spanish", new Set(["old1"])]]),
+                    deckMap: await mapOf(host, ["Spanish", "French"], {
+                        evidence: new Map([["old1", ["Spanish"]]]),
+                    }),
                 },
             );
             expect(result.failed).toEqual([]);
@@ -795,13 +868,18 @@ describe("applyToNotes", () => {
             );
         });
 
-        test("an older note without a deck comment and without guids is still the deck's at the plain path", async () => {
+        test("an older note without a deck line and without guids is no deck's: the deck gets a note of its own", async () => {
             const host = new FakeHost();
             host.texts.set("Flashcards/Imported/C-/C-.md", "#flashcards/C\n\nNotes of mine\n");
-            const result = await applyToNotes(host, [pull("C#", "v1", 1)], { ...options, decks });
+            const result = await applyToNotes(host, [pull("C#", "v1", 1)], {
+                ...options,
+                deckMap: await mapOf(host, decks),
+            });
             expect(result.failed).toEqual([]);
-            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("<!--anki:v1-->");
-            expect(host.texts.size).toBe(1);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(
+                "#flashcards/C\n\nNotes of mine\n",
+            );
+            expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")).toContain("<!--anki:v1-->");
         });
     });
 
@@ -854,7 +932,7 @@ describe("applyToNotes", () => {
             ],
             options,
         );
-        expect(result).toEqual({ done: [], failed: [], records: [] });
+        expect(result).toEqual({ done: [], failed: [], records: [], stamped: [], stampFailed: [] });
         expect(host.log).toEqual([]);
     });
 });

@@ -134,7 +134,7 @@ function startsWithTagLine(text: string): boolean {
 }
 
 /** The text with the deck line set; a note that does not start with a tag line (frontmatter, say) is left as it is. */
-function stampedText(text: string, line: DeckLine): string {
+export function stampedText(text: string, line: DeckLine): string {
     return startsWithTagLine(text) ? setDeckLine(text, line) : text;
 }
 
