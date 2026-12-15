@@ -329,9 +329,11 @@ export async function sendReviews(
             );
         })
         .sort((a, b) => a.entry.t - b.entry.t);
-    const queue = [
-        ...retries.map((item) => ({ ...item, retry: item })),
-        ...fresh.map((item) => ({ ...item, retry: null as typeof item | null })),
+    type Waiting = { device: string; entry: ReviewLogEntry };
+    type Queued = Waiting & { retry: Waiting | null };
+    const queue: Queued[] = [
+        ...retries.map((item): Queued => ({ ...item, retry: item })),
+        ...fresh.map((item): Queued => ({ ...item, retry: null })),
     ];
     if (queue.length === 0) return result;
     const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
