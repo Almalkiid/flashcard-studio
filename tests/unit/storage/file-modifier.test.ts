@@ -29,7 +29,11 @@ const comment = "<!--SR:!2026-10-20,12,260-->";
 // Rows whose result changed on purpose, pinned to the corrected value
 const CHANGED = {
     // fix 5: a line ending of two characters is removed with the comment as one
-    removeSchedulesInCards: { "rs-crlf": "Q::A\r\nR::S\r\n" } as Record<string, string>,
+    // F04: a comment in a fenced code block is an example, and stays
+    removeSchedulesInCards: {
+        "rs-crlf": "Q::A\r\nR::S\r\n",
+        "rs-in-code-block": "```\n<!--SR:!2026-10-20,12,260-->\n```\n",
+    } as Record<string, string>,
     // fix 4: a tag is a whole tag (a longer tag that starts the same stays), is searched as text, and the list of tags
     // the caller gave is not reordered
     removeTagsFromFile: {

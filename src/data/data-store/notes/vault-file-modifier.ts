@@ -3,6 +3,7 @@ import { Notice, TFile, Vault } from "obsidian";
 import { IFileModifier } from "src/data/data-store/store";
 import { VaultNoteFile } from "src/data/data-structures/file/vault-note";
 import { t } from "src/lang/translate";
+import { codeSpanEnd, runLength } from "src/math/math-spans";
 import FlashcardStudioPlugin from "src/studio-plugin";
 import { withoutFrontmatterTags } from "src/utils/frontmatter-tags";
 import { escapeRegex } from "src/utils/text";
@@ -50,20 +51,109 @@ function mapLinesOutsideCode(
 }
 
 /**
- * The text without the given tags, outside fenced code. A tag takes its nested tags with it (`#flashcards` removes
- * `#flashcards/cia`) but not a longer tag that starts the same (`#flashcards-extra`), and only a tag that starts a
- * word is one: the `#flashcards` in `a#flashcards` or in a link address stays.
+ * The parts of the text that deletions leave alone, as [start, end) offsets: the frontmatter (it has its own
+ * editor), fenced code blocks, and inline code.
+ */
+function protectedRanges(text: string): [number, number][] {
+    const ranges: [number, number][] = [];
+    const parts = text.split(/(\r\n|\r|\n)/);
+    let offset = 0;
+    let fence: string | null = null;
+    let fenceStart = 0;
+    let inFrontmatter = text.startsWith("---");
+    for (let i = 0; i < parts.length; i += 2) {
+        const line = parts[i];
+        const lineStart = offset;
+        offset += line.length + (parts[i + 1]?.length ?? 0);
+        if (inFrontmatter) {
+            if (i > 0 && line.trimEnd() === "---") {
+                inFrontmatter = false;
+                ranges.push([0, offset]);
+            }
+            continue;
+        }
+        const opens = FENCE.exec(line)?.[1];
+        if (fence !== null) {
+            if (
+                opens !== undefined &&
+                opens[0] === fence[0] &&
+                opens.length >= fence.length &&
+                line.trim() === opens
+            ) {
+                fence = null;
+                ranges.push([fenceStart, offset]);
+            }
+            continue;
+        }
+        if (opens !== undefined) {
+            fence = opens;
+            fenceStart = lineStart;
+            continue;
+        }
+        for (let at = 0; at < line.length;) {
+            if (line[at] !== "`") {
+                at++;
+                continue;
+            }
+            const ticks = runLength(line, at, "`");
+            const end = codeSpanEnd(line, at, ticks);
+            if (end < 0) {
+                at += ticks;
+            } else {
+                ranges.push([lineStart + at, lineStart + end]);
+                at = end;
+            }
+        }
+    }
+    // A frontmatter or a fence that never closes runs to the end of the note
+    if (inFrontmatter) ranges.push([0, text.length]);
+    if (fence !== null) ranges.push([fenceStart, text.length]);
+    return ranges;
+}
+
+/**
+ * Replaces each match of `pattern` (no named groups) that does not start in protected text. `startOf` gives the
+ * offset, within a match, of what is being deleted, as the match can begin with white space around it.
+ */
+function replaceOutsideCode(
+    text: string,
+    pattern: RegExp,
+    replacement: string,
+    startOf: (match: string, groups: string[]) => number,
+): string {
+    const ranges = protectedRanges(text);
+    return text.replace(pattern, (match: string, ...rest: unknown[]) => {
+        const offset = rest.find((value) => typeof value === "number") as number;
+        const groups = rest.slice(0, rest.indexOf(offset)) as string[];
+        const at = offset + startOf(match, groups);
+        if (ranges.some(([from, to]) => at >= from && at < to)) return match;
+        return replacement.replace("$1", groups[0] ?? "");
+    });
+}
+
+/** The text without schedule comments, except in code and frontmatter. */
+function withoutComments(text: string): string {
+    return replaceOutsideCode(text, CARD_COMMENT_AND_SPACE, "", (match) => match.indexOf("<!--"));
+}
+
+/**
+ * The text without the given tags, outside code and frontmatter. A tag takes its nested tags with it (`#flashcards`
+ * removes `#flashcards/cia`) but not a longer tag that starts the same (`#flashcards-extra`), and only a tag that
+ * starts a word is one: the `#flashcards` in `a#flashcards` or in a link address stays.
  */
 function withoutTags(text: string, tags: string[]): string {
-    const patterns = tags.map(
-        (tag) =>
-            new RegExp(
-                `(^|\\s)${escapeRegex(tag)}(?:/[\\p{L}\\p{N}_/-]+)?(?![\\p{L}\\p{N}_-])`,
-                "gu",
+    return tags.reduce(
+        (remaining, tag) =>
+            replaceOutsideCode(
+                remaining,
+                new RegExp(
+                    `(^|\\s)${escapeRegex(tag)}(?:/[\\p{L}\\p{N}_/-]+)?(?![\\p{L}\\p{N}_-])`,
+                    "gmu",
+                ),
+                "$1",
+                (_match, groups) => groups[0].length,
             ),
-    );
-    return mapLinesOutsideCode(text, (line) =>
-        patterns.reduce((remaining, pattern) => remaining.replace(pattern, "$1"), line),
+        text,
     );
 }
 
@@ -149,7 +239,7 @@ export class NoteDataFileModifier implements IFileModifier {
         tagsToDelete: string[],
     ): Promise<void> {
         await this.rewrite(vault, file, (text) =>
-            text.includes("<!--SR:") ? text.replace(CARD_COMMENT_AND_SPACE, "") : text,
+            text.includes("<!--SR:") ? withoutComments(text) : text,
         );
         if (!deleteTags) return;
         await this.removeTagsFromFile(vault, file, tagsToDelete);

@@ -143,3 +143,42 @@ describe("moving comments into callouts", () => {
         expect(run(once.text)).toEqual({ text: once.text, skipped: 0 });
     });
 });
+
+describe("F04: deleting scheduling data leaves code and other frontmatter values alone", () => {
+    test("an untagged note with a fenced scheduling-comment example is unchanged, while the cards lose theirs", async () => {
+        const example = `Documentation:\n\n\`\`\`markdown\nQ::A\n${comment}\n\`\`\`\n`;
+        const files = new Files({
+            "documentation.md": example,
+            "cards.md": `#flashcards\nQ::A\n${comment}\n`,
+        });
+        await files.modifier.deleteAllSchedulingDataInCards(false, []);
+        expect(files.texts.get("cards.md")).toBe("#flashcards\nQ::A\n");
+        expect(files.texts.get("documentation.md")).toBe(example);
+    });
+
+    test("a comment in inline code stays", async () => {
+        const example = `Write \`${comment}\` after the card.\nQ::A ${comment}\n`;
+        const files = new Files({ "n.md": example });
+        await files.modifier.deleteAllSchedulingDataInCards(false, []);
+        expect(files.texts.get("n.md")).toBe(`Write \`${comment}\` after the card.\nQ::A\n`);
+    });
+
+    test("removing tags leaves inline code unchanged", async () => {
+        const files = new Files({
+            "n.md": "#flashcards\nUse `a #flashcards/example b` in documentation.\n",
+        });
+        await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
+        expect(files.texts.get("n.md")).toBe("\nUse `a #flashcards/example b` in documentation.\n");
+    });
+
+    test("removing tags leaves YAML values other than the tags property unchanged", async () => {
+        const files = new Files(
+            { "n.md": '---\ndescription: "Use #flashcards for cards"\n---\n#flashcards\nQ::A\n' },
+            { "n.md": { description: "Use #flashcards for cards" } },
+        );
+        await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
+        expect(files.texts.get("n.md")).toBe(
+            '---\ndescription: "Use #flashcards for cards"\n---\n\nQ::A\n',
+        );
+    });
+});
