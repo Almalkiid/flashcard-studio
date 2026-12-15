@@ -731,7 +731,14 @@ export default class ContentManager {
             }
             this.cardPane.invalidateMeaningCheck();
             const durationMs: number = activeWindow.performance.now() - this.cardShownAt;
-            await reviewSession.processReview(response, durationMs);
+            try {
+                await reviewSession.processReview(response, durationMs);
+            } catch (error) {
+                // The write failed and the session restored the card: it stays on screen to answer again
+                console.error("Flashcard Studio: could not save the answer", error);
+                new Notice(t("ANSWER_NOT_SAVED_TRY_AGAIN"));
+                return;
+            }
 
             // An answer that was not saved (the note changed under it) has no entry, and is not counted
             const entry = reviewSession.lastLoggedEntry;

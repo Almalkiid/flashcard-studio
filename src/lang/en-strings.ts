@@ -212,6 +212,7 @@ const en = {
     NOTHING_TO_UNDO: "Nothing to undo",
     UNDO_FAILED_NOTE_CHANGED: "Couldn't undo, because the note changed after the answer.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "Couldn't save this answer: the note changed. Review it again.",
+    ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
     CHANGE_NOT_SAVED_NOTE_CHANGED:
         "Couldn't save this change: the note changed. Try again after it reloads.",
     EDIT_CHANGES_CARD_COUNT:

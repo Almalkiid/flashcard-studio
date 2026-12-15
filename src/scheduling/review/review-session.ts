@@ -409,7 +409,16 @@ export class ReviewSession implements IReviewSession {
             removeFromSession = card.meta.suspended;
             requeue = removeFromSession ? "none" : requeueOf(card.scheduleInfo);
 
-            if (!(await DataStore.getInstance().writeSchedule(question))) {
+            let written: boolean;
+            try {
+                written = await DataStore.getInstance().writeSchedule(question);
+            } catch (error) {
+                // A write that threw saved nothing: the card keeps its schedule, so the answer can be tried again
+                card.scheduleInfo = oldSchedule;
+                card.meta = prevMeta;
+                throw error;
+            }
+            if (!written) {
                 // The question's text is stale, so later answers could not be saved either: it leaves this session
                 card.scheduleInfo = oldSchedule;
                 card.meta = prevMeta;

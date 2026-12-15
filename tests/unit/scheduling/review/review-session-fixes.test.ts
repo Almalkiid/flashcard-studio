@@ -2,6 +2,7 @@ import type { Moment } from "moment";
 import { Notice } from "obsidian";
 import { State } from "ts-fsrs";
 
+import { DataStore } from "src/data/data-store/store";
 import { t } from "src/lang/translate";
 import { countToday } from "src/scheduling/daily-limits";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
@@ -113,6 +114,36 @@ describe("D2 #2: an answer the note can no longer take is not saved, logged, cou
         );
         expect(c.front).toBe("Q2");
         expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Nothing);
+    });
+
+    test("a write that throws restores the card, and the answer can be given again", async () => {
+        const c = await open("#flashcards Q1::A1\n");
+        const card = c.reviewSession.currentCard;
+        const original = c.text;
+        jest.spyOn(DataStore.getInstance(), "writeSchedule").mockRejectedValueOnce(
+            new Error("transient I/O failure"),
+        );
+
+        await expect(c.reviewSession.processReview(ReviewResponse.Good)).rejects.toThrow(
+            "transient I/O failure",
+        );
+        expect(card.scheduleInfo).toBeNull();
+        expect(card.meta.id).toBeNull();
+        expect(c.text).toBe(original);
+        expect(c.log.entries).toEqual([]);
+        expect(c.reviewSession.currentCard).toBe(card);
+
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        const schedule = card.scheduleInfo as FsrsState;
+        expect({
+            state: schedule.state,
+            reps: schedule.reps,
+            introduced: c.log.entries[0]?.n,
+        }).toEqual({
+            state: State.Learning,
+            reps: 1,
+            introduced: 1,
+        });
     });
 
     test("an answer that logs nothing leaves no entry from an earlier answer to report", async () => {
