@@ -456,6 +456,29 @@ describe("Rulings: moves with this-deck, and never a second owner", () => {
         expect([linked.deck, byFsId.deck, kept.deck]).toEqual(["C#", "C#", "Archive"]);
     });
 
+    test("this-deck tried again after its moves failed: the line already written is kept, and the moves are made", async () => {
+        const { ctx, vault, fake } = context({ [PATH]: OLDER });
+        const stray = fake.addFakeNote({
+            deck: "C?",
+            fields: { Front: "q3", Back: "a3", "FS id": "g3" },
+        });
+        const handlers = (fake as unknown as { handlers: Map<string, unknown> }).handlers;
+        const changeDeck = handlers.get("changeDeck");
+        fake.on("changeDeck", () => {
+            throw new Error("collection is locked");
+        });
+        const listed = entry({ cards: [{ guid: "g3", decks: ["C?"] }] });
+        await expect(resolveAction(ctx, listed, "this-deck:C#")).rejects.toThrow(/locked/);
+        expect(findDeckLine(vault.texts.get(PATH) ?? "")).toEqual({ kind: "owner", deck: "C#" });
+        const written = vault.texts.get(PATH);
+        handlers.set("changeDeck", changeDeck);
+        vault.log.length = 0;
+        await resolveAction(ctx, listed, "this-deck:C#");
+        expect(stray.deck).toBe("C#");
+        expect(vault.texts.get(PATH)).toBe(written);
+        expect(vault.log).toEqual([]);
+    });
+
     const owned: SyncAction = {
         kind: "unlinked",
         reason: "whole-note-move",
