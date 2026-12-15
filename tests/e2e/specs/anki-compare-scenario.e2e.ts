@@ -161,7 +161,7 @@ async function buildPackage(cards: Card[]): Promise<Uint8Array> {
 
 async function anki<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
     // Node's own fetch: this runs in the wdio runner, where Obsidian's requestUrl is not
-    const reply = await window.fetch(ANKI_URL as string, {
+    const reply = await globalThis.fetch(ANKI_URL as string, {
         method: "POST",
         body: JSON.stringify({ action, version: 6, params }),
     });
