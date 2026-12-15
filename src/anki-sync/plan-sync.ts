@@ -47,7 +47,14 @@ export interface AnkiNoteView {
 export type SyncAction =
     | { kind: "push-add"; card: LinkedCard }
     /** `noteMod`: the Anki note's `mod` when this was planned, so a note edited in Anki meanwhile is not overwritten. */
-    | { kind: "push-update"; card: LinkedCard; noteId: number; noteMod: number }
+    | {
+          kind: "push-update";
+          card: LinkedCard;
+          noteId: number;
+          noteMod: number;
+          /** The note's front and back as the planner read them: an edit in the same second as `noteMod` shows here. */
+          noteHtml?: { front: string; back: string };
+      }
     | { kind: "pull-update"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "pull-add"; note: AnkiNoteView; guid?: string }
     | { kind: "conflict"; card: LinkedCard; note: AnkiNoteView }
@@ -220,7 +227,13 @@ export function planSync(input: PlanInput): SyncAction[] {
             add(card.guid, { kind: "relink", card, note });
         else if (obsidianChanged && ankiChanged) add(card.guid, { kind: "conflict", card, note });
         else if (obsidianChanged)
-            add(card.guid, { kind: "push-update", card, noteId: note.noteId, noteMod: note.mod });
+            add(card.guid, {
+                kind: "push-update",
+                card,
+                noteId: note.noteId,
+                noteMod: note.mod,
+                ...(note.fieldsHtml === undefined ? {} : { noteHtml: note.fieldsHtml }),
+            });
         else if (ankiChanged) add(card.guid, { kind: "pull-update", card, note });
         if (note.deck !== card.deck)
             add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });

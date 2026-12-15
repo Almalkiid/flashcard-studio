@@ -593,3 +593,27 @@ describe("applyToAnki: a note edited in Anki while the media is prepared", () =>
         expect(note.fields.Back).toBe(remoteEdit);
     });
 });
+
+describe("applyToAnki: an edit in the same second as the planner's read", () => {
+    test("a note whose fields changed with the same mod is not overwritten", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "old", Back: "old back", "FS id": "g1" },
+        });
+        const planned = { front: "old", back: "old back" };
+        // Anki's edit lands after the planner's read, in the same second: `mod` does not move
+        note.fields.Back = "edit made in Anki";
+        const action: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "new front" }),
+            noteId: note.noteId,
+            noteMod: note.mod,
+            noteHtml: planned,
+        };
+        const result = await applyToAnki(client, [action], media(), options);
+        expect(result.failed).toHaveLength(1);
+        expect(note.fields.Back).toBe("edit made in Anki");
+    });
+});

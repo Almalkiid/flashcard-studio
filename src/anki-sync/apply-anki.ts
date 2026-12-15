@@ -429,7 +429,12 @@ export async function applyToAnki(
                     const info = infos.get(noteId);
                     if (info === undefined) throw new Error(`note ${noteId} not found in Anki`);
                     // Edited in Anki since the planner read it: write nothing; the next pass sees the edit
-                    if (info.mod !== action.noteMod)
+                    const sameHtml = (note: NoteInfo | undefined): boolean =>
+                        action.noteHtml === undefined ||
+                        (note !== undefined &&
+                            htmlOf(note).front === action.noteHtml.front &&
+                            htmlOf(note).back === action.noteHtml.back);
+                    if (info.mod !== action.noteMod || !sameHtml(info))
                         throw new Error("changed in Anki during the sync; checked again next pass");
                     const html = await render(card);
                     // The render reads and uploads media, which takes time: read the note once more right before the
@@ -444,6 +449,7 @@ export async function applyToAnki(
                     if (
                         latest === undefined ||
                         latest.mod !== action.noteMod ||
+                        !sameHtml(latest) ||
                         fieldsOf(latest) !== fieldsOf(info)
                     )
                         throw new Error("changed in Anki during the sync; checked again next pass");
