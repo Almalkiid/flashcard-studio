@@ -28,6 +28,7 @@ const settings: StudioSettings = {
     clozePatterns: [...DEFAULT_SETTINGS.clozePatterns, CURLY_CLOZE_PATTERN],
 };
 const PATH = "Notes/a.md";
+const DAY = 24 * 60 * 60 * 1000;
 
 beforeAll(() => {
     unitTestSetupStandardDataStoreAlgorithm(settings);
@@ -495,6 +496,7 @@ describe("sendReviews", () => {
             refusedReviews: waiting,
             cards: [],
             links,
+            now: 5000,
         });
         expect(away.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "card-missing"]]);
     });
@@ -582,6 +584,29 @@ describe("sendReviews", () => {
         expect(second.sent).toBe(1);
         expect(waiting).toEqual([]);
         expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+    });
+
+    test.each([
+        ["31 days old with no card in the vault is dropped and counted", 31, "zzz999", 1, 0],
+        ["29 days old with no card in the vault is kept", 29, "zzz999", 0, 1],
+        ["31 days old but its card is in the vault is kept", 31, "aaa111", 0, 1],
+    ])("a waiting answer: %s", async (_name, days, id, expired, kept) => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const now = 100 * DAY;
+        const waiting = [{ device: "mac", entry: entry(now - days * DAY, id).entry }];
+        const result = await sendReviews(client, [], [], {
+            lastSentReviewT: { mac: now },
+            refusedReviews: waiting,
+            cards,
+            links,
+            now,
+        });
+        expect(result.expired).toBe(expired);
+        expect(waiting).toHaveLength(kept);
+        expect(fake.answers).toEqual([]);
     });
 
     test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {

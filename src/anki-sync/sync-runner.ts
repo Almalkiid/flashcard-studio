@@ -596,6 +596,10 @@ export class SyncRunner {
         await save(); // the retried entries given up (card no longer linked) leave the list
         report.reviewsSent = sent.sent;
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
+        if (sent.expired > 0)
+            report.errors.push(
+                `${sent.expired} answers dropped: their cards were not found for 30 days`,
+            );
         for (const { reason } of sent.held)
             report.errors.push(
                 reason === "card-missing"

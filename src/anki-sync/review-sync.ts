@@ -257,6 +257,9 @@ async function answerCard(
     return taken === true ? null : NOT_TAKEN;
 }
 
+/** Days a waiting answer is kept when none of the cards of the vault has its id any more. */
+export const WAITING_DAYS = 30;
+
 export interface SendOptions {
     /** The time of the newest entry already dealt with, per review-log device (`SyncState.lastSentReviewT`). */
     lastSentReviewT: Record<string, number>;
@@ -275,6 +278,8 @@ export interface SendOptions {
     cards?: LinkedCard[];
     /** The sync state's link records, by guid. */
     links?: Record<string, LinkRecord>;
+    /** The time now, epoch ms (default `Date.now()`), to age the waiting entries. */
+    now?: number;
 }
 
 export interface SendResult {
@@ -284,6 +289,8 @@ export interface SendResult {
     lastT: Record<string, number>;
     /** Entries Anki refused (a card suspended, buried or missing in Anki) and that are still waiting, for the panel. */
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
+    /** Waiting entries given up because no card of theirs was in the vault for `WAITING_DAYS` days. */
+    expired: number;
     /** Entries kept waiting because their card is not on `linked` this pass, for the panel. */
     held: {
         device: string;
@@ -344,6 +351,7 @@ export async function sendReviews(
         lastT: { ...options.lastSentReviewT },
         refused: [],
         held: [],
+        expired: 0,
         cardIds: [],
     };
     // The collected cards by segment id, to tell a card that is only missing from `linked` this pass (the index not
@@ -382,6 +390,17 @@ export async function sendReviews(
     const retries: Waiting[] = [];
     for (const item of [...waiting]) {
         const segment = segmentOfId.get(item.entry.c);
+        // An answer whose id is on no card in the vault, for 30 days: its card is gone, there is nothing to fix
+        const orphaned =
+            segment === undefined &&
+            options.cards !== undefined &&
+            !cardOfId.has(item.entry.c) &&
+            item.entry.t < (options.now ?? Date.now()) - WAITING_DAYS * 24 * 60 * 60 * 1000;
+        if (orphaned) {
+            waiting.splice(waiting.indexOf(item), 1);
+            result.expired++;
+            continue;
+        }
         const dropIt = segment
             ? item.entry.t <= segment.linkedAt
             : isGone(item.entry.c) || item.entry.t <= (recordOfId(item.entry.c)?.linkedAt ?? 0);
