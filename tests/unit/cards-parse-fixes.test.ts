@@ -1,5 +1,5 @@
 import { CardFrontBackUtil } from "src/cards/expand";
-import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { closesFence, openingFence, parse, parserOptionsFromSettings } from "src/cards/parse";
 import { CardType } from "src/data/data-structures/card/question";
 import { cloneDefaultSettings } from "src/data/settings-model";
 
@@ -45,5 +45,24 @@ describe("expand keeps the lenient split of a single-line card edited to lack it
             cloneDefaultSettings(),
         );
         expect(sides[0].front).toBe("");
+    });
+});
+
+describe("the fence rules the parser and the AI insertion share", () => {
+    test("a fence opens with up to three spaces and three or more of one character", () => {
+        expect(openingFence("```js")).toBe("```");
+        expect(openingFence("   ~~~~")).toBe("~~~~");
+        expect(openingFence("    ```")).toBeNull();
+        expect(openingFence("``")).toBeNull();
+        expect(openingFence("```a`b")).toBeNull();
+    });
+
+    test("a fence closes with up to three spaces, the same character, at least as long, and nothing after", () => {
+        expect(closesFence("  ```", "```")).toBe(true);
+        expect(closesFence("`````", "```")).toBe(true);
+        expect(closesFence("``", "```")).toBe(false);
+        expect(closesFence("~~~", "```")).toBe(false);
+        expect(closesFence("```js", "```")).toBe(false);
+        expect(closesFence("    ```", "```")).toBe(false);
     });
 });
