@@ -979,6 +979,8 @@ const en = {
         "Several cards share one Anki id, usually a copied card. Delete the <!--anki:...--> line under each copy that should be a new card; it is added on the next sync.",
     ANKI_PANEL_AMBIGUOUS:
         "This card fits ${count} Anki notes with the same front (${notes}). Make the fronts differ in Anki or in your note, then sync.",
+    ANKI_PANEL_BACK_DIFFERS:
+        "In Anki with a different answer. Edit one side to match the other, then sync.",
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",

@@ -221,9 +221,29 @@ describe("planSync: extra cases", () => {
 
     it("imported card with no FS id note, deck and front match: match-imported", () => {
         const c = card({ guid: "anki-orig" });
-        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: " hola", back: "x" } });
+        const n = note({
+            noteId: 300,
+            fsId: null,
+            fieldsMarkdown: { front: " hola", back: "hello " },
+        });
         expect(plan({ cards: [c], notes: [n] })).toEqual([
             { kind: "match-imported", card: c, noteId: 300 },
+        ]);
+    });
+
+    it("imported card with the same front but a different back: not linked, listed as back-differs", () => {
+        const c = card({ guid: "anki-orig" });
+        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "unlinked", reason: "back-differs", card: c, noteId: 300 },
+        ]);
+    });
+
+    it("a guid-less card with the same front but a different back: not linked, not added", () => {
+        const c = card({ guid: null, guidLine: null });
+        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "unlinked", reason: "back-differs", card: c, noteId: 300 },
         ]);
     });
 

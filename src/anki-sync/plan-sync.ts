@@ -29,12 +29,14 @@ export interface AnkiNoteView {
  * - `relink`: card and note (by FS id) agree but no record exists (lost state), or both sides changed to the same
  *   text; write a LinkRecord from both hashes.
  * - `match-imported`: an imported card, or a card with no guid (a deck sent earlier with the .apkg export), matched
- *   once, by deck and front, to a note with no FS id. A card with no guid gets one from `assignGuids`.
+ *   once, by deck, front and back, to a note with no FS id. A card with no guid gets one from `assignGuids`.
  * - `move-back`: the note is in another deck in Anki; move it back to the card's deck.
  * - `gone-in-obsidian` / `gone-in-anki`: one side deleted; listed until the user confirms.
  * - `unlinked`, by reason:
  *   - `file-missing`: a record's file was renamed or lost its deck tag (carries the record);
  *   - `ambiguous-match`: an imported card fits 2+ notes, or a note fits 2+ cards (carries the card and note ids);
+ *   - `back-differs`: an imported card (or one with no guid) and a note with no FS id have the same deck and front but
+ *     not the same back, so they are not linked; the user makes one side match (carries the card and the note id);
  *   - `needs-linking`: an imported card (guid, no record, no note with that FS id) that fits no note (carries the card);
  *   - `duplicate-guid`: two or more cards share one guid; each copy is listed and skipped (carries the card);
  *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note).
@@ -53,6 +55,7 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "file-missing"; record: LinkRecord }
     | { kind: "unlinked"; reason: "ambiguous-match"; card: LinkedCard; noteIds: number[] }
     | { kind: "unlinked"; reason: "needs-linking"; card: LinkedCard }
+    | { kind: "unlinked"; reason: "back-differs"; card: LinkedCard; noteId: number }
     | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
     | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
@@ -90,9 +93,10 @@ function cardKey(card: LinkedCard): string {
  *   record's AND its Markdown hash differs. Both: conflict, neither side is touched.
  * - A card with a guid and no record whose note (by FS id) is still in Anki is re-linked after lost state: `relink`
  *   when the texts match, `conflict` when they differ (there is no evidence of which side is newer).
- * - An imported card (guid, no record, no note with that FS id) is matched once by deck and front to a note with no
- *   FS id. Two or more possible pairings are not guessed ("ambiguous-match"); no pairing is "needs-linking". A card
- *   with no guid is matched the same way before it is added: no pairing is "push-add".
+ * - An imported card (guid, no record, no note with that FS id) is matched once by deck, front and back to a note with
+ *   no FS id. Two or more possible pairings are not guessed ("ambiguous-match"); no pairing is "needs-linking". A
+ *   card with no guid is matched the same way before it is added: no pairing is "push-add". Where only the back
+ *   differs, nothing is linked or added ("back-differs"), so the two backs are not silently recorded as in sync.
  * - Cards sharing a guid are each "duplicate-guid" and take part in no other rule.
  * - Only notes with no FS id are pulled as new; an unowned note with an FS id is an "orphan-note".
  */
@@ -214,25 +218,37 @@ export function planSync(input: PlanInput): SyncAction[] {
             add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
     }
 
-    // Imported cards and cards with no guid: match once by deck and front to a note with no FS id that no card owns.
+    // Imported cards and cards with no guid: match once by deck, front and back to a note with no FS id that no card
+    // owns. `sameFront` also holds the notes whose back differs: they are never linked, but are not pulled as new.
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
+    const sameFront = new Map<LinkedCard, AnkiNoteView[]>();
     const suitors = new Map<number, number>();
     for (const card of [...importedCards, ...newCards]) {
         const front = frontKey(card.front);
-        const found = notes.filter(
+        const sameFrontNotes = notes.filter(
             (note) =>
                 note.fsId === null &&
                 !claimed.has(note.noteId) &&
                 note.deck === card.deck &&
                 frontKey(note.fieldsMarkdown.front) === front,
         );
+        const found = sameFrontNotes.filter(
+            (note) => noteHash(note) === cardHash(card.front, card.back),
+        );
+        sameFront.set(card, sameFrontNotes);
         candidates.set(card, found);
         for (const note of found) suitors.set(note.noteId, (suitors.get(note.noteId) ?? 0) + 1);
     }
     for (const card of [...importedCards, ...newCards]) {
         const found = candidates.get(card) ?? [];
         const guid = cardKey(card);
-        if (found.length === 0) {
+        const other = sameFront.get(card) ?? [];
+        if (found.length === 0 && other.length === 1) {
+            add(guid, { kind: "unlinked", reason: "back-differs", card, noteId: other[0].noteId });
+        } else if (found.length === 0 && other.length > 1) {
+            const noteIds = other.map((note) => note.noteId).sort((a, b) => a - b);
+            add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });
+        } else if (found.length === 0) {
             if (card.guid === null) add(guid, { kind: "push-add", card });
             else add(guid, { kind: "unlinked", reason: "needs-linking", card });
         } else if (found.length === 1 && suitors.get(found[0].noteId) === 1) {
@@ -242,7 +258,7 @@ export function planSync(input: PlanInput): SyncAction[] {
             add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });
         }
     }
-    for (const found of candidates.values()) for (const note of found) claimed.add(note.noteId);
+    for (const found of sameFront.values()) for (const note of found) claimed.add(note.noteId);
 
     // Records whose card is no longer collected.
     if (indexReady) {
