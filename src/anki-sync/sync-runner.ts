@@ -32,8 +32,8 @@ import {
     linkSegments,
     pullSchedules,
     sendReviews,
-    withoutSharedIds,
     syncStates,
+    withoutSharedIds,
 } from "src/anki-sync/review-sync";
 import {
     recordPendingAdds,
