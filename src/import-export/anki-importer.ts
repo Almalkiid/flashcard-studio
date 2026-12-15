@@ -331,6 +331,11 @@ export async function importNotes(
         ),
     };
     const notePaths = deckNotePaths(options.targetFolder, batchDecks, noteDecks, ownership);
+    // A note there is kept under the name it has, whatever the case of the deck's name now
+    const nameOnDisk = new Map(existingNotes.map((path) => [path.toLowerCase(), path]));
+    for (const [deckName, path] of notePaths) {
+        notePaths.set(deckName, nameOnDisk.get(path.toLowerCase()) ?? path);
+    }
     const existingTags = new Map<string, string>();
     const batchPaths = new Set(notePaths.values());
     for (const deckName of batchDecks) {
@@ -371,15 +376,7 @@ export async function importNotes(
                           appendToDeckNote(existing, deck.cards, tags, "", stamp),
                           ...(markers.end === ""
                               ? []
-                              : [
-                                    appendToDeckNote(
-                                        existing,
-                                        deck.cards,
-                                        tags,
-                                        markers.end,
-                                        deckName,
-                                    ),
-                                ]),
+                              : [appendToDeckNote(existing, deck.cards, tags, markers.end, stamp)]),
                       ];
             return candidates.find((text) => readsBack(existing, text, deck.cards)) ?? null;
         };

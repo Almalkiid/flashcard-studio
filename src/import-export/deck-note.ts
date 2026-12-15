@@ -198,7 +198,9 @@ export function deckNotePaths(
     const belongsTo = (deck: string, at: string): boolean => {
         const note = existing.get(at.toLowerCase());
         if (note === undefined) return true;
-        return note.deck !== null ? note.deck === deck : olderOwner.get(at.toLowerCase()) === deck;
+        return note.deck !== null
+            ? note.deck.toLowerCase() === deck.toLowerCase()
+            : olderOwner.get(at.toLowerCase()) === deck;
     };
     // The deck that owns an older note takes its path, wherever the numbering of the batch put it
     for (const owner of new Set(olderOwner.values()))
