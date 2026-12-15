@@ -21,6 +21,7 @@ import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 
 import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
+import { assertThrowawayAnkiUrl } from "./real-anki-guard";
 import { deckOf, linkedNotesOf, MemoryAdapter, MemoryVault, settings } from "./sync-setup";
 
 const URL_ = process.env.ANKI_REAL_URL;
@@ -47,6 +48,7 @@ function readVault(root: string, vault: MemoryVault): void {
 
 real("a vault imported by 0.26, synced with a real Anki that holds the same package", () => {
     beforeAll(() => {
+        assertThrowawayAnkiUrl(URL_ ?? "");
         unitTestSetupStandardDataStoreAlgorithm(linked);
     });
 
