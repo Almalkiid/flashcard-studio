@@ -582,6 +582,8 @@ export class SyncRunner {
             {
                 lastSentReviewT: state.lastSentReviewT,
                 refusedReviews: (state.refusedReviews ??= []),
+                cards,
+                links: state.links,
                 onSent: async (device, t) => {
                     state.lastSentReviewT[device] = t;
                     await save();

@@ -252,6 +252,10 @@ export interface SendOptions {
      * an entry Anki takes, or that is dropped, leaves it; a new one Anki refuses joins it.
      */
     refusedReviews?: { device: string; entry: ReviewLogEntry }[];
+    /** The cards collected this pass, to tell a card that is only missing from `linked` from one that is gone. */
+    cards?: LinkedCard[];
+    /** The sync state's link records, by guid. */
+    links?: Record<string, LinkRecord>;
 }
 
 export interface SendResult {
@@ -283,7 +287,9 @@ export interface SendResult {
  * - Answers count in Anki at the time they are sent; their original time cannot be kept.
  * - An entry Anki refuses is kept in `options.refusedReviews` and retried on each pass before the new entries, under
  *   the same rules: dropped when Anki has a newer review of the card, or the card is no longer on a linked segment.
- *   Its device's watermark has already moved past it, so it is never sent twice.
+ *   Its device's watermark has already moved past it, so it is never sent twice. An entry is also kept there, not lost,
+ *   when its card is only missing from `linked` this pass (a shared guid, a deck unticked, the index not ready); it is
+ *   given up when the card's link record is gone or the card was linked after the answer (`options.cards`, `links`).
  *
  * @param entries - The review log with each entry's device (`ReviewLogStore.readAllWithDevice`).
  * @param linked - The linked segments (see `linkSegments`); an entry's card id (`c`) is the segment's `id=`.
@@ -301,6 +307,8 @@ export async function sendReviews(
         const id = segment.card.segments[segment.segment]?.cardId;
         if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
     }
+    type Waiting = { device: string; entry: ReviewLogEntry };
+    type Queued = Waiting & { retry: Waiting | null };
     const waiting = options.refusedReviews ?? [];
     const result: SendResult = {
         sent: 0,
@@ -309,41 +317,58 @@ export async function sendReviews(
         refused: [],
         cardIds: [],
     };
-    // Refused earlier: retried first; one whose card is no longer linked is given up
-    const retries = waiting
-        .filter((item) => {
-            if (segmentOfId.has(item.entry.c)) return true;
+    // The collected cards by segment id, to tell a card that is only missing from `linked` this pass (the index not
+    // ready, a deck unticked, a shared guid) from one whose link record is gone
+    const cardOfId = new Map<string, LinkedCard>();
+    for (const card of options.cards ?? [])
+        for (const { cardId } of card.segments) if (cardId) cardOfId.set(cardId, card);
+    const recordOfId = (id: string): LinkRecord | undefined => {
+        const guid = cardOfId.get(id)?.guid;
+        return guid === null || guid === undefined ? undefined : options.links?.[guid];
+    };
+    /** The card is in the vault with a link record but not on `linked`: its entries wait. */
+    const isHeld = (id: string): boolean => recordOfId(id) !== undefined;
+    /** The card is in the vault but has no link record any more: its entries are given up. */
+    const isGone = (id: string): boolean => cardOfId.has(id) && recordOfId(id) === undefined;
+
+    // Refused earlier: retried first, under the rules of new entries. One given up (card gone, or answered before the
+    // card was linked) leaves the list; one whose card is only missing from this pass stays in it.
+    const retries: Waiting[] = [];
+    for (const item of [...waiting]) {
+        const segment = segmentOfId.get(item.entry.c);
+        const dropIt = segment
+            ? item.entry.t <= segment.linkedAt
+            : isGone(item.entry.c) || item.entry.t <= (recordOfId(item.entry.c)?.linkedAt ?? 0);
+        if (dropIt) {
             waiting.splice(waiting.indexOf(item), 1);
             result.dropped++;
-            return false;
-        })
-        .sort((a, b) => a.entry.t - b.entry.t);
+        } else if (segment) retries.push(item);
+    }
+    retries.sort((a, b) => a.entry.t - b.entry.t);
+    // New entries; those of a card that is not on `linked` but has a link record (a shared guid, a card missing for
+    // this pass) are queued to wait instead of being passed over with the watermark
     const fresh = entries
         .filter(({ device, entry }) => {
+            if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) return false;
             const segment = segmentOfId.get(entry.c);
-            return (
-                segment !== undefined &&
-                entry.t > (options.lastSentReviewT[device] ?? 0) &&
-                entry.t > segment.linkedAt &&
-                entry.r !== 0
-            );
+            if (segment !== undefined) return entry.t > segment.linkedAt;
+            return isHeld(entry.c) && entry.t > (recordOfId(entry.c)?.linkedAt ?? 0);
         })
         .sort((a, b) => a.entry.t - b.entry.t);
-    type Waiting = { device: string; entry: ReviewLogEntry };
-    type Queued = Waiting & { retry: Waiting | null };
     const queue: Queued[] = [
         ...retries.map((item): Queued => ({ ...item, retry: item })),
         ...fresh.map((item): Queued => ({ ...item, retry: null })),
     ];
     if (queue.length === 0) return result;
     const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
-    result.cardIds = unique(queue.map(({ entry }) => cardOf(entry)));
+    const sendable = queue.filter(({ entry }) => segmentOfId.has(entry.c));
+    result.cardIds = unique(sendable.map(({ entry }) => cardOf(entry)));
 
     // The newest review in Anki before this sync sends anything: the answers it sends are not counted against the
     // later entries of the same card
     const history = await reviewsOf(
         client,
-        queue.map(({ entry }) => cardOf(entry)),
+        sendable.map(({ entry }) => cardOf(entry)),
     );
     const newest = new Map<number, number>();
     for (const [id, reviews] of history)
@@ -353,6 +378,13 @@ export async function sendReviews(
         );
 
     for (const { device, entry, retry } of queue) {
+        if (!segmentOfId.has(entry.c)) {
+            // Not on `linked` (a shared guid, a card missing this pass): kept to be sent when the card is back
+            waiting.push({ device, entry });
+            result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
+            await options.onSent?.(device, result.lastT[device]);
+            continue;
+        }
         const cardId = cardOf(entry);
         let refusal: string | null = null;
         if ((newest.get(cardId) ?? 0) > entry.t) result.dropped++;
