@@ -477,13 +477,19 @@ export async function sendReviews(
     // New entries; those of a card that is not on `linked` but has a link record (a shared guid, a card missing for
     // this pass, a deck unticked) are queued to wait instead of being passed over with the watermark
     const fresh: Queued[] = [];
+    const movedPast = new Map<string, number>();
     for (const { device, entry } of entries) {
         if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) continue;
         if (options.skipIds?.has(entry.c)) continue;
         const segment = segmentOfId.get(entry.c);
         if (segment !== undefined) {
             if (entry.t > segment.linkedAt) fresh.push({ device, entry, retry: null });
-        } else if (!isGone(entry.c)) {
+        } else if (isGone(entry.c)) {
+            // Its card has no link record any more: nothing to send it to, nothing to wait for; counted once, as
+            // the watermark moves past it
+            result.unlinked++;
+            movedPast.set(device, Math.max(movedPast.get(device) ?? 0, entry.t));
+        } else {
             const known = !isUnknown(entry.c);
             if (known ? entry.t <= (recordOfId(entry.c)?.linkedAt ?? 0) : !inLinkedFile(entry))
                 continue;
@@ -493,12 +499,20 @@ export async function sendReviews(
             fresh.push(item);
         }
     }
+    /** The watermark moves past the answers of unlinked cards once the others are dealt with. */
+    const flushGone = async (): Promise<void> => {
+        for (const [device, t] of movedPast) {
+            result.lastT[device] = Math.max(result.lastT[device] ?? 0, t);
+            await options.onSent?.(device, result.lastT[device]);
+        }
+    };
     // Everything in the order it was answered, whichever device or list it came from
     const queue: Queued[] = [
         ...retries.map((item): Queued => ({ ...item, retry: item })),
         ...fresh,
     ].sort((a, b) => a.entry.t - b.entry.t);
     if (queue.length === 0) {
+        await flushGone();
         listHeld();
         return result;
     }
@@ -545,6 +559,7 @@ export async function sendReviews(
         result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
         await options.onSent?.(device, result.lastT[device]);
     }
+    await flushGone();
     listHeld();
     return result;
 }

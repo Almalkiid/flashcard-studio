@@ -1268,4 +1268,26 @@ describe("sendReviews: answers of cards that are never sent, and of copies", () 
         expect(result).toMatchObject({ unlinked: 1, expired: 0 });
         expect(waiting).toEqual([]);
     });
+
+    test("a new answer for a card whose link record is gone is counted once and the watermark moves", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const options = {
+            refusedReviews: [] as { device: string; entry: ReviewLogEntry }[],
+            cards: [] as LinkedCard[],
+            links: {},
+            cardIds: { aaa111: "g1" },
+            indexReady: true,
+        };
+        const first = await sendReviews(client, [entry(1000, "aaa111")], [], {
+            lastSentReviewT: {},
+            ...options,
+        });
+        expect(first).toMatchObject({ sent: 0, unlinked: 1, lastT: { mac: 1000 } });
+        const second = await sendReviews(client, [entry(1000, "aaa111")], [], {
+            lastSentReviewT: first.lastT,
+            ...options,
+        });
+        expect(second.unlinked).toBe(0);
+    });
 });
