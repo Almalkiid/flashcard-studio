@@ -66,7 +66,7 @@ export function formatDeckLine(line: DeckLine): string {
     }
 }
 
-function readDeckLine(raw: string | undefined): DeckLine | null {
+export function readDeckLine(raw: string | undefined): DeckLine | null {
     // Spaces around the comment (and a CRLF's \r) are not part of it: a line edited by hand is still read
     const found = DECK_LINE_READER.exec((raw ?? "").trim());
     if (found === null) return null;
