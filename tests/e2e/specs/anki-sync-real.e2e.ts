@@ -4,6 +4,8 @@ import { after, before, describe, it } from "mocha";
 import * as path from "path";
 import { obsidianPage } from "wdio-obsidian-service";
 
+// The .apkg export's own HTML rendering (pure: it needs no Obsidian), so the Anki notes below are what an export holds
+import { markdownToHtml } from "../../../src/import-export/markdown-to-html";
 import {
     answerEasy,
     cardText,
@@ -44,6 +46,39 @@ const NOTE_TEXT = [
     "",
 ].join("\n");
 const CARD_COUNT = 5;
+
+const EXPORT_DECK = "FS-E2E-Export";
+const EXPORT_NOTE = "Export.md";
+const EXPORT_PIC = "ExportPic.png";
+// A 1x1 PNG
+const PIC_BASE64 =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+/**
+ * The cards of the exported deck: [front, back, kind]. Each side is Markdown as the deck file holds it; the file text
+ * is built from these, and the Anki notes are made from the same sides with the export's HTML rendering.
+ */
+const EXPORT_CARDS: [string, string, "basic" | "cloze"][] = [
+    ["Area of a circle", "The area is $\\pi r^2$ here", "basic"],
+    ["Value of $e^{i\\pi}$", "minus one", "basic"],
+    ["Gauss integral", "So\n$$\\int e^{-x^2}dx$$\nholds", "basic"],
+    ["Which picture is this?", `See ![[${EXPORT_PIC}]] above`, "basic"],
+    ["Emphasis", "**bold** and *italic* text", "basic"],
+    ["Name three", "- one\n- two\n- three", "basic"],
+    ["Two lines", "first line\nsecond line", "basic"],
+    ["The symbol for gold is {{c1::Au}}.", "", "cloze"],
+];
+const exportFileText = (): string =>
+    [
+        `#syntax/${EXPORT_DECK}`,
+        "",
+        ...EXPORT_CARDS.flatMap(([front, back, kind]) =>
+            kind === "cloze"
+                ? [front.replace("{{c1::Au}}", "==Au=="), ""]
+                : back.includes("\n") || front.includes("::")
+                  ? [front, "?", back, ""]
+                  : [`${front}::${back}`, ""],
+        ),
+    ].join("\n");
 
 interface Report {
     pushed: number;
@@ -305,6 +340,9 @@ async function answerNext(): Promise<string> {
         expect(await anki<string[]>("getMediaFilesNames", { pattern: src })).toEqual([src]);
 
         // 2. An edit made in Anki comes into the card's line, and nothing else changes
+        // Anki stamps a note's mod in whole seconds, and a note edited in the same second as the sync that wrote it
+        // does not look newer to the next pass: wait past the second
+        await new Promise((resolve) => setTimeout(resolve, 1200));
         const water = await noteStarting("What is H2O?");
         await anki("updateNoteFields", {
             note: { id: water.noteId, fields: { Back: "Water (H2O)" } },
@@ -376,5 +414,186 @@ async function answerNext(): Promise<string> {
         expect([quiet.conflicts, quiet.deletions, quiet.unlinked]).toEqual([0, 0, 0]);
         expect(vaultFiles()).toEqual(before);
         expect(await deckNoteIds()).toHaveLength(CARD_COUNT);
+    });
+
+    it("links the notes of an earlier .apkg export (no FS id) without a duplicate or a back-differs", async function () {
+        const exportQuery = `"deck:${EXPORT_DECK}"`;
+        const exportNotes = () => anki<number[]>("findNotes", { query: exportQuery });
+        const deckBefore = (await anki<string[]>("deckNames")).includes(EXPORT_DECK);
+        if (deckBefore && (await exportNotes()).length > 0)
+            throw new Error(
+                `The Anki deck "${EXPORT_DECK}" already has cards: refusing to run. Use a throwaway Anki profile.`,
+            );
+        let madeNotes: number[] = [];
+        try {
+            await obsidianPage.resetVault();
+            await browser.executeObsidian(
+                async ({ app }, id, pic, base64) => {
+                    const dir = `${app.vault.configDir}/plugins/${id}`;
+                    if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
+                    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+                    await app.vault.createBinary(pic, bytes.buffer);
+                },
+                pluginId,
+                EXPORT_PIC,
+                PIC_BASE64,
+            );
+            await setSettings({
+                flashcardTags: [TAG],
+                ankiSyncEnabled: false,
+                ankiLinkedDecks: [],
+            });
+            const text = exportFileText();
+            await obsidianPage.write(EXPORT_NOTE, text);
+            await browser.waitUntil(
+                () =>
+                    browser.executeObsidian(
+                        ({ app }, notePath, tag) => {
+                            const file = app.vault.getFileByPath(notePath);
+                            const tags = file
+                                ? app.metadataCache.getFileCache(file)?.tags
+                                : undefined;
+                            return (tags ?? []).some((cached) => cached.tag === tag);
+                        },
+                        EXPORT_NOTE,
+                        `#syntax/${EXPORT_DECK}`,
+                    ),
+                { timeoutMsg: "Obsidian never indexed the deck tag of the export note" },
+            );
+
+            // The notes as an .apkg export holds them: the export's note types (text fields only, no FS id) and
+            // the export's HTML for each side, with no guid link
+            const models = await anki<string[]>("modelNames");
+            const typeSpecs = [
+                {
+                    modelName: "Flashcard Studio Basic",
+                    inOrderFields: ["Front", "Back"],
+                    isCloze: false,
+                    cardTemplates: [
+                        {
+                            Name: "Card 1",
+                            Front: "{{Front}}",
+                            Back: "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+                        },
+                    ],
+                },
+                {
+                    modelName: "Flashcard Studio Cloze",
+                    inOrderFields: ["Text", "Back Extra"],
+                    isCloze: true,
+                    cardTemplates: [
+                        {
+                            Name: "Cloze",
+                            Front: "{{cloze:Text}}",
+                            Back: "{{cloze:Text}}<br>\n{{Back Extra}}",
+                        },
+                    ],
+                },
+            ];
+            for (const spec of typeSpecs)
+                if (!models.includes(spec.modelName))
+                    await anki("createModel", { ...spec, css: ".card { font-size: 20px; }" });
+            await anki("createDeck", { deck: EXPORT_DECK });
+            await anki("storeMediaFile", { filename: EXPORT_PIC, data: PIC_BASE64 });
+            const html = (markdown: string): string =>
+                markdownToHtml(markdown, { embed: (target) => target });
+            for (const [front, back, kind] of EXPORT_CARDS) {
+                const note = {
+                    deckName: EXPORT_DECK,
+                    modelName:
+                        kind === "cloze" ? "Flashcard Studio Cloze" : "Flashcard Studio Basic",
+                    fields:
+                        kind === "cloze"
+                            ? { Text: html(front), "Back Extra": html(back) }
+                            : { Front: html(front), Back: html(back) },
+                    options: { allowDuplicate: true },
+                };
+                madeNotes.push(await anki<number>("addNote", { note }));
+            }
+            const notesBefore = (await exportNotes()).length;
+            expect(notesBefore).toBe(EXPORT_CARDS.length);
+
+            // Turn the sync on for the deck and run one pass
+            await setSettings({
+                ankiConnectUrl: ANKI_URL,
+                ankiSyncEnabled: true,
+                ankiLinkedDecks: [`syntax/${EXPORT_DECK}`],
+            });
+            await browser.executeObsidian(async ({ app }, id) => {
+                type Plugin = {
+                    dataManager: { sync(): Promise<void> };
+                    restartAnkiSync(): void;
+                    ankiSyncRunner: { idle(): Promise<void>; stop(): void } | null;
+                };
+                const plugin = (app as unknown as { plugins: { plugins: Record<string, Plugin> } })
+                    .plugins.plugins[id];
+                await plugin.dataManager.sync();
+                plugin.restartAnkiSync();
+                await new Promise((resolve) => window.setTimeout(resolve, 500));
+                await plugin.ankiSyncRunner?.idle();
+                plugin.ankiSyncRunner?.stop();
+            }, pluginId);
+            const reasons = await browser.executeObsidian(async ({ app }, id) => {
+                const plugin = (
+                    app as unknown as {
+                        plugins: {
+                            plugins: Record<
+                                string,
+                                {
+                                    ankiSyncRunner: {
+                                        syncNow(): Promise<{
+                                            errors: string[];
+                                            conflicts: unknown[];
+                                            unlinked: {
+                                                reason?: string;
+                                                card?: { front: string };
+                                            }[];
+                                        }>;
+                                    };
+                                }
+                            >;
+                        };
+                    }
+                ).plugins.plugins[id];
+                const report = await plugin.ankiSyncRunner.syncNow();
+                return {
+                    errors: report.errors,
+                    conflicts: report.conflicts.length,
+                    unlinked: report.unlinked.map(
+                        (entry) => `${entry.reason ?? "?"}:${entry.card?.front ?? ""}`,
+                    ),
+                };
+            }, pluginId);
+            console.log(`export pass report: ${JSON.stringify(reasons)}`);
+            expect(reasons.errors).toEqual([]);
+            expect(reasons.conflicts).toBe(0);
+            // The earlier test's notes are no longer in a linked deck: only those may be listed
+            expect(reasons.unlinked.filter((line) => !line.startsWith("file-missing:"))).toEqual(
+                [],
+            );
+
+            // Every card is linked to its note (the note has its FS id), nothing was added, the text only gained comments
+            expect((await exportNotes()).length).toBe(notesBefore);
+            const infos = await anki<
+                { noteId: number; fields: Record<string, { value: string }> }[]
+            >("notesInfo", { notes: await exportNotes() });
+            const fsIds = infos.map((info) => info.fields["FS id"]?.value ?? "");
+            expect(fsIds.filter((id) => id === "")).toEqual([]);
+            const after = fs.readFileSync(
+                path.join(obsidianPage.getVaultPath(), EXPORT_NOTE),
+                "utf8",
+            );
+            const comments = after.match(/<!--anki:[^>]+-->/g) ?? [];
+            expect(comments).toHaveLength(EXPORT_CARDS.length);
+            expect(after.replace(/^<!--anki:[^>]+-->\n/gm, "")).toBe(text);
+            console.log(
+                `export result: linked ${fsIds.length}/${EXPORT_CARDS.length}, notes ${notesBefore} -> ${(await exportNotes()).length}`,
+            );
+        } finally {
+            if (madeNotes.length > 0) await anki("deleteNotes", { notes: madeNotes });
+            if (!deckBefore && (await anki<string[]>("deckNames")).includes(EXPORT_DECK))
+                await anki("deleteDecks", { decks: [EXPORT_DECK], cardsToo: true });
+            await anki("deleteMediaFile", { filename: EXPORT_PIC });
+        }
     });
 });
