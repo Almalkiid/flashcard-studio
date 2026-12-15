@@ -15,7 +15,7 @@ const CARD_COMMENT_AND_SPACE = /(?:\r\n|\s)?<!--SR:!.+?-->/g;
 const CARD_COMMENT = /<!--SR:!.+?-->/g;
 const METADATA_CALLOUT_HEADER = "> [!sr|card-metadata]";
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s/;
 const NOTE_SCHEDULE_KEYS = ["sr-due", "sr-interval", "sr-ease"];
 
@@ -33,17 +33,11 @@ function mapLinesOutsideCode(
     let result = "";
     lines.forEach((line, index) => {
         const own = parts[index * 2 + 1] ?? "";
-        const opens = FENCE.exec(line)?.[1];
         let changed: string | null = null;
         if (fence === null) {
-            if (opens !== undefined) fence = opens;
-            else changed = change(line, index, lines);
-        } else if (
-            opens !== undefined &&
-            opens[0] === fence[0] &&
-            opens.length >= fence.length &&
-            line.trim() === opens
-        ) {
+            fence = openingFence(line);
+            if (fence === null) changed = change(line, index, lines);
+        } else if (closesFence(line, fence)) {
             fence = null;
         }
         result += (changed ?? line) + own;
@@ -123,8 +117,17 @@ function protectedRanges(text: string): [number, number][] {
             fenceStart = lineStart;
             continue;
         }
-        if (content.trim() === "") endParagraph(lineStart);
-        else if (paragraphStart < 0) paragraphStart = lineStart;
+        if (content.trim() === "") {
+            endParagraph(lineStart);
+        } else if (HEADING.test(content)) {
+            // A heading is a block of one line, and a code span cannot run out of it
+            endParagraph(lineStart);
+            codeSpansIn(line, lineStart, ranges);
+        } else {
+            // A list item starts a block of its own too
+            if (LIST_ITEM.test(content)) endParagraph(lineStart);
+            if (paragraphStart < 0) paragraphStart = lineStart;
+        }
     }
     endParagraph(text.length);
     // A fence that never closes runs to the end of the note

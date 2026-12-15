@@ -109,6 +109,11 @@ describe("moving comments into callouts", () => {
         expect(run(text)).toEqual({ text, skipped: 0 });
     });
 
+    test("a line indented four spaces does not close a fenced block", () => {
+        const text = `\`\`\`markdown\n    \`\`\`\nQ::A ${comment}\n\`\`\`\n`;
+        expect(run(text)).toEqual({ text, skipped: 0 });
+    });
+
     test("a comment on a table row stays when the table goes on, and is counted", () => {
         const text = `| a | b |\n|---|---|\n| 1 | 2 | ${comment}\n| 3 | 4 |\n`;
         expect(run(text)).toEqual({ text, skipped: 1 });
@@ -166,6 +171,14 @@ describe("F04: deleting scheduling data leaves code and other frontmatter values
         const files = new Files({ "documentation.md": example });
         await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
         expect(files.texts.get("documentation.md")).toBe(example);
+    });
+
+    test("stray backticks in two list items do not protect the cards between them", async () => {
+        const files = new Files({
+            "n.md": `#flashcards\n- a \`b\n- Q::A\n${comment}\n- c\` d\n`,
+        });
+        await files.modifier.deleteAllSchedulingDataInCards(false, []);
+        expect(files.texts.get("n.md")).toBe("#flashcards\n- a `b\n- Q::A\n- c` d\n");
     });
 
     test("a code span does not run over a blank line", async () => {
