@@ -404,6 +404,49 @@ describe("D3 #9: the card just answered is not shown again while another card ca
     });
 });
 
+describe("undo recovers from a failed write", () => {
+    test("a note restore that throws leaves the answer to undo again", async () => {
+        const c = await open("#flashcards A::a\n", SM2);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        const answered = c.text;
+        jest.spyOn(c.vault.vault, "process").mockRejectedValueOnce(
+            new Error("transient I/O failure"),
+        );
+
+        await expect(c.reviewSession.undoLastAnswer()).rejects.toThrow("transient I/O failure");
+        expect(c.text).toBe(answered);
+        expect(c.log.entries).toHaveLength(1);
+        expect(c.reviewSession.canUndo).toBe(true);
+
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(c.log.entries).toHaveLength(0);
+        expect(c.reviewSession.canUndo).toBe(false);
+    });
+
+    test("a buried-cards list that cannot be saved does not leave the answer counted after the note is restored", async () => {
+        quietly();
+        const c = await open("#flashcards A:::a\n\n#flashcards B::b\n", {
+            ...SM2,
+            settings: { burySiblingCards: true },
+            limits: { newCardsPerDay: 5, reviewsPerDay: 5 },
+        });
+        const original = c.text;
+        const card = c.reviewSession.currentCard;
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        expect(c.buriedCards.includes(card.question)).toBe(true);
+        jest.spyOn(c.buriedCards, "write").mockRejectedValueOnce(new Error("data.json failed"));
+        notices.mockClear();
+
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(c.text).toBe(original);
+        expect(card.scheduleInfo).toBeNull();
+        expect(c.log.entries).toHaveLength(0);
+        expect(c.limits.remainingNew()).toBe(5);
+        expect(c.buriedCards.includes(card.question)).toBe(false);
+        expect(notices.mock.calls).toEqual([[t("UNDO_BURY_FAILED")]]);
+    });
+});
+
 describe("D5b: undo takes the answer's buried siblings back off the buried-cards list", () => {
     test("the list is as before the answer, and is saved", async () => {
         const c = await open(

@@ -710,7 +710,8 @@ export class ReviewSession implements IReviewSession {
      * when the answer was given in this session, the queue. When the note changed since the answer nothing is touched.
      */
     async undoLastAnswer(): Promise<UndoResult> {
-        const record = this.undoHistory.pop();
+        // The record stays in the history until the note has been restored: a write that throws leaves it to try again
+        const record = this.undoHistory.peek();
         if (!record) return UndoResult.Nothing;
 
         const { card, question } = record;
@@ -718,16 +719,16 @@ export class ReviewSession implements IReviewSession {
         const restored =
             question.questionText.original === record.postAnswerText &&
             (await question.replaceOriginalText(record.preAnswerText));
+        this.undoHistory.pop();
         if (!restored) {
             new Notice(t("UNDO_FAILED_NOTE_CHANGED"));
             return UndoResult.Failed;
         }
 
+        // From here the note is back, so everything the answer counted is taken back with it, whatever fails next.
         // D5b: the list knows the question by the text it has after the answer, so this comes before the text goes back
-        if (!record.wasPostponed && this.postponed.includes(question)) {
-            this.postponed.remove(question);
-            await this.postponed.write();
-        }
+        const unburied = !record.wasPostponed && this.postponed.includes(question);
+        if (unburied) this.postponed.remove(question);
         question.questionText = QuestionText.create(
             record.preAnswerText,
             question.questionText.textDirection,
@@ -754,6 +755,16 @@ export class ReviewSession implements IReviewSession {
         }
         if (record.histogramDecrementKey !== null) {
             this.histogram.increment(record.histogramDecrementKey);
+        }
+
+        if (unburied) {
+            try {
+                await this.postponed.write();
+            } catch (error) {
+                // The undo is done; the list is only not kept for later sessions
+                console.error("Flashcard Studio: could not save the buried cards", error);
+                new Notice(t("UNDO_BURY_FAILED"));
+            }
         }
 
         // An answer from an earlier session refers to cards that are no longer in this queue
