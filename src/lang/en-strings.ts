@@ -1005,6 +1005,33 @@ const en = {
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",
+    ANKI_PANEL_NO_SINGLE_DECK: "In a note with no single deck: move it to a deck's note.",
+    ANKI_PANEL_NOTE_CARDS: "${count} cards",
+    ANKI_PANEL_NOTE_DECKS: "In Anki: ${decks}",
+    ANKI_PANEL_NOTE_HINTS: "Look like: ${decks}",
+    ANKI_PANEL_REASON_SEVERAL:
+        "Its cards are in several Anki decks. Choose the deck this note is for, or keep it mixed.",
+    ANKI_PANEL_REASON_OTHER_DECK:
+        "Its cards are in a deck with another name, perhaps renamed or merged in Anki.",
+    ANKI_PANEL_REASON_OWNER_HAS_NOTE:
+        "That deck has a note already. Make this one an extra note of it.",
+    ANKI_PANEL_REASON_NO_EVIDENCE: "Anki can't tell which deck this note is for.",
+    ANKI_PANEL_REASON_MOVED: "Some of its cards are in another deck in Anki.",
+    ANKI_PANEL_REASON_NOT_IN_ANKI:
+        "Its deck line names a deck Anki doesn't have: renamed, deleted, or a typo.",
+    ANKI_PANEL_REASON_TWO_OWNERS: "Another note says it is this deck's too: ${others}",
+    ANKI_PANEL_REASON_HELD: "It waits for another note of the same deck.",
+    ANKI_PANEL_BULK: "${count} older notes look like their decks",
+    ANKI_PANEL_BULK_DESC:
+        "Most of their cards match a deck by their text; some were edited. Confirm all, or choose for each note.",
+    ANKI_PANEL_NO_TAG_LINE:
+        "Line 1 of this note is not a tag line, so no deck line can be written. Put its deck tag on line 1, then sync.",
+    ANKI_PANEL_WHOLE_NOTE: "${count} cards are in ${decks}; the note says ${deck}.",
+    ANKI_PANEL_PREVIEW:
+        "${count} Anki cards would go to the note for ${deck}; ${same} of them have the same question as cards already in your vault.",
+    ANKI_PANEL_ALREADY_IN_VAULT:
+        "This Anki card is already in your vault. Link it so it isn't added twice.",
+    ANKI_PANEL_NOT_LINKABLE: "Its note is not in a linked deck. Link that deck, then sync.",
     ANKI_PANEL_ERRORS: "Errors",
     ANKI_PANEL_NOT_DONE: "Not done: ${error}",
     ANKI_KEEP_OBSIDIAN: "Keep Obsidian",
@@ -1021,7 +1048,34 @@ const en = {
     ANKI_SEND_AGAIN: "Send to Anki again",
     ANKI_BRING_IN: "Bring into Obsidian",
     ANKI_IGNORE: "Ignore",
+    ANKI_THIS_DECK: "This note is ${deck}'s",
+    ANKI_EXTRA_OF: "Extra note of ${deck}",
+    ANKI_KEEP_MIXED: "Keep as mixed",
+    ANKI_NOT_A_DECK: "Not an Anki deck's note",
+    ANKI_OPEN_BOTH: "Open both notes",
+    ANKI_MAKE_EXTRA: "Make this one extra",
+    ANKI_CONFIRM_ALL: "Confirm all",
+    ANKI_MOVE_TO_OWNER: "Move them to ${deck}",
+    ANKI_MAKE_NOTE_DECK: "Make the note ${deck}'s",
+    ANKI_LEAVE_CARDS: "Leave these cards where they are",
+    ANKI_ADD_PREVIEW: "Add them",
+    ANKI_LINK_EXISTING: "Link it",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
+    ANKI_CONFIRM_THIS_DECK: "Line 2 of the note says it is ${deck}'s.",
+    ANKI_CONFIRM_MOVES:
+        "${count} card(s) would move in Anki to ${deck}, from ${moves}. The next sync moves them, or lists them for you to confirm when there are many.",
+    ANKI_CONFIRM_NO_MOVES: "No card moves in Anki.",
+    ANKI_CONFIRM_ALL_TEXT:
+        "${notes} notes become their decks' notes: ${cards} cards in all, ${moves} card moves in Anki.",
+    ANKI_CONFIRM_MIXED:
+        "The note is kept as mixed and nothing moves. Its decks are released: ${decks}. They get notes of their own for new cards; the first ones are shown to you before they are added.",
+    ANKI_CONFIRM_NONE:
+        "The note is no Anki deck's. Its cards stay where they are and keep syncing. Its decks are released: ${decks}. Their first new cards are shown to you before they are added.",
+    ANKI_CONFIRM_MOVE_TO_OWNER: "${count} card(s) move in Anki to ${deck}, from ${moves}.",
+    ANKI_CONFIRM_MAKE_NOTE_DECK:
+        "Line 2 of the note says it is ${deck}'s. Nothing moves now; its cards still in ${old} are then out of place, and the next sync moves them to ${deck}, or lists them for you when there are many.",
+    ANKI_CONFIRM_ADD_PREVIEW:
+        "${count} cards are added to the note for ${deck}. ${same} of them have the same question as a card already in your vault: check them after.",
     ANKI_CONFIRM_KEEP_OBSIDIAN:
         "The Anki text of ${count} card(s) is replaced by the text in your notes.",
     ANKI_CONFIRM_KEEP_ANKI:

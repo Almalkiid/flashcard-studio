@@ -128,7 +128,7 @@ function defaultParserOptions(separators: CardSeparators, markers: CardMarkers):
 }
 
 /** Whether line 1 of a note is a tag line, the only kind of note that is marked with a deck line. */
-function startsWithTagLine(text: string): boolean {
+export function startsWithTagLine(text: string): boolean {
     const first = text.split("\n")[0].trim();
     return first.length > 0 && first.split(/\s+/).every((word) => word.startsWith("#"));
 }

@@ -1,8 +1,9 @@
 import { cardHash } from "src/anki-sync/card-text";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
-import { isUnder, TextMatch } from "src/import-export/deck-map";
+import { isUnder, NoteResult, TextMatch } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
 import { LinkedCard } from "src/import-export/export-collector";
+import { DeckLine } from "src/import-export/guid-comment";
 
 /** One Anki note as the sync sees it: its fields already converted to Markdown. */
 export interface AnkiNoteView {
@@ -74,7 +75,8 @@ export function matchAcrossDecks(
  *   - `duplicate-guid`: two or more cards share one guid; each copy is listed and skipped (carries the card);
  *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note);
  *   - `already-in-vault`: a note new in Anki whose text is exactly that of one card in the vault that is not linked
- *     yet (`path` is that card's note): never pulled, so the card is not written twice; the user links it.
+ *     yet (`path` is that card's note; `card`, the card, when it is in a linked deck): never pulled, so the card is
+ *     not written twice; the user links it.
  *   - `whole-note-move`: more than 3 of an owned or extra note's linked cards, or more than half of them, are in Anki
  *     outside the owner's deck tree (moved in Anki, or the deck line edited to another deck): none is moved until the
  *     user confirms (`cards`: each stray card's guid and Anki deck). The note's other actions carry on;
@@ -83,6 +85,8 @@ export function matchAcrossDecks(
  * - `pull-preview`: the new notes of a deck released by a mixed or none deck line, or pointed to by the text of a note
  *   that waits in Fix by hand, listed instead of pulled (`sameQuestion`: those whose front is a vault card's front).
  *   Made by the sync from the `pull-add`s, never by the planner.
+ * - `deck-note`: a deck note the shared deck map does not settle (unresolved, mixed by its cards' decks, or a
+ *   conflict), listed in Fix by hand for the user. Made by the sync from the deck map, never by the planner.
  */
 export type SyncAction =
     | { kind: "push-add"; card: LinkedCard }
@@ -109,7 +113,13 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
     | { kind: "unlinked"; reason: "shared-id"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
-    | { kind: "unlinked"; reason: "already-in-vault"; note: AnkiNoteView; path: string }
+    | {
+          kind: "unlinked";
+          reason: "already-in-vault";
+          note: AnkiNoteView;
+          path: string;
+          card?: LinkedCard;
+      }
     | {
           kind: "unlinked";
           reason: "whole-note-move";
@@ -120,7 +130,29 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "no-single-deck"; card: LinkedCard }
     | { kind: "pull-preview"; deck: string; notes: AnkiNoteView[]; sameQuestion: AnkiNoteView[] }
     | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
-    | { kind: "match-imported"; card: LinkedCard; noteId: number };
+    | { kind: "match-imported"; card: LinkedCard; noteId: number }
+    | {
+          kind: "deck-note";
+          path: string;
+          outcome: "unresolved" | "mixed" | "conflict";
+          reason?: NoteResult["reason"];
+          bulk?: true;
+          /** Line 2 when the note was listed (null for none): a note whose line changed since is not written. */
+          line: DeckLine | null;
+          /** False when line 1 is not a tag line: then no deck line can be written. */
+          tagLine: boolean;
+          /** Each guid card, with the Anki decks of its note's cards (none when Anki tells nothing of it). */
+          cards: { guid: string; decks: string[] }[];
+          /**
+           * The decks the note can be made the note of (its candidates and evidence decks that Anki has), most cards
+           * first: per deck, its cards in this note; `owned`, when another note is that deck's already.
+           */
+          decks: { deck: string; cards: number; owned: boolean }[];
+          /** Decks a card's text matches alone, with how many cards look like that deck's. */
+          hints: { deck: string; cards: number }[];
+          /** For a conflict: the other notes that say they are this deck's. */
+          others: string[];
+      };
 
 export interface PlanInput {
     cards: LinkedCard[];

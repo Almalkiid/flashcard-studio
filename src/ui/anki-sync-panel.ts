@@ -2,7 +2,14 @@ import "src/ui/anki-sync-panel.css";
 import { App, Modal, Notice } from "obsidian";
 
 import { SyncAction } from "src/anki-sync/plan-sync";
-import { ASKS_FIRST, choicesFor, Resolution } from "src/anki-sync/resolve";
+import {
+    asksFirst,
+    choicesFor,
+    DeckNoteEntry,
+    movesTo,
+    Resolution,
+    writesDeckLine,
+} from "src/anki-sync/resolve";
 import type { SyncReport, SyncRunner } from "src/anki-sync/sync-runner";
 import type { LinkedCard } from "src/import-export/export-collector";
 import { IBaseLocale } from "src/lang/en-strings";
@@ -11,8 +18,158 @@ import { ConfirmationModal } from "src/ui/obsidian-ui-components/modals/confirm-
 import { ankiStatusText } from "src/ui/status-bar-model";
 import { moment } from "src/utils/moment-en";
 
+type CardChoice = Extract<
+    Resolution,
+    | "keep-obsidian"
+    | "keep-anki"
+    | "delete-in-anki"
+    | "delete-in-obsidian"
+    | "unlink"
+    | "send-to-anki"
+    | "bring-into-obsidian"
+    | "ignore"
+>;
+
+/** The text of a choice's button. */
+function choiceText(choice: Resolution, entry: SyncAction): string {
+    const named = /^(this-deck|extra|make-note-deck):(.*)$/s.exec(choice);
+    if (named !== null)
+        return t(
+            named[1] === "this-deck"
+                ? "ANKI_THIS_DECK"
+                : named[1] === "extra"
+                  ? "ANKI_EXTRA_OF"
+                  : "ANKI_MAKE_NOTE_DECK",
+            { deck: named[2] },
+        );
+    switch (choice) {
+        case "mixed":
+            return t("ANKI_KEEP_MIXED");
+        case "none":
+            return t("ANKI_NOT_A_DECK");
+        case "open-both":
+            return t("ANKI_OPEN_BOTH");
+        case "make-extra":
+            return t("ANKI_MAKE_EXTRA");
+        case "confirm-all":
+            return t("ANKI_CONFIRM_ALL");
+        case "move-to-owner":
+            return t("ANKI_MOVE_TO_OWNER", {
+                deck:
+                    entry.kind === "unlinked" && entry.reason === "whole-note-move"
+                        ? entry.ownerDeck
+                        : "",
+            });
+        case "leave-cards":
+            return t("ANKI_LEAVE_CARDS");
+        case "add-preview":
+            return t("ANKI_ADD_PREVIEW");
+        case "link-existing":
+            return t("ANKI_LINK_EXISTING");
+        default:
+            return t(labelOf(choice as CardChoice, entry));
+    }
+}
+
+/** "C# (2), C? (1)": decks with their card counts. */
+const deckCounts = (decks: { deck: string; cards: number }[]): string =>
+    decks.map(({ deck, cards }) => `${deck} (${cards})`).join(", ");
+
+/** The cards of a whole-note move, per Anki deck. */
+function strayDecks(cards: { deck: string }[]): { deck: string; cards: number }[] {
+    const counts = new Map<string, number>();
+    for (const { deck } of cards) counts.set(deck, (counts.get(deck) ?? 0) + 1);
+    return [...counts].map(([deck, n]) => ({ deck, cards: n }));
+}
+
+/** Why a deck note is listed, in words. */
+function reasonText(entry: DeckNoteEntry): string {
+    switch (entry.reason) {
+        case "two-owners":
+            return t("ANKI_PANEL_REASON_TWO_OWNERS", { others: entry.others.join(", ") });
+        case "deck-not-in-anki":
+            return t("ANKI_PANEL_REASON_NOT_IN_ANKI");
+        case "other-deck":
+            return t("ANKI_PANEL_REASON_OTHER_DECK");
+        case "owner-has-note":
+            return t("ANKI_PANEL_REASON_OWNER_HAS_NOTE");
+        case "moved-cards":
+            return t("ANKI_PANEL_REASON_MOVED");
+        case "held-by-other":
+            return t("ANKI_PANEL_REASON_HELD");
+        case "several-decks":
+            return t("ANKI_PANEL_REASON_SEVERAL");
+        default:
+            return t("ANKI_PANEL_REASON_NO_EVIDENCE");
+    }
+}
+
+/**
+ * What the confirmation says before a choice, or null for a choice made at once. A choice that may move cards in
+ * Anki lists the moves per deck; `confirm-all` gives the totals of all the entries; `mixed` and `none` name the decks
+ * they release.
+ */
+function confirmText(entries: SyncAction[], choice: Resolution): string | null {
+    const fixed = CONFIRM_TEXT[choice];
+    if (fixed !== undefined) return t(fixed, { count: entries.length });
+    if (!asksFirst(choice)) return null;
+    const entry = entries[0];
+    if (entry.kind === "deck-note") {
+        const notes = entries.filter((one): one is DeckNoteEntry => one.kind === "deck-note");
+        if (choice === "confirm-all") {
+            const cards = notes.reduce((n, one) => n + one.cards.length, 0);
+            const moves = notes.reduce(
+                (n, one) =>
+                    n +
+                    movesTo(one, one.decks[0]?.deck ?? "").reduce((m, move) => m + move.cards, 0),
+                0,
+            );
+            return t("ANKI_CONFIRM_ALL_TEXT", { notes: notes.length, cards, moves });
+        }
+        const decks = entry.decks.map(({ deck }) => deck).join(", ");
+        if (choice === "mixed") return t("ANKI_CONFIRM_MIXED", { decks });
+        if (choice === "none") return t("ANKI_CONFIRM_NONE", { decks });
+        const deck = choice.slice("this-deck:".length);
+        const moves = movesTo(entry, deck);
+        const count = moves.reduce((n, move) => n + move.cards, 0);
+        return `${t("ANKI_CONFIRM_THIS_DECK", { deck })} ${
+            count === 0
+                ? t("ANKI_CONFIRM_NO_MOVES")
+                : t("ANKI_CONFIRM_MOVES", { count, deck, moves: deckCounts(moves) })
+        }`;
+    }
+    if (entry.kind === "unlinked" && entry.reason === "whole-note-move") {
+        if (choice === "move-to-owner")
+            return t("ANKI_CONFIRM_MOVE_TO_OWNER", {
+                count: entry.cards.length,
+                deck: entry.ownerDeck,
+                moves: deckCounts(strayDecks(entry.cards)),
+            });
+        return t("ANKI_CONFIRM_MAKE_NOTE_DECK", {
+            deck: choice.slice("make-note-deck:".length),
+            old: entry.ownerDeck,
+        });
+    }
+    if (entry.kind === "pull-preview")
+        return t("ANKI_CONFIRM_ADD_PREVIEW", {
+            count: entry.notes.length,
+            deck: entry.deck,
+            same: entry.sameQuestion.length,
+        });
+    return null;
+}
+
+/** Why a choice can't be made for an entry, or null when it can. */
+function disabledWhy(choice: Resolution, entry: SyncAction): string | null {
+    if (entry.kind === "deck-note" && !entry.tagLine && writesDeckLine(choice))
+        return t("ANKI_PANEL_NO_TAG_LINE");
+    if (choice === "link-existing" && !("card" in entry && entry.card !== undefined))
+        return t("ANKI_PANEL_NOT_LINKABLE");
+    return null;
+}
+
 /** The button of each choice; "send to Anki" says "again" for a note deleted there. */
-function labelOf(choice: Resolution, entry: SyncAction): keyof IBaseLocale {
+function labelOf(choice: CardChoice, entry: SyncAction): keyof IBaseLocale {
     switch (choice) {
         case "keep-obsidian":
             return "ANKI_KEEP_OBSIDIAN";
@@ -49,6 +206,7 @@ const CONFIRM_TEXT: Partial<Record<Resolution, keyof IBaseLocale>> = {
 function placeOf(entry: SyncAction): { path: string; line: number } | null {
     if ("card" in entry) return { path: entry.card.sourcePath, line: entry.card.firstLine };
     if ("record" in entry) return { path: entry.record.path, line: 0 };
+    if ("path" in entry) return { path: entry.path, line: 0 };
     return null;
 }
 
@@ -169,7 +327,15 @@ export class AnkiSyncPanel extends Modal {
                 entries: unlinked("orphan-note"),
             },
         ];
+        const deckNotes = report.deckNotes.filter(
+            (entry): entry is DeckNoteEntry => entry.kind === "deck-note",
+        );
+        const bulk = deckNotes.filter((entry) => entry.bulk === true);
         const byHand = [
+            ...deckNotes.filter((entry) => entry.bulk !== true),
+            ...unlinked("whole-note-move"),
+            ...report.previews,
+            ...unlinked("already-in-vault"),
             ...unlinked("duplicate-guid"),
             ...unlinked("ambiguous-match"),
             ...unlinked("back-differs"),
@@ -178,6 +344,7 @@ export class AnkiSyncPanel extends Modal {
         const nothing =
             lists.every((list) => list.entries.length === 0) &&
             byHand.length === 0 &&
+            bulk.length === 0 &&
             report.notSyncedCards.length === 0 &&
             report.movedBack.length === 0 &&
             report.ignoredCards.length === 0 &&
@@ -188,6 +355,7 @@ export class AnkiSyncPanel extends Modal {
         }
         for (const list of lists) if (list.entries.length > 0) this.renderList(list);
         if (byHand.length > 0) this.renderByHand(byHand);
+        if (bulk.length > 0) this.renderBulk(bulk);
         if (report.ignoredCards.length > 0) this.renderIgnored(report.ignoredCards);
         if (report.movedBack.length > 0) {
             const section = this.section(
@@ -232,9 +400,9 @@ export class AnkiSyncPanel extends Modal {
         all.checked = selected.size === list.entries.length;
         const bulk: HTMLButtonElement[] = [];
         for (const choice of choices) {
-            const button = bar.createEl("button", { text: t(labelOf(choice, list.entries[0])) });
+            const button = bar.createEl("button", { text: choiceText(choice, list.entries[0]) });
             button.dataset.choice = choice;
-            if (ASKS_FIRST.has(choice)) button.addClass("mod-warning");
+            if (asksFirst(choice)) button.addClass("mod-warning");
             button.addEventListener("click", () => this.choose([...selected], choice));
             bulk.push(button);
         }
@@ -264,10 +432,10 @@ export class AnkiSyncPanel extends Modal {
             this.describe(row.createDiv({ cls: "fs-anki-sync-entry" }), entry);
             const buttons = row.createDiv({ cls: "fs-anki-sync-actions" });
             for (const choice of choices) {
-                const button = buttons.createEl("button", { text: t(labelOf(choice, entry)) });
+                const button = buttons.createEl("button", { text: choiceText(choice, entry) });
                 button.dataset.choice = choice;
                 button.disabled = this.busy;
-                if (ASKS_FIRST.has(choice)) button.addClass("mod-warning");
+                if (asksFirst(choice)) button.addClass("mod-warning");
                 button.addEventListener("click", () => this.choose([entry], choice));
             }
         }
@@ -307,7 +475,25 @@ export class AnkiSyncPanel extends Modal {
             );
             return;
         }
-        if ("card" in entry) el.createDiv({ cls: "fs-anki-sync-text", text: entry.card.front });
+        if (entry.kind === "deck-note") {
+            const parts = [t("ANKI_PANEL_NOTE_CARDS", { count: entry.cards.length })];
+            if (entry.decks.length > 0)
+                parts.push(t("ANKI_PANEL_NOTE_DECKS", { decks: deckCounts(entry.decks) }));
+            if (entry.hints.length > 0)
+                parts.push(t("ANKI_PANEL_NOTE_HINTS", { decks: deckCounts(entry.hints) }));
+            el.createDiv({ cls: "fs-anki-sync-text", text: parts.join(". ") });
+            return;
+        }
+        if (entry.kind === "pull-preview") {
+            el.createDiv({
+                cls: "fs-anki-sync-text",
+                text: entry.notes.map((note) => note.fieldsMarkdown.front).join(" · "),
+            });
+            return;
+        }
+        if (entry.kind === "unlinked" && entry.reason === "whole-note-move") return;
+        if ("card" in entry && entry.card !== undefined)
+            el.createDiv({ cls: "fs-anki-sync-text", text: entry.card.front });
         if ("note" in entry && entry.kind !== "pull-update")
             el.createDiv({
                 cls: "fs-anki-sync-text",
@@ -323,22 +509,90 @@ export class AnkiSyncPanel extends Modal {
             const body = row.createDiv({ cls: "fs-anki-sync-entry" });
             this.describe(body, entry);
             const hint =
-                entry.kind === "unlinked" && entry.reason === "ambiguous-match"
-                    ? t("ANKI_PANEL_AMBIGUOUS", {
-                          count: entry.noteIds.length,
-                          notes: entry.noteIds.join(", "),
-                      })
-                    : entry.kind === "unlinked" && entry.reason === "back-differs"
-                      ? t(
-                            entry.taken === true
-                                ? "ANKI_PANEL_BACK_TAKEN"
-                                : "ANKI_PANEL_BACK_DIFFERS",
-                        )
-                      : entry.kind === "unlinked" && entry.reason === "shared-id"
-                        ? t("ANKI_PANEL_SHARED_ID")
-                        : t("ANKI_PANEL_DUPLICATE");
+                entry.kind === "deck-note"
+                    ? reasonText(entry)
+                    : entry.kind === "pull-preview"
+                      ? t("ANKI_PANEL_PREVIEW", {
+                            count: entry.notes.length,
+                            deck: entry.deck,
+                            same: entry.sameQuestion.length,
+                        })
+                      : entry.kind === "unlinked" && entry.reason === "whole-note-move"
+                        ? t("ANKI_PANEL_WHOLE_NOTE", {
+                              count: entry.cards.length,
+                              decks: deckCounts(strayDecks(entry.cards)),
+                              deck: entry.ownerDeck,
+                          })
+                        : entry.kind === "unlinked" && entry.reason === "already-in-vault"
+                          ? t("ANKI_PANEL_ALREADY_IN_VAULT")
+                          : entry.kind === "unlinked" && entry.reason === "ambiguous-match"
+                            ? t("ANKI_PANEL_AMBIGUOUS", {
+                                  count: entry.noteIds.length,
+                                  notes: entry.noteIds.join(", "),
+                              })
+                            : entry.kind === "unlinked" && entry.reason === "back-differs"
+                              ? t(
+                                    entry.taken === true
+                                        ? "ANKI_PANEL_BACK_TAKEN"
+                                        : "ANKI_PANEL_BACK_DIFFERS",
+                                )
+                              : entry.kind === "unlinked" && entry.reason === "shared-id"
+                                ? t("ANKI_PANEL_SHARED_ID")
+                                : t("ANKI_PANEL_DUPLICATE");
             body.createDiv({ cls: "fs-anki-sync-desc", text: hint });
+            this.renderChoices(row, body, entry);
         }
+    }
+
+    /** The buttons of an entry's own choices; a choice it can't make is disabled, with the reason under the entry. */
+    private renderChoices(row: HTMLElement, body: HTMLElement, entry: SyncAction): void {
+        const choices = choicesFor(entry).filter((choice) => choice !== "confirm-all");
+        if (choices.length === 0) return;
+        const buttons = row.createDiv({ cls: "fs-anki-sync-actions" });
+        const reasons = new Set<string>();
+        for (const choice of choices) {
+            const button = buttons.createEl("button", { text: choiceText(choice, entry) });
+            button.dataset.choice = choice;
+            const why = disabledWhy(choice, entry);
+            if (why !== null) reasons.add(why);
+            button.disabled = this.busy || why !== null;
+            if (asksFirst(choice)) button.addClass("mod-warning");
+            button.addEventListener("click", () =>
+                choice === "open-both" && entry.kind === "deck-note"
+                    ? this.openNotes([entry.path, ...entry.others])
+                    : this.choose([entry], choice),
+            );
+        }
+        for (const why of reasons) body.createDiv({ cls: "fs-anki-sync-desc", text: why });
+    }
+
+    /**
+     * The older notes that look like their decks by their text, in one entry: "Confirm all" makes each its one
+     * candidate's note (after a confirmation with the totals); each note can also be opened and settled on its own.
+     */
+    private renderBulk(entries: DeckNoteEntry[]): void {
+        const section = this.contentEl.createDiv({ cls: "fs-anki-sync-section" });
+        section.dataset.list = "bulk";
+        section.createEl("h3", { text: t("ANKI_PANEL_BULK", { count: entries.length }) });
+        section.createDiv({ cls: "fs-anki-sync-desc", text: t("ANKI_PANEL_BULK_DESC") });
+        const bar = section.createDiv({ cls: "fs-anki-sync-bar" });
+        const all = bar.createEl("button", { text: t("ANKI_CONFIRM_ALL") });
+        all.dataset.choice = "confirm-all";
+        all.addClass("mod-warning");
+        const ready = entries.filter((entry) => disabledWhy("confirm-all", entry) === null);
+        all.disabled = this.busy || ready.length === 0;
+        all.addEventListener("click", () => this.choose(ready, "confirm-all"));
+        for (const entry of entries) {
+            const row = section.createDiv({ cls: "fs-anki-sync-row" });
+            const body = row.createDiv({ cls: "fs-anki-sync-entry" });
+            this.describe(body, entry);
+            this.renderChoices(row, body, entry);
+        }
+    }
+
+    private openNotes(paths: string[]): void {
+        this.close();
+        for (const path of paths) void this.app.workspace.openLinkText(path, "", "tab");
     }
 
     /** The cards the user unlinked, each with "Sync again", and a "select all" bar to put several back at once. */
@@ -415,7 +669,7 @@ export class AnkiSyncPanel extends Modal {
             "ANKI_PANEL_NOT_SYNCED",
             "ANKI_PANEL_NOT_SYNCED_DESC",
         );
-        for (const { path, line } of report.notSyncedCards) {
+        for (const { path, line, reason } of report.notSyncedCards) {
             const row = section.createDiv({ cls: "fs-anki-sync-row" });
             const link = row.createEl("a", {
                 cls: "fs-anki-sync-place",
@@ -426,22 +680,27 @@ export class AnkiSyncPanel extends Modal {
                 this.close();
                 void this.app.workspace.openLinkText(path, "", "tab", { eState: { line } });
             });
+            if (reason === "no-single-deck")
+                row.createDiv({ cls: "fs-anki-sync-desc", text: t("ANKI_PANEL_NO_SINGLE_DECK") });
         }
     }
 
-    /** The user's choice for some entries: asked first when it deletes or overwrites, then done one at a time. */
+    /**
+     * The user's choice for some entries: asked first when it deletes, overwrites, may move cards in Anki, releases
+     * decks or brings cards in (saying what it does), then done one at a time.
+     */
     private choose(entries: SyncAction[], choice: Resolution): void {
         if (entries.length === 0 || this.busy) return;
-        const confirm = CONFIRM_TEXT[choice];
-        if (confirm === undefined) {
+        const text = confirmText(entries, choice);
+        if (text === null) {
             void this.apply(entries, choice);
             return;
         }
         const count = entries.length;
         new ConfirmationModal(
             this.app,
-            t("ANKI_CONFIRM_TITLE", { choice: t(labelOf(choice, entries[0])), count }),
-            t(confirm, { count }),
+            t("ANKI_CONFIRM_TITLE", { choice: choiceText(choice, entries[0]), count }),
+            text,
             "",
             () => this.apply(entries, choice),
         ).open();
