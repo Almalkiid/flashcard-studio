@@ -499,6 +499,49 @@ describe("sendReviews", () => {
         expect(away.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "card-missing"]]);
     });
 
+    test("a true copy carries the original's id= token: its answers are held, not sent to either card", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = {
+            g1: record("g1", 100),
+            g2: record("g2", 200),
+            g3: record("g3", 300),
+        };
+        const original = ["hola::hello", "<!--SR:!2026-12-10,4,250,id=aaa111,flag=2,extra7-->"];
+        const copy = ["hola::hello copy", "<!--SR:!2026-12-10,4,250,id=aaa111-->"];
+        for (const [first, second, firstGuid, secondGuid] of [
+            [copy, original, "g3", "g1"],
+            [original, copy, "g1", "g3"],
+        ] as const) {
+            const text = [
+                "#flashcards/S",
+                "",
+                ...first,
+                `<!--anki:${firstGuid}-->`,
+                "",
+                ...second,
+                `<!--anki:${secondGuid}-->`,
+                "",
+            ].join("\n");
+            const cards = await cardsOf(text);
+            const { linked } = await linkSegments(client, cards, links);
+            expect(linked.map((l) => l.ankiCardId).sort()).toEqual([1000, 3000]);
+            const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+            const result = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+                lastSentReviewT: {},
+                refusedReviews: waiting,
+                cards,
+                links,
+            });
+            expect(fake.answers).toEqual([]);
+            expect(result).toMatchObject({ sent: 0, lastT: { mac: 1000 } });
+            expect(waiting).toHaveLength(1);
+            expect(result.held.map((h) => h.reason)).toEqual(["shared-id"]);
+        }
+    });
+
     test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);

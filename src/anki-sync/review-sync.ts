@@ -266,7 +266,11 @@ export interface SendResult {
     /** Entries Anki refused (a card suspended, buried or missing in Anki) and that are still waiting, for the panel. */
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
     /** Entries kept waiting because their card is not on `linked` this pass, for the panel. */
-    held: { device: string; entry: ReviewLogEntry; reason: "shared-guid" | "card-missing" }[];
+    held: {
+        device: string;
+        entry: ReviewLogEntry;
+        reason: "shared-guid" | "shared-id" | "card-missing";
+    }[];
     /** The Anki cards whose entries were dealt with (sent, dropped or refused): their schedule is pulled again. */
     cardIds: number[];
 }
@@ -305,10 +309,15 @@ export async function sendReviews(
     options: SendOptions,
 ): Promise<SendResult> {
     const segmentOfId = new Map<string, LinkedSegment>();
+    // An `id=` token on two linked segments (a copied card keeps the original's) is not guessed at: its answers wait
+    const sharedIds = new Set<string>();
     for (const segment of linked) {
         const id = segment.card.segments[segment.segment]?.cardId;
-        if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
+        if (!id) continue;
+        if (segmentOfId.has(id)) sharedIds.add(id);
+        else segmentOfId.set(id, segment);
     }
+    for (const id of sharedIds) segmentOfId.delete(id);
     type Waiting = { device: string; entry: ReviewLogEntry };
     type Queued = Waiting & { retry: Waiting | null };
     const waiting = options.refusedReviews ?? [];
@@ -338,7 +347,12 @@ export async function sendReviews(
             if (segmentOfId.has(entry.c)) continue;
             const guid = cardOfId.get(entry.c)?.guid;
             const shared = guid !== null && guid !== undefined && (guidCount.get(guid) ?? 0) > 1;
-            result.held.push({ device, entry, reason: shared ? "shared-guid" : "card-missing" });
+            const reason = sharedIds.has(entry.c)
+                ? "shared-id"
+                : shared
+                  ? "shared-guid"
+                  : "card-missing";
+            result.held.push({ device, entry, reason });
         }
     };
     /** The card is in the vault with a link record but not on `linked`: its entries wait. */

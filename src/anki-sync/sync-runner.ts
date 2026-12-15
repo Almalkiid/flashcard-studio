@@ -595,9 +595,9 @@ export class SyncRunner {
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
         for (const { reason } of sent.held)
             report.errors.push(
-                reason === "shared-guid"
-                    ? "answer waiting: this card shares its Anki link with a copy"
-                    : "answer waiting: for this card to come back",
+                reason === "card-missing"
+                    ? "answer waiting: for this card to come back"
+                    : "answer waiting: this card shares its Anki link with a copy",
             );
 
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
