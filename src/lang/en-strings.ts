@@ -215,6 +215,8 @@ const en = {
     ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
     ANSWER_SAVED_THEN_FAILED:
         "Your answer was saved, but a step after it failed. Don't answer this card again.",
+    UNDO_LOG_FAILED:
+        "Undone, but the review log could not be updated, so statistics may still count the answer.",
     UNDO_BURY_FAILED: "Undone, but saving the buried cards failed.",
     ANSWER_SAVED_BURY_FAILED: "Answer saved, but burying its siblings failed.",
     CHANGE_NOT_SAVED_TRY_AGAIN: "Couldn't save this change. Try again.",

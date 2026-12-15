@@ -423,6 +423,17 @@ describe("undo recovers from a failed write", () => {
         expect(c.reviewSession.canUndo).toBe(false);
     });
 
+    test("a review log that cannot be updated is reported, and the undo still counts", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+        const c = await open("#flashcards A::a\n", SM2);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        jest.spyOn(c.log, "remove").mockRejectedValueOnce(new Error("disk full"));
+        notices.mockClear();
+
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(notices.mock.calls).toEqual([[t("UNDO_LOG_FAILED")]]);
+    });
+
     test("a buried-cards list that cannot be saved does not leave the answer counted after the note is restored", async () => {
         quietly();
         const c = await open("#flashcards A:::a\n\n#flashcards B::b\n", {

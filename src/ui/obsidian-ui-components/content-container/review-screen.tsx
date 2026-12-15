@@ -827,7 +827,14 @@ export default class ContentManager {
             this.cardPane.hideAnswerToast();
             // The answer about to be taken back: the queue takes the last record of the history this screen shares
             const undoing = this.undoHistory.peek();
-            const result: UndoResult = await this.queueSeq.undoLastAnswer();
+            let result: UndoResult;
+            try {
+                result = await this.queueSeq.undoLastAnswer();
+            } catch (error) {
+                // The note was not restored, so the answer stays to be taken back again
+                this._reportChangeFailed(error);
+                return;
+            }
             // The undone answer is no longer in the log, so the side panel reads it again
             this.panelLog = null;
 

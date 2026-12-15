@@ -716,9 +716,14 @@ export class ReviewSession implements IReviewSession {
 
         const { card, question } = record;
         // Put back the exact text the question had before the answer, so undo leaves no trace in the note
-        const restored =
-            question.questionText.original === record.postAnswerText &&
-            (await question.replaceOriginalText(record.preAnswerText));
+        let restored: boolean;
+        try {
+            restored =
+                question.questionText.original === record.postAnswerText &&
+                (await question.replaceOriginalText(record.preAnswerText));
+        } catch (error) {
+            throw new NoteWriteError(error);
+        }
         this.undoHistory.pop();
         if (!restored) {
             new Notice(t("UNDO_FAILED_NOTE_CHANGED"));
@@ -745,6 +750,7 @@ export class ReviewSession implements IReviewSession {
                     "Flashcard Studio: could not remove the undone answer from the review log",
                     error,
                 );
+                new Notice(t("UNDO_LOG_FAILED"));
             }
         }
         this.dailyLimits?.unrecord(record.entry);
