@@ -31,7 +31,7 @@ import { globalDateProvider } from "src/utils/clock";
 /** The note could not be written, so nothing was saved and the card is as it was: the same action can be tried again. */
 export class NoteWriteError extends Error {
     constructor(readonly reason: unknown) {
-        super(reason instanceof Error ? reason.message : String(reason));
+        super(reason instanceof Error ? reason.message : "The note could not be written");
         this.name = "NoteWriteError";
     }
 }
