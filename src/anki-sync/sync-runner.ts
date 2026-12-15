@@ -58,7 +58,7 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost, vaultFlashcardTags } from "src/import-export/anki-importer";
-import { DeckMap, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
+import { DeckMap, isUnder, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
 import { byText, deckKey, keyOf } from "src/import-export/deck-map-paths";
 import {
     deckLevels,
@@ -886,22 +886,34 @@ export class SyncRunner {
         let cards = await collect();
         // What this pass reads of Anki, shared by its steps so each card is read once
         const cache: AnkiReadCache = { cards: new Map(), noteCards: new Map() };
-        const notes = await readAnkiNotes(
-            client,
-            linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags).map(ankiDeck),
-            {
-                ...conversion,
-                noteIds: Object.values(state.links).map((link) => link.noteId),
-                cache,
-                converted: this.converted,
-                // Records a sync write made: their notes are read again whatever their `mod`
-                fresh: new Set(
-                    Object.values(state.links)
-                        .filter((link) => link.recheck === true)
-                        .map((link) => link.noteId),
-                ),
-            },
-        );
+        // The linked decks, as their tags name them, and the owner deck of each deck note with cards in the sync (where
+        // its cards' twins are). New notes are pulled only from the linked decks and the decks of the owned notes synced:
+        // a deck read only for an extra note's twins is not pulled from, as its owner note is not synced
+        const linkedDecks = linkedAnkiDeckNames(
+            settings.ankiLinkedDecks,
+            settings.flashcardTags,
+        ).map(ankiDeck);
+        const syncedPaths = new Set(cards.map((card) => card.sourcePath));
+        const ownerDecks: string[] = [];
+        const pullDecks = [...linkedDecks];
+        for (const [path, deck] of noteDecks) {
+            if (deck === null || !syncedPaths.has(path)) continue;
+            ownerDecks.push(deck);
+            if (deckNotes.map.notes.get(path)?.outcome === "owned") pullDecks.push(deck);
+        }
+        const pullable = (deck: string): boolean => pullDecks.some((top) => isUnder(deck, top));
+        const notes = await readAnkiNotes(client, [...new Set([...linkedDecks, ...ownerDecks])], {
+            ...conversion,
+            noteIds: Object.values(state.links).map((link) => link.noteId),
+            cache,
+            converted: this.converted,
+            // Records a sync write made: their notes are read again whatever their `mod`
+            fresh: new Set(
+                Object.values(state.links)
+                    .filter((link) => link.recheck === true)
+                    .map((link) => link.noteId),
+            ),
+        });
         const planned = assignGuids(
             planSync({
                 cards,
@@ -915,7 +927,13 @@ export class SyncRunner {
                     ),
                 ),
                 noteDecks,
-            }),
+            }).filter(
+                (action) =>
+                    !(
+                        action.kind === "pull-add" ||
+                        (action.kind === "unlinked" && action.reason === "orphan-note")
+                    ) || pullable(action.note.deck),
+            ),
         );
         clearAcceptedDecks(state, cards, notes, noteDecks);
         // New notes from Anki only where the deck map puts them; a note already in the vault, and the first new

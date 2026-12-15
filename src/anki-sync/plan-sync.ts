@@ -343,7 +343,12 @@ export function planSync(input: PlanInput): SyncAction[] {
     }
 
     // Imported cards and cards with no guid: match once by deck, front and back to a note with no FS id that no card
-    // owns. `sameFront` also holds the notes whose back differs: they are never linked.
+    // owns (a deck note's card: in its owner's deck or a subdeck of it, which count as in place). `sameFront` also
+    // holds the notes whose back differs: they are never linked.
+    const inCardDeck = (note: AnkiNoteView, card: LinkedCard): boolean =>
+        typeof noteDecks.get(card.sourcePath) === "string"
+            ? isUnder(note.deck, card.deck)
+            : note.deck === card.deck;
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
     const sameFront = new Map<LinkedCard, AnkiNoteView[]>();
     const suitors = new Map<number, number>();
@@ -353,7 +358,7 @@ export function planSync(input: PlanInput): SyncAction[] {
             (note) =>
                 note.fsId === null &&
                 !claimed.has(note.noteId) &&
-                note.deck === card.deck &&
+                inCardDeck(note, card) &&
                 frontKey(note.fieldsMarkdown.front) === front,
         );
         const found = sameFrontNotes.filter(

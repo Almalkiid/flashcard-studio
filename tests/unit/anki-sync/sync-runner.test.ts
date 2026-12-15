@@ -2345,4 +2345,135 @@ describe("SyncRunner: which deck a card is in, and moves", () => {
             Array(5).fill("Archive"),
         );
     });
+
+    describe("Fix round 1: the owner's deck is read for twins", () => {
+        const bio = { ankiLinkedDecks: ["flashcards/Biology"] };
+        /** The Anki note the card with this front is linked to. */
+        const linkedNoteOf = async (
+            store: SyncStateStore,
+            text: string | undefined,
+            front: string,
+        ): Promise<number | undefined> =>
+            (await store.load("User 1")).links[guidIn(text, front)]?.noteId;
+
+        test("a new card in an owned note tagged to another deck is linked to its twin in the owner's deck, not added again", async () => {
+            const { fake, vault, runner, store } = setup(
+                { [MED]: `#flashcards/Biology\n${owner("Medicine")}\n\nheart::pump\n` },
+                bio,
+            );
+            fake.decks.add("Biology");
+            const twin = fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: "heart", Back: "pump" },
+            });
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            expect(adds(fake)).toEqual([]);
+            expect(await linkedNoteOf(store, vault.texts.get(MED), "heart::pump")).toBe(
+                twin.noteId,
+            );
+            expect(fake.notes.size).toBe(1);
+        });
+
+        test("the twin may be in a subdeck of the owner's deck", async () => {
+            const { fake, vault, runner, store } = setup(
+                { [MED]: `#flashcards/Biology\n${owner("Medicine")}\n\nheart::pump\n` },
+                bio,
+            );
+            fake.decks.add("Biology");
+            fake.decks.add("Medicine");
+            const twin = fake.addFakeNote({
+                deck: "Medicine::Cardiology",
+                fields: { Front: "heart", Back: "pump" },
+            });
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            expect(adds(fake)).toEqual([]);
+            expect(await linkedNoteOf(store, vault.texts.get(MED), "heart::pump")).toBe(
+                twin.noteId,
+            );
+            expect(twin.deck).toBe("Medicine::Cardiology");
+            expect(changeDecks(fake)).toEqual([]);
+        });
+
+        test("an extra note's twin is found in its owner's deck, and the deck's new cards go only into the owner note", async () => {
+            const more = "Notes/more medicine.md";
+            const extraText = `#flashcards/Biology\n${formatDeckLine({ kind: "extra", deck: "Medicine" })}\n\nlung::breathe\n`;
+            const { fake, vault, runner, store } = setup(
+                {
+                    [MED]: `#flashcards/Biology\n${owner("Medicine")}\n\nheart::pump\n${formatGuidComment("m0")}\n`,
+                    [more]: extraText,
+                },
+                bio,
+            );
+            fake.decks.add("Biology");
+            fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: "heart", Back: "pump", "FS id": "m0" },
+            });
+            const twin = fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: "lung", Back: "breathe" },
+            });
+            fake.addFakeNote({ deck: "Medicine", fields: { Front: "kidney", Back: "filter" } });
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            expect(adds(fake)).toEqual([]);
+            expect(await linkedNoteOf(store, vault.texts.get(more), "lung::breathe")).toBe(
+                twin.noteId,
+            );
+            expect(report.pulled).toBe(1);
+            expect(vault.texts.get(MED)).toContain("kidney");
+            expect(vault.texts.get(more)).not.toContain("kidney");
+            expect(vault.texts.size).toBe(2);
+        });
+
+        test("a deck read only for an extra note's twins is never pulled from when its owner note is not synced", async () => {
+            const more = "Notes/more medicine.md";
+            const { fake, vault, runner, store } = setup(
+                {
+                    // The owner note's tag is not a linked deck: its cards are not synced
+                    [MED]: `#flashcards/Medicine\n${owner("Medicine")}\n\nheart::pump\n`,
+                    [more]: `#flashcards/Biology\n${formatDeckLine({ kind: "extra", deck: "Medicine" })}\n\nlung::breathe\n`,
+                },
+                bio,
+            );
+            fake.decks.add("Biology");
+            const twin = fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: "lung", Back: "breathe" },
+            });
+            fake.addFakeNote({ deck: "Medicine", fields: { Front: "kidney", Back: "filter" } });
+            fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: "liver", Back: "clean", "FS id": "elsewhere" },
+            });
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            expect(adds(fake)).toEqual([]);
+            expect(await linkedNoteOf(store, vault.texts.get(more), "lung::breathe")).toBe(
+                twin.noteId,
+            );
+            expect(report.pulled).toBe(0);
+            expect(report.previews).toEqual([]);
+            expect(report.unlinked).toEqual([]);
+            expect([...vault.texts.values()].join("\n")).not.toContain("kidney");
+        });
+
+        test("a deck note at a non-ASCII path (NFD, as macOS keeps it) gets its owner's deck, not its tag's", async () => {
+            const path = "Anki/Español/Español.md".normalize("NFD");
+            const { fake, runner } = setup(
+                { [path]: `#flashcards/Biology\n${owner("Español")}\n\nperro::dog\n` },
+                bio,
+            );
+            fake.decks.add("Biology");
+            fake.decks.add("Español");
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            const added = adds(fake).map(
+                (call) => (call.params as { note: { deckName: string } }).note.deckName,
+            );
+            expect(added).toEqual(["Español"]);
+        });
+    });
 });
