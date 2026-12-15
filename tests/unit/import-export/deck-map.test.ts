@@ -1,4 +1,4 @@
-import { DeckMapInput, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
+import { DeckEntry, DeckMapInput, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
 import { DeckLine } from "src/import-export/guid-comment";
 import { NoteFacts } from "src/import-export/note-facts";
 
@@ -32,6 +32,19 @@ function matches(entries: [string, string[]][]): TextMatch[] {
 }
 
 const owner = (deck: string): DeckLine => ({ kind: "owner", deck });
+const newDeck = (deck: string, path: string, tag: string): DeckEntry => ({
+    deck,
+    path,
+    tag,
+    status: "new",
+});
+const heldDeck = (deck: string, heldBy: string): DeckEntry => ({
+    deck,
+    path: null,
+    tag: null,
+    status: "held",
+    heldBy,
+});
 
 describe("resolveDeckMap: rule 1, deck lines", () => {
     test("an owner line owns", () => {
@@ -73,7 +86,7 @@ describe("resolveDeckMap: rule 1, deck lines", () => {
             expect(result?.candidates).toEqual(["Spanish"]);
         }
         expect(map.stamps).toEqual([]);
-        expect(map.decks.has("Spanish")).toBe(false);
+        expect(map.decks.get("Spanish")).toEqual(heldDeck("Spanish", "A/A.md"));
     });
 
     test("an extra line is extra and never a conflict", () => {
@@ -153,7 +166,9 @@ describe("resolveDeckMap: rule 1, deck lines", () => {
         expect(extra?.outcome).toBe("unresolved");
         expect(extra?.reason).toBe("deck-not-in-anki");
         expect(map.stamps).toEqual([]);
-        expect(map.decks.has("Spanish")).toBe(false);
+        expect(map.decks.get("Spanish")).toEqual(heldDeck("Spanish", "Anki/Spanish/Spanish.md"));
+        expect(map.decks.get("Spanihs")).toEqual(heldDeck("Spanihs", "Anki/Typo/Typo.md"));
+        expect(map.decks.get("Español")).toEqual(heldDeck("Español", "Anki/Spanish/Spanish.md"));
     });
 
     test("an empty deck name counts as no deck line", () => {
@@ -289,7 +304,7 @@ describe("resolveDeckMap: rule 2, older notes", () => {
         expect(result?.candidates).toEqual(["Spanish"]);
         expect(result?.evidenceDecks).toEqual(["Español"]);
         expect(map.stamps).toEqual([]);
-        expect(map.decks.size).toBe(0);
+        expect(Array.from(map.decks.values(), (entry) => entry.status)).toEqual(["held", "held"]);
     });
 
     test("subdeck evidence counts for its candidate ancestor", () => {
@@ -644,5 +659,441 @@ describe("resolveDeckMap: properties", () => {
         expect(map.stamps).toEqual([{ path: "Anki/Español/Español.md", line: owner("Español") }]);
         expect(map.notes.get("Study/Spanish.md")?.outcome).toBe("conflict");
         expect(map.notes.get("Study/Spanish 2.md")?.outcome).toBe("conflict");
+    });
+});
+
+describe("resolveDeckMap: rules 3 to 5, held decks, paths and tags", () => {
+    test("a deck without a note gets its plain path", () => {
+        const map = resolveDeckMap(input({ knownDecks: ["Spanish::Verbs", "Spanish"] }));
+        expect(map.decks.get("Spanish")).toEqual(
+            newDeck("Spanish", "Anki/Spanish/Spanish.md", "flashcards/Spanish"),
+        );
+        expect(map.decks.get("Spanish::Verbs")).toEqual(
+            newDeck("Spanish::Verbs", "Anki/Spanish/Verbs/Verbs.md", "flashcards/Spanish/Verbs"),
+        );
+    });
+
+    test("colliding new decks are numbered around every used path", () => {
+        const map = resolveDeckMap(
+            input({
+                // An unrelated note at C- 2 (no guids, so no deck's)
+                facts: [note("Anki/C- 2/C- 2.md", [])],
+                knownDecks: ["C?", "C#"],
+            }),
+        );
+        expect(map.notes.get("Anki/C- 2/C- 2.md")?.outcome).toBe("ignored");
+        expect(map.decks.get("C#")).toEqual(newDeck("C#", "Anki/C-/C-.md", "flashcards/C"));
+        expect(map.decks.get("C?")).toEqual(newDeck("C?", "Anki/C- 3/C- 3.md", "flashcards/C-2"));
+    });
+
+    test("a child goes under the actual folder of its parent's note", () => {
+        const map = resolveDeckMap(
+            input({
+                facts: [
+                    note("Anki/C-/C-.md", ["g1"], owner("C#"), "flashcards/C"),
+                    note("Anki/C- 2/C- 2.md", ["g2"], owner("C?"), "flashcards/C-2"),
+                    note("Study/Spanish.md", ["g3"], owner("Spanish"), "flashcards/Spanish"),
+                ],
+                knownDecks: ["C#", "C?", "C?::Verbs", "Spanish", "Spanish::Verbs"],
+            }),
+        );
+        expect(map.decks.get("C?::Verbs")?.path).toBe("Anki/C- 2/Verbs/Verbs.md");
+        expect(map.decks.get("C?::Verbs")?.status).toBe("new");
+        expect(map.decks.get("Spanish::Verbs")?.path).toBe("Study/Verbs/Verbs.md");
+    });
+
+    test("a child's tag is under the parent's actual tag", () => {
+        const map = resolveDeckMap(
+            input({
+                facts: [
+                    note("Anki/C- 2/C- 2.md", ["g2"], owner("C?"), "flashcards/C-2"),
+                    note("Study/Spanish.md", ["g3"], owner("Spanish"), "flashcards/espanol"),
+                ],
+                knownDecks: ["C?", "C?::Verbs", "Spanish", "Spanish::Verbs"],
+            }),
+        );
+        expect(map.decks.get("C?::Verbs")?.tag).toBe("flashcards/C-2/Verbs");
+        expect(map.decks.get("Spanish::Verbs")?.tag).toBe("flashcards/espanol/Verbs");
+    });
+
+    test("candidates of an unresolved note are held", () => {
+        const path = "Anki/C-/C-.md";
+        const map = resolveDeckMap(
+            input({ facts: [note(path, ["g1"])], knownDecks: ["C#", "C?", "French"] }),
+        );
+        expect(map.notes.get(path)?.reason).toBe("no-evidence");
+        expect(map.decks.get("C#")).toEqual(heldDeck("C#", path));
+        expect(map.decks.get("C?")).toEqual(heldDeck("C?", path));
+        expect(map.decks.get("French")?.status).toBe("new");
+    });
+
+    test("evidence decks of an unresolved note are held", () => {
+        const path = "Anki/Spanish/Spanish.md";
+        const map = resolveDeckMap(
+            input({
+                facts: [note(path, ["g1", "g2"])],
+                knownDecks: ["Spanish", "Español"],
+                evidence: new Map([
+                    ["g1", ["Español"]],
+                    ["g2", ["Español"]],
+                ]),
+                complete: true,
+                ankiDecks: new Set(["Español"]),
+            }),
+        );
+        expect(map.notes.get(path)?.reason).toBe("other-deck");
+        expect(map.decks.get("Español")).toEqual(heldDeck("Español", path));
+        expect(map.decks.get("Spanish")).toEqual(heldDeck("Spanish", path));
+    });
+
+    test("evidence decks and candidates of an unsettled mixed note are held", () => {
+        const path = "Anki/C-/C-.md";
+        const map = resolveDeckMap(
+            input({
+                facts: [note(path, ["g1", "g2"])],
+                knownDecks: ["C#", "C?", "Java"],
+                evidence: new Map([
+                    ["g1", ["C#"]],
+                    ["g2", ["Java"]],
+                ]),
+            }),
+        );
+        expect(map.notes.get(path)?.reason).toBe("several-decks");
+        expect(map.decks.get("C#")).toEqual(heldDeck("C#", path));
+        expect(map.decks.get("C?")).toEqual(heldDeck("C?", path));
+        expect(map.decks.get("Java")).toEqual(heldDeck("Java", path));
+    });
+
+    test("a hint deck with a unique exact match and no owned note is held", () => {
+        const path = "Anki/Spanish/Spanish.md";
+        const decks = ["Spanish", "Español", "French"];
+        const map = resolveDeckMap(
+            input({
+                facts: [note(path, ["g1", "g2"])],
+                knownDecks: decks,
+                textMatches: new Map([
+                    [
+                        path,
+                        matches([
+                            ["g1", ["Español"]],
+                            ["g2", ["French", "Spanish"]],
+                        ]),
+                    ],
+                ]),
+                complete: true,
+                ankiDecks: new Set(decks),
+            }),
+        );
+        expect(map.notes.get(path)?.outcome).toBe("unresolved");
+        expect(map.decks.get("Spanish")).toEqual(heldDeck("Spanish", path));
+        expect(map.decks.get("Español")).toEqual(heldDeck("Español", path));
+        // Two matches for one card are no hint
+        expect(map.decks.get("French")?.status).toBe("new");
+    });
+
+    test("a deck with an owned note is never held by another note", () => {
+        const path = "Anki/Spanish/Spanish.md";
+        const decks = ["Spanish", "Español", "Italian"];
+        const map = resolveDeckMap(
+            input({
+                facts: [
+                    note(path, ["g1", "g2"]),
+                    note("Study/Español.md", ["g9"], owner("Español"), "flashcards/es"),
+                    note("Study/Italian.md", ["g8"], owner("Italian"), "flashcards/it"),
+                ],
+                knownDecks: decks,
+                evidence: new Map([["g1", ["Español"]]]),
+                textMatches: new Map([[path, matches([["g2", ["Italian"]]])]]),
+                complete: true,
+                ankiDecks: new Set(decks),
+            }),
+        );
+        expect(map.notes.get(path)?.outcome).toBe("unresolved");
+        expect(map.decks.get("Español")).toEqual({
+            deck: "Español",
+            path: "Study/Español.md",
+            tag: "flashcards/es",
+            status: "owned",
+        });
+        expect(map.decks.get("Italian")?.status).toBe("owned");
+        expect(map.decks.get("Spanish")).toEqual(heldDeck("Spanish", path));
+    });
+
+    test("children of a held parent are held", () => {
+        const path = "Anki/C-/C-.md";
+        const map = resolveDeckMap(
+            input({
+                facts: [
+                    note(path, ["g1"]),
+                    note(
+                        "Anki/C-/Owned/Owned.md",
+                        ["g2"],
+                        owner("C#::Owned"),
+                        "flashcards/C/Owned",
+                    ),
+                ],
+                knownDecks: ["C#", "C?", "C#::Verbs", "C?::A::B", "C#::Owned", "C#::Owned::Sub"],
+            }),
+        );
+        expect(map.decks.get("C#::Verbs")).toEqual(heldDeck("C#::Verbs", path));
+        // C?::A is no deck of the input; its child is held all the same
+        expect(map.decks.get("C?::A::B")).toEqual(heldDeck("C?::A::B", path));
+        // A child with a note of its own stays owned, and its own children go under it
+        expect(map.decks.get("C#::Owned")?.status).toBe("owned");
+        expect(map.decks.get("C#::Owned::Sub")).toEqual(
+            newDeck("C#::Owned::Sub", "Anki/C-/Owned/Sub/Sub.md", "flashcards/C/Owned/Sub"),
+        );
+    });
+
+    test("decks of a settled mixed or none note are released and get new notes", () => {
+        const map = resolveDeckMap(
+            input({
+                facts: [
+                    note("Anki/C-/C-.md", ["g1"], { kind: "mixed" }, "flashcards/C"),
+                    note("Anki/D/D.md", ["g2"], { kind: "none" }, "flashcards/D"),
+                ],
+                knownDecks: ["C#", "C?", "D"],
+                evidence: new Map([
+                    ["g1", ["C#"]],
+                    ["g2", ["D"]],
+                ]),
+                complete: true,
+                ankiDecks: new Set(["C#", "C?", "D"]),
+            }),
+        );
+        expect(map.decks.get("C#")).toEqual(newDeck("C#", "Anki/C- 2/C- 2.md", "flashcards/C-2"));
+        expect(map.decks.get("C?")).toEqual(newDeck("C?", "Anki/C- 3/C- 3.md", "flashcards/C-3"));
+        expect(map.decks.get("D")).toEqual(newDeck("D", "Anki/D 2/D 2.md", "flashcards/D-2"));
+    });
+
+    test("an older note whose only candidate is held by another note joins that entry (held-by-other)", () => {
+        // The old Spanish note's cards are in Español now (renamed in Anki); the import holds Español for it
+        const spanish = "Anki/Spanish/Spanish.md";
+        const espanol = "Anki/Español/Español.md";
+        const map = resolveDeckMap(
+            input({
+                facts: [note(espanol, ["g2"]), note(spanish, ["g1"])],
+                knownDecks: ["Español"],
+                evidence: new Map([["g1", ["Español"]]]),
+            }),
+        );
+        expect(map.notes.get(spanish)?.reason).toBe("other-deck");
+        const joined = map.notes.get(espanol);
+        expect(joined?.outcome).toBe("unresolved");
+        expect(joined?.reason).toBe("held-by-other");
+        expect(joined?.candidates).toEqual(["Español"]);
+        expect(map.decks.get("Español")).toEqual(heldDeck("Español", spanish));
+    });
+
+    test("a new tag avoids every tag in the folder and vaultTags", () => {
+        const map = resolveDeckMap(
+            input({
+                facts: [note("Anki/Old/Old.md", [], null, "flashcards/Spanish")],
+                knownDecks: ["Spanish", "French"],
+                vaultTags: ["flashcards/French", "flashcards/French-2"],
+            }),
+        );
+        expect(map.decks.get("Spanish")?.tag).toBe("flashcards/Spanish-2");
+        expect(map.decks.get("French")?.tag).toBe("flashcards/French-3");
+    });
+
+    test("paths, tags and held decks are the same for shuffled input", () => {
+        const facts = [
+            note("Anki/C-/C-.md", ["g1"], owner("C#"), "flashcards/C"),
+            note("Anki/Spanish/Spanish.md", ["g2"]),
+            note("Anki/Español/Español.md", ["g3"]),
+            note("Anki/X/X.md", []),
+            note("Anki/Mixed/Mixed.md", ["g4"], { kind: "mixed" }, "flashcards/Mixed"),
+        ];
+        const decks = [
+            "C#",
+            "C?",
+            "C*",
+            "C?::Verbs",
+            "Español",
+            "Español::A",
+            "Mixed",
+            "X",
+            "Y::Z",
+        ];
+        const run = (order: number) => {
+            const flip = <T>(items: T[]): T[] =>
+                order % 2 === 0 ? items : items.slice().reverse();
+            const rotate = <T>(items: T[]): T[] => [
+                ...items.slice(order % items.length),
+                ...items.slice(0, order % items.length),
+            ];
+            return resolveDeckMap(
+                input({
+                    facts: rotate(flip(facts)),
+                    knownDecks: flip(rotate(decks)),
+                    evidence: new Map(flip([["g2", ["Español"]] as [string, string[]]])),
+                    vaultTags: flip(["flashcards/C-2", "flashcards/X"]),
+                }),
+            );
+        };
+        const plain = (map: ReturnType<typeof resolveDeckMap>) => ({
+            notes: Array.from(map.notes),
+            decks: Array.from(map.decks),
+            stamps: map.stamps,
+        });
+        const first = plain(run(0));
+        expect(first.decks.length).toBe(decks.length);
+        for (let order = 1; order < 12; order++) expect(plain(run(order))).toEqual(first);
+    });
+});
+
+describe("resolveDeckMap: audit reproductions about paths", () => {
+    test("a new deck numbered around another deck's note takes its child into its numbered folder (D1)", () => {
+        const map = resolveDeckMap(
+            input({
+                facts: [note("Anki/C-/C-.md", ["g1"], owner("C#"), "flashcards/C")],
+                knownDecks: ["C?", "C?::Verbs", "C#"],
+            }),
+        );
+        expect(map.decks.get("C?")).toEqual(newDeck("C?", "Anki/C- 2/C- 2.md", "flashcards/C-2"));
+        expect(map.decks.get("C?::Verbs")).toEqual(
+            newDeck("C?::Verbs", "Anki/C- 2/Verbs/Verbs.md", "flashcards/C-2/Verbs"),
+        );
+    });
+
+    test("import (the batch's decks) and sync (every Anki deck) give a numbered deck's child the same note (D2)", () => {
+        const facts = [note("Anki/C-/C-.md", ["g1"], owner("C#"), "flashcards/C")];
+        const imported = resolveDeckMap(input({ facts, knownDecks: ["C?", "C?::Verbs", "C#"] }));
+        const anki = ["C#", "C?", "C?::Verbs", "French"];
+        const synced = resolveDeckMap(
+            input({ facts, knownDecks: anki, complete: true, ankiDecks: new Set(anki) }),
+        );
+        expect(imported.decks.get("C?::Verbs")?.path).toBe("Anki/C- 2/Verbs/Verbs.md");
+        expect(imported.decks.get("C?::Verbs")).toEqual(synced.decks.get("C?::Verbs"));
+        expect(imported.decks.get("C?")).toEqual(synced.decks.get("C?"));
+    });
+
+    test("an import of C# alone never takes an older note holding C?'s card; sync gives C# the numbered note (D3)", () => {
+        const path = "Anki/C-/C-.md";
+        const facts = [note(path, ["g1"], null, "flashcards/C")];
+        const imported = resolveDeckMap(
+            input({ facts, knownDecks: ["C#"], evidence: new Map([["g2", ["C#"]]]) }),
+        );
+        expect(imported.notes.get(path)?.outcome).toBe("unresolved");
+        expect(imported.decks.get("C#")).toEqual(heldDeck("C#", path));
+        const synced = resolveDeckMap(
+            input({
+                facts,
+                knownDecks: ["C#", "C?"],
+                evidence: new Map([["g1", ["C?"]]]),
+                complete: true,
+                ankiDecks: new Set(["C#", "C?"]),
+            }),
+        );
+        expect(synced.decks.get("C?")?.path).toBe(path);
+        expect(synced.decks.get("C?")?.status).toBe("owned");
+        expect(synced.decks.get("C#")).toEqual(
+            newDeck("C#", "Anki/C- 2/C- 2.md", "flashcards/C-2"),
+        );
+    });
+
+    const olderC = "Anki/C-/C-.md";
+    const firstSync = () =>
+        resolveDeckMap(
+            input({
+                facts: [note(olderC, ["Abc"], null, "flashcards/C")],
+                knownDecks: ["C?", "C#"],
+                textMatches: new Map([[olderC, matches([["Abc", ["C?"]]])]]),
+                complete: true,
+                ankiDecks: new Set(["C?", "C#"]),
+            }),
+        );
+
+    test("first sync after a 0.26 import of C? alone, with C# in Anki: C# is held, never given C?'s note (S1)", () => {
+        const map = firstSync();
+        expect(map.notes.get(olderC)?.outcome).toBe("unresolved");
+        expect(map.decks.get("C#")).toEqual(heldDeck("C#", olderC));
+        expect(map.decks.get("C?")).toEqual(heldDeck("C?", olderC));
+        expect(map.stamps).toEqual([]);
+    });
+
+    test("the older C- note keeps holding C# on every later sync (S1b)", () => {
+        const first = firstSync();
+        const second = firstSync();
+        expect(Array.from(second.decks)).toEqual(Array.from(first.decks));
+        expect(second.decks.get("C#")?.path).toBeNull();
+    });
+
+    test("a 0.26 note holding cards of both C# and C?: mixed, both decks held, no new note (S2)", () => {
+        const map = resolveDeckMap(
+            input({
+                facts: [note(olderC, ["g1", "g2"], null, "flashcards/C")],
+                knownDecks: ["C#", "C?"],
+                evidence: new Map([
+                    ["g1", ["C#"]],
+                    ["g2", ["C?"]],
+                ]),
+                complete: true,
+                ankiDecks: new Set(["C#", "C?"]),
+            }),
+        );
+        expect(map.notes.get(olderC)?.outcome).toBe("mixed");
+        expect(map.decks.get("C#")).toEqual(heldDeck("C#", olderC));
+        expect(map.decks.get("C?")).toEqual(heldDeck("C?", olderC));
+    });
+
+    test("an older C? note stamped by sync; an import of C# alone then gets a numbered note, and sync agrees (S3)", () => {
+        const stamped = resolveDeckMap(
+            input({
+                facts: [note(olderC, ["Abc"], null, "flashcards/C")],
+                knownDecks: ["C?"],
+                textMatches: new Map([[olderC, matches([["Abc", ["C?"]]])]]),
+                complete: true,
+                ankiDecks: new Set(["C?"]),
+            }),
+        );
+        expect(stamped.stamps).toEqual([{ path: olderC, line: owner("C?") }]);
+        const facts = [note(olderC, ["Abc"], owner("C?"), "flashcards/C")];
+        const imported = resolveDeckMap(
+            input({ facts, knownDecks: ["C#", "C?"], evidence: new Map([["Xg", ["C#"]]]) }),
+        );
+        const sharp = newDeck("C#", "Anki/C- 2/C- 2.md", "flashcards/C-2");
+        expect(imported.decks.get("C#")).toEqual(sharp);
+        expect(imported.decks.get("C?")?.path).toBe(olderC);
+        const synced = resolveDeckMap(
+            input({
+                facts: [...facts, note(sharp.path, ["Xg"], owner("C#"), sharp.tag)],
+                knownDecks: ["C#", "C?"],
+                evidence: new Map([
+                    ["Abc", ["C?"]],
+                    ["Xg", ["C#"]],
+                ]),
+                complete: true,
+                ankiDecks: new Set(["C#", "C?"]),
+            }),
+        );
+        expect(synced.decks.get("C#")).toEqual({ ...sharp, status: "owned" });
+        expect(synced.decks.get("C?")?.path).toBe(olderC);
+        expect(synced.stamps).toEqual([]);
+    });
+
+    test("a deck note the user renamed in its folder keeps its deck on import and sync (S4)", () => {
+        const moved = "Anki/Spanish/My Spanish.md";
+        const facts = [note(moved, ["g1"], owner("Spanish"), "flashcards/Spanish")];
+        const owned: DeckEntry = {
+            deck: "Spanish",
+            path: moved,
+            tag: "flashcards/Spanish",
+            status: "owned",
+        };
+        const imported = resolveDeckMap(
+            input({ facts, knownDecks: ["Spanish"], evidence: new Map([["g2", ["Spanish"]]]) }),
+        );
+        const synced = resolveDeckMap(
+            input({
+                facts,
+                knownDecks: ["Spanish"],
+                complete: true,
+                ankiDecks: new Set(["Spanish"]),
+            }),
+        );
+        expect(Array.from(imported.decks)).toEqual([["Spanish", owned]]);
+        expect(Array.from(synced.decks)).toEqual([["Spanish", owned]]);
     });
 });

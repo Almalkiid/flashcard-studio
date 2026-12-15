@@ -1,4 +1,5 @@
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
+import { byText, deckKey, keyOf, layOutNewDecks } from "src/import-export/deck-map-paths";
 import { deckLevels, deckNotePath, isDeckNotePath, joinPath } from "src/import-export/deck-note";
 import { DeckLine } from "src/import-export/guid-comment";
 import { NoteFacts } from "src/import-export/note-facts";
@@ -66,20 +67,6 @@ export interface DeckMap {
     stamps: { path: string; line: DeckLine }[];
 }
 
-/** Deck names and paths that differ only in case or Unicode form are the same. */
-function keyOf(text: string): string {
-    return text.normalize("NFC").toLowerCase();
-}
-
-function deckKey(deck: string): string {
-    return keyOf(deckLevels(deck).join(ANKI_DECK_SEPARATOR));
-}
-
-/** Plain code-unit order, the same on every locale. */
-function byText(a: string, b: string): number {
-    return a < b ? -1 : a > b ? 1 : 0;
-}
-
 /** Sorted, one per deck key. */
 function uniqueDecks(decks: Iterable<string>): string[] {
     const seen = new Map<string, string>();
@@ -101,10 +88,17 @@ function namedLine(line: DeckLine | null): { kind: "owner" | "extra"; deck: stri
     return line.deck.trim() === "" ? null : line;
 }
 
+/** Whether `deck` is `ancestor` or one of its subdecks. */
+function isUnder(deck: string, ancestor: string): boolean {
+    const [key, top] = [deckKey(deck), deckKey(ancestor)];
+    return key === top || key.startsWith(`${top}${ANKI_DECK_SEPARATOR}`);
+}
+
 /**
  * Decides, for import and sync alike, which deck each deck note belongs to (rules 1 and 2 of the shared deck map
  * design): by its deck line, else, for an older note, by the Anki decks of its cards. Anything uncertain is left
- * unresolved for the user, never guessed. Pure; the output does not depend on input order.
+ * unresolved for the user, never guessed. Then gives each deck its note (rules 3 and 4): the one it owns, a new one,
+ * or none while a listed note holds it. Pure; the output does not depend on input order (rule 5).
  */
 export function resolveDeckMap(input: DeckMapInput): DeckMap {
     const facts = input.facts.slice().sort((a, b) => byText(a.path, b.path));
@@ -153,8 +147,115 @@ export function resolveDeckMap(input: DeckMapInput): DeckMap {
         const result = resolveNote(fact);
         map.notes.set(fact.path, result);
     }
-    map.decks = new Map(Array.from(map.decks).sort(([a], [b]) => byText(a, b)));
+    placeDecks();
     return map;
+
+    /** Rules 3 and 4: which decks are held, and the path and tag of each deck that is not. */
+    function placeDecks(): void {
+        const owned = Array.from(map.decks.values());
+        const ownedKeys = new Set(owned.map(({ deck }) => deckKey(deck)));
+
+        // The decks each listed note holds, and the notes that hold nothing but their one candidate
+        const holders = new Map<string, string[]>();
+        const lone = new Map<string, string>();
+        const heldDecks: string[] = [];
+        for (const fact of facts) {
+            const result = map.notes.get(fact.path);
+            const listed =
+                result.outcome === "unresolved" ||
+                result.outcome === "conflict" ||
+                (result.outcome === "mixed" && result.reason !== undefined);
+            if (!listed) continue;
+            // A hint holds a deck only when a card matches that deck alone; a subdeck of a candidate is the candidate
+            const hints = (input.textMatches.get(fact.path) ?? [])
+                .filter((match) => match.decks.length === 1)
+                .map((match) => {
+                    const deck = spelling(match.decks[0]);
+                    return result.candidates.find((candidate) => isUnder(deck, candidate)) ?? deck;
+                });
+            const held = uniqueDecks([...result.candidates, ...result.evidenceDecks, ...hints])
+                .map(spelling)
+                .filter((deck) => !ownedKeys.has(deckKey(deck)));
+            for (const deck of held) {
+                holders.set(deckKey(deck), [...(holders.get(deckKey(deck)) ?? []), fact.path]);
+                heldDecks.push(deck);
+            }
+            const older = result.reason !== "deck-not-in-anki" && result.reason !== "two-owners";
+            if (
+                result.outcome === "unresolved" &&
+                older &&
+                result.candidates.length === 1 &&
+                held.length === 1 &&
+                deckKey(held[0]) === deckKey(result.candidates[0])
+            )
+                lone.set(fact.path, deckKey(held[0]));
+        }
+        // A deck held by several notes is held by the first that holds more than it, else by the first
+        const heldBy = (key: string): string | undefined => {
+            const paths = holders.get(key);
+            return paths?.find((path) => lone.get(path) !== key) ?? paths?.[0];
+        };
+        // An older note whose one candidate another note holds joins that note's entry
+        for (const [path, key] of lone) {
+            if (heldBy(key) === path) continue;
+            const { bulk: _bulk, ...result } = map.notes.get(path);
+            map.notes.set(path, { ...result, reason: "held-by-other" });
+        }
+
+        // Every deck: the known ones, those deck lines name, and those held
+        const lineDecks = facts.flatMap((fact) => {
+            const line = namedLine(fact.line);
+            return line === null ? [] : [line.deck];
+        });
+        const decks = uniqueDecks(
+            [...input.knownDecks, ...lineDecks, ...heldDecks].map(spelling),
+        ).filter((deck) => !ownedKeys.has(deckKey(deck)));
+        const entries = new Map<string, DeckEntry>(
+            owned.map((entry) => [deckKey(entry.deck), entry]),
+        );
+        const newDecks: string[] = [];
+        // Parents first, so a deck whose nearest parent with an entry is held is held too
+        for (const deck of decks.sort(
+            (a, b) => deckLevels(a).length - deckLevels(b).length || byText(a, b),
+        )) {
+            let by = heldBy(deckKey(deck));
+            const levels = deckLevels(deck);
+            for (let depth = levels.length - 1; by === undefined && depth >= 1; depth--) {
+                const parent = entries.get(
+                    deckKey(levels.slice(0, depth).join(ANKI_DECK_SEPARATOR)),
+                );
+                if (parent === undefined) continue;
+                if (parent.status === "held") by = parent.heldBy;
+                break;
+            }
+            if (by === undefined) newDecks.push(deck);
+            entries.set(
+                deckKey(deck),
+                by === undefined
+                    ? { deck, path: null, tag: null, status: "new" }
+                    : { deck, path: null, tag: null, status: "held", heldBy: by },
+            );
+        }
+
+        const layout = layOutNewDecks({
+            folder: input.folder,
+            flashcardTag: input.flashcardTag,
+            newDecks,
+            owned: owned.map(({ deck, path, tag }) => ({ deck, path: path, tag })),
+            usedPaths: facts.map((fact) => fact.path),
+            usedTags: [
+                ...facts.flatMap((fact) => (fact.tag === null ? [] : [fact.tag])),
+                ...input.vaultTags,
+            ],
+        });
+        for (const [deck, { path, tag }] of layout)
+            entries.set(deckKey(deck), { deck, path, tag, status: "new" });
+        map.decks = new Map(
+            Array.from(entries.values(), (entry): [string, DeckEntry] => [entry.deck, entry]).sort(
+                ([a], [b]) => byText(a, b),
+            ),
+        );
+    }
 
     function resolveNote(fact: NoteFacts): NoteResult {
         const base = noLists(fact.path);
