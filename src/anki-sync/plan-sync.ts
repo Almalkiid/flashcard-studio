@@ -396,20 +396,29 @@ export function planSync(input: PlanInput): SyncAction[] {
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
     const sameFront = new Map<LinkedCard, AnkiNoteView[]>();
     const suitors = new Map<number, number>();
+    // The notes a card can match, hashed once and grouped by front, in the notes' order: one lookup per card
+    const byFront = new Map<string, { note: AnkiNoteView; hash: string }[]>();
+    for (const note of notes) {
+        if (note.fsId !== null || claimed.has(note.noteId)) continue;
+        const { front, back } = note.fieldsMarkdown;
+        const key = frontKey(front);
+        const bucket = byFront.get(key);
+        const entry = { note, hash: cardHash(front, back) };
+        if (bucket === undefined) byFront.set(key, [entry]);
+        else bucket.push(entry);
+    }
     for (const card of [...importedCards, ...newCards]) {
-        const front = frontKey(card.front);
         // A note with no single deck has no deck to match in: the deck its cards are read with is a guess (S1b)
-        const sameFrontNotes = notes.filter(
-            (note) =>
-                !noSingleDeck(card) &&
-                note.fsId === null &&
-                !claimed.has(note.noteId) &&
-                inCardDeck(note, card) &&
-                frontKey(note.fieldsMarkdown.front) === front,
-        );
-        const found = sameFrontNotes.filter(
-            (note) => noteHash(note) === cardHash(card.front, card.back),
-        );
+        const sameFrontEntries = noSingleDeck(card)
+            ? []
+            : (byFront.get(frontKey(card.front)) ?? []).filter(({ note }) =>
+                  inCardDeck(note, card),
+              );
+        const sameFrontNotes = sameFrontEntries.map(({ note }) => note);
+        const hash = cardHash(card.front, card.back);
+        const found = sameFrontEntries
+            .filter((entry) => entry.hash === hash)
+            .map(({ note }) => note);
         sameFront.set(card, sameFrontNotes);
         candidates.set(card, found);
         for (const note of found) suitors.set(note.noteId, (suitors.get(note.noteId) ?? 0) + 1);

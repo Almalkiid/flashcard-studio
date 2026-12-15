@@ -254,6 +254,28 @@ describe("planSync: extra cases", () => {
         ]);
     });
 
+    it("imported cards are matched by an index: each Anki note's text is read a fixed number of times", () => {
+        let reads = 0;
+        const notes = Array.from({ length: 200 }, (_, i) => {
+            const fields = { front: `q${i}`, back: `a${i}` };
+            const view = note({ noteId: 1000 + i, fsId: null });
+            Object.defineProperty(view, "fieldsMarkdown", {
+                get: () => {
+                    reads++;
+                    return fields;
+                },
+            });
+            return view;
+        });
+        const cards = Array.from({ length: 200 }, (_, i) =>
+            card({ guid: `imp${i}`, front: `q${i}`, back: `a${i}`, firstLine: i * 3 }),
+        );
+        const actions = plan({ cards, notes });
+        expect(actions.filter((action) => action.kind === "match-imported")).toHaveLength(200);
+        // Indexed: a handful of reads per note; compared with every card it is 40,000+
+        expect(reads).toBeLessThanOrEqual(notes.length * 6);
+    });
+
     it("imported card with the same front but a different back: not linked, listed as back-differs", () => {
         const c = card({ guid: "anki-orig" });
         const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
