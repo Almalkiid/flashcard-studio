@@ -1,5 +1,5 @@
-import { NoteFactsCache, FactsVault } from "src/import-export/note-facts";
 import { formatGuidComment } from "src/import-export/guid-comment";
+import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
 
 /** A vault in memory whose notes carry the mtime the test gives them, and that counts reads. */
 class Vault implements FactsVault {

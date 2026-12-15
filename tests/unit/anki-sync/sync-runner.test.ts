@@ -12,10 +12,10 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
-import * as deckMapModule from "src/import-export/deck-map";
-import { DeckMap, NoteOutcome, NoteResult } from "src/import-export/deck-map";
 import { importNotes, NO_MEDIA } from "src/import-export/anki-importer";
 import { AnkiNote } from "src/import-export/anki-types";
+import * as deckMapModule from "src/import-export/deck-map";
+import { DeckMap, NoteOutcome, NoteResult } from "src/import-export/deck-map";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { decodeGuid, formatDeckLine, formatGuidComment } from "src/import-export/guid-comment";
 import { Note } from "src/note-review/note";
@@ -1807,7 +1807,8 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
         const findCards = fake.handlers.get("findCards");
         fake.on("findCards", (p) => {
-            if (String(p.query).startsWith("cid:")) throw new Error("collection busy");
+            if (typeof p.query === "string" && p.query.startsWith("cid:"))
+                throw new Error("collection busy");
             return findCards(p);
         });
         const report = await runner.syncNow();
@@ -2251,7 +2252,7 @@ describe("SyncRunner: which deck a card is in, and moves", () => {
         const { fake, vault, runner } = await linkedMedicine(3);
         vault.texts.set(
             MED,
-            vault.texts.get(MED)!.replace("#flashcards/Medicine", "#flashcards/Biology"),
+            vault.texts.get(MED).replace("#flashcards/Medicine", "#flashcards/Biology"),
         );
         const report = await runner.syncNow();
         expect(report.errors).toEqual([]);
@@ -2261,7 +2262,7 @@ describe("SyncRunner: which deck a card is in, and moves", () => {
 
     test("a deck line edited to another existing deck lists the move and moves nothing until confirmed", async () => {
         const { fake, vault, runner, notes } = await linkedMedicine(3);
-        vault.texts.set(MED, vault.texts.get(MED)!.replace(owner("Medicine"), owner("Biology")));
+        vault.texts.set(MED, vault.texts.get(MED).replace(owner("Medicine"), owner("Biology")));
         const report = await runner.syncNow();
         expect(report.errors).toEqual([]);
         expect(changeDecks(fake)).toEqual([]);
@@ -2286,7 +2287,7 @@ describe("SyncRunner: which deck a card is in, and moves", () => {
         notes[0].deck = "Biology";
         vault.texts.set(
             MED,
-            `${vault.texts.get(MED)!.replace(owner("Medicine"), owner("Medicne"))}\nnew::card\n`,
+            `${vault.texts.get(MED).replace(owner("Medicine"), owner("Medicne"))}\nnew::card\n`,
         );
         const report = await runner.syncNow();
         expect(report.errors).toEqual([]);
@@ -2334,7 +2335,7 @@ describe("SyncRunner: which deck a card is in, and moves", () => {
         }
         expect(changeDecks(fake)).toEqual([]);
         expect(notes.map((note) => note.deck)).toEqual([
-            ...Array(5).fill("Archive"),
+            ...Array<string>(5).fill("Archive"),
             "Medicine",
             "Medicine",
             "Medicine",
