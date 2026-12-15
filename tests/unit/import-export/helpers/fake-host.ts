@@ -51,4 +51,22 @@ export class FakeHost implements ImportHost {
             (path) => folder === "" || path.startsWith(folder + "/"),
         );
     }
+
+    private seen = new Map<string, { text: string; mtime: number }>();
+    private clock = 0;
+
+    /** Every note with a counter as its mtime that moves when the note's text differs from the last listing. */
+    async listAllNotes(): Promise<{ path: string; mtime: number; size: number }[]> {
+        this.seen = new Map(
+            Array.from(this.texts, ([path, text]) => {
+                const before = this.seen.get(path);
+                return [path, before?.text === text ? before : { text, mtime: ++this.clock }];
+            }),
+        );
+        return Array.from(this.seen, ([path, { text, mtime }]) => ({
+            path,
+            mtime,
+            size: text.length,
+        }));
+    }
 }

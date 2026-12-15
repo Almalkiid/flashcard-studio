@@ -74,6 +74,15 @@ export class ObsidianVaultHost implements ImportHost, ExportMediaHost {
         );
     }
 
+    /** Every note with its modified time and size, from Obsidian's index, without reading the notes. */
+    listAllNotes(): Promise<{ path: string; mtime: number; size: number }[]> {
+        return Promise.resolve(
+            this.vault
+                .getMarkdownFiles()
+                .map((file) => ({ path: file.path, mtime: file.stat.mtime, size: file.stat.size })),
+        );
+    }
+
     vaultTags(): string[] {
         const tags = new Set<string>();
         for (const file of this.vault.getMarkdownFiles()) {

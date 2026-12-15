@@ -127,7 +127,7 @@ export function describeDeckNote(text: string, flashcardTag: string): ExistingDe
 }
 
 /** Whether a path is where a deck note is: a note named like the folder it is in (`A/B/B.md`, `A/B 2/B 2.md`). */
-function isDeckNotePath(path: string): boolean {
+export function isDeckNotePath(path: string): boolean {
     const parts = path.split("/");
     return parts.length >= 2 && parts[parts.length - 1] === `${parts[parts.length - 2]}.md`;
 }

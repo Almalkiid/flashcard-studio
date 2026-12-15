@@ -1,0 +1,128 @@
+import { NoteFactsCache, FactsVault } from "src/import-export/note-facts";
+import { formatGuidComment } from "src/import-export/guid-comment";
+
+/** A vault in memory whose notes carry the mtime the test gives them, and that counts reads. */
+class Vault implements FactsVault {
+    texts = new Map<string, string>();
+    mtimes = new Map<string, number>();
+    reads = 0;
+
+    set(path: string, text: string, mtime = 1): void {
+        this.texts.set(path, text);
+        this.mtimes.set(path, mtime);
+    }
+
+    async listNotes(): Promise<string[]> {
+        return Array.from(this.texts.keys());
+    }
+
+    async listAllNotes(): Promise<{ path: string; mtime: number; size: number }[]> {
+        return Array.from(this.texts, ([path, text]) => ({
+            path,
+            mtime: this.mtimes.get(path) ?? 0,
+            size: text.length,
+        }));
+    }
+
+    async readText(path: string): Promise<string> {
+        this.reads++;
+        return this.texts.get(path) ?? "";
+    }
+}
+
+const TAG = "#flashcards";
+const card = (guid: string): string => `Q::A\n${formatGuidComment(guid)}`;
+
+function fill(vault: Vault): void {
+    vault.set(
+        "Spanish/Verbs/Verbs.md",
+        `#flashcards/Spanish\n<!--anki-deck:Spanish::Verbs-->\n\n${card("g1")}`,
+    );
+    vault.set(
+        "Study/notes.md",
+        `#flashcards/Study\n<!--anki-deck-extra:Spanish::Verbs-->\n\n${card("g2")}`,
+    );
+    vault.set("Old/Old.md", `#flashcards/Old\n\n${card("g3")}`);
+    vault.set("Plain/page.md", `just text\n${card("g4")}`);
+    vault.set("Plain/empty.md", "nothing");
+}
+
+describe("NoteFactsCache", () => {
+    it("finds notes with a deck line anywhere in the vault", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const { facts } = await new NoteFactsCache().read(vault, TAG);
+        const study = facts.find((fact) => fact.path === "Study/notes.md");
+        expect(study?.line).toEqual({ kind: "extra", deck: "Spanish::Verbs" });
+        expect(study?.tag).toBe("#flashcards/Study");
+        expect(study?.guids).toEqual(["g2"]);
+    });
+
+    it("includes older notes, those named like their folder", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const { facts } = await new NoteFactsCache().read(vault, TAG);
+        const old = facts.find((fact) => fact.path === "Old/Old.md");
+        expect(old?.line).toBeNull();
+        expect(old?.guids).toEqual(["g3"]);
+        expect(facts.map((fact) => fact.path).sort()).toEqual([
+            "Old/Old.md",
+            "Spanish/Verbs/Verbs.md",
+            "Study/notes.md",
+        ]);
+    });
+
+    it("vaultGuids holds the guids of every note, including study notes", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const { vaultGuids } = await new NoteFactsCache().read(vault, TAG);
+        expect(Array.from(vaultGuids).sort()).toEqual(["g1", "g2", "g3", "g4"]);
+    });
+
+    it("a warm pass reads no unchanged note", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const cache = new NoteFactsCache();
+        expect((await cache.read(vault, TAG)).reads).toBe(5);
+        expect((await cache.read(vault, TAG)).reads).toBe(0);
+    });
+
+    it("an edited, renamed or deleted note is read again or dropped", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const cache = new NoteFactsCache();
+        await cache.read(vault, TAG);
+        vault.set("Old/Old.md", `#flashcards/Old\n\n${card("g3")}\n${card("g5")}`, 2);
+        const renamed = vault.texts.get("Plain/page.md") ?? "";
+        vault.texts.delete("Plain/page.md");
+        vault.set("Plain/moved.md", renamed);
+        vault.texts.delete("Study/notes.md");
+        const after = await cache.read(vault, TAG);
+        expect(after.reads).toBe(2);
+        expect(Array.from(after.vaultGuids).sort()).toEqual(["g1", "g3", "g4", "g5"]);
+        expect(after.facts.map((fact) => fact.path)).not.toContain("Study/notes.md");
+        expect((await cache.read(vault, TAG)).reads).toBe(0);
+    });
+
+    it("re-reads a note whose size changed at the same mtime", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const cache = new NoteFactsCache();
+        await cache.read(vault, TAG);
+        vault.set("Old/Old.md", `#flashcards/Old\n\n${card("g3")}\n${card("g6")}`, 1);
+        const after = await cache.read(vault, TAG);
+        expect(after.reads).toBe(1);
+        expect(after.vaultGuids.has("g6")).toBe(true);
+    });
+
+    it("a cold cache gives the same facts as a warm one", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const warm = new NoteFactsCache();
+        await warm.read(vault, TAG);
+        const second = await warm.read(vault, TAG);
+        const cold = await new NoteFactsCache().read(vault, TAG);
+        expect(second.facts).toEqual(cold.facts);
+        expect(second.vaultGuids).toEqual(cold.vaultGuids);
+    });
+});
