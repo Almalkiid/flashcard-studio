@@ -633,9 +633,19 @@ export class GenerateCardsModal extends Modal {
         try {
             if (this.destination === "append") {
                 watch = this.watchIndex(this.file.path, body);
-                await this.app.vault.process(this.file, (data) =>
-                    insertFlashcardsSection(data, body, tag, settings),
-                );
+                let placed = true;
+                await this.app.vault.process(this.file, (data) => {
+                    const inserted = insertFlashcardsSection(data, body, tag, settings);
+                    placed = inserted !== null;
+                    return inserted ?? data;
+                });
+                if (!placed) {
+                    watch.cancel();
+                    this.writing = false;
+                    this.error = { message: t("AI_ERR_NO_SAFE_PLACE"), settings: false };
+                    this.render();
+                    return;
+                }
             } else {
                 const parent = this.file.parent;
                 const folder = parent === null || parent.path === "/" ? "" : parent.path;

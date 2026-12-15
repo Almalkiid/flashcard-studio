@@ -2,7 +2,7 @@ import { ClozeCrafter, IClozeFormatter } from "clozecraft";
 
 import { AiError } from "src/ai/ai-provider";
 import { CardFrontBackUtil } from "src/cards/expand";
-import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { closesFence, openingFence, parse, parserOptionsFromSettings } from "src/cards/parse";
 import { CardType } from "src/data/data-structures/card/question";
 import type { StudioSettings } from "src/data/settings-model";
 import { t } from "src/lang/translate";
@@ -529,17 +529,10 @@ export function capCards(
 
 const FLASHCARDS_HEADING = "## Flashcards";
 
-/**
- * The fence a line opens or closes, given the one that is open (null for none): a fence is closed by a line of the
- * same character and at least as long, so a shorter fence inside a longer one is text.
- */
+/** The fence that is open after a line, given the one open before it (null for none), by the parser's own rule. */
 function nextFence(line: string, open: string | null): string | null {
-    const found = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
-    if (found === null) return open;
-    if (open === null) return found[1];
-    const closes =
-        found[1][0] === open[0] && found[1].length >= open.length && found[2].trim() === "";
-    return closes ? null : open;
+    if (open === null) return openingFence(line);
+    return closesFence(line, open) ? null : open;
 }
 
 /** The cards of a text, as the parser reads them. */
@@ -553,7 +546,8 @@ const cardTexts = (text: string, settings: StudioSettings): string[] =>
  * With `settings`, the whole note is read back by the parser: the cards that were there must be the same cards, and
  * the new ones must read as themselves. An end marker can make a card at the end of the section go on into the new
  * cards. When that happens the end marker is written after the old cards; and if that does not help, the cards go in a
- * new section at the end of the note.
+ * new section at the end of the note. When no place reads back right, the result is null and nothing should be
+ * written.
  *
  * @param tag - A flashcard tag to put above the new cards, for a note that has none; null for none.
  */
@@ -562,7 +556,7 @@ export function insertFlashcardsSection(
     cardsText: string,
     tag: string | null,
     settings?: StudioSettings,
-): string {
+): string | null {
     // A note keeps its own line endings: with Windows ones, the heading has a "\r" after it to look through
     const eol = noteText.includes("\r\n") ? "\r\n" : "\n";
     const block = `${tag === null ? "" : `${tag}\n\n`}${cardsText}\n`.replace(/\n/g, eol);
@@ -636,7 +630,7 @@ export function insertFlashcardsSection(
         const text = candidate();
         if (readsBack(text)) return text;
     }
-    return candidates[0]();
+    return null;
 }
 
 /** The text of a new note that holds only the cards. */

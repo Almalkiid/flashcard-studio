@@ -637,6 +637,8 @@ const en = {
     AI_ERR_NOT_JSON: "The provider's reply was not JSON. Check the provider and the base URL.",
     AI_ERR_NO_CARDS:
         "The reply did not contain any usable cards. Try again, or ask for fewer cards.",
+    AI_ERR_NO_SAFE_PLACE:
+        "Couldn't add the cards safely to this note: they would not read back as they are. Nothing was written. Add them to a new note instead.",
     AI_ERR_WRITE: "The cards could not be added to the note.",
     AI_ERR_EMPTY_SOURCE: "There is no text to make cards from.",
     AI_FEWER: "Fewer cards",

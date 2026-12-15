@@ -82,6 +82,17 @@ function countDisplayMathDelimiters(line: string): number {
     return count;
 }
 
+/** The fence a line opens, as the parser reads it (at the start of the line, three or more of one character), or null. */
+export function openingFence(line: string): string | null {
+    if (!line.startsWith("```") && !line.startsWith("~~~")) return null;
+    return /^(`+|~+)/.exec(line)?.[1] ?? null;
+}
+
+/** Whether a line ends the fenced block that `fence` opened, as the parser reads it. */
+export function closesFence(line: string, fence: string): boolean {
+    return line.startsWith(fence);
+}
+
 function separatorOutsideInlineCode(line: string, separator: string): boolean {
     if (!separator) return false;
     const at = line.indexOf(separator);
@@ -403,9 +414,9 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
             (current.startsWith("```") || current.startsWith("~~~")) &&
             !(isOcclusionFenceStart(current) && fenceClose === -1)
         ) {
-            const fence = current.match(/^(`+|~+)/)?.[1] ?? "";
+            const fence = openingFence(current) ?? "";
             let close = index + 1;
-            while (close < lines.length && !read[close].startsWith(fence)) {
+            while (close < lines.length && !closesFence(read[close], fence)) {
                 cardText += "\n" + lines[close];
                 close++;
             }

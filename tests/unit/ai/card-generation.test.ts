@@ -422,6 +422,12 @@ describe("writing cards into a note", () => {
         ]);
     });
 
+    test("when no place in the note reads back right, nothing is added", () => {
+        // The parser closes a fence only with a line that starts with it, so the indented one leaves it open
+        const note = "## Flashcards\n\nOld::card\n\n```\ncode\n  ```\n\n## Notes\nx";
+        expect(insertFlashcardsSection(note, cards, null, DEFAULT_SETTINGS)).toBeNull();
+    });
+
     test("a new note starts with the tag", () => {
         expect(newFlashcardsNoteText(cards, "#flashcards")).toBe("#flashcards\n\nQ::A\n\nQ2::A2\n");
         expect(newFlashcardsNoteText(cards, null)).toBe("Q::A\n\nQ2::A2\n");
