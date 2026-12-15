@@ -404,6 +404,61 @@ describe("resolveDeckMap: rule 2, older notes", () => {
         expect(map.stamps).toEqual([]);
     });
 
+    test("two older notes at paths differing in case or Unicode form: one owner, the other owner-has-note", () => {
+        const decomposed = "Espan\u0303ol";
+        const cases: { facts: NoteFacts[]; deck: string; complete: boolean }[] = [
+            {
+                facts: [
+                    note("Anki/Spanish/Spanish.md", ["g1"]),
+                    note("Anki/spanish/spanish.md", ["g2"]),
+                ],
+                deck: "Spanish",
+                complete: false,
+            },
+            {
+                facts: [
+                    note("Anki/Español/Español.md", ["g1"]),
+                    note(`Anki/${decomposed}/${decomposed}.md`, ["g2"]),
+                ],
+                deck: "Español",
+                complete: true,
+            },
+        ];
+        for (const { facts, deck, complete } of cases) {
+            for (const order of [facts, facts.slice().reverse()]) {
+                // by evidence, and on sync by text
+                for (const byText of [false, true]) {
+                    const map = resolveDeckMap(
+                        input({
+                            facts: order,
+                            knownDecks: [deck],
+                            evidence: byText
+                                ? new Map()
+                                : new Map([
+                                      ["g1", [deck]],
+                                      ["g2", [deck]],
+                                  ]),
+                            textMatches: new Map(
+                                facts.map((f) => [f.path, matches([[f.guids[0], [deck]]])]),
+                            ),
+                            complete: complete || byText,
+                            ankiDecks: complete || byText ? new Set([deck]) : undefined,
+                        }),
+                    );
+                    const outcomes = facts.map((f) => map.notes.get(f.path));
+                    expect(outcomes.map((r) => r?.outcome).sort()).toEqual(["owned", "unresolved"]);
+                    const owned = outcomes.find((r) => r?.outcome === "owned");
+                    const other = outcomes.find((r) => r?.outcome === "unresolved");
+                    expect(other?.reason).toBe("owner-has-note");
+                    expect(map.stamps).toEqual([{ path: owned?.path, line: owner(deck) }]);
+                    expect(map.decks.get(deck)?.path).toBe(owned?.path);
+                    // the first path in sorted order owns, whatever the input order
+                    expect(owned?.path).toBe(facts.map((f) => f.path).sort()[0]);
+                }
+            }
+        }
+    });
+
     test("on sync, text short: unresolved (text-short, bulk)", () => {
         const map = resolveDeckMap(
             input({

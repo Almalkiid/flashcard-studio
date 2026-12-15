@@ -139,8 +139,15 @@ export function resolveDeckMap(input: DeckMapInput): DeckMap {
         (input.evidence.get(guid) ?? []).filter((deck) => known.has(deckKey(deck))).map(spelling);
 
     const map: DeckMap = { notes: new Map(), decks: new Map(), stamps: [] };
-    const own = (fact: NoteFacts, deck: string) =>
+    // Decks owned so far in this run: an older note whose path differs from another's only in case or Unicode form
+    // has the same candidates, and the first in path order keeps the deck
+    const ownedNow = new Set<string>();
+    const own = (fact: NoteFacts, deck: string) => {
+        ownedNow.add(deckKey(deck));
         map.decks.set(deck, { deck, path: fact.path, tag: fact.tag, status: "owned" });
+    };
+    const hasOwner = (deck: string): boolean =>
+        (owners.get(deckKey(deck)) ?? 0) > 0 || ownedNow.has(deckKey(deck));
 
     for (const fact of facts) {
         const result = resolveNote(fact);
@@ -216,13 +223,14 @@ export function resolveDeckMap(input: DeckMapInput): DeckMap {
         const evidenceDecks = uniqueDecks(evidenced.flat());
         const base = { path: fact.path, candidates, evidenceDecks, hintDecks: [] as string[] };
 
+        // Evidence {A, A::Sub} for a non-candidate A is two decks, so mixed, not other-deck
         if (evidenceDecks.length >= 2)
             return { ...base, outcome: "mixed", reason: "several-decks" };
         if (evidenceDecks.length === 1) {
             const deck = evidenceDecks[0];
             if (!candidateOf.has(deckKey(deck)))
                 return { ...base, outcome: "unresolved", reason: "other-deck" };
-            if ((owners.get(deckKey(deck)) ?? 0) > 0) {
+            if (hasOwner(deck)) {
                 return { ...base, outcome: "unresolved", reason: "owner-has-note" };
             }
             own(fact, deck);
@@ -251,7 +259,7 @@ export function resolveDeckMap(input: DeckMapInput): DeckMap {
         if (perCard.some((decks) => decks.length !== 1)) {
             return { ...hinted, outcome: "unresolved", reason: "text-short", bulk: true };
         }
-        if ((owners.get(deckKey(deck)) ?? 0) > 0) {
+        if (hasOwner(deck)) {
             return { ...hinted, outcome: "unresolved", reason: "owner-has-note" };
         }
         own(fact, deck);
