@@ -40,10 +40,65 @@ export function formatDeckComment(deck: string): string {
     return `<!--anki-deck:${encodeGuid(deck)}-->`;
 }
 
+/**
+ * What line 2 of a deck note (the line after the tag line) says about the note's cards: the deck they belong to, a
+ * further deck they are also in, that they come from several decks, or that they are in none.
+ */
+export type DeckLine =
+    | { kind: "owner"; deck: string }
+    | { kind: "extra"; deck: string }
+    | { kind: "mixed" }
+    | { kind: "none" };
+
+// Spaces inside the comment and any case of the keyword are accepted, as the line may be edited by hand
+const DECK_LINE_READER = /^<!--\s*anki-deck(-extra|-mixed|-none)?\s*(?::(.*?))?\s*-->$/i;
+
+export function formatDeckLine(line: DeckLine): string {
+    switch (line.kind) {
+        case "owner":
+            return formatDeckComment(line.deck);
+        case "extra":
+            return `<!--anki-deck-extra:${encodeGuid(line.deck)}-->`;
+        case "mixed":
+            return "<!--anki-deck-mixed-->";
+        case "none":
+            return "<!--anki-deck-none-->";
+    }
+}
+
+function readDeckLine(raw: string | undefined): DeckLine | null {
+    const found = DECK_LINE_READER.exec((raw ?? "").replace(/\r$/, ""));
+    if (found === null) return null;
+    const suffix = (found[1] ?? "").toLowerCase();
+    const name = found[2];
+    if (suffix === "-mixed" || suffix === "-none") {
+        return name === undefined ? { kind: suffix === "-mixed" ? "mixed" : "none" } : null;
+    }
+    if (name === undefined) return null;
+    return { kind: suffix === "-extra" ? "extra" : "owner", deck: decodeGuid(name.trim()) };
+}
+
+/** The deck line on line 2 of a note (the line after the tag line), or null if that line is not one. */
+export function findDeckLine(text: string): DeckLine | null {
+    return readDeckLine(text.split("\n")[1]);
+}
+
+/** Puts `line` on line 2: replaces a deck line there, else inserts one after the tag line. Other lines are untouched. */
+export function setDeckLine(text: string, line: DeckLine): string {
+    const lines = text.split("\n");
+    if (readDeckLine(lines[1]) !== null) {
+        const crlf = lines[1].endsWith("\r") ? "\r" : "";
+        lines[1] = formatDeckLine(line) + crlf;
+    } else {
+        lines.splice(1, 0, formatDeckLine(line) + (lines[0].endsWith("\r") ? "\r" : ""));
+    }
+    return lines.join("\n");
+}
+
 /** The Anki deck a deck note says it is for, or null for a note without the comment. */
 export function findDeckName(text: string): string | null {
-    const found = /^<!--anki-deck:(.*?)-->/m.exec(text.split("\n").slice(0, 3).join("\n"));
-    return found === null ? null : decodeGuid(found[1]);
+    const found = findDeckLine(text);
+    return found?.kind === "owner" ? found.deck : null;
 }
 
 /** Every Anki guid recorded in a note's text. */
