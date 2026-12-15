@@ -245,7 +245,13 @@ export function planSync(input: PlanInput): SyncAction[] {
         const guid = cardKey(card);
         const other = sameFront.get(card) ?? [];
         if (found.length === 0 && other.length === 1) {
-            const taken = suitors.has(other[0].noteId);
+            // Linked to another card only when that card is the note's one suitor and fits no other note
+            const taken = [...candidates.values()].some(
+                (exact) =>
+                    exact.length === 1 &&
+                    exact[0].noteId === other[0].noteId &&
+                    suitors.get(exact[0].noteId) === 1,
+            );
             add(guid, {
                 kind: "unlinked",
                 reason: "back-differs",

@@ -263,6 +263,25 @@ describe("planSync: extra cases", () => {
         ]);
     });
 
+    it("back-differs is not 'taken' when the cards that fit the note are ambiguous and none is linked", () => {
+        const c1 = card({ guid: "a1" });
+        const c2 = card({ guid: "a2", firstLine: 5, lastLine: 5 });
+        const c3 = card({ guid: "a3", back: "other", firstLine: 8, lastLine: 8 });
+        const n = note({ noteId: 300, fsId: null });
+        const actions = plan({ cards: [c1, c2, c3], notes: [n] });
+        expect(actions.map((a) => (a.kind === "unlinked" ? a.reason : a.kind))).toEqual([
+            "ambiguous-match",
+            "ambiguous-match",
+            "back-differs",
+        ]);
+        expect(actions[2]).toEqual({
+            kind: "unlinked",
+            reason: "back-differs",
+            card: c3,
+            noteId: 300,
+        });
+    });
+
     it("a guid-less card with the same front but a different back: not linked, not added", () => {
         const c = card({ guid: null, guidLine: null });
         const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
