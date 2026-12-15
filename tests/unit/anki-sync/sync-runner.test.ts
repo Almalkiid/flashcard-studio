@@ -1675,6 +1675,49 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         ]);
     });
 
+    test("a 0.26 note with no link records, its deck renamed in Anki, settled as mixed: the renamed deck's first pull is a preview, an edited card is not pulled unseen (R2)", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const settled = `#flashcards/Spanish\n${MIXED}\n\nhola::hello\n<!--anki:s1-->\n\nadios::bye\n<!--anki:s2-->\n`;
+        const { fake, vault, runner } = setup(
+            { [spanish]: settled },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/Espanol"] },
+        );
+        fake.decks.add("Spanish");
+        // Spanish renamed Espanol in Anki: one card as it was, one edited, one new
+        const adios = fake.addFakeNote({
+            deck: "Espanol",
+            fields: { Front: "adios", Back: "bye" },
+        });
+        const hola = fake.addFakeNote({
+            deck: "Espanol",
+            fields: { Front: "hola", Back: "hello, hi" },
+        });
+        const gato = fake.addFakeNote({ deck: "Espanol", fields: { Front: "gato", Back: "cat" } });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect([...vault.texts.keys()]).toEqual([spanish]);
+        expect(vault.texts.get(spanish)).toBe(settled);
+        expect(report.unlinked).toEqual([
+            expect.objectContaining({
+                reason: "already-in-vault",
+                note: expect.objectContaining({ noteId: adios.noteId }) as unknown,
+            }),
+        ]);
+        expect(report.previews).toEqual([
+            {
+                kind: "pull-preview",
+                deck: "Espanol",
+                notes: [
+                    expect.objectContaining({ noteId: hola.noteId }),
+                    expect.objectContaining({ noteId: gato.noteId }),
+                ] as unknown,
+                sameQuestion: [expect.objectContaining({ noteId: hola.noteId })] as unknown,
+            },
+        ]);
+    });
+
     test("stamps are written in the same write as the pulled cards", async () => {
         const path = `${IMPORTED}/Spanish Verbs/Spanish Verbs.md`;
         const { fake, vault, runner } = setup(

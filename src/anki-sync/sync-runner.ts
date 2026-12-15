@@ -682,8 +682,8 @@ export class SyncRunner {
      * The shared deck map for this pass (see `resolveDeckMap`), with all of Anki in view: the known decks are Anki's
      * (filtered decks left out) and those deck lines name; the evidence is the Anki decks of the guids the map reads
      * (older notes in the pull folder, notes whose deck line names a deck not in Anki, mixed and none notes), less the
-     * guids whose linked Anki note is gone; the text matches are read only for older notes no guid tells of. Throws
-     * when Anki fails: then no deck is placed and nothing is written.
+     * guids whose linked Anki note is gone; the text matches are read only for older, mixed and none notes no guid
+     * tells of. Throws when Anki fails: then no deck is placed and nothing is written.
      */
     private async readDeckMap(
         state: SyncState,
@@ -729,15 +729,17 @@ export class SyncRunner {
                 : fact,
         );
 
-        // Exact text matches, for the older notes none of whose guids Anki can tell of (a 0.26 import, never synced)
+        // Exact text matches, for the older notes none of whose guids Anki can tell of (a 0.26 import, never synced),
+        // and for the mixed and none notes none of whose guids Anki can tell of: their matches' decks are released (R2)
         const textMatches = new Map<string, TextMatch[]>();
         const questionsOf = new Map<string, Set<string>>();
         const untold = facts.filter(
             (fact) =>
-                isOlder(fact) &&
+                (isOlder(fact) || releases(fact)) &&
                 fact.guids.length > 0 &&
                 fact.guids.every((guid) => (evidence.get(guid) ?? []).length === 0),
         );
+        const releasedByText = new Set<string>();
         if (untold.length > 0) {
             const cards: { path: string; guid: string; front: string; back: string }[] = [];
             for (const fact of untold)
@@ -762,15 +764,18 @@ export class SyncRunner {
                 };
             const { notes } = this.matchNotes;
             const claimed = new Set(Object.values(state.links).map((link) => link.noteId));
+            const settled = new Set(untold.filter(releases).map((fact) => fact.path));
             // A card sitting in a filtered deck tells nothing of where it lives
-            for (const [path, matches] of matchAcrossDecks(cards, notes, claimed))
-                textMatches.set(
-                    path,
-                    matches.map(({ guid, decks }) => ({
-                        guid,
-                        decks: decks.filter((deck) => !filtered.has(deck)),
-                    })),
-                );
+            for (const [path, matches] of matchAcrossDecks(cards, notes, claimed)) {
+                const told = matches.map(({ guid, decks }) => ({
+                    guid,
+                    decks: decks.filter((deck) => !filtered.has(deck)),
+                }));
+                if (!settled.has(path)) textMatches.set(path, told);
+                else
+                    for (const { decks } of told)
+                        for (const deck of decks) releasedByText.add(deckKey(deck));
+            }
         }
 
         // A deck's own tag, as its name gives it, is that deck's even when a note elsewhere has it (C8)
@@ -796,7 +801,7 @@ export class SyncRunner {
             vaultTags,
         });
 
-        const released = new Set<string>();
+        const released = new Set<string>(releasedByText);
         for (const fact of facts.filter(releases)) {
             for (const guid of fact.guids)
                 for (const deck of evidence.get(guid) ?? []) released.add(deckKey(deck));
