@@ -35,7 +35,8 @@ function mapLinesOutsideCode(
         const own = parts[index * 2 + 1] ?? "";
         let changed: string | null = null;
         if (fence === null) {
-            fence = openingFence(line);
+            // A block the parser reads as code is never touched, whether or not CommonMark would call it one
+            fence = openingFence(line) ?? /^(`{3,}|~{3,})/.exec(line)?.[1] ?? null;
             if (fence === null) changed = change(line, index, lines);
         } else if (closesFence(line, fence)) {
             fence = null;

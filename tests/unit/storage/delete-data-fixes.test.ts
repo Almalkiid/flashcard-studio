@@ -114,6 +114,11 @@ describe("moving comments into callouts", () => {
         expect(run(text)).toEqual({ text, skipped: 0 });
     });
 
+    test("a block the parser reads as code, with a backtick in its info text, is not touched", () => {
+        const text = `\`\`\`js \`x\`\nQ::A ${comment}\n\`\`\`\n`;
+        expect(run(text)).toEqual({ text, skipped: 0 });
+    });
+
     test("a comment on a table row stays when the table goes on, and is counted", () => {
         const text = `| a | b |\n|---|---|\n| 1 | 2 | ${comment}\n| 3 | 4 |\n`;
         expect(run(text)).toEqual({ text, skipped: 1 });
