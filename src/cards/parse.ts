@@ -82,23 +82,15 @@ function countDisplayMathDelimiters(line: string): number {
     return count;
 }
 
-/**
- * The fence a line opens, as CommonMark has it: up to three spaces, then three or more backticks or tildes (a backtick
- * fence cannot have a backtick in its info text). Returns the run of fence characters, or null.
- */
+/** The fence a line opens, as the parser reads it (at the start of the line, three or more of one character), or null. */
 export function openingFence(line: string): string | null {
-    const found = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (found === null) return null;
-    return found[1][0] === "`" && found[2].includes("`") ? null : found[1];
+    if (!line.startsWith("```") && !line.startsWith("~~~")) return null;
+    return /^(`+|~+)/.exec(line)?.[1] ?? null;
 }
 
-/**
- * Whether a line ends the fenced block that `fence` opened: up to three spaces, then at least as many of the same
- * character, and nothing but white space after them.
- */
+/** Whether a line ends the fenced block that `fence` opened, as the parser reads it. */
 export function closesFence(line: string, fence: string): boolean {
-    const found = /^ {0,3}(`+|~+)[ \t]*$/.exec(line);
-    return found !== null && found[1][0] === fence[0] && found[1].length >= fence.length;
+    return line.startsWith(fence);
 }
 
 function separatorOutsideInlineCode(line: string, separator: string): boolean {
@@ -422,10 +414,9 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
             (current.startsWith("```") || current.startsWith("~~~")) &&
             !(isOcclusionFenceStart(current) && fenceClose === -1)
         ) {
-            // The parser's own rule, unchanged: a block ends at a line that starts with the opening run, at column 0
-            const fence = /^(`+|~+)/.exec(current)?.[1] ?? "";
+            const fence = openingFence(current) ?? "";
             let close = index + 1;
-            while (close < lines.length && !read[close].startsWith(fence)) {
+            while (close < lines.length && !closesFence(read[close], fence)) {
                 cardText += "\n" + lines[close];
                 close++;
             }

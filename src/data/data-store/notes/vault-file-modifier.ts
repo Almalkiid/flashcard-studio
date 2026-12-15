@@ -1,6 +1,5 @@
 import { Notice, TFile, Vault } from "obsidian";
 
-import { closesFence, openingFence } from "src/cards/parse";
 import { IFileModifier } from "src/data/data-store/store";
 import { VaultNoteFile } from "src/data/data-structures/file/vault-note";
 import { t } from "src/lang/translate";
@@ -15,7 +14,7 @@ const CARD_COMMENT_AND_SPACE = /(?:\r\n|\s)?<!--SR:!.+?-->/g;
 const CARD_COMMENT = /<!--SR:!.+?-->/g;
 const METADATA_CALLOUT_HEADER = "> [!sr|card-metadata]";
 
-const HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s/;
 const NOTE_SCHEDULE_KEYS = ["sr-due", "sr-interval", "sr-ease"];
 
@@ -33,12 +32,17 @@ function mapLinesOutsideCode(
     let result = "";
     lines.forEach((line, index) => {
         const own = parts[index * 2 + 1] ?? "";
+        const opens = FENCE.exec(line)?.[1];
         let changed: string | null = null;
         if (fence === null) {
-            // A block the parser reads as code is never touched, whether or not CommonMark would call it one
-            fence = openingFence(line) ?? /^(`{3,}|~{3,})/.exec(line)?.[1] ?? null;
-            if (fence === null) changed = change(line, index, lines);
-        } else if (closesFence(line, fence)) {
+            if (opens !== undefined) fence = opens;
+            else changed = change(line, index, lines);
+        } else if (
+            opens !== undefined &&
+            opens[0] === fence[0] &&
+            opens.length >= fence.length &&
+            line.trim() === opens
+        ) {
             fence = null;
         }
         result += (changed ?? line) + own;
@@ -46,45 +50,16 @@ function mapLinesOutsideCode(
     return result;
 }
 
-/** The quote markers at the start of a line (`> `, `> > `), which are not part of the content inside a quote. */
-const QUOTE_PREFIX = /^(?: {0,3}> ?)+/;
-
-/** Inline code spans in a paragraph (they can run over line breaks), as [start, end) offsets in the note. */
-function codeSpansIn(paragraph: string, base: number, ranges: [number, number][]): void {
-    for (let at = 0; at < paragraph.length;) {
-        if (paragraph[at] !== "`") {
-            at++;
-            continue;
-        }
-        const ticks = runLength(paragraph, at, "`");
-        const end = codeSpanEnd(paragraph, at, ticks);
-        if (end < 0) {
-            at += ticks;
-        } else {
-            ranges.push([base + at, base + end]);
-            at = end;
-        }
-    }
-}
-
 /**
  * The parts of the text that deletions leave alone, as [start, end) offsets: the frontmatter (it has its own
- * editor), fenced code blocks, and inline code. Fences are read inside quotes too (`> ```), and an inline code span
- * can run over line breaks within a paragraph.
+ * editor), fenced code blocks, and inline code.
  */
 function protectedRanges(text: string): [number, number][] {
     const ranges: [number, number][] = [];
     const parts = text.split(/(\r\n|\r|\n)/);
     let offset = 0;
     let fence: string | null = null;
-    let fenceDepth = 0;
     let fenceStart = 0;
-    let paragraphStart = -1;
-    const endParagraph = (end: number): void => {
-        if (paragraphStart >= 0)
-            codeSpansIn(text.slice(paragraphStart, end), paragraphStart, ranges);
-        paragraphStart = -1;
-    };
     // Frontmatter is a first line of exactly `---` and a later line of `---` that closes it; a lone `---` is a rule
     const frontmatter = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
     const frontmatterEnd = frontmatter?.[0].length ?? 0;
@@ -94,47 +69,39 @@ function protectedRanges(text: string): [number, number][] {
         const lineStart = offset;
         offset += line.length + (parts[i + 1]?.length ?? 0);
         if (lineStart < frontmatterEnd) continue;
-        const quote = QUOTE_PREFIX.exec(line)?.[0] ?? "";
-        const depth = quote.split(">").length - 1;
-        const content = line.slice(quote.length);
+        const opens = FENCE.exec(line)?.[1];
         if (fence !== null) {
-            if (depth < fenceDepth) {
-                // The quote the block was in has ended, and the block with it
-                ranges.push([fenceStart, lineStart]);
+            if (
+                opens !== undefined &&
+                opens[0] === fence[0] &&
+                opens.length >= fence.length &&
+                line.trim() === opens
+            ) {
                 fence = null;
-            } else {
-                // Only the quote markers the block sits in are containers; any more are code text (`> ```` in code)
-                let inner = line;
-                for (let level = 0; level < fenceDepth; level++)
-                    inner = inner.replace(/^ {0,3}> ?/, "");
-                if (closesFence(inner, fence)) {
-                    fence = null;
-                    ranges.push([fenceStart, offset]);
-                }
-                continue;
+                ranges.push([fenceStart, offset]);
             }
+            continue;
         }
-        const opens = openingFence(content);
-        if (opens !== null) {
-            endParagraph(lineStart);
+        if (opens !== undefined) {
             fence = opens;
-            fenceDepth = depth;
             fenceStart = lineStart;
             continue;
         }
-        if (content.trim() === "") {
-            endParagraph(lineStart);
-        } else if (HEADING.test(content)) {
-            // A heading is a block of one line, and a code span cannot run out of it
-            endParagraph(lineStart);
-            codeSpansIn(line, lineStart, ranges);
-        } else {
-            // A list item starts a block of its own too
-            if (LIST_ITEM.test(content)) endParagraph(lineStart);
-            if (paragraphStart < 0) paragraphStart = lineStart;
+        for (let at = 0; at < line.length;) {
+            if (line[at] !== "`") {
+                at++;
+                continue;
+            }
+            const ticks = runLength(line, at, "`");
+            const end = codeSpanEnd(line, at, ticks);
+            if (end < 0) {
+                at += ticks;
+            } else {
+                ranges.push([lineStart + at, lineStart + end]);
+                at = end;
+            }
         }
     }
-    endParagraph(text.length);
     // A fence that never closes runs to the end of the note
     if (fence !== null) ranges.push([fenceStart, text.length]);
     return ranges;

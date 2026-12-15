@@ -547,8 +547,7 @@ const cardTexts = (text: string, settings: StudioSettings): string[] =>
  * the new ones must read as themselves. An end marker can make a card at the end of the section go on into the new
  * cards. When that happens the end marker is written after the old cards; and if that does not help, the cards go in a
  * new section at the end of the note. When no place reads back right, the result is null and nothing should be
- * written. The place is chosen by the fences of the note, never by the cards parsing: a block that is never closed
- * has no safe place at all.
+ * written.
  *
  * @param tag - A flashcard tag to put above the new cards, for a note that has none; null for none.
  */
@@ -571,11 +570,6 @@ export function insertFlashcardsSection(
         if (!inside && fence === null && /^##[ \t]+Flashcards[ \t]*#*[ \t]*$/i.test(lines[i]))
             heading = i;
     }
-
-    // A note that ends inside a fenced block has no place after its text that is outside code
-    let openFence: string | null = null;
-    for (const line of lines) openFence = nextFence(line, openFence);
-    if (openFence !== null) return null;
 
     const marker = settings?.multilineCardEndMarker ?? "";
     // The note with the block after `before`, and `after` below it; `closing` is a marker line that ends the old cards
