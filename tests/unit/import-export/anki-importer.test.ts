@@ -301,6 +301,32 @@ describe("importNotes edge cases", () => {
         expect(firstLine("Flashcards/Imported/C-/C-.md")).toBe("#flashcards/C-3");
     });
 
+    test("decks whose names make the same file name get a note each", async () => {
+        const host = new FakeHost();
+        const result = await importNotes(
+            [note(["one", "a"], { deck: "C#" }), note(["two", "b"], { deck: "C?" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(result.cards).toBe(2);
+        expect(Array.from(new Set(result.notePaths)).sort()).toEqual([
+            "Flashcards/Imported/C- 2/C- 2.md",
+            "Flashcards/Imported/C-/C-.md",
+        ]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("one");
+        expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")).toContain("two");
+    });
+
+    test("a later import does not take a deck tag a note in the vault has", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"], { deck: "C" })], NO_MEDIA, options, context(host));
+        await importNotes([note(["two", "b"], { deck: "C++" })], NO_MEDIA, options, context(host));
+        const firstLine = (path: string) => host.texts.get(path).split("\n")[0];
+        expect(firstLine("Flashcards/Imported/C/C.md")).toBe("#flashcards/C");
+        expect(firstLine("Flashcards/Imported/C++/C++.md")).toBe("#flashcards/C-2");
+    });
+
     test("imports plain text as text when asked", async () => {
         const host = new FakeHost();
         await importNotes(

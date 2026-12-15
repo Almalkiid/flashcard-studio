@@ -8,7 +8,7 @@ import {
 import {
     ankiTagToObsidianTag,
     appendToDeckNote,
-    deckNotePath,
+    deckNotePaths,
     deckTagOfNote,
     deckTags,
     formatDeckNote,
@@ -259,18 +259,24 @@ export async function importNotes(
 
     // A deck of the batch that has a note keeps the tag on it, and a new deck note gets a tag none of those has. The
     // numbers are given over every deck of the batch, not only those with new notes, so that a deck note made again
-    // gets the tag it had. Decks that are not in the batch, from another package in the same folder, are not seen.
+    // gets the tag it had. The tags on notes for decks that are not in the batch are kept back from it.
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
+    const notePaths = deckNotePaths(options.targetFolder, batchDecks);
     const existingTags = new Map<string, string>();
+    const batchPaths = new Set(notePaths.values());
     for (const deckName of batchDecks) {
-        const tag = noteTags.get(deckNotePath(options.targetFolder, deckName));
+        const tag = noteTags.get(notePaths.get(deckName));
         if (tag !== undefined) existingTags.set(deckName, tag);
     }
-    const tagOfDeck = deckTags(context.flashcardTag, batchDecks, existingTags);
+    // The tags of the notes there that are for other decks are not given again
+    const reserved = Array.from(noteTags)
+        .filter(([path]) => !batchPaths.has(path))
+        .map(([, tag]) => tag);
+    const tagOfDeck = deckTags(context.flashcardTag, batchDecks, existingTags, reserved);
     let written = 0;
     for (const [deckName, deck] of Array.from(decks).sort(([a], [b]) => a.localeCompare(b))) {
         progress("writing", written++, decks.size);
-        const path = deckNotePath(options.targetFolder, deckName);
+        const path = notePaths.get(deckName);
         const tags = Array.from(deck.tags).sort();
         if (await host.exists(path)) {
             await host.processText(path, (text) => appendToDeckNote(text, deck.cards, tags));

@@ -46,6 +46,60 @@ export function deckNotePath(targetFolder: string, deck: string): string {
 }
 
 /**
+ * The note path of each deck of one import (see {@link deckNotePath}). Decks whose names make the same folder or note
+ * name, as `C#` and `C?` do, or that differ only in case, get a number after the name (`C- 2`) so that each deck
+ * has a note of its own. The deck whose name is already a file name keeps it, then the others in order of name, so
+ * the same decks always get the same paths.
+ */
+export function deckNotePaths(targetFolder: string, decks: string[]): Map<string, string> {
+    const levelsOf = (deck: string): string[] => {
+        const levels = deckLevels(deck);
+        return levels.length === 0 ? [""] : levels;
+    };
+    // The levels of every deck from the top to each of its own levels, by the deck name up to that level
+    const prefixes = new Map<string, { parent: string; level: string; depth: number }>();
+    for (const deck of decks) {
+        const levels = levelsOf(deck);
+        levels.forEach((level, index) => {
+            const key = levels.slice(0, index + 1).join(ANKI_DECK_SEPARATOR);
+            prefixes.set(key, {
+                parent: levels.slice(0, index).join(ANKI_DECK_SEPARATOR),
+                level,
+                depth: index,
+            });
+        });
+    }
+    const folderNames = new Map<string, string>();
+    const ordered = Array.from(prefixes).sort(
+        ([, a], [, b]) =>
+            a.depth - b.depth ||
+            Number(a.level !== sanitizeFileName(a.level)) -
+                Number(b.level !== sanitizeFileName(b.level)) ||
+            (a.level < b.level ? -1 : a.level > b.level ? 1 : 0),
+    );
+    // The names taken in each folder, in lower case, as the file systems of most vaults do not tell cases apart
+    const taken = new Map<string, Set<string>>();
+    for (const [key, { parent, level }] of ordered) {
+        const used = taken.get(parent) ?? new Set<string>();
+        taken.set(parent, used);
+        const base = level === "" ? "Default" : sanitizeFileName(level);
+        let name = base;
+        for (let number = 2; used.has(name.toLowerCase()); number++) name = `${base} ${number}`;
+        used.add(name.toLowerCase());
+        folderNames.set(key, name);
+    }
+    return new Map(
+        Array.from(new Set(decks), (deck) => {
+            const levels = levelsOf(deck);
+            const names = levels.map((_, index) =>
+                folderNames.get(levels.slice(0, index + 1).join(ANKI_DECK_SEPARATOR)),
+            );
+            return [deck, joinPath(targetFolder, ...names, `${names[names.length - 1]}.md`)];
+        }),
+    );
+}
+
+/**
  * An Obsidian tag for an Anki tag, or null when nothing of it is left. Anki's `::` levels become `/` levels, and
  * characters a tag cannot have become `-`. Tags of only digits are not tags in Obsidian, so they get a `_` first.
  */
@@ -91,6 +145,9 @@ function compareLevels(a: string[], b: string[]): number {
     return a.length - b.length;
 }
 
+/** The owner of the tags kept back for notes that are not for a deck of the import; no deck is named like this. */
+const RESERVED_OWNER = "\0reserved";
+
 /**
  * The tags of the decks of one import, by deck name. A deck's tag is its path as a tag path under the flashcard tag,
  * for example `#flashcards/Spanish/Verbs`, which is what makes the deck without folders as decks.
@@ -101,12 +158,14 @@ function compareLevels(a: string[], b: string[]): number {
  *
  * `existing` has the tag on the note of each deck that an earlier import made a note for. Such a deck keeps it, its
  * parents keep the levels of it above the deck, so that a new subdeck follows them, and no other deck gets one of
- * these tags.
+ * these tags. So does no deck get a tag in `reserved`, the tags of the deck notes already in the vault that are not
+ * for a deck of this import.
  */
 export function deckTags(
     flashcardTag: string,
     decks: string[],
     existing: ReadonlyMap<string, string> = new Map(),
+    reserved: Iterable<string> = [],
 ): Map<string, string> {
     // Each tag and the deck, its levels joined with `::`, that it is for, both ways round
     const owners = new Map<string, string>();
@@ -139,6 +198,8 @@ export function deckTags(
             claim(ownerAt(levels, levels.length - 1), tag);
         }
     }
+
+    for (const tag of reserved) if (!owners.has(tag)) owners.set(tag, RESERVED_OWNER);
 
     const tags = new Map<string, string>();
     // The number to try next after each tag that is taken. A tag once taken stays taken, so the numbers below it are
