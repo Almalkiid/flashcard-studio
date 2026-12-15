@@ -29,6 +29,7 @@ import {
     AnkiReadCache,
     cardOrd,
     cardStateKey,
+    describeHeld,
     linkSegments,
     pullSchedules,
     sendReviews,
@@ -600,12 +601,7 @@ export class SyncRunner {
             report.errors.push(
                 `${sent.expired} answers dropped: their cards were not found for 30 days`,
             );
-        for (const { reason } of sent.held)
-            report.errors.push(
-                reason === "card-missing"
-                    ? "answer waiting: for this card to come back"
-                    : "answer waiting: this card shares its Anki link with a copy",
-            );
+        for (const line of describeHeld(sent.held, cards)) report.errors.push(line);
 
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
         for (const id of sent.cardIds) cache.cards.delete(id);

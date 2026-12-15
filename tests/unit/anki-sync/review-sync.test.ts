@@ -2,6 +2,7 @@ import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { applyScheduleUpdates, CHANGED_SINCE_PLANNING } from "src/anki-sync/apply-notes";
 import {
     cardOrd,
+    describeHeld,
     LinkedSegment,
     linkSegments,
     pullSchedules,
@@ -787,6 +788,43 @@ describe("pullSchedules and syncStates: cards sharing an id= token", () => {
         const states = await syncStates(client, linked, { cardStates: {} });
         expect(states.updates.map((u) => u.card.guid)).not.toContain("g1");
         expect(states.updates.map((u) => u.card.guid)).not.toContain("g3");
+    });
+});
+
+describe("describeHeld", () => {
+    test("one line per card with the count and the reason, and one summary for cards not found", async () => {
+        const cards = await cardsOf(BASIC);
+        const held = (
+            t: number,
+            c: string,
+            reason: "shared-guid" | "shared-id" | "card-missing",
+        ) => ({ device: "mac", entry: entry(t, c).entry, reason });
+        const lines = describeHeld(
+            [
+                held(1, "aaa111", "shared-guid"),
+                held(2, "aaa111", "shared-guid"),
+                held(3, "bbb222", "shared-id"),
+                held(4, "zzz999", "card-missing"),
+                held(5, "yyy888", "card-missing"),
+            ],
+            cards,
+        );
+        expect(lines).toEqual([
+            '2 answers waiting for Notes/a.md "hola": shares its Anki link with a copy',
+            '1 answer waiting for Notes/a.md "perro": has the same card id as another card',
+            "2 answers waiting for cards not found",
+        ]);
+    });
+
+    test("a known card that is only off this pass's list says so", async () => {
+        const cards = await cardsOf(BASIC);
+        const lines = describeHeld(
+            [{ device: "mac", entry: entry(1, "aaa111").entry, reason: "card-missing" }],
+            cards,
+        );
+        expect(lines).toEqual([
+            '1 answer waiting for Notes/a.md "hola": is not linked to an Anki card right now',
+        ]);
     });
 });
 

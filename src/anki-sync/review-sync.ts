@@ -257,6 +257,38 @@ async function answerCard(
     return taken === true ? null : NOT_TAKEN;
 }
 
+/** One panel line per card, and one for all entries with no known card, for the answers `sendReviews` holds. */
+export function describeHeld(held: SendResult["held"], cards: LinkedCard[]): string[] {
+    const cardOfId = new Map<string, LinkedCard>();
+    for (const card of cards)
+        for (const { cardId } of card.segments) if (cardId) cardOfId.set(cardId, card);
+    const REASONS = {
+        "shared-guid": "shares its Anki link with a copy",
+        "shared-id": "has the same card id as another card",
+        "card-missing": "is not linked to an Anki card right now",
+    };
+    const perCard = new Map<LinkedCard, { count: number; reason: keyof typeof REASONS }>();
+    let notFound = 0;
+    for (const { entry, reason } of held) {
+        const card = cardOfId.get(entry.c);
+        if (card === undefined) {
+            notFound++;
+            continue;
+        }
+        const found = perCard.get(card);
+        if (found === undefined) perCard.set(card, { count: 1, reason });
+        else found.count++;
+    }
+    const answers = (count: number): string => `${count} answer${count === 1 ? "" : "s"}`;
+    const lines = [...perCard].map(([card, { count, reason }]) => {
+        const front = card.front.replace(/\s+/g, " ").trim();
+        const start = front.length > 40 ? `${front.slice(0, 40)}…` : front;
+        return `${answers(count)} waiting for ${card.sourcePath} "${start}": ${REASONS[reason]}`;
+    });
+    if (notFound > 0) lines.push(`${answers(notFound)} waiting for cards not found`);
+    return lines;
+}
+
 /** Days a waiting answer is kept when none of the cards of the vault has its id any more. */
 export const WAITING_DAYS = 30;
 
