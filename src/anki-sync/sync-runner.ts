@@ -24,7 +24,7 @@ import {
     guidCardsOf,
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
-import { cardHash } from "src/anki-sync/card-text";
+import { matchFrontKey, matchHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import {
     AnkiNoteView,
@@ -276,7 +276,7 @@ interface PassDeckMap {
     released: Set<string>;
     /**
      * The decks the text of a note waiting in Fix by hand points to, by deck key, with the question keys
-     * (`cardHash(front, "")`) of that note's cards: a new card of the deck with one of those questions is listed.
+     * (`matchFrontKey(front)`) of that note's cards: a new card of the deck with one of those questions is listed.
      */
     hinted: Map<string, Set<string>>;
     /** The tag of each deck's cards and the tags no deck takes, for {@link tagDeckResolver}. */
@@ -861,7 +861,7 @@ export class SyncRunner {
                     cards.push({ path: fact.path, ...card });
             for (const card of cards) {
                 const questions = questionsOf.get(card.path) ?? new Set<string>();
-                questions.add(cardHash(card.front, ""));
+                questions.add(matchFrontKey(card.front));
                 questionsOf.set(card.path, questions);
             }
             // Read in full only when the older notes' cards or Anki's notes changed: an older note can wait for weeks
@@ -1041,14 +1041,14 @@ export class SyncRunner {
         const fronts = new Set<string>();
         const twins = new Map<string, { path: string; card?: LinkedCard }>();
         for (const card of [...vaultCards].sort((a, b) => byText(a.path, b.path))) {
-            const front = cardHash(card.front, "");
+            const front = matchFrontKey(card.front);
             fronts.add(front);
             if (
                 card.guid === null ||
                 (state.links[card.guid] !== undefined && !gone.has(card.guid))
             )
                 continue;
-            const key = `${front}\u0000${cardHash(card.front, card.back)}`;
+            const key = `${front}\u0000${matchHash(card.front, card.back)}`;
             if (!twins.has(key)) twins.set(key, { path: card.path, card: card.card });
         }
 
@@ -1057,9 +1057,9 @@ export class SyncRunner {
         const frontOf = new Map<AnkiNoteView, string>();
         for (const action of placed) {
             const { note } = action;
-            const front = cardHash(note.fieldsMarkdown.front, "");
+            const front = matchFrontKey(note.fieldsMarkdown.front);
             frontOf.set(note, front);
-            const text = cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
+            const text = matchHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
             const twin = twins.get(`${front}\u0000${text}`);
             if (twin !== undefined) {
                 out.set(action, {

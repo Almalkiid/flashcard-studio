@@ -1664,3 +1664,64 @@ describe("the adversarial review's cases, as sequences", () => {
         expect(changeDecks(env.fake)).toEqual([]);
     });
 });
+
+describe("a 0.26 import whose card text the importer adjusted settles on its first sync", () => {
+    const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+    const cases: {
+        what: string;
+        note: AnkiNote;
+        media: MediaSource;
+        files?: Record<string, Uint8Array>;
+    }[] = [
+        {
+            what: "a picture whose name another vault file has (written as 'flag 2.png')",
+            note: pkgNote("g1", "Geo", 'Flag? <img src="flag.png">', "France"),
+            media: { mediaNames: ["flag.png"], readMedia: () => PNG },
+            files: { [`${IMPORTED}/attachments/flag.png`]: new Uint8Array([9, 9]) },
+        },
+        {
+            what: "a picture referred to percent-encoded",
+            note: pkgNote("g1", "Geo", 'Flag? <img src="my%20flag.png">', "France"),
+            media: { mediaNames: ["my flag.png"], readMedia: () => PNG },
+        },
+        {
+            what: "a card text with the card separator in it",
+            note: pkgNote("g1", "Geo", "std::vector", "a growable array"),
+            media: NO_MEDIA,
+        },
+    ];
+    for (const { what, note, media, files } of cases) {
+        test(`${what}: no bulk entry, nothing pulled or pushed; the note is stamped and the card linked`, async () => {
+            const path = `${IMPORTED}/Geo/Geo.md`;
+            const env = setup({});
+            for (const [file, data] of Object.entries(files ?? {}))
+                env.vault.binaries.set(file, data);
+            await importInto(env.vault, [note], media);
+            // As 0.26 wrote it: no deck line
+            const text = env.vault.texts.get(path) ?? "";
+            env.vault.texts.set(
+                path,
+                text
+                    .split("\n")
+                    .filter((line) => !line.startsWith("<!--anki-deck"))
+                    .join("\n"),
+            );
+            linkAll(env);
+            ankiHas(env.fake, [note]);
+            const ready = await snapshot(env);
+            const report = await pass(env);
+            expect(listed(report)).toEqual(NOTHING_LISTED);
+            expect(report).toMatchObject({ pulled: 0, pushed: 0 });
+            expect(changes(ready, await snapshot(env))).toEqual([
+                `link + ${JSON.stringify(note.fields[0])}`,
+                `vault ~ ${path} line none -> owner Geo`,
+            ]);
+            env.vault.log.length = 0;
+            env.fake.calls.length = 0;
+            const again = await pass(env);
+            expect(listed(again)).toEqual(NOTHING_LISTED);
+            expect(env.vault.log).toEqual([]);
+            expect(ankiWrites(env.fake)).toEqual([]);
+        });
+    }
+});

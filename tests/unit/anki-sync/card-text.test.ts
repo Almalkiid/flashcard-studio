@@ -1,4 +1,4 @@
-import { cardHash, newGuid } from "src/anki-sync/card-text";
+import { cardHash, matchFrontKey, matchHash, newGuid } from "src/anki-sync/card-text";
 import { fieldToMarkdown } from "src/import-export/field-to-markdown";
 import { markdownToHtml } from "src/import-export/markdown-to-html";
 
@@ -102,5 +102,25 @@ describe("cardHash: fenced code blocks", () => {
         const before = "```python\n_value_\n```";
         const after = "```python\n*value*\n```";
         expect(cardHash(before, "answer")).not.toBe(cardHash(after, "answer"));
+    });
+});
+
+describe("matchHash and matchFrontKey (matching a vault card to an Anki note by text)", () => {
+    it("read the importer's adjustments as the text Anki holds: a protected separator, a numbered or percent-encoded picture", () => {
+        expect(matchHash("a:&#58;b", "c")).toBe(matchHash("a::b", "c"));
+        expect(matchFrontKey("Flag? ![[flag 2.png]]")).toBe(matchFrontKey("Flag? ![[flag.png]]"));
+        expect(matchHash("![[my flag.png]]", "x")).toBe(matchHash("![[my%20flag.png]]", "x"));
+        expect(matchHash("![[café.png|200]]", "x")).toBe(matchHash("![[caf%C3%A9.png|200]]", "x"));
+    });
+
+    it("still tell different text and different pictures apart", () => {
+        expect(matchHash("![[flag.png]]", "x")).not.toBe(matchHash("![[dog.png]]", "x"));
+        expect(matchHash("a::b", "c")).not.toBe(matchHash("a:b", "c"));
+        expect(matchFrontKey("Q 2")).not.toBe(matchFrontKey("Q"));
+    });
+
+    it("leave cardHash, which link records store, as it was", () => {
+        expect(cardHash("a:&#58;b", "c")).not.toBe(cardHash("a::b", "c"));
+        expect(cardHash("![[flag 2.png]]", "")).not.toBe(cardHash("![[flag.png]]", ""));
     });
 });

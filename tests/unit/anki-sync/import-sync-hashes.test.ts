@@ -9,7 +9,7 @@
 import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { ankiMediaLookup, readAnkiNotes } from "src/anki-sync/apply-anki";
 import { guidCardsOf } from "src/anki-sync/apply-notes";
-import { cardHash } from "src/anki-sync/card-text";
+import { cardHash, matchFrontKey, matchHash } from "src/anki-sync/card-text";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import { importNotes, MediaSource, NO_MEDIA } from "src/import-export/anki-importer";
@@ -42,6 +42,7 @@ async function bothSides(
     imported: { front: string; back: string };
     synced: { front: string; back: string };
     same: boolean;
+    matches: boolean;
 }> {
     const host = new FakeHost();
     for (const [path, data] of Object.entries(vault)) host.binaries.set(path, data);
@@ -83,6 +84,10 @@ async function bothSides(
         same:
             cardHash(card.front, "") === cardHash(synced.front, "") &&
             cardHash(card.front, card.back) === cardHash(synced.front, synced.back),
+        // What the sync compares when it matches a vault card to an Anki note by text (the stored hashes are `same`'s)
+        matches:
+            matchFrontKey(card.front) === matchFrontKey(synced.front) &&
+            matchHash(card.front, card.back) === matchHash(synced.front, synced.back),
     };
 }
 
@@ -123,9 +128,10 @@ describe("a 0.26-imported card and the same Anki note read by the sync", () => {
         expect(found.same).toBe(true);
     });
 
-    // Where they differ (pinned): the importer's own adjustments to the file name or the card text
+    // Where the texts differ: the importer's own adjustments to the file name or the card text. The stored hashes
+    // (`cardHash`, each side its own) still differ; the text match the sync makes is through them, and agrees
 
-    test("an image whose name a different vault file has: the importer writes it under another name, so the hashes differ", async () => {
+    test("an image whose name a different vault file has: the importer writes it under another name; the texts match", async () => {
         const found = await bothSides(
             "basic",
             ['Flag? <img src="flag.png">', "France"],
@@ -135,20 +141,23 @@ describe("a 0.26-imported card and the same Anki note read by the sync", () => {
         expect(found.imported.front).toContain("![[flag 2.png]]");
         expect(found.synced.front).toContain("![[flag.png]]");
         expect(found.same).toBe(false);
+        expect(found.matches).toBe(true);
     });
 
-    test("an image referred to percent-encoded: the importer names the package's file, the sync the reference, so they differ", async () => {
+    test("an image referred to percent-encoded: the importer names the package's file, the sync the reference; the texts match", async () => {
         const found = await bothSides("basic", ['Flag? <img src="my%20flag.png">', "France"], {
             mediaNames: ["my flag.png"],
             readMedia: () => PNG,
         });
         expect(found.imported.front).toContain("![[my flag.png]]");
         expect(found.same).toBe(false);
+        expect(found.matches).toBe(true);
     });
 
-    test("a card text with the card separator in it: the importer protects it, so the hashes differ", async () => {
+    test("a card text with the card separator in it: the importer protects it; the texts match", async () => {
         const found = await bothSides("basic", ["a::b", "c"]);
         expect(found.imported.front).not.toBe(found.synced.front);
         expect(found.same).toBe(false);
+        expect(found.matches).toBe(true);
     });
 });

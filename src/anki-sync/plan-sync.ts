@@ -1,4 +1,4 @@
-import { cardHash } from "src/anki-sync/card-text";
+import { cardHash, matchFrontKey, matchHash } from "src/anki-sync/card-text";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { isUnder, NoteResult, TextMatch } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
@@ -35,14 +35,14 @@ export function matchAcrossDecks(
     for (const note of notes) {
         if (note.fsId !== null || claimed.has(note.noteId)) continue;
         const { front, back } = note.fieldsMarkdown;
-        const key = `${frontKey(front)}\u0000${cardHash(front, back)}`;
+        const key = `${frontKey(front)}\u0000${matchHash(front, back)}`;
         const decks = decksOf.get(key);
         if (decks === undefined) decksOf.set(key, [note.deck]);
         else decks.push(note.deck);
     }
     const byPath = new Map<string, TextMatch[]>();
     for (const card of cards) {
-        const key = `${frontKey(card.front)}\u0000${cardHash(card.front, card.back)}`;
+        const key = `${frontKey(card.front)}\u0000${matchHash(card.front, card.back)}`;
         const decks = [...(decksOf.get(key) ?? [])];
         const matches = byPath.get(card.path);
         if (matches === undefined) byPath.set(card.path, [{ guid: card.guid, decks }]);
@@ -190,7 +190,8 @@ export interface PlanInput {
 
 const noteHash = (note: AnkiNoteView): string =>
     cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
-const frontKey = (front: string): string => cardHash(front, "");
+/** A question as matched by text: an imported card's adjusted text matches its Anki note (see `matchFrontKey`). */
+const frontKey = matchFrontKey;
 
 /** A key that orders the actions the same way every time: card actions by guid, then new notes by note id. */
 function cardKey(card: LinkedCard): string {
@@ -403,7 +404,7 @@ export function planSync(input: PlanInput): SyncAction[] {
         const { front, back } = note.fieldsMarkdown;
         const key = frontKey(front);
         const bucket = byFront.get(key);
-        const entry = { note, hash: cardHash(front, back) };
+        const entry = { note, hash: matchHash(front, back) };
         if (bucket === undefined) byFront.set(key, [entry]);
         else bucket.push(entry);
     }
@@ -415,7 +416,7 @@ export function planSync(input: PlanInput): SyncAction[] {
                   inCardDeck(note, card),
               );
         const sameFrontNotes = sameFrontEntries.map(({ note }) => note);
-        const hash = cardHash(card.front, card.back);
+        const hash = matchHash(card.front, card.back);
         const found = sameFrontEntries
             .filter((entry) => entry.hash === hash)
             .map(({ note }) => note);
