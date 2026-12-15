@@ -73,6 +73,21 @@ describe("the .apkg round trip keeps the back's hash (first pairing needs the sa
 });
 
 describe("cardHash: fenced code blocks", () => {
+    test("a four-backtick fence is closed only by four or more backticks", () => {
+        const text = (inner: string) => "````\n```\n" + inner + "\n```\n````\nafter   text";
+        expect(cardHash(text("a  b"), "x")).not.toBe(cardHash(text("a b"), "x"));
+        expect(cardHash("````\ncode\n````\nafter   text", "x")).toBe(
+            cardHash("````\ncode\n````\nafter text", "x"),
+        );
+    });
+
+    test("a backtick fence is not closed by tildes", () => {
+        const text = (inner: string) => "```\n~~~\n" + inner + "\n```";
+        expect(cardHash(text("a  b"), "x")).not.toBe(cardHash(text("a b"), "x"));
+        const unclosed = (gap: string) => "```\nx\n~~~\nlast" + gap + "line";
+        expect(cardHash(unclosed("  "), "x")).not.toBe(cardHash(unclosed(" "), "x"));
+    });
+
     test("literal underscores in a fenced code block are not considered Markdown italics", () => {
         const before = "```python\n_value_\n```";
         const after = "```python\n*value*\n```";

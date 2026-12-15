@@ -8,9 +8,29 @@ const UNDERSCORE_ITALIC = /(^|[^\w*])_([^_\s](?:[^_\n]*[^_\s])?)_(?!\w)/g;
 /** Maths, code spans and URLs: `_..._` in them is not italic and is left as written. */
 const NOT_ITALIC = /(\$\$[\s\S]*?\$\$|\$[^$\n]*\$|`[^`\n]*`|\S*:\/\/\S*)/;
 
-/** A fenced code block (``` or ~~~, to the closing fence or the end); the split keeps its code, without the fences. */
-const FENCED_BLOCK =
-    /^[ \t]*(?:```|~~~)[^\n]*\n([\s\S]*?)(?:^[ \t]*(?:```|~~~)[ \t]*$|(?![\s\S]))/gm;
+/**
+ * Splits text into prose and fenced code: even entries are prose, odd entries the code of a block (without its
+ * fences). A fence of N backticks (or tildes) is closed by a line of at least N of the same character, or by the end.
+ */
+function splitFenced(text: string): string[] {
+    const parts: string[] = [];
+    let prose: string[] = [];
+    const lines = text.split("\n");
+    for (let at = 0; at < lines.length; at++) {
+        const open = /^[ \t]*(`{3,}|~{3,})/.exec(lines[at]);
+        if (open === null) {
+            prose.push(lines[at]);
+            continue;
+        }
+        const close = new RegExp(`^[ \\t]*\\${open[1][0]}{${open[1].length},}[ \\t]*$`);
+        const code: string[] = [];
+        for (at++; at < lines.length && !close.test(lines[at]); at++) code.push(lines[at]);
+        parts.push(prose.join("\n"), code.join("\n"));
+        prose = [];
+    }
+    parts.push(prose.join("\n"));
+    return parts;
+}
 
 /** `text` with `_italic_` written as `*italic*`, outside maths, code spans and URLs and within one line. */
 function italicsWithStars(text: string): string {
@@ -33,8 +53,7 @@ export function cardHash(front: string, back: string): string {
     // A fenced code block is kept as written (indentation and underscores mean something there); only its fence
     // line is reduced to the fence, because the export drops the language and the indent of the fence
     const clean = (text: string): string =>
-        text
-            .split(FENCED_BLOCK)
+        splitFenced(text)
             .map((part, at) =>
                 at % 2 === 1 ? "\u0001" + part.replace(/\s+$/, "") + "\u0001" : prose(part),
             )
