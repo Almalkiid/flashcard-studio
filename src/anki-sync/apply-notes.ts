@@ -22,6 +22,7 @@ import {
     ImportHost,
     MEDIA_FOLDER,
     sanitizeMediaName,
+    vaultFlashcardTags,
     writeMediaFile,
 } from "src/import-export/anki-importer";
 import { NoteKind } from "src/import-export/anki-types";
@@ -34,13 +35,19 @@ import {
     protectSeparators,
 } from "src/import-export/card-builder";
 import {
-    allocateDeckNotePaths,
+    ancestorTags,
     appendToDeckNote,
-    deckTagOfNote,
+    deckLevels,
+    deckNotePath,
+    deckNotePaths,
     deckTags,
+    describeDeckNote,
+    ExistingDeckNote,
     formatDeckNote,
     ImportedCard,
     joinPath,
+    sharesGuid,
+    tagLevel,
     tagLine,
 } from "src/import-export/deck-note";
 import {
@@ -77,6 +84,8 @@ export interface NotesApplyOptions {
      * note of their own and a tag of their own. The decks of the pulled notes when not given.
      */
     decks?: string[];
+    /** The tags in use on notes anywhere in the vault (see `vaultFlashcardTags`); read when not given. */
+    vaultTags?: string[];
     /** The Anki guids each deck brings, by deck name: what shows that an older deck note, without a deck comment, is a deck's. */
     deckGuids?: ReadonlyMap<string, ReadonlySet<string>>;
     /** How new basic cards are written; the importer's default, several lines, when not given. */
@@ -404,45 +413,61 @@ async function pullMarkdown(
     };
 }
 
-/**
- * The note of each Anki deck in `targetFolder`, as the importer allocates them (`allocateDeckNotePaths`): decks whose
- * names make the same note name get notes of their own, and an older note without a deck comment is the deck's at its
- * plain path. A note keeps the name it has on disk, whatever the case of the deck's name.
- */
-export async function deckNotePathsOf(
-    vault: Pick<ImportHost, "listNotes" | "readText">,
-    targetFolder: string,
-    decks: string[],
-    flashcardTag: string,
-    guids: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
-): Promise<Map<string, string>> {
-    const paths = await allocateDeckNotePaths(vault, targetFolder, decks, { flashcardTag, guids });
-    const onDisk = new Map((await vault.listNotes(targetFolder)).map((p) => [p.toLowerCase(), p]));
-    for (const [deck, path] of paths) paths.set(deck, onDisk.get(path.toLowerCase()) ?? path);
-    return paths;
+/** Where each deck's note is and what its tag is, as the importer allocates them. */
+export interface DeckNoteLayout {
+    paths: Map<string, string>;
+    /** The deck tag on the note each deck has, by deck name: what {@link deckTags} needs as `existing`. */
+    tags: Map<string, string>;
+    /** Tags that are in use by notes that are not a deck's of this pass, and by notes anywhere in the vault. */
+    reserved: string[];
 }
 
 /**
- * The deck tag on the deck note an earlier import or pull made for each Anki deck (in `targetFolder`, at the path
- * {@link deckNotePathsOf} gives), by deck name: what {@link deckTags} needs as `existing` so a deck keeps the tag it
- * was given.
+ * The deck notes of `decks` in `targetFolder`: their paths (see `deckNotePaths`), the tags they have, and the
+ * tags no new deck may take. `existing` and `reserved` are what {@link deckTags} takes, so a deck keeps its tag and a
+ * new deck does not take one in use.
  */
-export async function existingDeckTags(
+export async function deckNoteLayout(
     vault: Pick<ImportHost, "listNotes" | "readText">,
     targetFolder: string,
     decks: string[],
     flashcardTag: string,
     guids: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
-): Promise<Map<string, string>> {
-    const existing = new Map<string, string>();
-    const paths = await deckNotePathsOf(vault, targetFolder, decks, flashcardTag, guids);
-    const inFolder = new Set(await vault.listNotes(targetFolder));
-    for (const [name, notePath] of paths) {
-        if (!inFolder.has(notePath)) continue;
-        const tag = deckTagOfNote(await vault.readText(notePath), flashcardTag);
-        if (tag !== null) existing.set(name, tag);
+    vaultTags: string[] = [],
+    own?: ReadonlyMap<string, unknown>,
+): Promise<DeckNoteLayout> {
+    // One index of the deck notes there are, read before anything new is allocated
+    const existing = new Map<string, ExistingDeckNote>();
+    for (const notePath of await vault.listNotes(targetFolder)) {
+        const parts = notePath.split("/");
+        if (parts[parts.length - 1] !== `${parts[parts.length - 2]}.md`) continue;
+        existing.set(notePath.toLowerCase(), {
+            ...describeDeckNote(await vault.readText(notePath), flashcardTag),
+            path: notePath,
+        });
     }
-    return existing;
+    const paths = deckNotePaths(targetFolder, decks, existing, { flashcardTag, guids });
+    const owned = new Map(Array.from(paths, ([deck, path]) => [path.toLowerCase(), deck]));
+    for (const [deck, path] of paths)
+        paths.set(deck, existing.get(path.toLowerCase())?.path ?? path);
+    // A tag in the vault that is a deck's own tag, as the deck's name gives it, is that deck's (the sync's decks are
+    // the ones in Obsidian too); the others are hand-made decks' and no deck of the pass takes them
+    const natural = new Set<string>();
+    for (const deck of [...decks, ...(own?.keys() ?? [])]) {
+        const levels = deckLevels(deck).map(tagLevel);
+        levels.forEach((_, at) =>
+            natural.add([flashcardTag, ...levels.slice(0, at + 1)].join("/")),
+        );
+    }
+    const reserved = vaultTags.filter((tag) => !natural.has(tag));
+    const tags = ancestorTags(targetFolder, decks, existing);
+    for (const [lower, note] of existing) {
+        if (note.tag === null) continue;
+        const deck = owned.get(lower);
+        if (deck !== undefined) tags.set(deck, note.tag);
+        else if (!Array.from(tags.values()).includes(note.tag)) reserved.push(note.tag);
+    }
+    return { paths, tags, reserved };
 }
 
 /**
@@ -559,33 +584,46 @@ export async function applyToNotes(
         for (const { card } of entries) set.add(card.guid);
         guids.set(deck, set);
     }
-    let layout: { paths: Map<string, string>; tags: Map<string, string> } | null = null;
+    let layout: { notes: DeckNoteLayout; tags: Map<string, string> } | null = null;
     for (const [deck, entries] of byDeck) {
         if (layout === null) {
             // As the importer: each deck has a note of its own, and a deck note made again keeps the tag the
-            // folder's notes have
-            const paths = await deckNotePathsOf(
+            // folder's notes have; a new deck takes no tag that is in use
+            const notes = await deckNoteLayout(
                 vault,
                 options.targetFolder,
                 decks,
                 options.flashcardTag,
                 guids,
+                options.vaultTags ??
+                    (await vaultFlashcardTags(vault, options.targetFolder, options.flashcardTag)),
+                options.deckGuids,
             );
-            const existing = await existingDeckTags(
-                vault,
-                options.targetFolder,
-                decks,
-                options.flashcardTag,
-                guids,
-            );
-            layout = { paths, tags: deckTags(options.flashcardTag, decks, existing) };
+            layout = {
+                notes,
+                tags: deckTags(options.flashcardTag, decks, notes.tags, notes.reserved),
+            };
         }
-        const path = layout.paths.get(deck);
+        const path = layout.notes.paths.get(deck);
         const cards = entries.map((entry) => entry.card);
         try {
             if (await vault.exists(path)) {
-                // No tags: the tag line of an existing note is never rewritten
-                await vault.processText(path, (text) => appendToDeckNote(text, cards, []));
+                // No tags: the tag line of an existing note is never rewritten. An older note, without a deck
+                // comment, is marked with its deck when that is certain: a guid it holds is the deck's, or no other
+                // deck has its path
+                const older = describeDeckNote(await vault.readText(path), options.flashcardTag);
+                const rivals = decks.filter(
+                    (other) =>
+                        deckNotePath(options.targetFolder, other).toLowerCase() ===
+                        path.toLowerCase(),
+                );
+                const proven =
+                    older.deck === null &&
+                    (sharesGuid(older, { guids }, deck) ||
+                        (rivals.length === 1 && rivals[0] === deck));
+                await vault.processText(path, (text) =>
+                    appendToDeckNote(text, cards, [], "", proven ? deck : undefined),
+                );
             } else {
                 await vault.ensureFolder(path.slice(0, path.lastIndexOf("/")));
                 await vault.createText(

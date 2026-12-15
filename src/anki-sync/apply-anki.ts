@@ -202,6 +202,31 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
 }
 
 /**
+ * The FS ids of the notes in each of the Anki decks (with their subdecks), by deck name: the guids that show which deck
+ * an older deck note belongs to. Two requests however many decks.
+ */
+export async function deckGuidsOf(
+    client: AnkiConnect,
+    decks: string[],
+): Promise<Map<string, Set<string>>> {
+    const guids = new Map<string, Set<string>>();
+    if (decks.length === 0) return guids;
+    const found = (await client.multi(
+        decks.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
+    )) as number[][];
+    const infos = await notesInfo(client, [...new Set(found.flat())]);
+    decks.forEach((deck, at) => {
+        const set = new Set<string>();
+        for (const id of found[at]) {
+            const guid = infos.get(id)?.fields[FS_ID]?.value.trim() ?? "";
+            if (guid !== "") set.add(guid);
+        }
+        guids.set(deck, set);
+    });
+    return guids;
+}
+
+/**
  * Reads the notes of Anki decks (each with its subdecks) as the planner sees them: fields as Markdown, the FS id
  * (null when the note has none, or it is empty) and the deck of the note's first card. Three requests in all.
  *

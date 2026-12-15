@@ -5,7 +5,7 @@ import {
     applyToAnki,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
-import { applyToNotes } from "src/anki-sync/apply-notes";
+import { applyToNotes, deckNoteLayout } from "src/anki-sync/apply-notes";
 import { cardHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
@@ -579,7 +579,7 @@ describe("applyToNotes", () => {
         const guid = result.records[0].guid;
         expect(guid).toBe("fs-pulled");
         expect(host.texts.get(deckNote)).toBe(
-            `#flashcards/Spanish #old\n\nuno::one\n<!--anki:u-->\n\ndos\n?\ntwo\n${formatGuidComment(guid)}\n`,
+            `#flashcards/Spanish #old\n<!--anki-deck:Spanish-->\n\nuno::one\n<!--anki:u-->\n\ndos\n?\ntwo\n${formatGuidComment(guid)}\n`,
         );
         expect(result.records).toEqual([
             {
@@ -657,6 +657,107 @@ describe("applyToNotes", () => {
                 "#flashcards/C-2\n<!--anki-deck:C%3F-->\n\nfront v1\n?\nback v1\n<!--anki:v1-->\n",
             );
             expect(result.records[0].path).toBe("Flashcards/Imported/C- 2/C- 2.md");
+        });
+
+        test("adding another colliding deck changes no other deck's path or tag", async () => {
+            const host = new FakeHost();
+            const c1 = "#flashcards/C\n<!--anki-deck:C%23-->\n\nq\n?\na\n<!--anki:g1-->\n";
+            const c2 = "#flashcards/C-2\n<!--anki-deck:C%3F-->\n\nq\n?\nb\n<!--anki:g2-->\n";
+            host.texts.set("Flashcards/Imported/C-/C-.md", c1);
+            host.texts.set("Flashcards/Imported/C- 2/C- 2.md", c2);
+            for (const extra of ["C*", "C!", "C"]) {
+                const before = await deckNoteLayout(
+                    host,
+                    options.targetFolder,
+                    decks,
+                    "#flashcards",
+                );
+                const after = await deckNoteLayout(
+                    host,
+                    options.targetFolder,
+                    [extra, ...decks],
+                    "#flashcards",
+                );
+                for (const deck of decks) {
+                    expect(after.paths.get(deck)).toBe(before.paths.get(deck));
+                    expect(after.tags.get(deck)).toBe(before.tags.get(deck));
+                }
+                expect(after.paths.get(extra)).not.toBe(before.paths.get("C#"));
+                expect(after.paths.get(extra)).not.toBe(before.paths.get("C?"));
+            }
+            const result = await applyToNotes(host, [pull("C*", "v9", 9)], {
+                ...options,
+                decks: ["C*", ...decks],
+            });
+            expect(result.failed).toEqual([]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(c1);
+            expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")).toBe(c2);
+            const made = host.texts.get("Flashcards/Imported/C- 3/C- 3.md");
+            expect(made?.split("\n")[0]).toBe("#flashcards/C-3");
+        });
+
+        test("an older note imported for C? stays C?'s when C# appears, by its guids", async () => {
+            const host = new FakeHost();
+            const older = "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n";
+            host.texts.set("Flashcards/Imported/C-/C-.md", older);
+            const deckGuids = new Map([["C?", new Set(["g1"])]]);
+            const layout = await deckNoteLayout(
+                host,
+                options.targetFolder,
+                decks,
+                "#flashcards",
+                deckGuids,
+            );
+            expect(layout.paths.get("C?")).toBe("Flashcards/Imported/C-/C-.md");
+            expect(layout.paths.get("C#")).toBe("Flashcards/Imported/C- 2/C- 2.md");
+            expect(layout.tags.get("C?")).toBe("#flashcards/C");
+            // A pull for C? joins its note, and the note is marked as C?'s (a guid in it proves it)
+            await applyToNotes(host, [pull("C?", "v1", 1)], { ...options, decks, deckGuids });
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain(
+                "<!--anki-deck:C%3F-->",
+            );
+        });
+
+        test("an older note is not marked when its deck is a guess", async () => {
+            const host = new FakeHost();
+            host.texts.set(
+                "Flashcards/Imported/C-/C-.md",
+                "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n",
+            );
+            await applyToNotes(host, [pull("C#", "v1", 1)], { ...options, decks });
+            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(text).toContain("<!--anki:v1-->");
+            expect(text).not.toContain("anki-deck");
+        });
+
+        test("a new deck takes no tag that a hand-made deck of the vault has", async () => {
+            const host = new FakeHost();
+            await applyToNotes(host, [pull("C#", "v1", 1), pull("C?", "v2", 2)], {
+                ...options,
+                decks,
+                vaultTags: ["#flashcards/C-2"],
+            });
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")?.split("\n")[0]).toBe(
+                "#flashcards/C",
+            );
+            expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")?.split("\n")[0]).toBe(
+                "#flashcards/C-3",
+            );
+        });
+
+        test("a child deck pulled while its parent has a note is tagged under the parent's tag", async () => {
+            const host = new FakeHost();
+            host.texts.set(
+                "Flashcards/Imported/Spanish/Spanish.md",
+                "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nq\n?\na\n<!--anki:g1-->\n",
+            );
+            await applyToNotes(host, [pull("Spanish::Verbs", "v1", 1)], {
+                ...options,
+                decks: ["Spanish::Verbs"],
+            });
+            expect(
+                host.texts.get("Flashcards/Imported/Spanish/Verbs/Verbs.md")?.split("\n")[0],
+            ).toBe("#flashcards/Spanish/Verbs");
         });
 
         test("a deck that collides with nothing keeps its plain path and tag", async () => {

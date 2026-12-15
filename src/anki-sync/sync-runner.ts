@@ -12,6 +12,7 @@ import {
     ankiMediaLookup,
     applyToAnki,
     assignGuids,
+    deckGuidsOf,
     errorText,
     MarkdownCache,
     readAnkiNotes,
@@ -19,7 +20,7 @@ import {
 import {
     applyScheduleUpdates,
     applyToNotes,
-    existingDeckTags,
+    deckNoteLayout,
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
@@ -48,8 +49,8 @@ import { Deck } from "src/data/decks/deck";
 import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
-import { ImportHost } from "src/import-export/anki-importer";
-import { deckTags } from "src/import-export/deck-note";
+import { ImportHost, vaultFlashcardTags } from "src/import-export/anki-importer";
+import { collidingDecks, deckTags } from "src/import-export/deck-note";
 import {
     ankiDeckName,
     collectLinkedCards,
@@ -167,10 +168,11 @@ export function ankiDeckResolver(
     ankiDecks: string[],
     flashcardTags: string[],
     existing: ReadonlyMap<string, string> = new Map(),
+    reserved: string[] = [],
 ): (deck: string) => string {
     const exact = new Set(ankiDecks);
     const byName = new Map<string, string>();
-    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks, existing);
+    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks, existing, reserved);
     for (const deck of [...ankiDecks].sort()) {
         const tag = tags.get(deck);
         if (tag === undefined) continue;
@@ -457,15 +459,24 @@ export class SyncRunner {
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
         // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
         const ankiDecks = await client.call<string[]>("deckNames");
+        // Which deck an older deck note is the note of is told by the guids in it: read from Anki only for the decks
+        // whose plain note paths are the same (`C#`, `C?`)
+        const ankiGuids = await deckGuidsOf(client, collidingDecks(PULL_TARGET_FOLDER, ankiDecks));
+        const flashcardTag = settings.flashcardTags[0] ?? "#flashcards";
+        const vaultTags = await vaultFlashcardTags(vault, PULL_TARGET_FOLDER, flashcardTag);
+        const deckNotes = await deckNoteLayout(
+            vault,
+            PULL_TARGET_FOLDER,
+            ankiDecks,
+            flashcardTag,
+            ankiGuids,
+            vaultTags,
+        );
         const ankiDeck = ankiDeckResolver(
             ankiDecks,
             settings.flashcardTags,
-            await existingDeckTags(
-                vault,
-                PULL_TARGET_FOLDER,
-                ankiDecks,
-                settings.flashcardTags[0] ?? "#flashcards",
-            ),
+            deckNotes.tags,
+            deckNotes.reserved,
         );
         const collect = async (): Promise<LinkedCard[]> => {
             const collected = await collectLinkedCards(
@@ -544,6 +555,7 @@ export class SyncRunner {
 
         // The notes first: a new card has its guid before Anki has its note
         const deckGuids = new Map<string, Set<string>>();
+        for (const [deck, set] of ankiGuids) deckGuids.set(deck, new Set(set));
         for (const card of cards)
             if (card.guid !== null)
                 deckGuids.set(card.deck, (deckGuids.get(card.deck) ?? new Set()).add(card.guid));
@@ -551,6 +563,7 @@ export class SyncRunner {
             ...notesOptions,
             decks: ankiDecks,
             deckGuids,
+            vaultTags,
         });
         storeRecords(state, onNotes.records);
         settlePendingAdds(state, onNotes.records);

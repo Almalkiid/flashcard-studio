@@ -9,6 +9,8 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
+import { importNotes, NO_MEDIA } from "src/import-export/anki-importer";
+import { AnkiNote } from "src/import-export/anki-types";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
 import { Note } from "src/note-review/note";
@@ -457,6 +459,72 @@ describe("SyncRunner pass", () => {
         expect(plan.mock.results[0].value).toEqual([]);
         expect(tener.deck).toBe("Spanish::Irregular Verbs");
         expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+    });
+
+    test("an older deck note imported for C? stays C?'s when a deck C# is made in Anki: nothing moves", async () => {
+        const { fake, vault, runner } = setup(
+            {
+                "Flashcards/Imported/C-/C-.md": "#flashcards/C\n\nq::a\n<!--anki:g1-->\n",
+            },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        const note = fake.addFakeNote({
+            deck: "C?",
+            fields: { Front: "q", Back: "a", "FS id": "g1" },
+        });
+        fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.unlinked).toEqual([]);
+        expect(note.deck).toBe("C?");
+        expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+        expect(vault.texts.get("Flashcards/Imported/C-/C-.md")).toContain("<!--anki:g1-->");
+    });
+
+    test("import, then first sync: cards of C# and C? are linked to their Anki notes, not pulled again", async () => {
+        const { fake, vault, runner, store } = setup(
+            {},
+            { ankiLinkedDecks: ["flashcards/C", "flashcards/C-2"] },
+        );
+        const ankiNote = (guid: string, deck: string, front: string): AnkiNote => ({
+            guid,
+            deck,
+            kind: "basic",
+            noteTypeName: "Basic",
+            fieldNames: ["Front", "Back"],
+            fields: [front, "answer"],
+            tags: [],
+        });
+        await importNotes(
+            [ankiNote("i1", "C#", "sharp"), ankiNote("i2", "C?", "question")],
+            NO_MEDIA,
+            { targetFolder: "Flashcards/Imported", basicStyle: "multi", keepTags: false },
+            { host: vault, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+        );
+        expect([...vault.texts.keys()].sort()).toEqual([
+            "Flashcards/Imported/C- 2/C- 2.md",
+            "Flashcards/Imported/C-/C-.md",
+        ]);
+        const sharp = fake.addFakeNote({ deck: "C#", fields: { Front: "sharp", Back: "answer" } });
+        const question = fake.addFakeNote({
+            deck: "C?",
+            fields: { Front: "question", Back: "answer" },
+        });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report).toMatchObject({ pulled: 0, pushed: 0, unlinked: [], conflicts: [] });
+        expect(fake.notes.size).toBe(2);
+        expect(sharp.deck).toBe("C#");
+        expect(question.deck).toBe("C?");
+        expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+        const links = Object.values((await store.load("User 1")).links);
+        expect(links.map((link) => link.noteId).sort()).toEqual(
+            [sharp.noteId, question.noteId].sort(),
+        );
+        const cards = [...vault.texts.values()].flatMap(
+            (text): string[] => text.match(/<!--anki:/g) ?? [],
+        );
+        expect(cards).toHaveLength(2);
     });
 
     test("a pass reads the collection once: one notesInfo, one cardsInfo, no history of unchanged cards", async () => {
