@@ -1,4 +1,4 @@
-import type { IBaseLocale } from "./en";
+import type { IBaseLocale } from "./en-strings";
 
 /**
  * Traduzione italiana di ogni messaggio. Le chiavi sono le stesse di `en.ts`.
