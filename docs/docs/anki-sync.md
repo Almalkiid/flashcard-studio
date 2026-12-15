@@ -71,6 +71,8 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
   choose **Sync again**.
 - **Moved back to their deck:** notes moved to another deck in Anki. Decks follow your notes, so the sync moved them
   back; nothing to do.
+- **Waiting for a place:** cards new in Anki for a deck whose note can't be made, because a different note already
+  sits where it would go. Rename or move that note; the cards come in on the next sync.
 - **Not synced:** cards that can't go to Anki (see below), and where they are.
 - **Errors:** what went wrong, in plain words, and what to do.
 

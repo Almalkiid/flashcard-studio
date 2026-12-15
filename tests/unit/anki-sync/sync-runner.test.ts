@@ -1678,6 +1678,8 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(report.pulled).toBe(0);
         expect(vault.texts.get(path)).toBe(mine);
         expect(count(vault, "bonjour")).toBe(0);
+        // Not silent: the deck's new cards are listed with the file in the way
+        expect(report.fileInTheWay).toEqual([{ deck: "French", path, notes: 1 }]);
     });
 
     test("a linked card whose Anki note is gone does not keep its older note from its deck", async () => {

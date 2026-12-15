@@ -121,6 +121,11 @@ export interface SyncReport {
     deckNotes: SyncAction[];
     /** Notes moved to another deck in Anki that this pass moved back to their card's deck: noted, nothing to do. */
     movedBack: { deck: string; front: string }[];
+    /**
+     * Decks whose new Anki notes were not pulled because a different file is where the deck's new note would go: per
+     * deck, that file and how many notes wait. Nothing is written into the file; renaming or moving it frees the place.
+     */
+    fileInTheWay: { deck: string; path: string; notes: number }[];
     /** Cards that cannot be synced (image occlusion, image cloze, a cloze that cannot be read). */
     notSynced: number;
     /** Where those cards are. */
@@ -167,6 +172,7 @@ function emptyReport(): SyncReport {
         previews: [],
         deckNotes: [],
         movedBack: [],
+        fileInTheWay: [],
         notSynced: 0,
         notSyncedCards: [],
         ignoredCards: [],
@@ -986,12 +992,14 @@ export class SyncRunner {
      * every other new note of an owned deck is pulled.
      *
      * @param collected - The cards of the linked decks, ignored ones too.
+     * @param fileInTheWay - Filled with the decks whose new notes a file where their note would go keeps out.
      */
     private async placePullAdds(
         actions: SyncAction[],
         deckNotes: PassDeckMap,
         state: SyncState,
         collected: LinkedCard[],
+        fileInTheWay: SyncReport["fileInTheWay"],
     ): Promise<SyncAction[]> {
         if (!actions.some((action) => action.kind === "pull-add")) return actions;
         const entries = new Map(
@@ -1009,6 +1017,26 @@ export class SyncRunner {
         const placed: Extract<SyncAction, { kind: "pull-add" }>[] = [];
         for (const action of actions)
             if (action.kind === "pull-add" && (await placeable(action.note))) placed.push(action);
+        // Not pulled because of a file in the way: listed, so that nothing waits unseen
+        const blocked = new Map<string, SyncReport["fileInTheWay"][number]>();
+        for (const action of actions) {
+            if (action.kind !== "pull-add") continue;
+            const entry = entries.get(deckKey(action.note.deck));
+            if (
+                entry?.status !== "new" ||
+                entry.path === null ||
+                fileThere.get(entry.path) !== true
+            )
+                continue;
+            const listed = blocked.get(deckKey(entry.deck)) ?? {
+                deck: entry.deck,
+                path: entry.path,
+                notes: 0,
+            };
+            listed.notes++;
+            blocked.set(deckKey(entry.deck), listed);
+        }
+        fileInTheWay.push(...[...blocked.values()].sort((a, b) => byText(a.deck, b.deck)));
         const settings = this.host.settings();
 
         // The vault's cards: the linked decks', and the guid cards of any note, anywhere, that holds a guid not linked
@@ -1259,10 +1287,13 @@ export class SyncRunner {
         clearAcceptedDecks(state, cards, notes, noteDecks);
         // New notes from Anki only where the deck map puts them; a note already in the vault, and the first new
         // notes of a released or hinted deck, are listed instead
-        const actions = await this.placePullAdds(planned, deckNotes, state, [
-            ...cards,
-            ...report.ignoredCards,
-        ]);
+        const actions = await this.placePullAdds(
+            planned,
+            deckNotes,
+            state,
+            [...cards, ...report.ignoredCards],
+            report.fileInTheWay,
+        );
         report.conflicts = actions.filter((action) => action.kind === "conflict");
         report.deletions = actions.filter(
             (action) => action.kind === "gone-in-anki" || action.kind === "gone-in-obsidian",

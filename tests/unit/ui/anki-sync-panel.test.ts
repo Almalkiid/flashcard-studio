@@ -98,6 +98,7 @@ function report(over: Partial<SyncReport> = {}): SyncReport {
         previews: [],
         deckNotes: [],
         movedBack: [],
+        fileInTheWay: [],
         notSynced: 0,
         notSyncedCards: [],
         ignoredCards: [],
@@ -444,5 +445,18 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         expect(confirms[0].text).toContain("1 note");
         await confirms[0].confirm();
         expect(resolve.mock.calls).toEqual([[ready, "confirm-all"]]);
+    });
+
+    test("new Anki cards a file in the way keeps out are listed with that file", () => {
+        const path = "Flashcards/Imported/French/French.md";
+        const { el, openLinkText } = open(
+            report({ fileInTheWay: [{ deck: "French", path, notes: 2 }] }),
+        );
+        const section = el.querySelector('[data-list="file-in-the-way"]');
+        expect(section?.textContent).toContain("French: 2 new cards");
+        expect(section?.textContent).toContain(path);
+        expect(el.querySelector(".fs-anki-sync-all-done")).toBeNull();
+        section?.querySelector("a")?.dispatchEvent(new MouseEvent("click"));
+        expect(openLinkText).toHaveBeenCalledWith(path, "", "tab");
     });
 });

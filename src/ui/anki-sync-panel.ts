@@ -373,6 +373,7 @@ export class AnkiSyncPanel extends Modal {
             byHand.length === 0 &&
             bulk.length === 0 &&
             report.notSyncedCards.length === 0 &&
+            report.fileInTheWay.length === 0 &&
             report.movedBack.length === 0 &&
             report.ignoredCards.length === 0 &&
             report.errors.length === 0;
@@ -394,6 +395,29 @@ export class AnkiSyncPanel extends Modal {
                 section
                     .createDiv({ cls: "fs-anki-sync-row" })
                     .createDiv({ cls: "fs-anki-sync-text", text: `${deck}: ${front}` });
+        }
+        if (report.fileInTheWay.length > 0) {
+            const section = this.section(
+                "file-in-the-way",
+                "ANKI_PANEL_FILE_IN_THE_WAY",
+                "ANKI_PANEL_FILE_IN_THE_WAY_DESC",
+            );
+            for (const { deck, path, notes } of report.fileInTheWay) {
+                const row = section.createDiv({ cls: "fs-anki-sync-row" });
+                row.createDiv({
+                    cls: "fs-anki-sync-text",
+                    text: t("ANKI_PANEL_FILE_IN_THE_WAY_ROW", {
+                        deck,
+                        cards: countOf(notes, "ANKI_UNIT_NEW_CARDS"),
+                    }),
+                });
+                const link = row.createEl("a", { cls: "fs-anki-sync-place", text: path });
+                link.addEventListener("click", (event) => {
+                    event.preventDefault();
+                    this.close();
+                    void this.app.workspace.openLinkText(path, "", "tab");
+                });
+            }
         }
         if (report.notSyncedCards.length > 0) this.renderNotSynced(report);
         if (report.errors.length > 0) {

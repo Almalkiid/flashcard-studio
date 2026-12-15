@@ -536,6 +536,7 @@ const en = {
     ANKI_UNIT_MEDIA: "media file|media files",
     ANKI_UNIT_NOTES: "note|notes",
     ANKI_UNIT_OLDER_NOTES: "older note|older notes",
+    ANKI_UNIT_NEW_CARDS: "new card|new cards",
     ANKI_UNIT_DUPLICATES: "duplicate|duplicates",
     ANKI_IMPORT_RESULT: "Imported ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Imported ${cards} in ${decks} (${media}).",
@@ -1009,6 +1010,10 @@ const en = {
     ANKI_PANEL_ORPHANS_DESC:
         "These Anki notes came from Flashcard Studio, but no card in your notes has them.",
     ANKI_PANEL_BY_HAND: "Fix by hand",
+    ANKI_PANEL_FILE_IN_THE_WAY: "Waiting for a place",
+    ANKI_PANEL_FILE_IN_THE_WAY_DESC:
+        "A different note already sits where the deck's note would go. Rename or move it, and the cards come in on the next sync.",
+    ANKI_PANEL_FILE_IN_THE_WAY_ROW: "${deck}: ${cards} from Anki wait. In the way:",
     ANKI_PANEL_MOVED_BACK: "Moved back to their deck",
     ANKI_PANEL_MOVED_BACK_DESC:
         "These notes were moved to another deck in Anki. Decks follow your notes, so the sync moved them back.",
