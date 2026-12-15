@@ -24,8 +24,11 @@ class Vault implements FactsVault {
         }));
     }
 
+    unreadable = new Set<string>();
+
     async readText(path: string): Promise<string> {
         this.reads++;
+        if (this.unreadable.has(path)) throw new Error(`cannot read ${path}`);
         return this.texts.get(path) ?? "";
     }
 }
@@ -122,7 +125,32 @@ describe("NoteFactsCache", () => {
         await warm.read(vault, TAG);
         const second = await warm.read(vault, TAG);
         const cold = await new NoteFactsCache().read(vault, TAG);
-        expect(second.facts).toEqual(cold.facts);
+        const byPath = (a: { path: string }, b: { path: string }): number =>
+            a.path < b.path ? -1 : 1;
+        expect([...second.facts].sort(byPath)).toEqual([...cold.facts].sort(byPath));
         expect(second.vaultGuids).toEqual(cold.vaultGuids);
+    });
+
+    it("a changed flashcard tag gives the tags of the new one on unchanged notes", async () => {
+        const vault = new Vault();
+        vault.set("Old/Old.md", `#cards/Old\n\n${card("g3")}`);
+        const cache = new NoteFactsCache();
+        expect((await cache.read(vault, "#flashcards")).facts[0].tag).toBeNull();
+        expect((await cache.read(vault, "#cards")).facts[0].tag).toBe("#cards/Old");
+    });
+
+    it("a note that cannot be read rejects the read, and the next read retries it", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const cache = new NoteFactsCache();
+        await cache.read(vault, TAG);
+        vault.set("Old/Old.md", `#flashcards/Old\n\n${card("g3")}\n${card("g5")}`, 2);
+        vault.unreadable.add("Old/Old.md");
+        await expect(cache.read(vault, TAG)).rejects.toThrow("cannot read");
+        vault.unreadable.clear();
+        const after = await cache.read(vault, TAG);
+        expect(after.reads).toBe(1);
+        expect(after.vaultGuids.has("g5")).toBe(true);
+        expect(after.facts.find((fact) => fact.path === "Old/Old.md")?.guids).toEqual(["g3", "g5"]);
     });
 });

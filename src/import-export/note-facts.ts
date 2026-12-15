@@ -27,11 +27,14 @@ interface Entry {
 /** Reads the facts of every note in the vault, and reads again only the notes whose path, mtime or size changed. */
 export class NoteFactsCache {
     private entries = new Map<string, Entry>();
+    /** The flashcard tag the entries were read with: a tag is read against it, so another one starts over. */
+    private tag: string | null = null;
 
     async read(
         vault: FactsVault,
         flashcardTag: string,
     ): Promise<{ facts: NoteFacts[]; vaultGuids: Set<string>; reads: number }> {
+        if (this.tag !== flashcardTag) this.entries = new Map();
         const next = new Map<string, Entry>();
         let reads = 0;
         for (const { path, mtime, size } of await vault.listAllNotes()) {
@@ -41,6 +44,8 @@ export class NoteFactsCache {
                 next.set(path, known);
                 continue;
             }
+            // A note that cannot be read rejects the whole read, as a skipped one would drop its guids; the cache
+            // is replaced only below, so the next read starts from what it had and tries the note again
             const text = await vault.readText(path);
             reads++;
             const line = findDeckLine(text);
@@ -56,6 +61,7 @@ export class NoteFactsCache {
             });
         }
         this.entries = next;
+        this.tag = flashcardTag;
         const all = Array.from(next.values());
         return {
             facts: all.filter((entry) => entry.kept).map((entry) => entry.facts),
