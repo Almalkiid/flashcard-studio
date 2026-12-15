@@ -11,6 +11,18 @@ describe("cardHash", () => {
         expect(cardHash("Q\n<!--anki:x-->", "A \n")).toBe(plain);
     });
 
+    it("reads *italic* and _italic_ as the same (Obsidian's htmlToMarkdown writes italics with underscores)", () => {
+        expect(cardHash("Q", "**bold** and _italic_ text")).toBe(
+            cardHash("Q", "**bold** and *italic* text"),
+        );
+        expect(cardHash("_Q_", "A")).toBe(cardHash("*Q*", "A"));
+    });
+
+    it("leaves underscores inside words alone", () => {
+        expect(cardHash("Q", "a snake_case_word")).not.toBe(cardHash("Q", "a snake*case*word"));
+        expect(cardHash("Q", "x_1 and y_2")).not.toBe(cardHash("Q", "x*1 and y*2"));
+    });
+
     it("differs when the text differs and does not mix front into back", () => {
         expect(cardHash("Q", "A")).not.toBe(cardHash("Q", "B"));
         expect(cardHash("QA", "")).not.toBe(cardHash("Q", "A"));
