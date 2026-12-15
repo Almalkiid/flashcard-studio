@@ -52,9 +52,17 @@ function protectSeparator(text: string, separator: string): string {
     const at = Math.min(1, separator.length - 1);
     const protectedSeparator =
         separator.slice(0, at) + `&#${separator.charCodeAt(at)};` + separator.slice(at + 1);
+    // The parser takes a fenced code block whole, so the lines in it are not read for separators and keep their text
+    let fence: string | null = null;
     return text
         .split("\n")
         .map((line) => {
+            if (fence !== null) {
+                if (line.startsWith(fence)) fence = null;
+                return line;
+            }
+            fence = /^(`+|~+)/.exec(line)?.[1] ?? null;
+            if (fence !== null && fence.length < 3) fence = null;
             const first = line.indexOf(separator);
             if (first === -1 || insideInlineCode(line, first, separator.length)) return line;
             return line.split(separator).join(protectedSeparator);
