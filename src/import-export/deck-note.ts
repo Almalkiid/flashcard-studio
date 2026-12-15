@@ -160,7 +160,7 @@ export function deckTags(
     for (const tag of reserved) if (!owners.has(tag)) owners.set(tag, RESERVED_OWNER);
 
     const tags = new Map<string, string>();
-    // The number to try next after each tag that is usedPaths. A tag once usedPaths stays usedPaths, so the numbers below it are
+    // The number to try next after each tag that is taken. A tag once taken stays taken, so the numbers below it are
     // never free again, and many decks whose names give the same tag are each numbered without counting up from 2
     const nextNumber = new Map<string, number>();
     for (const { deck, levels } of byLevels(decks)) {
