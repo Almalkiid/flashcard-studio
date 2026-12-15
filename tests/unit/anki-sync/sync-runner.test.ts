@@ -2018,6 +2018,50 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(vault.texts.get(second)?.split("\n")[1]).toBe("<!--anki-deck-mixed-->");
     });
 
+    test("one choice for several entries: an entry that wrote its owner line and then failed still takes the deck", async () => {
+        const first = `${IMPORTED}/C-/C-.md`;
+        const second = "Elsewhere/C.md";
+        const { fake, vault, runner } = setup(
+            {
+                [first]: "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n",
+                [second]: "#flashcards/C\n<!--anki-deck-mixed-->\n\nx::y\n<!--anki:Xyz-->\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        fake.addFakeNote({ deck: "C#", fields: { Front: "q", Back: "edited" } });
+        // The first note's card is in another deck: making the note C#'s moves it, and the move fails in Anki
+        fake.addFakeNote({ deck: "Archive", fields: { Front: "m", Back: "n", "FS id": "Mv1" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        fake.on("changeDeck", () => {
+            throw new Error("collection is locked");
+        });
+        const entry = (path: string, cards: { guid: string; decks: string[] }[]): SyncAction => ({
+            kind: "deck-note",
+            path,
+            outcome: "unresolved",
+            line: findDeckLine(vault.texts.get(path) ?? ""),
+            tagLine: true,
+            cards,
+            decks: [{ deck: "C#", cards: 1, owned: false }],
+            hints: [],
+            others: [],
+        });
+        const failed = await runner.resolveAll(
+            [entry(first, [{ guid: "Mv1", decks: ["Archive"] }]), entry(second, [])],
+            "this-deck:C#",
+        );
+        expect(failed.map(({ action }) => "path" in action && action.path)).toEqual([
+            first,
+            second,
+        ]);
+        expect(failed[1].error.message).toContain("C# has a note already");
+        const owners = [...vault.texts.values()].filter(
+            (text) => text.split("\n")[1] === formatDeckLine({ kind: "owner", deck: "C#" }),
+        );
+        expect(owners).toHaveLength(1);
+        expect(vault.texts.get(second)?.split("\n")[1]).toBe("<!--anki-deck-mixed-->");
+    });
+
     test("an older note's text matches are read again when a deck is renamed in its sorted place: they point at the new name", async () => {
         const path = `${IMPORTED}/Spanish/Spanish.md`;
         const older =

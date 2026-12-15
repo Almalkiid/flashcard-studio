@@ -709,8 +709,10 @@ export class SyncRunner {
                                     .map,
                                 stamps: [],
                             };
-                        await resolveAction({ client, vault, state, ...options }, action, choice);
+                        // Taken before the choice is carried out: it may write the owner line and then fail (a move
+                        // in Anki), and a later entry must not make the deck's second owner
                         if (owner !== null) chosen.add(deckKey(owner));
+                        await resolveAction({ client, vault, state, ...options }, action, choice);
                         done.add(action);
                     } catch (error) {
                         failed.push({ action, error: asError(error) });
