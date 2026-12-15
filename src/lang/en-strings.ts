@@ -981,6 +981,8 @@ const en = {
         "This card fits ${count} Anki notes with the same front (${notes}). Make the fronts differ in Anki or in your note, then sync.",
     ANKI_PANEL_BACK_DIFFERS:
         "In Anki with a different answer. Edit one side to match the other, then sync.",
+    ANKI_PANEL_BACK_TAKEN:
+        "Another card is already linked to this Anki note. Change this card's question or answer so it is its own card, then sync.",
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",

@@ -36,7 +36,8 @@ export interface AnkiNoteView {
  *   - `file-missing`: a record's file was renamed or lost its deck tag (carries the record);
  *   - `ambiguous-match`: an imported card fits 2+ notes, or a note fits 2+ cards (carries the card and note ids);
  *   - `back-differs`: an imported card (or one with no guid) and a note with no FS id have the same deck and front but
- *     not the same back, so they are not linked; the user makes one side match (carries the card and the note id);
+ *     not the same back, so they are not linked; the user makes one side match (carries the card and the note id; `taken` when
+ *     another card is being linked to that note);
  *   - `needs-linking`: an imported card (guid, no record, no note with that FS id) that fits no note (carries the card);
  *   - `duplicate-guid`: two or more cards share one guid; each copy is listed and skipped (carries the card);
  *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note).
@@ -55,7 +56,7 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "file-missing"; record: LinkRecord }
     | { kind: "unlinked"; reason: "ambiguous-match"; card: LinkedCard; noteIds: number[] }
     | { kind: "unlinked"; reason: "needs-linking"; card: LinkedCard }
-    | { kind: "unlinked"; reason: "back-differs"; card: LinkedCard; noteId: number }
+    | { kind: "unlinked"; reason: "back-differs"; card: LinkedCard; noteId: number; taken?: true }
     | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
     | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
@@ -244,7 +245,14 @@ export function planSync(input: PlanInput): SyncAction[] {
         const guid = cardKey(card);
         const other = sameFront.get(card) ?? [];
         if (found.length === 0 && other.length === 1) {
-            add(guid, { kind: "unlinked", reason: "back-differs", card, noteId: other[0].noteId });
+            const taken = suitors.has(other[0].noteId);
+            add(guid, {
+                kind: "unlinked",
+                reason: "back-differs",
+                card,
+                noteId: other[0].noteId,
+                ...(taken ? { taken: true as const } : {}),
+            });
         } else if (found.length === 0 && other.length > 1) {
             const noteIds = other.map((note) => note.noteId).sort((a, b) => a - b);
             add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });

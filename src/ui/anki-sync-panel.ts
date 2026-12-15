@@ -328,7 +328,11 @@ export class AnkiSyncPanel extends Modal {
                           notes: entry.noteIds.join(", "),
                       })
                     : entry.kind === "unlinked" && entry.reason === "back-differs"
-                      ? t("ANKI_PANEL_BACK_DIFFERS")
+                      ? t(
+                            entry.taken === true
+                                ? "ANKI_PANEL_BACK_TAKEN"
+                                : "ANKI_PANEL_BACK_DIFFERS",
+                        )
                       : t("ANKI_PANEL_DUPLICATE");
             body.createDiv({ cls: "fs-anki-sync-desc", text: hint });
         }

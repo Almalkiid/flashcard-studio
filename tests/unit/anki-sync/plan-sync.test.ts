@@ -253,6 +253,16 @@ describe("planSync: extra cases", () => {
         ]);
     });
 
+    it("back-differs says when the Anki note is being linked to another card", () => {
+        const first = card({ guid: "a1" });
+        const second = card({ guid: "a2", back: "other", firstLine: 5, lastLine: 5 });
+        const n = note({ noteId: 300, fsId: null });
+        expect(plan({ cards: [first, second], notes: [n] })).toEqual([
+            { kind: "match-imported", card: first, noteId: 300 },
+            { kind: "unlinked", reason: "back-differs", card: second, noteId: 300, taken: true },
+        ]);
+    });
+
     it("a guid-less card with the same front but a different back: not linked, not added", () => {
         const c = card({ guid: null, guidLine: null });
         const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
