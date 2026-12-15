@@ -593,6 +593,12 @@ export class SyncRunner {
         await save(); // the retried entries given up (card no longer linked) leave the list
         report.reviewsSent = sent.sent;
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
+        for (const { reason } of sent.held)
+            report.errors.push(
+                reason === "shared-guid"
+                    ? "answer waiting: this card shares its Anki link with a copy"
+                    : "answer waiting: for this card to come back",
+            );
 
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
         for (const id of sent.cardIds) cache.cards.delete(id);

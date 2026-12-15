@@ -265,6 +265,8 @@ export interface SendResult {
     lastT: Record<string, number>;
     /** Entries Anki refused (a card suspended, buried or missing in Anki) and that are still waiting, for the panel. */
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
+    /** Entries kept waiting because their card is not on `linked` this pass, for the panel. */
+    held: { device: string; entry: ReviewLogEntry; reason: "shared-guid" | "card-missing" }[];
     /** The Anki cards whose entries were dealt with (sent, dropped or refused): their schedule is pulled again. */
     cardIds: number[];
 }
@@ -315,6 +317,7 @@ export async function sendReviews(
         dropped: 0,
         lastT: { ...options.lastSentReviewT },
         refused: [],
+        held: [],
         cardIds: [],
     };
     // The collected cards by segment id, to tell a card that is only missing from `linked` this pass (the index not
@@ -325,6 +328,18 @@ export async function sendReviews(
     const recordOfId = (id: string): LinkRecord | undefined => {
         const guid = cardOfId.get(id)?.guid;
         return guid === null || guid === undefined ? undefined : options.links?.[guid];
+    };
+    /** Fills `result.held`: every entry still waiting whose card is not on `linked`, and why. */
+    const listHeld = (): void => {
+        const guidCount = new Map<string, number>();
+        for (const card of options.cards ?? [])
+            if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
+        for (const { device, entry } of waiting) {
+            if (segmentOfId.has(entry.c)) continue;
+            const guid = cardOfId.get(entry.c)?.guid;
+            const shared = guid !== null && guid !== undefined && (guidCount.get(guid) ?? 0) > 1;
+            result.held.push({ device, entry, reason: shared ? "shared-guid" : "card-missing" });
+        }
     };
     /** The card is in the vault with a link record but not on `linked`: its entries wait. */
     const isHeld = (id: string): boolean => recordOfId(id) !== undefined;
@@ -359,7 +374,10 @@ export async function sendReviews(
         ...retries.map((item): Queued => ({ ...item, retry: item })),
         ...fresh.map((item): Queued => ({ ...item, retry: null })),
     ];
-    if (queue.length === 0) return result;
+    if (queue.length === 0) {
+        listHeld();
+        return result;
+    }
     const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
     const sendable = queue.filter(({ entry }) => segmentOfId.has(entry.c));
     result.cardIds = unique(sendable.map(({ entry }) => cardOf(entry)));
@@ -399,6 +417,7 @@ export async function sendReviews(
         result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
         await options.onSent?.(device, result.lastT[device]);
     }
+    listHeld();
     return result;
 }
 

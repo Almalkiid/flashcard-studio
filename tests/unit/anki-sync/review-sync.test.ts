@@ -465,6 +465,40 @@ describe("sendReviews", () => {
         expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
     });
 
+    test("every entry still waiting is reported with its reason: a shared guid, or a card missing this pass", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const copied = await cardsOf(BASIC.replace("<!--anki:g2-->", "<!--anki:g1-->"));
+        const none = (await linkSegments(client, copied, links)).linked;
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const shared = await sendReviews(client, [entry(1000, "aaa111")], none, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+            cards: copied,
+            links,
+        });
+        expect(shared.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "shared-guid"]]);
+
+        // The next pass holds it again, with nothing new to send
+        const again = await sendReviews(client, [], none, {
+            lastSentReviewT: shared.lastT,
+            refusedReviews: waiting,
+            cards: copied,
+            links,
+        });
+        expect(again.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "shared-guid"]]);
+
+        // The card is not collected this pass at all
+        const away = await sendReviews(client, [], [], {
+            lastSentReviewT: shared.lastT,
+            refusedReviews: waiting,
+            cards: [],
+            links,
+        });
+        expect(away.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "card-missing"]]);
+    });
+
     test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);
