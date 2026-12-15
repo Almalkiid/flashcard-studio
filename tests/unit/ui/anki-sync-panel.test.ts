@@ -424,4 +424,25 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
             /C\? has a note already/,
         );
     });
+
+    test("Confirm all leaves out a bulk note whose deck has a note already", async () => {
+        const bulk = (path: string, owned: boolean): DeckNoteEntry =>
+            deckNote({
+                path,
+                outcome: "unresolved",
+                reason: "text-short",
+                bulk: true,
+                cards: [{ guid: path, decks: [] }],
+                decks: [{ deck: path, cards: 0, owned }],
+            });
+        const ready = bulk("A/A.md", false);
+        const taken = bulk("B/B.md", true);
+        const { el, resolve } = open(report({ deckNotes: [ready, taken] }));
+        el.querySelector<HTMLButtonElement>(
+            '[data-list="bulk"] button[data-choice="confirm-all"]',
+        )?.click();
+        expect(confirms[0].text).toContain("1 note");
+        await confirms[0].confirm();
+        expect(resolve.mock.calls).toEqual([[ready, "confirm-all"]]);
+    });
 });

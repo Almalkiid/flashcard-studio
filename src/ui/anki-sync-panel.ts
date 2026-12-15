@@ -179,6 +179,9 @@ function confirmText(entries: SyncAction[], choice: Resolution): string | null {
 function disabledWhy(choice: Resolution, entry: SyncAction): string | null {
     if (entry.kind === "deck-note" && !entry.tagLine && writesDeckLine(choice))
         return t("ANKI_PANEL_NO_TAG_LINE");
+    // Confirm all makes a bulk note its one deck's: not when that deck has a note already
+    if (choice === "confirm-all" && entry.kind === "deck-note" && entry.decks[0]?.owned === true)
+        return t("ANKI_PANEL_DECK_HAS_NOTE", { deck: entry.decks[0].deck });
     if (choice === "link-existing" && !("card" in entry && entry.card !== undefined))
         return t("ANKI_PANEL_NOT_LINKABLE");
     if (

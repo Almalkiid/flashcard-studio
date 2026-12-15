@@ -1985,6 +1985,38 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(runner.lastReport?.deckNotes).toEqual([]);
     });
 
+    test("a bulk note whose deck has a note already is left out of the bulk: listed as that deck's note's, and Confirm all fails none", async () => {
+        const older = `${IMPORTED}/Biology/Biology.md`;
+        const chemistry = `${IMPORTED}/Chemistry/Chemistry.md`;
+        const { fake, vault, runner } = setup(
+            {
+                [older]: "#flashcards/Biology\n\ncell::unit of life\n<!--anki:b1-->\n",
+                [chemistry]: "#flashcards/Chemistry\n\natom::smallest unit\n<!--anki:c1-->\n",
+                "Study/Bio.md":
+                    "#flashcards/Bio\n<!--anki-deck:Biology-->\n\ngene::unit of heredity\n<!--anki:b2-->\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        // Edited in Anki: neither older note is settled by its text
+        fake.addFakeNote({ deck: "Biology", fields: { Front: "cell", Back: "edited" } });
+        fake.addFakeNote({ deck: "Chemistry", fields: { Front: "atom", Back: "edited" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        const entries = report.deckNotes.flatMap((entry) =>
+            entry.kind === "deck-note" ? [entry] : [],
+        );
+        expect(entries.map(({ path, reason, bulk }) => ({ path, reason, bulk }))).toEqual([
+            { path: older, reason: "owner-has-note", bulk: undefined },
+            { path: chemistry, reason: "text-short", bulk: true },
+        ]);
+        const failed = await runner.resolveAll(
+            entries.filter((entry) => entry.bulk === true),
+            "confirm-all",
+        );
+        expect(failed).toEqual([]);
+        expect(vault.texts.get(older)?.split("\n")[1]).toBe("");
+    });
+
     test("one choice for several entries that would make one deck's two owners: the second is refused, the first done", async () => {
         const first = `${IMPORTED}/C-/C-.md`;
         const second = "Elsewhere/C.md";

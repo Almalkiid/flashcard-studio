@@ -409,12 +409,19 @@ export async function listDeckNotes(
                       .map((other) => other.path)
                       .sort(byText)
                 : [];
+        // A note of the bulk entry whose deck has a note already can only be an extra note of it: it is listed as such,
+        // never confirmed with the others (Confirm all would fail on it)
+        const bulkOwned =
+            result.bulk === true &&
+            result.candidates.length === 1 &&
+            otherOwner(deckNotes, result.candidates[0], fact.path) !== undefined;
+        const reason = bulkOwned ? "owner-has-note" : result.reason;
         listed.push({
             kind: "deck-note",
             path: fact.path,
             outcome,
-            ...(result.reason === undefined ? {} : { reason: result.reason }),
-            ...(result.bulk === true ? { bulk: true as const } : {}),
+            ...(reason === undefined ? {} : { reason }),
+            ...(result.bulk === true && !bulkOwned ? { bulk: true as const } : {}),
             line: fact.line,
             tagLine: fact.tagLine ?? startsWithTagLine(await vault.readText(fact.path)),
             cards,
