@@ -491,6 +491,34 @@ describe("importNotes edge cases", () => {
         });
     });
 
+    test("with an index of the vault's tags, the notes outside the target folder are not read", async () => {
+        const host = new FakeHost();
+        host.texts.set("Elsewhere/C.md", "#flashcards/C\n\nQ::A\n");
+        const read = jest.spyOn(host, "readText");
+        Object.assign(host, { vaultTags: () => ["#flashcards/C", "#other"] });
+        const result = await importNotes(
+            [note(["one", "a"], { deck: "C" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(host.texts.get(result.notePaths[0]).split("\n")[0]).toBe("#flashcards/C-2");
+        expect(read.mock.calls.map(([path]) => path)).not.toContain("Elsewhere/C.md");
+    });
+
+    test("with the vault as the target, each note is read once", async () => {
+        const host = new FakeHost();
+        host.texts.set("Elsewhere/C.md", "#flashcards/C\n\nQ::A\n");
+        const read = jest.spyOn(host, "readText");
+        await importNotes(
+            [note(["one", "a"], { deck: "C" })],
+            NO_MEDIA,
+            { ...options, targetFolder: "" },
+            context(host),
+        );
+        expect(read.mock.calls.filter(([path]) => path === "Elsewhere/C.md")).toHaveLength(1);
+    });
+
     test("imports plain text as text when asked", async () => {
         const host = new FakeHost();
         await importNotes(

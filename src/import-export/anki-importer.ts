@@ -45,6 +45,8 @@ export interface ImportHost {
     createBinary(path: string, data: Uint8Array): Promise<void>;
     /** Paths of every Markdown note in the folder and its subfolders. */
     listNotes(folder: string): Promise<string[]>;
+    /** Every tag in use in the vault, with the `#`, from Obsidian's index, without reading the notes. */
+    vaultTags?(): string[];
 }
 
 /** The media files that came with the notes. A text file has none. */
@@ -211,13 +213,18 @@ export async function importNotes(
         if (described.tag !== null) noteTags.set(path, described.tag);
         noteDecks.set(path.toLowerCase(), described);
     }
-    // The deck tags on notes anywhere else in the vault are in use too
-    const targetPrefix = options.targetFolder === "" ? null : `${options.targetFolder}/`;
-    const outsideTags: string[] = [];
-    for (const path of await host.listNotes("")) {
-        if (targetPrefix !== null && path.startsWith(targetPrefix)) continue;
-        const tag = deckTagOfNote(await host.readText(path), context.flashcardTag);
-        if (tag !== null) outsideTags.push(tag);
+    // The tags on notes anywhere in the vault are in use too. The host's index has them; without one, the notes
+    // outside the target folder are read (those inside have been read above)
+    const vaultTags: string[] = [];
+    if (host.vaultTags !== undefined) {
+        vaultTags.push(...host.vaultTags());
+    } else if (options.targetFolder !== "") {
+        const targetPrefix = `${options.targetFolder}/`;
+        for (const path of await host.listNotes("")) {
+            if (path.startsWith(targetPrefix)) continue;
+            const tag = deckTagOfNote(await host.readText(path), context.flashcardTag);
+            if (tag !== null) vaultTags.push(tag);
+        }
     }
     const fresh: AnkiNote[] = [];
     for (const note of notes) {
@@ -334,7 +341,7 @@ export async function importNotes(
         ...Array.from(noteTags)
             .filter(([path]) => !batchPaths.has(path))
             .map(([, tag]) => tag),
-        ...outsideTags,
+        ...vaultTags,
     ];
     const tagOfDeck = deckTags(context.flashcardTag, batchDecks, existingTags, reserved);
     let written = 0;
