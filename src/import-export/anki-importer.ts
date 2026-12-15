@@ -108,6 +108,10 @@ export interface ImportResult {
         notePath: string;
         reason: NonNullable<NoteResult["reason"]>;
         candidates: string[];
+        /** The decks the note's cards are in (a deck renamed in Anki): it can be made the note of these too. */
+        evidenceDecks?: string[];
+        /** The decks of `candidates` and `evidenceDecks` that another note owns: the note can only be their extra. */
+        owned?: string[];
         /** True when the held deck's new note would go where a different note already is. */
         collision?: true;
     }[];
@@ -148,16 +152,25 @@ export function heldOf(
     deck: string,
     entry: DeckEntry | undefined,
     notes: ReadonlyMap<string, NoteResult>,
+    /** The deck map's entries by deck key. */
+    decks: ReadonlyMap<string, DeckEntry> = new Map(),
 ): ImportResult["held"][number] | null {
     if (entry === undefined)
         return { deck, notePath: "", reason: "held-by-other", candidates: [deck] };
     if (entry.status !== "held") return null;
     const holder = notes.get(entry.heldBy ?? "");
+    const evidenceDecks = holder?.evidenceDecks ?? [];
+    const owned = [...(holder?.candidates ?? []), ...evidenceDecks].filter((candidate) => {
+        const other = decks.get(deckKey(candidate));
+        return other?.status === "owned" && other.path !== entry.heldBy;
+    });
     return {
         deck: entry.deck,
         notePath: entry.heldBy ?? "",
         reason: holder?.reason ?? "held-by-other",
         candidates: holder?.candidates ?? [entry.deck],
+        ...(evidenceDecks.length === 0 ? {} : { evidenceDecks }),
+        ...(owned.length === 0 ? {} : { owned }),
     };
 }
 
@@ -311,7 +324,7 @@ export async function importNotes(
     for (const deck of new Set(unseen.map((note) => note.deck))) {
         const entry = entryOf(deck);
         const key = deckKey(deck);
-        const held = heldOf(deck, entry, deckMap.notes);
+        const held = heldOf(deck, entry, deckMap.notes, entries);
         if (held !== null) {
             result.held.push(held);
             heldKeys.add(key);

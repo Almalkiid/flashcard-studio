@@ -45,15 +45,20 @@ export async function heldNotes(
     for (const [path, entries] of byPath) {
         const text = await host.readText(path);
         const decks = new Map<string, string>();
+        // The note can be any of its candidates' and, for a deck renamed in Anki, of its cards' decks
         for (const entry of entries)
-            for (const deck of entry.candidates) decks.set(deckKey(deck), deck);
+            for (const deck of [...entry.candidates, ...(entry.evidenceDecks ?? [])])
+                if (!decks.has(deckKey(deck))) decks.set(deckKey(deck), deck);
         const disabled = startsWithTagLine(text) ? {} : { disabled: "no-tag-line" as const };
         // The deck map says a deck has an owner by reason, which also covers an older note with no deck line
         const owned = (deck: string): boolean =>
             entries.some(
                 (entry) =>
-                    entry.reason === "owner-has-note" &&
-                    entry.candidates.some((candidate) => deckKey(candidate) === deckKey(deck)),
+                    (entry.reason === "owner-has-note" &&
+                        entry.candidates.some(
+                            (candidate) => deckKey(candidate) === deckKey(deck),
+                        )) ||
+                    (entry.owned ?? []).some((other) => deckKey(other) === deckKey(deck)),
             ) ||
             facts.some(
                 (fact) =>

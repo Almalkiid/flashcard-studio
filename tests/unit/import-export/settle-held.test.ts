@@ -59,6 +59,64 @@ describe("settling a held deck in the import dialog", () => {
         expect(after.split("\n").filter((_, i) => i !== 1)).toEqual(before.split("\n"));
     });
 
+    test("a deck renamed in Anki: the older note's evidence deck is offered too, and choosing it writes its line", async () => {
+        const host = new FakeHost();
+        const spanish = "Flashcards/Imported/Spanish/Spanish.md";
+        host.texts.set(
+            spanish,
+            "#flashcards/Spanish\n\nhola\n?\nhello\n<!--anki:s1-->\n\nadios\n?\nbye\n<!--anki:s2-->\n",
+        );
+        // Spanish renamed Español in Anki: the package has the note's cards under the new name, and one new card
+        const first = await importNotes(
+            [
+                ankiNote("s1", "Español", "hola"),
+                ankiNote("s2", "Español", "adios"),
+                ankiNote("s3", "Español", "gracias"),
+            ],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(first.held).toMatchObject([
+            { deck: "Español", notePath: spanish, reason: "other-deck" },
+        ]);
+
+        const [note] = await heldNotes(host, first.held, "#flashcards");
+        expect(note.path).toBe(spanish);
+        expect(note.options.map((option) => option.choice)).toEqual([
+            "this-deck:Español",
+            "mixed",
+            "none",
+        ]);
+        await settleHeld(host, note, "this-deck:Español");
+        expect(host.texts.get(spanish)?.split("\n")[1]).toBe("<!--anki-deck:Espa%C3%B1ol-->");
+    });
+
+    test("an evidence deck another note owns is offered only as an extra note", async () => {
+        const host = new FakeHost();
+        const spanish = "Flashcards/Imported/Spanish/Spanish.md";
+        host.texts.set(spanish, "#flashcards/Spanish\n\nhola\n?\nhello\n<!--anki:s1-->\n");
+        host.texts.set(
+            "Elsewhere/Espanol.md",
+            "#flashcards/Espanol\n<!--anki-deck:Espa%C3%B1ol-->\n\nsi\n?\nyes\n<!--anki:e1-->\n",
+        );
+        // The note's card is in Español, which a note owns; the package also has a deck at the note's own path
+        const first = await importNotes(
+            [ankiNote("s1", "Español", "hola"), ankiNote("n1", "Spanish", "nuevo")],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(first.held).toMatchObject([{ deck: "Spanish", notePath: spanish }]);
+        const [note] = await heldNotes(host, first.held, "#flashcards");
+        expect(note.options.map((option) => option.choice)).toEqual([
+            "this-deck:Spanish",
+            "extra:Español",
+            "mixed",
+            "none",
+        ]);
+    });
+
     test("then re-running the import imports that deck's cards, once", async () => {
         const host = new FakeHost();
         oldNote(host);
