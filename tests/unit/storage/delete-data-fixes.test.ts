@@ -145,6 +145,35 @@ describe("moving comments into callouts", () => {
 });
 
 describe("F04: deleting scheduling data leaves code and other frontmatter values alone", () => {
+    test("a fenced example inside a quote keeps its scheduling comment and tag", async () => {
+        const example =
+            "> ```markdown\n> #flashcards/example\n> Q::A\n> <!--SR:!2026-10-20,12,260-->\n> ```\n";
+        const files = new Files({ "documentation.md": example });
+        await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
+        expect(files.texts.get("documentation.md")).toBe(example);
+    });
+
+    test("a quoted fence ends with its quote, so a card after it still loses its comment", async () => {
+        const files = new Files({
+            "cards.md": `#flashcards\n> \`\`\`\n> code\n\nQ::A\n${comment}\n`,
+        });
+        await files.modifier.deleteAllSchedulingDataInCards(false, []);
+        expect(files.texts.get("cards.md")).toBe("#flashcards\n> ```\n> code\n\nQ::A\n");
+    });
+
+    test("an inline code span with a line break keeps its literal tag", async () => {
+        const example = "Use `a\n#flashcards/example b` in documentation.\n";
+        const files = new Files({ "documentation.md": example });
+        await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
+        expect(files.texts.get("documentation.md")).toBe(example);
+    });
+
+    test("a code span does not run over a blank line", async () => {
+        const files = new Files({ "n.md": "A `open\n\n#flashcards/x close`\n" });
+        await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
+        expect(files.texts.get("n.md")).toBe("A `open\n\n close`\n");
+    });
+
     test("an untagged note with a fenced scheduling-comment example is unchanged, while the cards lose theirs", async () => {
         const example = `Documentation:\n\n\`\`\`markdown\nQ::A\n${comment}\n\`\`\`\n`;
         const files = new Files({
