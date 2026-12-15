@@ -527,7 +527,7 @@ describe("SyncRunner pass", () => {
         expect(cards).toHaveLength(2);
     });
 
-    test("an older note holding C#'s guids stays out of C? when C# is renamed Csharp in Anki: nothing moves into C?, nothing is marked", async () => {
+    test("known limit: an older note holding C#'s guids is C?'s when C# is renamed Csharp in Anki, but nothing moves in Anki and the note is not marked", async () => {
         const older = "#flashcards/C\n\nq::a\n<!--anki:g1-->\n";
         const { fake, vault, runner } = setup(
             { "Flashcards/Imported/C-/C-.md": older },

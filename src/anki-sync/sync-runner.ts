@@ -561,12 +561,10 @@ export class SyncRunner {
         recordPendingAdds(state, actions);
         await save();
 
-        // The notes first: a new card has its guid before Anki has its note
+        // The notes first. Which deck a guid is in comes from Anki only: a vault card's deck is read from the note it
+        // is in, so it cannot tell whose that note is
         const deckGuids = new Map<string, Set<string>>();
         for (const [deck, set] of ankiGuids) deckGuids.set(deck, new Set(set));
-        for (const card of cards)
-            if (card.guid !== null)
-                deckGuids.set(card.deck, (deckGuids.get(card.deck) ?? new Set()).add(card.guid));
         const onNotes = await applyToNotes(vault, actions, {
             ...notesOptions,
             decks: ankiDecks,

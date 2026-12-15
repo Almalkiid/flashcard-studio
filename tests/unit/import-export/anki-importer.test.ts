@@ -565,7 +565,7 @@ describe("importNotes edge cases", () => {
             expect(text).not.toContain("anki-deck");
         });
 
-        test("an older note holding the guid of another deck of the batch (C# renamed Csharp) is not C?'s: C? is numbered, nothing is marked", async () => {
+        test("known limit: an older note holding the guid of a renamed deck (C# renamed Csharp) is still C?'s, at its plain path, and is not marked", async () => {
             const host = new FakeHost();
             legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-old");
             const result = await importNotes(
@@ -577,12 +577,11 @@ describe("importNotes edge cases", () => {
                 options,
                 context(host),
             );
-            // Csharp's card is in the vault already, so only C? has a note to write
-            expect(result.notePaths).toEqual(["Flashcards/Imported/C- 2/C- 2.md"]);
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
             const older = host.texts.get("Flashcards/Imported/C-/C-.md");
-            expect(older).not.toContain("q1");
+            expect(older).toContain("q1");
             expect(older).not.toContain("anki-deck");
-            expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")).toContain("anki-deck:C%3F");
+            expect(host.texts.has("Flashcards/Imported/C- 2/C- 2.md")).toBe(false);
         });
 
         test("an older note that holds a guid of the deck is marked with the deck", async () => {

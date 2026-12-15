@@ -95,3 +95,8 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
   `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its later answers go to the original.
 - **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
   stays in Anki.
+- **Decks renamed in Anki, in notes from an older import.** Decks imported by version 0.26 or earlier have notes that
+  don't record their deck's name. Such a note always belongs to the deck its folder is named after. If you renamed that
+  deck in Anki, and another deck has a name that makes the same folder name (such as `C#` and `C?`, which both make
+  `C-`), that other deck's new cards are added to the older note. Nothing is moved in Anki. Renaming the folder and
+  note to match the new deck name avoids it.

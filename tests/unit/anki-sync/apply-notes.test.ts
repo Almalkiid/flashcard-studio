@@ -723,7 +723,7 @@ describe("applyToNotes", () => {
             );
         });
 
-        test("an older note holding the guids of a deck that was renamed is nobody's: C? is numbered, nothing is marked", async () => {
+        test("known limit: an older note holding the guids of a renamed deck is still C?'s, at its plain path, and is not marked", async () => {
             const host = new FakeHost();
             const older = "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n";
             host.texts.set("Flashcards/Imported/C-/C-.md", older);
@@ -735,10 +735,10 @@ describe("applyToNotes", () => {
                 deckGuids,
             });
             expect(result.failed).toEqual([]);
-            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(older);
-            const made = host.texts.get("Flashcards/Imported/C- 2/C- 2.md");
-            expect(made).toContain("<!--anki:v1-->");
-            expect(made.split("\n")[0]).toBe("#flashcards/C-2");
+            const kept = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(kept).toContain("<!--anki:v1-->");
+            expect(kept).not.toContain("anki-deck");
+            expect(host.texts.has("Flashcards/Imported/C- 2/C- 2.md")).toBe(false);
         });
 
         test("a new deck takes no tag that a hand-made deck of the vault has", async () => {

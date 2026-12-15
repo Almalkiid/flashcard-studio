@@ -248,21 +248,17 @@ export function deckNotePaths(
         );
         if (owner !== undefined && !pinned.has(owner)) pinned.set(owner, note.path ?? lower);
     }
-    const known = new Set(
-        Array.from(ownership?.guids.values() ?? []).flatMap((set) => Array.from(set)),
-    );
     for (const [lower, note] of existing) {
         if (note.deck !== null) continue;
         const candidates = Array.from(paths.keys()).filter(
             (deck) => !pinned.has(deck) && plainPath(deck) === lower,
         );
-        // A note with a guid whose deck is known is the deck's that has it; with none sharing it, it is no deck's of
-        // this batch and its path and tag stay taken. A note none of whose guids is known (or that has none) is the
-        // plain path's.
-        const owner = Array.from(note.guids).some((guid) => known.has(guid))
-            ? candidates.find((deck) => sharesGuid(note, ownership, deck))
-            : (candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
-              candidates[0]);
+        // An older note is always a deck's whose plain path it is at, never no deck's. Guids only choose between decks
+        // that share the path: the one that brings a guid the note has, else the one the path is its own name for.
+        const owner =
+            candidates.find((deck) => sharesGuid(note, ownership, deck)) ??
+            candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
+            candidates[0];
         if (owner !== undefined) pinned.set(owner, note.path ?? lower);
     }
     for (const [deck, path] of pinned) paths.set(deck, path);
