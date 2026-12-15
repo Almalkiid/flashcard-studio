@@ -166,6 +166,7 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
         passes,
         written,
         over,
+        entries,
         conversions: () => conversions,
     };
 }
@@ -1210,5 +1211,49 @@ describe("SyncRunner: a deck unticked for a while keeps the links of its cards",
         const after = await store.load("User 1");
         expect(after.links[guid]).toBeDefined();
         expect(after.refusedReviews).toHaveLength(1);
+    });
+});
+
+describe("SyncRunner: answers of cards that are never sent to Anki", () => {
+    test("an answer on an image occlusion card in a linked deck is not queued and shows no line", async () => {
+        const { runner, store, entries } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n\n```image-occlusion\nimage: [[Heart.png]]\nquestion: Name\nmask: a rect 0 0 .5 .5 | Left\n```\n<!--SR:!2026-12-10,4,250,id=occ111-->\n",
+        });
+        entries.push({
+            device: "mac",
+            entry: { t: 1000, c: "occ111", r: 3, k: 1, ivl: 1, li: 1, ms: 4000, dk: "S", f: A },
+        });
+        const report = await runner.syncNow();
+        expect(report.notSynced).toBe(1);
+        expect(report.errors).toEqual([]);
+        expect((await store.load("User 1")).refusedReviews).toEqual([]);
+        const again = await runner.syncNow();
+        expect(again.errors).toEqual([]);
+    });
+
+    test("answers waiting for a card whose link was removed are dropped at once, with one line", async () => {
+        const { vault, runner, store, over } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n<!--SR:!2026-12-10,4,250,id=aaa111-->\n",
+        });
+        await runner.syncNow();
+        const state = await store.load("User 1");
+        const [guid] = Object.keys(state.links);
+        state.cardIds = { aaa111: guid };
+        state.refusedReviews = [
+            {
+                device: "mac",
+                entry: { t: 1000, c: "aaa111", r: 3, k: 1, ivl: 1, li: 1, ms: 4000, dk: "S", f: A },
+            },
+        ];
+        delete state.links[guid];
+        await store.save(state);
+        // The card is out of the vault's decks too, so only the kept id says what the answer was for
+        over.ankiLinkedDecks = ["flashcards/Other"];
+        vault.texts.set(A, "#flashcards/Spanish\n\nother::text\n");
+        const report = await runner.syncNow();
+        expect(report.errors).toContain("1 answer dropped: its card is no longer linked");
+        const after = await store.load("User 1");
+        expect(after.refusedReviews).toEqual([]);
+        expect(after.cardIds).toEqual({});
     });
 });

@@ -595,9 +595,8 @@ export class SyncRunner {
         // Answers to Anki, then Anki's schedules, suspends and flags into the notes
         const { linked: allLinked } = await linkSegments(client, cards, state.links, cache);
         // Which card each answer's `id=` token belongs to, kept whichever decks are ticked; an entry goes with its record
+        // (an id whose link record is gone stays until after `sendReviews`, which drops its waiting answers)
         const cardIds = (state.cardIds ??= {});
-        for (const [id, guid] of Object.entries(cardIds))
-            if (!state.links[guid]) delete cardIds[id];
         const guidCount = new Map<string, number>();
         for (const card of cards)
             if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
@@ -623,6 +622,12 @@ export class SyncRunner {
                 lastSentReviewT: state.lastSentReviewT,
                 refusedReviews: (state.refusedReviews ??= []),
                 cardIds,
+                skipIds: new Set([
+                    ...report.notSyncedCards.flatMap((card) => card.cardIds ?? []),
+                    ...report.ignoredCards.flatMap((card) =>
+                        card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])),
+                    ),
+                ]),
                 cards,
                 links: state.links,
                 indexReady: this.host.indexReady(),
@@ -632,12 +637,18 @@ export class SyncRunner {
                 },
             },
         );
+        for (const [id, guid] of Object.entries(cardIds))
+            if (!state.links[guid]) delete cardIds[id];
         await save(); // the retried entries given up (card no longer linked) leave the list
         report.reviewsSent = sent.sent;
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
         if (sent.expired > 0)
             report.errors.push(
                 `${sent.expired} answer${sent.expired === 1 ? "" : "s"} dropped: their cards were not found for 30 days`,
+            );
+        if (sent.unlinked > 0)
+            report.errors.push(
+                `${sent.unlinked} answer${sent.unlinked === 1 ? "" : "s"} dropped: ${sent.unlinked === 1 ? "its card is" : "their cards are"} no longer linked`,
             );
         if (sent.ambiguous > 0)
             report.errors.push(

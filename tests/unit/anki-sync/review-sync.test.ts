@@ -365,7 +365,7 @@ describe("sendReviews", () => {
             cards: await cardsOf(BASIC),
             links: { g2: record("g2", 200) },
         });
-        expect(second).toMatchObject({ sent: 0, dropped: 1 });
+        expect(second).toMatchObject({ sent: 0, unlinked: 1 });
         expect(waiting).toEqual([]);
     });
 
@@ -385,7 +385,7 @@ describe("sendReviews", () => {
             cards,
             links,
         });
-        expect(result).toMatchObject({ sent: 1, dropped: 1 });
+        expect(result).toMatchObject({ sent: 1, unlinked: 1 });
         expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
         expect(waiting).toEqual([]);
     });
@@ -1192,5 +1192,80 @@ describe("sendReviews: ticked decks and the order of the answers", () => {
         );
         expect(result.sent).toBe(2);
         expect(fake.answers.map((a) => a.ease)).toEqual([1, 4]);
+    });
+});
+
+describe("sendReviews: answers of cards that are never sent, and of copies", () => {
+    test("skipIds: a card of a linked file that is not synced gets nothing queued", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const result = await sendReviews(client, [entry(1000, "occ111")], [], {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+            cards: await cardsOf(BASIC),
+            links: { g1: record("g1", 100) },
+            cardIds: {},
+            skipIds: new Set(["occ111"]),
+            indexReady: true,
+        });
+        expect(waiting).toEqual([]);
+        expect(result).toMatchObject({ sent: 0, held: [] });
+    });
+
+    test("an entry that waited while its id was unique is sent to the original once a copy's id is fixed", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g3: record("g3", 300) };
+        const text = (copyId: string | null) =>
+            [
+                "#flashcards/S",
+                "",
+                "hola::hello",
+                "<!--SR:!2026-12-10,4,250,id=aaa111-->",
+                "<!--anki:g1-->",
+                ...(copyId === null
+                    ? []
+                    : [
+                          "",
+                          "hola::hello copy",
+                          `<!--SR:!2026-12-10,4,250,id=${copyId}-->`,
+                          "<!--anki:g3-->",
+                      ]),
+                "",
+            ].join("\n");
+        const waiting = [{ device: "mac", entry: entry(1000, "aaa111").entry }];
+        const run = async (copyId: string | null, lastT: Record<string, number>) => {
+            const cards = await cardsOf(text(copyId));
+            return sendReviews(client, [], (await linkSegments(client, cards, links)).linked, {
+                lastSentReviewT: lastT,
+                refusedReviews: waiting,
+                cards,
+                links,
+            });
+        };
+        await run("aaa111", { mac: 1000 }); // the copy exists, the ids are the same
+        expect(waiting).toHaveLength(1);
+        const fixed = await run("ccc333", { mac: 1000 });
+        expect(fixed).toMatchObject({ sent: 1, ambiguous: 0 });
+        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+    });
+
+    test("waiting answers of a card whose link record is gone are dropped at once and counted", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const waiting = [{ device: "mac", entry: entry(1000, "aaa111").entry }];
+        const result = await sendReviews(client, [], [], {
+            lastSentReviewT: { mac: 1000 },
+            refusedReviews: waiting,
+            cards: [],
+            links: {},
+            cardIds: { aaa111: "g1" },
+            indexReady: true,
+        });
+        expect(result).toMatchObject({ unlinked: 1, expired: 0 });
+        expect(waiting).toEqual([]);
     });
 });

@@ -306,6 +306,8 @@ export interface SendOptions {
      * an entry Anki takes, or that is dropped, leaves it; a new one Anki refuses joins it.
      */
     refusedReviews?: WaitingReview[];
+    /** The `id=` tokens of cards that are never sent to Anki (not synced, or unlinked in the panel): not queued. */
+    skipIds?: Set<string>;
     /** The persisted `id=` token to guid map (`SyncState.cardIds`): tells a card of an unticked deck from an unknown id. */
     cardIds?: Record<string, string>;
     /** The cards collected this pass, to tell a card that is only missing from `linked` from one that is gone. */
@@ -329,6 +331,8 @@ export interface SendResult {
     expired: number;
     /** Waiting entries not sent: given while two cards had the same `id=` token, so the card they were for is unknown. */
     ambiguous: number;
+    /** Waiting entries given up because their card's link record is gone. */
+    unlinked: number;
     /** Entries kept waiting because their card is not on `linked` this pass, for the panel. */
     held: {
         device: string;
@@ -391,6 +395,7 @@ export async function sendReviews(
         held: [],
         expired: 0,
         ambiguous: 0,
+        unlinked: 0,
         cardIds: [],
     };
     // The collected cards by segment id, and how many cards have each id, to tell a card that is only missing from
@@ -446,18 +451,17 @@ export async function sendReviews(
     for (const item of [...waiting]) {
         const id = item.entry.c;
         const segment = segmentOfId.get(id);
-        const leave = (counter: "dropped" | "expired" | "ambiguous"): void => {
+        const leave = (counter: "dropped" | "expired" | "ambiguous" | "unlinked"): void => {
             waiting.splice(waiting.indexOf(item), 1);
             result[counter]++;
         };
-        if (segment === undefined && isAmbiguous(id)) item.ambiguous = true;
         if (segment !== undefined) {
             // Answered while two cards had the same id: which card it was for is not known, so it is not sent
             if (item.ambiguous === true) leave("ambiguous");
             else if (item.entry.t <= segment.linkedAt) leave("dropped");
             else retries.push(item);
         } else if (isGone(id)) {
-            leave("dropped");
+            leave("unlinked");
         } else if (isUnknown(id)) {
             item.missingSince ??= now;
             if (
@@ -475,6 +479,7 @@ export async function sendReviews(
     const fresh: Queued[] = [];
     for (const { device, entry } of entries) {
         if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) continue;
+        if (options.skipIds?.has(entry.c)) continue;
         const segment = segmentOfId.get(entry.c);
         if (segment !== undefined) {
             if (entry.t > segment.linkedAt) fresh.push({ device, entry, retry: null });
