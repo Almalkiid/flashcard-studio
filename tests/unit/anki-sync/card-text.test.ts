@@ -1,4 +1,8 @@
 import { cardHash, newGuid } from "src/anki-sync/card-text";
+import { fieldToMarkdown } from "src/import-export/field-to-markdown";
+import { markdownToHtml } from "src/import-export/markdown-to-html";
+
+import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 
 describe("cardHash", () => {
     it("ignores an SR comment, an anki comment and trailing spaces", () => {
@@ -16,5 +20,26 @@ describe("cardHash", () => {
 describe("newGuid", () => {
     it("is fs- and twelve base36 characters", () => {
         expect(newGuid()).toMatch(/^fs-[0-9a-z]{12}$/);
+    });
+});
+
+describe("the .apkg round trip keeps the back's hash (first pairing needs the same back)", () => {
+    // Export: Markdown to the HTML an .apkg field holds. Import: that HTML back to Markdown, as the sync reads a note.
+    // The stand-in for Obsidian's `htmlToMarkdown` is used, as in the other unit tests.
+    const viaApkg = (markdown: string): string =>
+        fieldToMarkdown(markdownToHtml(markdown, { embed: (target) => target }), {
+            htmlToMarkdown: simpleHtmlToMarkdown,
+            resolveMedia: (reference) => reference,
+        });
+
+    test.each([
+        ["inline math", "area is $\\pi r^2$ here"],
+        ["display math", "so\n$$\\frac{a}{b}=c$$\nholds"],
+        ["image embed", "see ![[pic.png]] above"],
+        ["bold and italic", "**bold** and *italic* text"],
+        ["a list", "- one\n- two\n- three"],
+        ["a line break", "first line\nsecond line"],
+    ])("%s", (_name, back) => {
+        expect(cardHash("q", viaApkg(back))).toBe(cardHash("q", back));
     });
 });
