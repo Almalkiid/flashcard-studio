@@ -215,6 +215,7 @@ const en = {
     ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
     ANSWER_SAVED_THEN_FAILED:
         "Your answer was saved, but a step after it failed. Don't answer this card again.",
+    ANSWER_SAVED_BURY_FAILED: "Answer saved, but burying its siblings failed.",
     CHANGE_NOT_SAVED_TRY_AGAIN: "Couldn't save this change. Try again.",
     CHANGE_SAVED_THEN_FAILED: "The change was saved, but a step after it failed.",
     CHANGE_NOT_SAVED_NOTE_CHANGED:

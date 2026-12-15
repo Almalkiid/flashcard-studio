@@ -470,8 +470,8 @@ describe("an answer that could not be finished", () => {
         ]);
     });
 
-    test("a failure after the note was written is not an invitation to answer again", async () => {
-        const { cm, note } = await setUp("#flashcards Q:::A", {
+    test("a failed write of the buried cards is told, and the review goes on to the next card", async () => {
+        const { cm, note } = await setUp("#flashcards Q:::A\n\n#flashcards R::S", {
             settings: { burySiblingCards: true },
         });
         await cm.open();
@@ -486,7 +486,7 @@ describe("an answer that could not be finished", () => {
         const told = (Notice as unknown as jest.Mock<void, [string]>).mock.calls.map(
             ([text]) => text,
         );
-        expect(told).toContain(t("ANSWER_SAVED_THEN_FAILED"));
-        expect(told).not.toContain(t("ANSWER_NOT_SAVED_TRY_AGAIN"));
+        expect(told).toEqual([t("ANSWER_SAVED_BURY_FAILED")]);
+        expect(note.reviewSession.currentCard.question.questionText.original).toContain("R::S");
     });
 });

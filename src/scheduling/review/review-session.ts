@@ -582,7 +582,13 @@ export class ReviewSession implements IReviewSession {
     private async burySiblings(question: Question): Promise<void> {
         if (this.currentDeck.getQuestionReviewItemCount(question) > 1) {
             this.postponed.add(question);
-            await this.postponed.write();
+            try {
+                await this.postponed.write();
+            } catch (error) {
+                // The answer is saved; the burying holds for this session and is only not kept for later ones
+                console.error("Flashcard Studio: could not save the buried cards", error);
+                new Notice(t("ANSWER_SAVED_BURY_FAILED"));
+            }
         }
     }
 
