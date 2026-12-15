@@ -1,6 +1,7 @@
 import { DataAdapter, Platform } from "obsidian";
 
 import { AnkiConnect } from "src/anki-sync/anki-connect";
+import * as cardTextModule from "src/anki-sync/card-text";
 import { cardHash } from "src/anki-sync/card-text";
 import * as planModule from "src/anki-sync/plan-sync";
 import { RunnerStatus, SyncRunner } from "src/anki-sync/sync-runner";
@@ -657,7 +658,13 @@ describe("SyncRunner pass", () => {
         expect(calls.get("notesInfo")).toBe(1);
         expect(calls.get("cardsInfo")).toBe(1);
         expect(calls.get("getReviewsOfCards")).toBeUndefined();
-        expect(calls.get("findCards")).toBeUndefined();
+        // Only the ids of the filtered decks' cards, found every pass (a filtered deck is rebuilt under its name)
+        expect(
+            fake.calls
+                .slice(from)
+                .filter((call) => call.action === "findCards")
+                .map((call) => call.params.query),
+        ).toEqual(["deck:filtered"]);
 
         // A card reviewed in Anki: only its history is read
         const changed = [...fake.cards.values()][0];
@@ -1587,11 +1594,11 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(count(vault, "cell::")).toBe(1);
     });
 
-    test("the first pull-add into a hinted deck is a preview", async () => {
+    test("a pull-add into a hinted deck is a preview only when it has the question of a card of the hinting note; other new cards are pulled (N-C)", async () => {
         const spanish = `${IMPORTED}/Spanish/Spanish.md`;
         const espanol = `${IMPORTED}/Español/Español.md`;
         const older =
-            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n";
+            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n\ngracias::thanks\n<!--anki:a3-->\n";
         const { fake, vault, runner } = setup(
             {
                 [spanish]: older,
@@ -1602,22 +1609,26 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
         // Moved to Español in Anki: the older note's card points there by its text
         fake.addFakeNote({ deck: "Español", fields: { Front: "adios", Back: "bye" } });
+        // Moved and edited: same question, another answer
         const gracias = fake.addFakeNote({
             deck: "Español",
-            fields: { Front: "gracias", Back: "thanks" },
+            fields: { Front: "gracias", Back: "thank you" },
         });
+        // New in Español, nothing to do with the older note
+        fake.addFakeNote({ deck: "Español", fields: { Front: "perro", Back: "dog" } });
 
         const report = await runner.syncNow();
         expect(report.errors).toEqual([]);
-        expect(report.pulled).toBe(0);
-        expect(count(vault, "gracias")).toBe(0);
+        expect(report.pulled).toBe(1);
+        expect(vault.texts.get(espanol)).toContain("perro");
+        expect(count(vault, "gracias")).toBe(1);
         expect(vault.texts.get(spanish)).toBe(older);
         expect(report.previews).toEqual([
             {
                 kind: "pull-preview",
                 deck: "Español",
                 notes: [expect.objectContaining({ noteId: gracias.noteId })] as unknown,
-                sameQuestion: [],
+                sameQuestion: [expect.objectContaining({ noteId: gracias.noteId })] as unknown,
             },
         ]);
         expect(changeDecks(fake)).toEqual([]);
@@ -1801,6 +1812,104 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(runner.status).toBe("error");
         expect(vault.log).toEqual([]);
         expect(vault.texts.get(path)).toBe(older);
+    });
+
+    test("an Anki note exactly matching a 0.26 card in a study note outside the pull folder and the linked decks is listed, not pulled", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const study = "Study/biology.md";
+        const { fake, vault, runner } = setup({
+            [spanish]: `#flashcards/Spanish\n${owner("Spanish")}\n\nhola::hello\n<!--anki:g1-->\n`,
+            // Moved here by hand: no deck line, no deck tag of a linked deck
+            [study]: "#flashcards/Science\n\ncell::unit of life\n<!--anki:g7-->\n",
+        });
+        fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        const cell = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "cell", Back: "unit of life" },
+        });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(count(vault, "cell")).toBe(1);
+        expect(report.unlinked).toEqual([
+            {
+                kind: "unlinked",
+                reason: "already-in-vault",
+                note: expect.objectContaining({ noteId: cell.noteId }) as unknown,
+                path: study,
+            },
+        ]);
+    });
+
+    test("the duplicate check hashes each vault card once, not once per new Anki note", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const study = Array.from({ length: 40 }, (_, at) => `q${at}::a${at}\n<!--anki:s${at}-->`);
+        const { fake, runner } = setup({
+            [spanish]: `#flashcards/Spanish\n${owner("Spanish")}\n`,
+            "Study/many.md": `#flashcards/Science\n${extra("Science")}\n\n${study.join("\n\n")}\n`,
+        });
+        // Same questions, other answers: not twins, so each is pulled
+        for (let at = 0; at < 30; at++)
+            fake.addFakeNote({ deck: "Spanish", fields: { Front: `q${at}`, Back: "other" } });
+        const hashes = jest.spyOn(cardTextModule, "cardHash");
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(30);
+        // Once per vault card and once or twice per new note; comparing each pair would be 40 x 30
+        expect(hashes.mock.calls.length).toBeLessThan(300);
+    });
+
+    test("an unsettled older note's text matches are read again from Anki only when Anki changed", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        // Its deck is not linked, so its cards are never matched and linked by the plan: the note stays unsettled
+        const older =
+            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n";
+        const { fake, vault, runner } = setup(
+            { [path]: older },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+        const edited = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "adios", Back: "goodbye" },
+        });
+        const notesInfo = (from: number) =>
+            fake.calls.slice(from).filter((call) => call.action === "notesInfo").length;
+
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(path)).toBe(older);
+        let from = fake.calls.length;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(notesInfo(from)).toBe(0);
+
+        // Edited back in Anki: read again, and now every card matches, so the note is settled
+        edited.fields.Back = "bye";
+        edited.mod = 100_000;
+        from = fake.calls.length;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(notesInfo(from)).toBeGreaterThan(0);
+        expect(vault.texts.get(path)?.split("\n")[1]).toBe(owner("Spanish"));
+    });
+
+    test("a filtered deck empty at first and rebuilt later is still left out: no note is made for it", async () => {
+        const { fake, vault, runner } = setup({});
+        fake.decks.add("Custom Study Session");
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "uno", Back: "one" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        // Rebuilt: a new card of Spanish now sits in it; Anki's deck list is the same
+        const note = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello" },
+        });
+        fake.cardDecks.set(note.cards[0], "Custom Study Session");
+        fake.filteredCards.add(note.cards[0]);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.has(`${IMPORTED}/Custom Study Session/Custom Study Session.md`)).toBe(
+            false,
+        );
     });
 
     // The audit reproductions (audit-senior-older-notes, audit-senior-deck-note), as the shared deck map settles them

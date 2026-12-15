@@ -191,6 +191,29 @@ function deckQuery(deck: string): string {
     return `deck:"${deck.replace(/[\\"*_]/g, "\\$&")}"`;
 }
 
+/**
+ * What changes when a note of the decks is added, deleted, edited or moved, read without reading the notes: the
+ * notes' ids per deck (`findNotes`) and each note's `mod` (`notesModTime`, which AnkiConnect answers from
+ * `note.mod`). Returns the ids too, so a full read needs no second search.
+ */
+export async function ankiNotesStamp(
+    client: AnkiConnect,
+    ankiDecks: string[],
+): Promise<{ ids: number[]; stamp: string }> {
+    if (ankiDecks.length === 0) return { ids: [], stamp: "" };
+    const found = (await client.multi(
+        ankiDecks.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
+    )) as number[][];
+    const ids = [...new Set(found.flat())];
+    const mods =
+        ids.length === 0
+            ? []
+            : await client.call<{ noteId?: number; mod?: number }[]>("notesModTime", {
+                  notes: ids,
+              });
+    return { ids, stamp: JSON.stringify([found, mods.map((note) => note.mod ?? null)]) };
+}
+
 async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number, NoteInfo>> {
     if (ids.length === 0) return new Map();
     const infos = await client.call<(NoteInfo | Record<string, never>)[]>("notesInfo", {

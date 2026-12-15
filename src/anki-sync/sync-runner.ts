@@ -10,6 +10,7 @@ import {
     AnkiApplyOptions,
     ankiMediaFetcher,
     ankiMediaLookup,
+    ankiNotesStamp,
     applyToAnki,
     assignGuids,
     errorText,
@@ -222,12 +223,17 @@ const subjectOf = (action: SyncAction): string =>
 interface PassDeckMap {
     map: DeckMap;
     facts: NoteFacts[];
+    /** The guids of every note of the vault that holds one, by path. */
+    guidPaths: Map<string, string[]>;
     /** Every deck Anki has (filtered decks too). */
     ankiDecks: string[];
     /** The decks a mixed or none deck line releases, by deck key: their first new cards are listed, not pulled. */
     released: Set<string>;
-    /** The decks the text of a note waiting in Fix by hand points to, by deck key: their new cards are listed. */
-    hinted: Set<string>;
+    /**
+     * The decks the text of a note waiting in Fix by hand points to, by deck key, with the question keys
+     * (`cardHash(front, "")`) of that note's cards: a new card of the deck with one of those questions is listed.
+     */
+    hinted: Map<string, Set<string>>;
     /** The tag of each deck's cards and the tags no deck takes, for {@link ankiDeckResolver}. */
     tags: Map<string, string>;
     reserved: string[];
@@ -270,6 +276,8 @@ export class SyncRunner {
     private readonly noteFacts = new NoteFactsCache();
     /** Anki's filtered decks, read again when Anki's list of decks changes (`key`). */
     private filtered: { key: string; decks: Set<string> } | null = null;
+    /** Anki's notes as read for the text matches of older notes, with the cards and Anki stamp they were read for. */
+    private matchNotes: { key: string; notes: AnkiNoteView[] } | null = null;
 
     /** The report of the last pass that ended, less the entries the user dealt with in the panel since. */
     lastReport: SyncReport | null = null;
@@ -457,12 +465,15 @@ export class SyncRunner {
         for (const listener of this.listeners) listener(status);
     }
 
-    /** The names of Anki's filtered decks (the decks of the cards `deck:filtered` finds), read when the deck list changes. */
-    private async filteredDecks(ankiDecks: string[]): Promise<Set<string>> {
-        const key = [...ankiDecks].sort(byText).join("\u0000");
-        if (this.filtered?.key === key) return this.filtered.decks;
+    /**
+     * The names of Anki's filtered decks (the decks of the cards `deck:filtered` finds). The card ids are found every
+     * pass, as a filtered deck is emptied and rebuilt with its name unchanged; their decks are read when the ids change.
+     */
+    private async filteredDecks(): Promise<Set<string>> {
         const { client } = this.host;
         const ids = await client.call<number[]>("findCards", { query: "deck:filtered" });
+        const key = [...ids].sort((a, b) => a - b).join(",");
+        if (this.filtered?.key === key) return this.filtered.decks;
         const decks = new Set<string>();
         if (ids.length > 0) {
             const cards = await client.call<{ deckName?: string }[]>("cardsInfo", { cards: ids });
@@ -488,8 +499,8 @@ export class SyncRunner {
         const flashcardTag = settings.flashcardTags[0] ?? "#flashcards";
         // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
         const ankiDecks = await client.call<string[]>("deckNames");
-        const filtered = await this.filteredDecks(ankiDecks);
-        const { facts: read } = await this.noteFacts.read(vault, flashcardTag);
+        const filtered = await this.filteredDecks();
+        const { facts: read, guidPaths } = await this.noteFacts.read(vault, flashcardTag);
         const inAnki = new Set(ankiDecks.map(deckKey));
         const named = (fact: NoteFacts): string | null =>
             fact.line !== null && (fact.line.kind === "owner" || fact.line.kind === "extra")
@@ -525,6 +536,7 @@ export class SyncRunner {
 
         // Exact text matches, for the older notes none of whose guids Anki can tell of (a 0.26 import, never synced)
         const textMatches = new Map<string, TextMatch[]>();
+        const questionsOf = new Map<string, Set<string>>();
         const untold = facts.filter(
             (fact) =>
                 isOlder(fact) &&
@@ -536,10 +548,24 @@ export class SyncRunner {
             for (const fact of untold)
                 for (const card of guidCardsOf(await vault.readText(fact.path), settings))
                     cards.push({ path: fact.path, ...card });
-            const notes = await readAnkiNotes(client, ankiDecks, {
-                ...conversion,
-                converted: this.converted,
-            });
+            for (const card of cards) {
+                const questions = questionsOf.get(card.path) ?? new Set<string>();
+                questions.add(cardHash(card.front, ""));
+                questionsOf.set(card.path, questions);
+            }
+            // Read in full only when the older notes' cards or Anki's notes changed: an older note can wait for weeks
+            const { ids, stamp } = await ankiNotesStamp(client, ankiDecks);
+            const key = JSON.stringify([cards, stamp]);
+            if (this.matchNotes?.key !== key)
+                this.matchNotes = {
+                    key,
+                    notes: await readAnkiNotes(client, [], {
+                        ...conversion,
+                        converted: this.converted,
+                        noteIds: ids,
+                    }),
+                };
+            const { notes } = this.matchNotes;
             const claimed = new Set(Object.values(state.links).map((link) => link.noteId));
             // A card sitting in a filtered deck tells nothing of where it lives
             for (const [path, matches] of matchAcrossDecks(cards, notes, claimed))
@@ -581,10 +607,15 @@ export class SyncRunner {
                 for (const deck of evidence.get(guid) ?? []) released.add(deckKey(deck));
             for (const deck of plainPathDecks(fact.path, knownDecks)) released.add(deckKey(deck));
         }
-        const hinted = new Set<string>();
+        const hinted = new Map<string, Set<string>>();
         for (const result of map.notes.values())
             if (result.outcome === "unresolved")
-                for (const deck of result.hintDecks) hinted.add(deckKey(deck));
+                for (const deck of result.hintDecks) {
+                    const questions = hinted.get(deckKey(deck)) ?? new Set<string>();
+                    for (const question of questionsOf.get(result.path) ?? [])
+                        questions.add(question);
+                    hinted.set(deckKey(deck), questions);
+                }
 
         // The tags cards are read with: a deck's note's tag, and, while an older note is not settled, its tag stays
         // its plain path's deck's as before the deck map (which deck its cards go to is settled with the note)
@@ -608,15 +639,16 @@ export class SyncRunner {
                 fact.tag !== null && !taken.has(fact.tag) ? [fact.tag] : [],
             ),
         ];
-        return { map, facts, ankiDecks, released, hinted, tags, reserved };
+        return { map, facts, guidPaths, ankiDecks, released, hinted, tags, reserved };
     }
 
     /**
      * The plan with its `pull-add`s placed by the deck map. A note whose deck is held, has no entry, or whose new
      * note's path has a file in it is not pulled (its deck waits in Fix by hand). A note whose text is exactly that of
      * a guid card in the vault that is not linked is listed (`already-in-vault`), never pulled. The new notes of a deck
-     * a mixed or none line released (while the deck has no note of its own) or that a waiting note's text points to are
-     * listed as one `pull-preview` per deck; once the deck owns a note, its new notes are pulled.
+     * a mixed or none line released (while the deck has no note of its own) are listed as one `pull-preview` per deck,
+     * and so are the new notes of a deck a waiting note's text points to that have the question of one of its cards;
+     * every other new note of an owned deck is pulled.
      *
      * @param collected - The cards of the linked decks, ignored ones too.
      */
@@ -644,7 +676,7 @@ export class SyncRunner {
             if (action.kind === "pull-add" && (await placeable(action.note))) placed.push(action);
         const settings = this.host.settings();
 
-        // The vault's cards: the linked decks', and the guid cards of deck notes that hold a guid not linked
+        // The vault's cards: the linked decks', and the guid cards of any note, anywhere, that holds a guid not linked
         const vaultCards: { path: string; guid: string | null; front: string; back: string }[] =
             collected.map((card) => ({
                 path: card.sourcePath,
@@ -657,41 +689,47 @@ export class SyncRunner {
                 collected.flatMap((card): string[] => (card.guid === null ? [] : [card.guid])),
             );
             const unlinked = (guid: string) => state.links[guid] === undefined && !seen.has(guid);
-            for (const fact of deckNotes.facts) {
-                if (!fact.guids.some(unlinked)) continue;
-                for (const card of guidCardsOf(await this.host.vault.readText(fact.path), settings))
-                    if (unlinked(card.guid)) vaultCards.push({ path: fact.path, ...card });
+            for (const [path, guids] of deckNotes.guidPaths) {
+                if (!guids.some(unlinked)) continue;
+                for (const card of guidCardsOf(await this.host.vault.readText(path), settings))
+                    if (unlinked(card.guid)) vaultCards.push({ path, ...card });
             }
         }
-        const notLinked = vaultCards
-            .filter((card) => card.guid !== null && state.links[card.guid] === undefined)
-            .sort((a, b) => byText(a.path, b.path));
-        const fronts = new Set(vaultCards.map((card) => cardHash(card.front, "")));
+        // Each vault card hashed once: its question for `sameQuestion`, its text for the twin of a new note
+        const fronts = new Set<string>();
+        const twins = new Map<string, string>();
+        for (const card of [...vaultCards].sort((a, b) => byText(a.path, b.path))) {
+            const front = cardHash(card.front, "");
+            fronts.add(front);
+            if (card.guid === null || state.links[card.guid] !== undefined) continue;
+            const key = `${front}\u0000${cardHash(card.front, card.back)}`;
+            if (!twins.has(key)) twins.set(key, card.path);
+        }
 
         const out = new Map<SyncAction, SyncAction | null>();
         const previews = new Map<string, { deck: string; notes: AnkiNoteView[] }>();
+        const frontOf = new Map<AnkiNoteView, string>();
         for (const action of placed) {
             const { note } = action;
             const front = cardHash(note.fieldsMarkdown.front, "");
+            frontOf.set(note, front);
             const text = cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
-            const twin = notLinked.find(
-                (card) =>
-                    cardHash(card.front, "") === front && cardHash(card.front, card.back) === text,
-            );
+            const twin = twins.get(`${front}\u0000${text}`);
             if (twin !== undefined) {
                 out.set(action, {
                     kind: "unlinked",
                     reason: "already-in-vault",
                     note,
-                    path: twin.path,
+                    path: twin,
                 });
                 continue;
             }
             const key = deckKey(note.deck);
             const entry = entries.get(key);
+            // A waiting note's hint is about its own questions: the deck's other new cards are pulled
             if (
                 (deckNotes.released.has(key) && entry.status === "new") ||
-                deckNotes.hinted.has(key)
+                deckNotes.hinted.get(key)?.has(front) === true
             ) {
                 const preview = previews.get(key) ?? { deck: entry.deck, notes: [] };
                 preview.notes.push(note);
@@ -714,9 +752,7 @@ export class SyncRunner {
                 kind: "pull-preview",
                 deck,
                 notes: sortedNotes,
-                sameQuestion: sortedNotes.filter((note) =>
-                    fronts.has(cardHash(note.fieldsMarkdown.front, "")),
-                ),
+                sameQuestion: sortedNotes.filter((note) => fronts.has(frontOf.get(note) ?? "")),
             });
         }
         return kept;

@@ -33,7 +33,13 @@ export class NoteFactsCache {
     async read(
         vault: FactsVault,
         flashcardTag: string,
-    ): Promise<{ facts: NoteFacts[]; vaultGuids: Set<string>; reads: number }> {
+    ): Promise<{
+        facts: NoteFacts[];
+        vaultGuids: Set<string>;
+        /** The guids of every note that holds one, deck note or not, by path. */
+        guidPaths: Map<string, string[]>;
+        reads: number;
+    }> {
         if (this.tag !== flashcardTag) this.entries = new Map();
         const next = new Map<string, Entry>();
         let reads = 0;
@@ -66,6 +72,11 @@ export class NoteFactsCache {
         return {
             facts: all.filter((entry) => entry.kept).map((entry) => entry.facts),
             vaultGuids: new Set(all.flatMap((entry) => entry.facts.guids)),
+            guidPaths: new Map(
+                all.flatMap((entry): [string, string[]][] =>
+                    entry.facts.guids.length === 0 ? [] : [[entry.facts.path, entry.facts.guids]],
+                ),
+            ),
             reads,
         };
     }

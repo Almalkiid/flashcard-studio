@@ -273,6 +273,13 @@ export class FakeAnki {
             }
             return null;
         });
+        // Like real AnkiConnect: {} for a note id it does not have
+        this.on("notesModTime", (p) =>
+            (p.notes as number[]).map((id) => {
+                const note = this.notes.get(id);
+                return note === undefined ? {} : { noteId: note.noteId, mod: note.mod };
+            }),
+        );
         this.on("notesInfo", (p) =>
             (p.notes as number[]).map((id) => {
                 const note = this.notes.get(id);

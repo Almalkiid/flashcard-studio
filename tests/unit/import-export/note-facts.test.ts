@@ -51,6 +51,18 @@ function fill(vault: Vault): void {
 }
 
 describe("NoteFactsCache", () => {
+    it("tells which note holds each guid, every note of the vault included", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const { guidPaths } = await new NoteFactsCache().read(vault, TAG);
+        expect(Object.fromEntries(guidPaths)).toEqual({
+            "Spanish/Verbs/Verbs.md": ["g1"],
+            "Study/notes.md": ["g2"],
+            "Old/Old.md": ["g3"],
+            "Plain/page.md": ["g4"],
+        });
+    });
+
     it("finds notes with a deck line anywhere in the vault", async () => {
         const vault = new Vault();
         fill(vault);
