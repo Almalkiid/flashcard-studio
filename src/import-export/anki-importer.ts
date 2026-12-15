@@ -28,7 +28,7 @@ import {
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
-import { setDeckLine } from "src/import-export/guid-comment";
+import { DeckLine, setDeckLine } from "src/import-export/guid-comment";
 import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
@@ -125,6 +125,38 @@ function defaultParserOptions(separators: CardSeparators, markers: CardMarkers):
         multilineCardStartMarker: markers.start,
         multilineCardEndMarker: markers.end,
     });
+}
+
+/** Whether line 1 of a note is a tag line, the only kind of note that is marked with a deck line. */
+function startsWithTagLine(text: string): boolean {
+    const first = text.split("\n")[0].trim();
+    return first.length > 0 && first.split(/\s+/).every((word) => word.startsWith("#"));
+}
+
+/** The text with the deck line set; a note that does not start with a tag line (frontmatter, say) is left as it is. */
+function stampedText(text: string, line: DeckLine): string {
+    return startsWithTagLine(text) ? setDeckLine(text, line) : text;
+}
+
+/**
+ * Why a deck of the batch gets nothing, or null when its note can be written. A deck the map has no entry for is held
+ * too: it is never written and never counted.
+ */
+export function heldOf(
+    deck: string,
+    entry: DeckEntry | undefined,
+    notes: ReadonlyMap<string, NoteResult>,
+): ImportResult["held"][number] | null {
+    if (entry === undefined)
+        return { deck, notePath: "", reason: "held-by-other", candidates: [deck] };
+    if (entry.status !== "held") return null;
+    const holder = notes.get(entry.heldBy ?? "");
+    return {
+        deck: entry.deck,
+        notePath: entry.heldBy ?? "",
+        reason: holder?.reason ?? "held-by-other",
+        candidates: holder?.candidates ?? [entry.deck],
+    };
 }
 
 /** Gives the browser a turn, so the progress display can update while a long import runs. */
@@ -276,16 +308,10 @@ export async function importNotes(
     const heldKeys = new Set<string>();
     for (const deck of new Set(unseen.map((note) => note.deck))) {
         const entry = entryOf(deck);
-        if (entry === undefined) continue;
         const key = deckKey(deck);
-        if (entry.status === "held") {
-            const holder = deckMap.notes.get(entry.heldBy ?? "");
-            result.held.push({
-                deck: entry.deck,
-                notePath: entry.heldBy ?? "",
-                reason: holder?.reason ?? "held-by-other",
-                candidates: holder?.candidates ?? [entry.deck],
-            });
+        const held = heldOf(deck, entry, deckMap.notes);
+        if (held !== null) {
+            result.held.push(held);
             heldKeys.add(key);
         } else if (entry.status === "new" && (await host.exists(entry.path))) {
             result.held.push({
@@ -400,8 +426,7 @@ export async function importNotes(
         let proposed: string | null = null;
         const propose = (text: string): string => {
             proposed = proposeNote(text, exists ? "append" : "new");
-            if (proposed === null) return stamp === undefined ? text : setDeckLine(text, stamp);
-            return stamp === undefined ? proposed : setDeckLine(proposed, stamp);
+            return proposed ?? (stamp === undefined ? text : stampedText(text, stamp));
         };
         const proposeNote = (existing: string, how: "append" | "new"): string | null => {
             const candidates =
@@ -413,7 +438,11 @@ export async function importNotes(
                               ? []
                               : [appendToDeckNote(existing, deck.cards, tags, markers.end)]),
                       ];
-            return candidates.find((text) => readsBack(existing, text, deck.cards)) ?? null;
+            // The text that is checked is the text that is written, deck line included
+            const marked = candidates.map((text) =>
+                stamp === undefined ? text : stampedText(text, stamp),
+            );
+            return marked.find((text) => readsBack(existing, text, deck.cards)) ?? null;
         };
         if (exists) {
             await host.processText(path, propose);
@@ -435,7 +464,7 @@ export async function importNotes(
     // A note the map marks with its deck that gets no card now is marked all the same
     const withCards = new Set(notesOfDecks.map(({ entry }) => entry.path));
     for (const [path, line] of stampOf) {
-        if (!withCards.has(path)) await host.processText(path, (text) => setDeckLine(text, line));
+        if (!withCards.has(path)) await host.processText(path, (text) => stampedText(text, line));
     }
     progress("writing", decks.size, decks.size);
     return result;

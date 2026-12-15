@@ -3,10 +3,12 @@
  */
 import type { SqlJsStatic } from "sql.js";
 
+import * as parseModule from "src/cards/parse";
 import { parse, parserOptionsFromSettings } from "src/cards/parse";
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
 import { ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import {
+    heldOf,
     importNotes,
     ImportOptions,
     ImportResult,
@@ -882,5 +884,53 @@ describe("importNotes through the shared deck map", () => {
             },
         ]);
         expect(host.texts.get("Flashcards/Imported/D/D.md")).toBe("my own notes\n");
+    });
+
+    test("an older note that starts with frontmatter gets its cards and no deck line", async () => {
+        const host = new FakeHost();
+        const older = "---\ntags: [x]\n---\n\nQ\n?\nA\n<!--anki:g1-->\n";
+        host.texts.set("Flashcards/Imported/C-/C-.md", older);
+        const result = await run(host, [ankiNote("g1", "C#", "one"), ankiNote("g2", "C#", "two")]);
+        expect(result.cards).toBe(1);
+        const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+        expect(text.startsWith(older)).toBe(true);
+        expect(text).toContain("two");
+        expect(text).not.toContain("anki-deck");
+    });
+
+    test("an older note with frontmatter that gets no new card is left byte-identical", async () => {
+        const host = new FakeHost();
+        const older = "---\ntags: [x]\n---\n\nQ\n?\nA\n<!--anki:g1-->\n";
+        host.texts.set("Flashcards/Imported/C-/C-.md", older);
+        await run(host, [ankiNote("g1", "C#", "one")]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(older);
+    });
+
+    test("the read-back check sees the text that is written, deck line included", async () => {
+        const host = new FakeHost();
+        host.texts.set(
+            "Flashcards/Imported/C-/C-.md",
+            "#flashcards/C\n\nQ\n?\nA\n<!--anki:g1-->\n",
+        );
+        const spy = jest.spyOn(parseModule, "parse");
+        try {
+            await run(host, [ankiNote("g1", "C#", "one"), ankiNote("g2", "C#", "two")]);
+            const checked = spy.mock.calls.map(([text]) => text);
+            expect(checked).toContain(host.texts.get("Flashcards/Imported/C-/C-.md"));
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test("a deck the map has no entry for is held, never written or counted", () => {
+        expect(heldOf("Lost", undefined, new Map())).toEqual({
+            deck: "Lost",
+            notePath: "",
+            reason: "held-by-other",
+            candidates: ["Lost"],
+        });
+        expect(
+            heldOf("D", { deck: "D", path: "a.md", tag: "#t", status: "owned" }, new Map()),
+        ).toBeNull();
     });
 });
