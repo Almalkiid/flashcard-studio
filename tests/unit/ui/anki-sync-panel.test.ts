@@ -187,7 +187,7 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         expect(confirms).toHaveLength(1);
         expect(confirms[0].text).toContain("2 notes");
         expect(confirms[0].text).toContain("7 cards");
-        expect(confirms[0].text).toContain("0 card moves");
+        expect(confirms[0].text).toContain("0 cards to move");
         await confirms[0].confirm();
         expect(resolve.mock.calls).toEqual([
             [first, "confirm-all"],
@@ -267,7 +267,7 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         const text = el.textContent ?? "";
         expect(text).toContain("Archive (2)");
         expect(text).toContain("Medicine");
-        expect(text).toMatch(/2 Anki cards/);
+        expect(text).toMatch(/2 cards from Anki/);
         expect(button("move-to-owner")).not.toBeNull();
         expect(button("make-note-deck:Archive")).not.toBeNull();
         expect(button("leave-cards")).not.toBeNull();
@@ -364,6 +364,34 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         button("this-deck:C#")?.click();
         expect(confirms[0].text).toContain("C? (1)");
         expect(confirms[0].text).not.toContain("Archive");
-        expect(confirms[0].text).toMatch(/moved now/);
+        expect(confirms[0].text).toMatch(/to C# now/);
+    });
+
+    test("fix round 1: one card in two outside decks counts once in the confirmation", () => {
+        const entry = deckNote({ cards: [{ guid: "g1", decks: ["A", "B"] }] });
+        const { button } = open(report({ deckNotes: [entry] }));
+        button("this-deck:C#")?.click();
+        expect(confirms[0].text).toMatch(/^.*\b1 card\b/);
+        expect(confirms[0].text).not.toMatch(/2 card/);
+        expect(confirms[0].text).toContain("A (1), B (1)");
+    });
+
+    test("fix round 1: counts read as plain English, an empty release is not mentioned, and the owned deck is named", () => {
+        const one = deckNote({
+            outcome: "unresolved",
+            reason: "owner-has-note",
+            cards: [{ guid: "g1", decks: ["C#"] }],
+            decks: [{ deck: "C#", cards: 1, owned: true }],
+        });
+        const { el } = open(report({ deckNotes: [one] }));
+        expect(el.textContent).toContain("1 card.");
+        expect(el.textContent).not.toContain("1 cards");
+        expect(el.textContent).toMatch(/C# has a note already/);
+        const empty = deckNote({ decks: [] });
+        for (const choice of ["mixed", "none"]) {
+            const { button } = open(report({ deckNotes: [empty] }));
+            button(choice)?.click();
+            expect(confirms[0].text).not.toMatch(/released/);
+        }
     });
 });

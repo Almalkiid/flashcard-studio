@@ -4,6 +4,7 @@ import {
     asksFirst,
     choicesFor,
     DeckNoteEntry,
+    movedCards,
     movesTo,
     resolveAction,
     ResolveContext,
@@ -491,5 +492,63 @@ describe("Rulings: moves with this-deck, and never a second owner", () => {
         expect(vault.texts.get(PATH)).toBe(
             "#flashcards/Medicine\n<!--anki-deck-extra:Archive-->\n\nq::a\n",
         );
+    });
+});
+
+describe("Fix round 1", () => {
+    const MED = "Flashcards/Imported/Medicine/Medicine.md";
+    const record = (guid: string, noteId: number) => ({
+        guid,
+        noteId,
+        ankiMod: 1,
+        obsidianHash: "h",
+        ankiMarkdownHash: "h",
+        path: MED,
+    });
+
+    test("move-to-owner refuses when line 2 no longer names the owner deck, and moves nothing", async () => {
+        const text = `#flashcards/Medicine\n${formatDeckLine({ kind: "owner", deck: "Biology" })}\n\nq::a\n`;
+        const { ctx, fake } = context({ [MED]: text });
+        const note = fake.addFakeNote({
+            deck: "Archive",
+            fields: { Front: "q", Back: "a", "FS id": "m0" },
+        });
+        ctx.state.links.m0 = record("m0", note.noteId);
+        const move: SyncAction = {
+            kind: "unlinked",
+            reason: "whole-note-move",
+            path: MED,
+            ownerDeck: "Medicine",
+            cards: [{ guid: "m0", deck: "Archive" }],
+        };
+        await expect(resolveAction(ctx, move, "move-to-owner")).rejects.toThrow(/changed/i);
+        expect(note.deck).toBe("Archive");
+        expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+    });
+
+    test("this-deck refuses, writing and moving nothing, when several Anki notes have a card's FS id", async () => {
+        const { ctx, vault, fake } = context({ [PATH]: OLDER });
+        const one = fake.addFakeNote({
+            deck: "Old",
+            fields: { Front: "q2", Back: "a2", "FS id": "g2" },
+        });
+        const two = fake.addFakeNote({
+            deck: "Old",
+            fields: { Front: "q2", Back: "a2", "FS id": "g2" },
+        });
+        await expect(
+            resolveAction(ctx, entry({ cards: [{ guid: "g2", decks: ["Old"] }] }), "this-deck:C#"),
+        ).rejects.toThrow(/several Anki notes/i);
+        expect(vault.texts.get(PATH)).toBe(OLDER);
+        expect([one.deck, two.deck]).toEqual(["Old", "Old"]);
+    });
+
+    test("a card whose Anki note is in two outside decks counts once in the total, and in each deck", () => {
+        const both = entry({ cards: [{ guid: "g1", decks: ["A", "B"] }] });
+        expect(movesTo(both, "C#")).toEqual([
+            { deck: "A", cards: 1 },
+            { deck: "B", cards: 1 },
+        ]);
+        expect(movedCards(both, "C#")).toBe(1);
     });
 });

@@ -534,6 +534,8 @@ const en = {
     ANKI_UNIT_CARDS: "card|cards",
     ANKI_UNIT_DECKS: "deck|decks",
     ANKI_UNIT_MEDIA: "media file|media files",
+    ANKI_UNIT_NOTES: "note|notes",
+    ANKI_UNIT_OLDER_NOTES: "older note|older notes",
     ANKI_UNIT_DUPLICATES: "duplicate|duplicates",
     ANKI_IMPORT_RESULT: "Imported ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Imported ${cards} in ${decks} (${media}).",
@@ -1006,7 +1008,7 @@ const en = {
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",
     ANKI_PANEL_NO_SINGLE_DECK: "In a note with no single deck: move it to a deck's note.",
-    ANKI_PANEL_NOTE_CARDS: "${count} cards",
+    ANKI_PANEL_NOTE_CARDS: "${cards}",
     ANKI_PANEL_NOTE_DECKS: "In Anki: ${decks}",
     ANKI_PANEL_NOTE_HINTS: "Look like: ${decks}",
     ANKI_PANEL_REASON_SEVERAL:
@@ -1014,21 +1016,21 @@ const en = {
     ANKI_PANEL_REASON_OTHER_DECK:
         "Its cards are in a deck with another name, perhaps renamed or merged in Anki.",
     ANKI_PANEL_REASON_OWNER_HAS_NOTE:
-        "That deck has a note already. Make this one an extra note of it.",
+        "${decks} has a note already. Make this one an extra note of it.",
     ANKI_PANEL_REASON_NO_EVIDENCE: "Anki can't tell which deck this note is for.",
     ANKI_PANEL_REASON_MOVED: "Some of its cards are in another deck in Anki.",
     ANKI_PANEL_REASON_NOT_IN_ANKI:
         "Its deck line names a deck Anki doesn't have: renamed, deleted, or a typo.",
     ANKI_PANEL_REASON_TWO_OWNERS: "Another note says it is this deck's too: ${others}",
     ANKI_PANEL_REASON_HELD: "It waits for another note of the same deck.",
-    ANKI_PANEL_BULK: "${count} older notes look like their decks",
+    ANKI_PANEL_BULK: "${notes} look like their decks",
     ANKI_PANEL_BULK_DESC:
         "Most of their cards match a deck by their text; some were edited. Confirm all, or choose for each note.",
     ANKI_PANEL_NO_TAG_LINE:
         "Line 1 of this note is not a tag line, so no deck line can be written. Put its deck tag on line 1, then sync.",
-    ANKI_PANEL_WHOLE_NOTE: "${count} cards are in ${decks}; the note says ${deck}.",
+    ANKI_PANEL_WHOLE_NOTE: "${cards} in ${decks}; the note says ${deck}.",
     ANKI_PANEL_PREVIEW:
-        "${count} Anki cards would go to the note for ${deck}; ${same} of them have the same question as cards already in your vault.",
+        "${cards} from Anki would go to the note for ${deck}; ${same} of them have the same question as cards already in your vault.",
     ANKI_PANEL_ALREADY_IN_VAULT:
         "This Anki card is already in your vault. Link it so it isn't added twice.",
     ANKI_PANEL_DECK_HAS_NOTE: "${deck} has a note already: make this one an extra note of it.",
@@ -1063,19 +1065,20 @@ const en = {
     ANKI_LINK_EXISTING: "Link it",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
     ANKI_CONFIRM_THIS_DECK: "Line 2 of the note says it is ${deck}'s.",
-    ANKI_CONFIRM_MOVES: "${count} card(s) are moved now in Anki to ${deck}, from ${moves}.",
+    ANKI_CONFIRM_MOVES: "Moves ${cards} in Anki to ${deck} now, from ${moves}.",
     ANKI_CONFIRM_NO_MOVES: "No card moves in Anki.",
     ANKI_CONFIRM_ALL_TEXT:
-        "${notes} notes become their decks' notes: ${cards} cards in all, ${moves} card moves in Anki.",
-    ANKI_CONFIRM_MIXED:
-        "The note is kept as mixed and nothing moves. Its decks are released: ${decks}. They get notes of their own for new cards; the first ones are shown to you before they are added.",
+        "${notes} become their decks' notes: ${cards} in all, ${moved} to move in Anki.",
+    ANKI_CONFIRM_MIXED: "The note is kept as mixed and nothing moves.",
     ANKI_CONFIRM_NONE:
-        "The note is no Anki deck's. Its cards stay where they are and keep syncing. Its decks are released: ${decks}. Their first new cards are shown to you before they are added.",
-    ANKI_CONFIRM_MOVE_TO_OWNER: "${count} card(s) move in Anki to ${deck}, from ${moves}.",
+        "The note is no Anki deck's. Its cards stay where they are and keep syncing.",
+    ANKI_CONFIRM_RELEASED:
+        "Its decks are released: ${decks}. They get notes of their own for new cards; the first ones are shown to you before they are added.",
+    ANKI_CONFIRM_MOVE_TO_OWNER: "Moves ${cards} in Anki to ${deck}, from ${moves}.",
     ANKI_CONFIRM_MAKE_NOTE_DECK:
         "Line 2 of the note says it is ${deck}'s. Nothing moves now; its cards still in ${old} are then out of place, and the next sync moves them to ${deck}, or lists them for you when there are many.",
     ANKI_CONFIRM_ADD_PREVIEW:
-        "${count} cards are added to the note for ${deck}. ${same} of them have the same question as a card already in your vault: check them after.",
+        "Adds ${cards} to the note for ${deck}. ${same} of them have the same question as a card already in your vault: check them after.",
     ANKI_CONFIRM_KEEP_OBSIDIAN:
         "The Anki text of ${count} card(s) is replaced by the text in your notes.",
     ANKI_CONFIRM_KEEP_ANKI:

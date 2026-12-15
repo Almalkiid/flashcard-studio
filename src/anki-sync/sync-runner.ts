@@ -292,23 +292,34 @@ const inPullFolder = (path: string): boolean =>
 const plainPathDecks = (path: string, decks: string[]): string[] =>
     decks.filter((deck) => keyOf(deckNotePath(PULL_TARGET_FOLDER, deck)) === keyOf(path));
 
-/** The deck another note than `path` owns, by deck key, from the deck map (none for a deck with no owned note). */
-function otherOwner(map: DeckMap, deck: string, path: string): string | undefined {
-    for (const entry of map.decks.values())
-        if (
-            entry.status === "owned" &&
-            deckKey(entry.deck) === deckKey(deck) &&
-            entry.path !== path
-        )
+/**
+ * A note other than `path` that owns `deck`, by deck key, or undefined: the deck's owned note in the deck map, or a
+ * note whose deck line says it is the deck's (two such notes are a conflict, and the map holds the deck instead), as
+ * the deck map's own rule counts owners.
+ */
+function otherOwner(
+    deckNotes: Pick<PassDeckMap, "map" | "facts">,
+    deck: string,
+    path: string,
+): string | undefined {
+    const key = deckKey(deck);
+    for (const entry of deckNotes.map.decks.values())
+        if (entry.status === "owned" && deckKey(entry.deck) === key && entry.path !== path)
             return entry.path ?? undefined;
-    return undefined;
+    return deckNotes.facts.find(
+        (fact) =>
+            fact.path !== path && fact.line?.kind === "owner" && deckKey(fact.line.deck) === key,
+    )?.path;
 }
 
 /** A whole-note move with the decks of its cards that another note owns (`owned`): those take the note only as an extra. */
-function withOwnedDecks(action: SyncAction, map: DeckMap): SyncAction {
+function withOwnedDecks(
+    action: SyncAction,
+    deckNotes: Pick<PassDeckMap, "map" | "facts">,
+): SyncAction {
     if (action.kind !== "unlinked" || action.reason !== "whole-note-move") return action;
     const owned = [...new Set(action.cards.map(({ deck }) => deck))]
-        .filter((deck) => otherOwner(map, deck, action.path) !== undefined)
+        .filter((deck) => otherOwner(deckNotes, deck, action.path) !== undefined)
         .sort(byText);
     return owned.length === 0 ? action : { ...action, owned };
 }
@@ -335,10 +346,6 @@ export async function listDeckNotes(
 ): Promise<SyncAction[]> {
     const { map, evidence, textMatches } = deckNotes;
     const inAnki = new Set(deckNotes.ankiDecks.map(deckKey));
-    const owners = new Map<string, string>();
-    for (const entry of map.decks.values())
-        if (entry.status === "owned" && entry.path !== null)
-            owners.set(deckKey(entry.deck), entry.path);
     const listed: SyncAction[] = [];
     for (const fact of [...deckNotes.facts].sort((a, b) => byText(a.path, b.path))) {
         const result = map.notes.get(fact.path);
@@ -376,14 +383,11 @@ export async function listDeckNotes(
                 seen.add(key);
                 return true;
             })
-            .map((deck) => {
-                const owner = owners.get(deckKey(deck));
-                return {
-                    deck,
-                    cards: countOf(deck),
-                    owned: owner !== undefined && owner !== fact.path,
-                };
-            })
+            .map((deck) => ({
+                deck,
+                cards: countOf(deck),
+                owned: otherOwner(deckNotes, deck, fact.path) !== undefined,
+            }))
             .sort((a, b) => b.cards - a.cards || byText(a.deck, b.deck));
         const hinted = new Map<string, { deck: string; cards: number }>();
         for (const match of textMatches.get(fact.path) ?? []) {
@@ -595,8 +599,8 @@ export class SyncRunner {
             // A choice never makes a second owner: the deck must have no other note now, not only when it was listed
             const owner = ownerChosen(action, choice);
             if (owner !== null && "path" in action) {
-                const { map } = await this.readDeckMap(state, settings, options.ankiOptions);
-                if (otherOwner(map, owner, action.path) !== undefined)
+                const fresh = await this.readDeckMap(state, settings, options.ankiOptions);
+                if (otherOwner(fresh, owner, action.path) !== undefined)
                     throw new Error(
                         `${owner} has a note already. Make this one an extra note of it, or sync again.`,
                     );
@@ -1126,7 +1130,7 @@ export class SyncRunner {
                     action.reason !== "no-single-deck" &&
                     !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
             )
-            .map((action) => withOwnedDecks(action, deckNotes.map));
+            .map((action) => withOwnedDecks(action, deckNotes));
         // Cards with no link in a note with no single deck are not sent to Anki: listed under Not synced
         noSingleDeck = actions.flatMap((action): NotSynced[] =>
             action.kind === "unlinked" && action.reason === "no-single-deck"

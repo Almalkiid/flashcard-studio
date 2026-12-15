@@ -4,6 +4,7 @@ import { AnkiConnect } from "src/anki-sync/anki-connect";
 import * as cardTextModule from "src/anki-sync/card-text";
 import { cardHash } from "src/anki-sync/card-text";
 import * as planModule from "src/anki-sync/plan-sync";
+import { choicesFor, DeckNoteEntry } from "src/anki-sync/resolve";
 import { ankiDeckResolver, RunnerStatus, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
 import { Deck } from "src/data/decks/deck";
@@ -2675,6 +2676,34 @@ describe("SyncRunner: Fix by hand for deck notes (the panel's choices)", () => {
         expect(next.unlinked).toEqual([]);
         expect(next.deckNotes).toEqual([]);
         expect(changeDecks(fake)).toEqual([]);
+    });
+
+    test("fix round 1: a deck two notes claim counts as owned: extra is offered and this-deck is refused", async () => {
+        const X = `${IMPORTED}/X/X.md`;
+        const a = `${IMPORTED}/A/A.md`;
+        const b = `${IMPORTED}/B/B.md`;
+        const older = "#flashcards/X\n\nq::a\n<!--anki:x1-->\n";
+        const { runner, vault, fake } = setup(
+            {
+                [X]: older,
+                [a]: `#flashcards/A\n${owner("X")}\n`,
+                [b]: `#flashcards/B\n${owner("X")}\n`,
+            },
+            { ankiLinkedDecks: ["flashcards/X"] },
+        );
+        fake.addFakeNote({ deck: "X", fields: { Front: "q", Back: "a", "FS id": "x1" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        const entry = report.deckNotes.find(
+            (one) => one.kind === "deck-note" && one.path === X,
+        ) as DeckNoteEntry;
+        expect(entry.decks).toEqual([{ deck: "X", cards: 1, owned: true }]);
+        expect(choicesFor(entry)).toContain("extra:X");
+        expect(choicesFor(entry)).not.toContain("this-deck:X");
+        // A stale entry that offered it: refused at choice time, nothing written
+        const stale: DeckNoteEntry = { ...entry, decks: [{ deck: "X", cards: 1, owned: false }] };
+        await expect(runner.resolve(stale, "this-deck:X")).rejects.toThrow(/has a note already/);
+        expect(vault.texts.get(X)).toBe(older);
     });
 
     describe("a released deck", () => {

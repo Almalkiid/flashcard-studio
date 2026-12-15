@@ -6,12 +6,14 @@ import {
     asksFirst,
     choicesFor,
     DeckNoteEntry,
+    movedCards,
     movesTo,
     Resolution,
     writesDeckLine,
 } from "src/anki-sync/resolve";
 import type { SyncReport, SyncRunner } from "src/anki-sync/sync-runner";
 import type { LinkedCard } from "src/import-export/export-collector";
+import { countOf } from "src/import-export/format-result";
 import { IBaseLocale } from "src/lang/en-strings";
 import { t } from "src/lang/translate";
 import { ConfirmationModal } from "src/ui/obsidian-ui-components/modals/confirm-modal";
@@ -92,7 +94,12 @@ function reasonText(entry: DeckNoteEntry): string {
         case "other-deck":
             return t("ANKI_PANEL_REASON_OTHER_DECK");
         case "owner-has-note":
-            return t("ANKI_PANEL_REASON_OWNER_HAS_NOTE");
+            return t("ANKI_PANEL_REASON_OWNER_HAS_NOTE", {
+                decks: entry.decks
+                    .filter(({ owned }) => owned)
+                    .map(({ deck }) => deck)
+                    .join(", "),
+            });
         case "moved-cards":
             return t("ANKI_PANEL_REASON_MOVED");
         case "held-by-other":
@@ -119,29 +126,37 @@ function confirmText(entries: SyncAction[], choice: Resolution): string | null {
         if (choice === "confirm-all") {
             const cards = notes.reduce((n, one) => n + one.cards.length, 0);
             const moves = notes.reduce(
-                (n, one) =>
-                    n +
-                    movesTo(one, one.decks[0]?.deck ?? "").reduce((m, move) => m + move.cards, 0),
+                (n, one) => n + movedCards(one, one.decks[0]?.deck ?? ""),
                 0,
             );
-            return t("ANKI_CONFIRM_ALL_TEXT", { notes: notes.length, cards, moves });
+            return t("ANKI_CONFIRM_ALL_TEXT", {
+                notes: countOf(notes.length, "ANKI_UNIT_NOTES"),
+                cards: countOf(cards, "ANKI_UNIT_CARDS"),
+                moved: countOf(moves, "ANKI_UNIT_CARDS"),
+            });
         }
         const decks = entry.decks.map(({ deck }) => deck).join(", ");
-        if (choice === "mixed") return t("ANKI_CONFIRM_MIXED", { decks });
-        if (choice === "none") return t("ANKI_CONFIRM_NONE", { decks });
+        // The decks released are named only when there are any
+        const released = decks === "" ? "" : ` ${t("ANKI_CONFIRM_RELEASED", { decks })}`;
+        if (choice === "mixed") return t("ANKI_CONFIRM_MIXED") + released;
+        if (choice === "none") return t("ANKI_CONFIRM_NONE") + released;
         const deck = choice.slice("this-deck:".length);
-        const moves = movesTo(entry, deck);
-        const count = moves.reduce((n, move) => n + move.cards, 0);
+        // A card whose Anki note is in two outside decks is one card moved, and is in each deck's count
+        const count = movedCards(entry, deck);
         return `${t("ANKI_CONFIRM_THIS_DECK", { deck })} ${
             count === 0
                 ? t("ANKI_CONFIRM_NO_MOVES")
-                : t("ANKI_CONFIRM_MOVES", { count, deck, moves: deckCounts(moves) })
+                : t("ANKI_CONFIRM_MOVES", {
+                      cards: countOf(count, "ANKI_UNIT_CARDS"),
+                      deck,
+                      moves: deckCounts(movesTo(entry, deck)),
+                  })
         }`;
     }
     if (entry.kind === "unlinked" && entry.reason === "whole-note-move") {
         if (choice === "move-to-owner")
             return t("ANKI_CONFIRM_MOVE_TO_OWNER", {
-                count: entry.cards.length,
+                cards: countOf(entry.cards.length, "ANKI_UNIT_CARDS"),
                 deck: entry.ownerDeck,
                 moves: deckCounts(strayDecks(entry.cards)),
             });
@@ -152,7 +167,7 @@ function confirmText(entries: SyncAction[], choice: Resolution): string | null {
     }
     if (entry.kind === "pull-preview")
         return t("ANKI_CONFIRM_ADD_PREVIEW", {
-            count: entry.notes.length,
+            cards: countOf(entry.notes.length, "ANKI_UNIT_CARDS"),
             deck: entry.deck,
             same: entry.sameQuestion.length,
         });
@@ -484,7 +499,11 @@ export class AnkiSyncPanel extends Modal {
             return;
         }
         if (entry.kind === "deck-note") {
-            const parts = [t("ANKI_PANEL_NOTE_CARDS", { count: entry.cards.length })];
+            const parts = [
+                t("ANKI_PANEL_NOTE_CARDS", {
+                    cards: countOf(entry.cards.length, "ANKI_UNIT_CARDS"),
+                }),
+            ];
             if (entry.decks.length > 0)
                 parts.push(t("ANKI_PANEL_NOTE_DECKS", { decks: deckCounts(entry.decks) }));
             if (entry.hints.length > 0)
@@ -521,13 +540,13 @@ export class AnkiSyncPanel extends Modal {
                     ? reasonText(entry)
                     : entry.kind === "pull-preview"
                       ? t("ANKI_PANEL_PREVIEW", {
-                            count: entry.notes.length,
+                            cards: countOf(entry.notes.length, "ANKI_UNIT_CARDS"),
                             deck: entry.deck,
                             same: entry.sameQuestion.length,
                         })
                       : entry.kind === "unlinked" && entry.reason === "whole-note-move"
                         ? t("ANKI_PANEL_WHOLE_NOTE", {
-                              count: entry.cards.length,
+                              cards: countOf(entry.cards.length, "ANKI_UNIT_CARDS"),
                               decks: deckCounts(strayDecks(entry.cards)),
                               deck: entry.ownerDeck,
                           })
@@ -581,7 +600,11 @@ export class AnkiSyncPanel extends Modal {
     private renderBulk(entries: DeckNoteEntry[]): void {
         const section = this.contentEl.createDiv({ cls: "fs-anki-sync-section" });
         section.dataset.list = "bulk";
-        section.createEl("h3", { text: t("ANKI_PANEL_BULK", { count: entries.length }) });
+        section.createEl("h3", {
+            text: t("ANKI_PANEL_BULK", {
+                notes: countOf(entries.length, "ANKI_UNIT_OLDER_NOTES"),
+            }),
+        });
         section.createDiv({ cls: "fs-anki-sync-desc", text: t("ANKI_PANEL_BULK_DESC") });
         const bar = section.createDiv({ cls: "fs-anki-sync-bar" });
         const all = bar.createEl("button", { text: t("ANKI_CONFIRM_ALL") });
