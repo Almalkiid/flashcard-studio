@@ -6,7 +6,7 @@ import { DataStore } from "src/data/data-store/store";
 import { t } from "src/lang/translate";
 import { countToday } from "src/scheduling/daily-limits";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
-import { removalConfirmation } from "src/scheduling/review/review-session";
+import { NoteWriteError, removalConfirmation } from "src/scheduling/review/review-session";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
@@ -180,6 +180,26 @@ describe("D2 #2: an answer the note can no longer take is not saved, logged, cou
         expect(c.front).toBe("Q1");
         expect(c.reviewSession.currentQuestion.questionText.actualQuestion).toBe("Q1::A1");
         expect(notices.mock.calls).toEqual([[t("CHANGE_NOT_SAVED_NOTE_CHANGED")]]);
+    });
+
+    test("an edit whose write throws restores the question text, so the next answer does not write it", async () => {
+        const c = await open("#flashcards A::a\n");
+        const question = c.reviewSession.currentQuestion;
+        const original = c.text;
+        jest.spyOn(c.vault.vault, "process").mockRejectedValueOnce(
+            new Error("transient I/O failure"),
+        );
+
+        await expect(c.reviewSession.updateCurrentQuestionTextAndCards("B::b")).rejects.toThrow(
+            NoteWriteError,
+        );
+        expect(c.text).toBe(original);
+        expect(question.questionText.actualQuestion).toBe("A::a");
+        expect(notices.mock.calls).toEqual([[t("CHANGE_NOT_SAVED_TRY_AGAIN")]]);
+
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        expect(c.text).toContain("A::a");
+        expect(c.text).not.toContain("B::b");
     });
 });
 

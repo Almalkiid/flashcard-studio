@@ -666,7 +666,16 @@ export class ReviewSession implements IReviewSession {
 
         const previousText = question.questionText.actualQuestion;
         question.questionText.actualQuestion = text;
-        if (!(await question.writeQuestion(this.settings))) {
+        let written: boolean;
+        try {
+            written = await question.writeQuestion(this.settings);
+        } catch (error) {
+            // A write that threw saved nothing: the question keeps its text, so a later answer cannot write this edit
+            question.questionText.actualQuestion = previousText;
+            new Notice(t("CHANGE_NOT_SAVED_TRY_AGAIN"));
+            throw new NoteWriteError(error);
+        }
+        if (!written) {
             question.questionText.actualQuestion = previousText;
             new Notice(t("CHANGE_NOT_SAVED_NOTE_CHANGED"));
             return;
