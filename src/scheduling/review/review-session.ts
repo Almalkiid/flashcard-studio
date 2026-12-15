@@ -57,6 +57,9 @@ export interface CardPlace {
 /**
  * Everything needed to revert one answer.
  */
+/** How many failed tries to restore the note an undo makes before it skips that answer (see `UNDO_GAVE_UP`). */
+const MAX_UNDO_RESTORE_TRIES = 3;
+
 export interface UndoRecord {
     owner: ReviewSession;
     card: Card;
@@ -74,6 +77,8 @@ export interface UndoRecord {
      * Each index is counted with the answered card and the siblings noted before it in the same list taken out.
      */
     takenSiblings: CardPlace[];
+    /** How many times restoring the note for this answer has thrown, so one that never can is not kept for good. */
+    failedRestores?: number;
 }
 
 /** One review session over a deck hierarchy: which card is up, and what an answer, a skip or an edit does to it. */
@@ -722,7 +727,16 @@ export class ReviewSession implements IReviewSession {
                 question.questionText.original === record.postAnswerText &&
                 (await question.replaceOriginalText(record.preAnswerText));
         } catch (error) {
-            throw new NoteWriteError(error);
+            record.failedRestores = (record.failedRestores ?? 0) + 1;
+            if (record.failedRestores < MAX_UNDO_RESTORE_TRIES) throw new NoteWriteError(error);
+            // A note that cannot be written (deleted, read-only) would block every older answer: skip this one
+            console.error(
+                "Flashcard Studio: undo skipped an answer whose note cannot be restored",
+                error,
+            );
+            this.undoHistory.pop();
+            new Notice(t("UNDO_GAVE_UP"));
+            return UndoResult.Failed;
         }
         this.undoHistory.pop();
         if (!restored) {

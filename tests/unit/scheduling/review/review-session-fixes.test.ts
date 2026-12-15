@@ -423,6 +423,30 @@ describe("undo recovers from a failed write", () => {
         expect(c.reviewSession.canUndo).toBe(false);
     });
 
+    test("a restore that keeps failing is dropped after three tries, so older answers can still be undone", async () => {
+        quietly();
+        const c = await open("#flashcards Q1::A1\n#flashcards Q2::A2\n", SM2);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        expect(c.log.entries).toHaveLength(2);
+        const write = jest
+            .spyOn(c.vault.vault, "process")
+            .mockRejectedValue(new Error("note is read-only"));
+        notices.mockClear();
+
+        await expect(c.reviewSession.undoLastAnswer()).rejects.toThrow(NoteWriteError);
+        await expect(c.reviewSession.undoLastAnswer()).rejects.toThrow(NoteWriteError);
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Failed);
+        expect(notices.mock.calls).toEqual([[t("UNDO_GAVE_UP")]]);
+        expect(c.reviewSession.canUndo).toBe(true);
+
+        write.mockRestore();
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(c.front).toBe("Q1");
+        expect(c.log.entries).toHaveLength(1);
+        expect(c.reviewSession.canUndo).toBe(false);
+    });
+
     test("a review log that cannot be updated is reported, and the undo still counts", async () => {
         jest.spyOn(console, "error").mockImplementation(() => undefined);
         const c = await open("#flashcards A::a\n", SM2);
