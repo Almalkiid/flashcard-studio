@@ -339,7 +339,10 @@ function providerDetail(body: string, key: string): string {
     if (typeof error === "string") message = error;
     else if (isRecord(error) && typeof error.message === "string") message = error.message;
     if (typeof message !== "string") return "";
-    const clean = key === "" ? message : message.split(key).join("…");
+    const clean =
+        key === ""
+            ? message
+            : message.split(key).join("…").split(JSON.stringify(key).slice(1, -1)).join("…");
     const flat = maskKeyLikeText(clean.replace(/\s+/g, " ").trim());
     return flat.length > MAX_DETAIL_LENGTH ? `${flat.slice(0, MAX_DETAIL_LENGTH)}…` : flat;
 }
@@ -434,7 +437,9 @@ export async function requestAiReply(
     } catch (error) {
         if (error instanceof AiError) {
             // A provider or a network layer may echo the key back in its own words
-            const message = key === "" ? error.message : error.message.split(key).join("…");
+            // The key as it stands, and as it is written inside a JSON string
+            const forms = key === "" ? [] : [key, JSON.stringify(key).slice(1, -1)];
+            const message = forms.reduce((text, form) => text.split(form).join("…"), error.message);
             throw new AiError(error.kind, message);
         }
         throw error;
