@@ -2,8 +2,11 @@ import { AnkiNote } from "src/import-export/anki-types";
 import {
     BasicStyle,
     buildCard,
+    cardFrame,
+    CardMarkers,
     CardSeparators,
     DEFAULT_SEPARATORS,
+    NO_MARKERS,
 } from "src/import-export/card-builder";
 import {
     ankiTagToObsidianTag,
@@ -65,6 +68,8 @@ export interface ImportContext {
     /** The tag that makes a note flashcards, from the settings (`#flashcards`). */
     flashcardTag: string;
     separators?: CardSeparators;
+    /** The multi-line card markers from the settings. Cards that need them are written with them. */
+    markers?: CardMarkers;
     onProgress?: (phase: ImportPhase, done: number, total: number) => void;
 }
 
@@ -154,6 +159,7 @@ export async function importNotes(
 ): Promise<ImportResult> {
     const { host } = context;
     const separators = context.separators ?? DEFAULT_SEPARATORS;
+    const markers = context.markers ?? NO_MARKERS;
     const progress = context.onProgress ?? (() => undefined);
     const result: ImportResult = {
         cards: 0,
@@ -245,7 +251,8 @@ export async function importNotes(
         }
         result.hasClozes ||= card.clozeNeedsCurlyPattern;
         const deck = decks.get(note.deck) ?? { cards: [], tags: new Set<string>() };
-        deck.cards.push({ markdown: card.markdown, guid: note.guid });
+        const frame = cardFrame(card, markers) ?? undefined;
+        deck.cards.push({ markdown: card.markdown, guid: note.guid, frame });
         if (options.keepTags) {
             for (const tag of note.tags) {
                 const converted = ankiTagToObsidianTag(tag);

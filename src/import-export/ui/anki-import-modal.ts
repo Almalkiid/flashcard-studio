@@ -263,6 +263,10 @@ export class AnkiImportModal extends Modal {
                     multiLine: settings.multilineCardSeparator,
                     multiLineReversed: settings.multilineReversedCardSeparator,
                 },
+                markers: {
+                    start: settings.multilineCardStartMarker ?? "",
+                    end: settings.multilineCardEndMarker,
+                },
                 onProgress: (phase, done, total) =>
                     this.showStatus(this.progressText(phase, done, total)),
             });

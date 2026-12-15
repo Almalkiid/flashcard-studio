@@ -11,6 +11,14 @@ export interface CardSeparators {
     multiLineReversed: string;
 }
 
+/** The markers that frame a card of several lines, from the settings; an empty one is not set. */
+export interface CardMarkers {
+    start: string;
+    end: string;
+}
+
+export const NO_MARKERS: CardMarkers = { start: "", end: "" };
+
 export const DEFAULT_SEPARATORS: CardSeparators = {
     singleLine: "::",
     singleLineReversed: ":::",
@@ -60,6 +68,20 @@ export function protectSeparators(text: string, separators: CardSeparators): str
         protectSeparator(text, separators.singleLine),
         separators.singleLineReversed,
     );
+}
+
+/**
+ * The lines to write before and after a card so that it reads back as that one card. A card of several lines or a
+ * cloze card goes on over blank lines up to the end marker, or is only read inside a region when there is a start
+ * marker: it gets the marker lines. A card of one line needs none.
+ */
+export function cardFrame(
+    card: { markdown: string; clozeNeedsCurlyPattern: boolean },
+    markers: CardMarkers,
+): { before: string; after: string } | null {
+    if (!card.clozeNeedsCurlyPattern && !card.markdown.includes("\n")) return null;
+    if (markers.start !== "") return { before: markers.start, after: markers.end || markers.start };
+    return markers.end !== "" ? { before: "", after: markers.end } : null;
 }
 
 /** A `#word` at the very start of a card is read as the card's deck. */

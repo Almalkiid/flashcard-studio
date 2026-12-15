@@ -227,11 +227,15 @@ export function deckTags(
 export interface ImportedCard {
     markdown: string;
     guid: string;
+    /** Marker lines to write around the card (see `cardFrame`). */
+    frame?: { before: string; after: string };
 }
 
-/** A card with the comment that remembers its Anki note. */
+/** A card with the comment that remembers its Anki note, and the marker lines around them when it has a frame. */
 export function formatCard(card: ImportedCard): string {
-    return `${card.markdown}\n${formatGuidComment(card.guid)}`;
+    const text = `${card.markdown}\n${formatGuidComment(card.guid)}`;
+    if (card.frame === undefined) return text;
+    return [card.frame.before, text, card.frame.after].filter((part) => part !== "").join("\n");
 }
 
 /** The text of a new deck note: the tag line, then the cards. */

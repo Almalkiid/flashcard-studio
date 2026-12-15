@@ -3,6 +3,9 @@
  */
 import type { SqlJsStatic } from "sql.js";
 
+import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import {
     importNotes,
     ImportOptions,
@@ -325,6 +328,31 @@ describe("importNotes edge cases", () => {
         const firstLine = (path: string) => host.texts.get(path).split("\n")[0];
         expect(firstLine("Flashcards/Imported/C/C.md")).toBe("#flashcards/C");
         expect(firstLine("Flashcards/Imported/C++/C++.md")).toBe("#flashcards/C-2");
+    });
+
+    test.each([
+        ["an end marker", "", "+++"],
+        ["region markers", "+++", "+++"],
+        ["different start and end markers", "<<<", ">>>"],
+    ])("with %s set, the cards written read back as the same cards", async (_label, start, end) => {
+        const host = new FakeHost();
+        const cloze = note(["{{c1::one}} two", ""], { kind: "cloze", guid: "g-cloze" });
+        const result = await importNotes(
+            [note(["one", "a"]), note(["two", "b"]), cloze],
+            NO_MEDIA,
+            options,
+            { ...context(host), markers: { start, end } },
+        );
+        expect(result.cards).toBe(3);
+        const text = [...host.texts.values()][0];
+        const settings = {
+            ...DEFAULT_SETTINGS,
+            clozePatterns: [...DEFAULT_SETTINGS.clozePatterns],
+            multilineCardStartMarker: start,
+            multilineCardEndMarker: end,
+        };
+        ensureCurlyClozePattern(settings);
+        expect(parse(text, parserOptionsFromSettings(settings))).toHaveLength(3);
     });
 
     test("imports plain text as text when asked", async () => {
