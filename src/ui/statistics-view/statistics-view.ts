@@ -2,6 +2,7 @@ import "src/ui/statistics-view/statistics-view.css";
 import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
 
 import { t } from "src/lang/translate";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { childDecks, progressRows } from "src/stats/progress";
 import { buildStatsReport, StatsReport } from "src/stats/report";
@@ -271,6 +272,7 @@ export class StatisticsView extends ItemView {
             weekStart: inputs.weekStart,
             deck: this.deck,
             range: this.range,
+            weights: fsrsWeightsOf(this.plugin.dataManager.data.settings),
         });
 
         if (report.hasHistory) {

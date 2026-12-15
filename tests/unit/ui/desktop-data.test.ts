@@ -1,4 +1,8 @@
+import { default_w as defaultWeights, forgetting_curve as forgettingCurve } from "ts-fsrs";
+
 import { Deck } from "src/data/decks/deck";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import {
     buildCardInfoData,
@@ -161,6 +165,21 @@ describe("buildCardInfoData", () => {
         expect(data.recall).toBeGreaterThan(0.5);
         expect(data.recall).toBeLessThan(1);
         expect(data.lapses).toBe(1);
+    });
+
+    test("recall follows the FSRS weights it is given, as the review order does", () => {
+        const stats = statsCard({
+            id: "c1",
+            state: "review",
+            stability: 5.8,
+            lastReviewMs: now - 30 * DAY_MS,
+        });
+        const weights = [...defaultWeights];
+        weights[20] = 0.8;
+        const settings = { ...DEFAULT_SETTINGS, fsrsWeights: weights.join(",") };
+        const custom = buildCardInfoData(stats, [], now, fsrsWeightsOf(settings)).recall;
+        expect(custom).toBeCloseTo(forgettingCurve(weights, 30, 5.8), 10);
+        expect(custom).not.toBeCloseTo(buildCardInfoData(stats, [], now).recall, 3);
     });
 
     test("the last five answers of this card only, oldest first", () => {

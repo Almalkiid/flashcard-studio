@@ -22,6 +22,7 @@ import {
     editOcclusionQuestion,
 } from "src/occlusion/occlusion-processors";
 import { customStudyMode, CustomStudySpec, forgottenCardIds } from "src/scheduling/custom-study";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import {
     FlashcardReviewMode,
     IReviewSession,
@@ -1246,7 +1247,7 @@ export default class ContentManager {
         const decks = card.question.topicPathList.list.map((path) => path.path.join("/"));
         const stats = toStatsCard(card, decks, currentDayKeyFn()(now));
         const entries = stats.id === null ? [] : (this.panelLog?.get(stats.id) ?? []);
-        return buildCardInfoData(stats, entries, now);
+        return buildCardInfoData(stats, entries, now, fsrsWeightsOf(this.settings));
     }
 
     /** Reads the review log once, grouped by card, so showing each card does not read every log file again. */

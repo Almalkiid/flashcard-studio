@@ -1,8 +1,8 @@
-import { default_w as DEFAULT_WEIGHTS, forgetting_curve as forgettingCurve } from "ts-fsrs";
+import { forgetting_curve as forgettingCurve } from "ts-fsrs";
 
 import type { Card } from "src/data/data-structures/card/flashcard";
 import type { ReviewOrder, StudioSettings } from "src/data/settings-model";
-import { parseFsrsWeights, relearningStepCount } from "src/scheduling/fsrs/fsrs-settings";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 
 const MS_PER_DAY = 86_400_000;
@@ -23,9 +23,7 @@ export function reviewOrderOf(value: unknown): ReviewOrder {
  * many times their interval has passed since they were scheduled (relative overdueness).
  */
 export function createCardRisk(settings: StudioSettings, nowMs: number): (card: Card) => number {
-    const weights =
-        parseFsrsWeights(settings.fsrsWeights, relearningStepCount(settings)).weights ??
-        DEFAULT_WEIGHTS;
+    const weights = fsrsWeightsOf(settings);
 
     return (card) => {
         const schedule = card.scheduleInfo;

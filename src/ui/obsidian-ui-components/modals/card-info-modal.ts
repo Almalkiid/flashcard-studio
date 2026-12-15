@@ -7,6 +7,7 @@ import { IBaseLocale } from "src/lang/en-strings";
 import { t } from "src/lang/translate";
 import { imageClozeCardText } from "src/occlusion/image-cloze-view";
 import { occlusionCardText } from "src/occlusion/occlusion-view";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import { retrievability } from "src/stats/cards";
 import { StatsCard } from "src/stats/types";
 import type FlashcardStudioPlugin from "src/studio-plugin";
@@ -167,7 +168,13 @@ export class CardInfoModal extends Modal {
                     },
                     {
                         label: t("CARD_INFO_RETRIEVABILITY"),
-                        value: formatPercent(retrievability(stats, Date.now())),
+                        value: formatPercent(
+                            retrievability(
+                                stats,
+                                Date.now(),
+                                fsrsWeightsOf(this.plugin.dataManager.data.settings),
+                            ),
+                        ),
                         key: "retrievability",
                     },
                     { label: t("CARD_INFO_REVIEWS"), value: String(stats.reps), key: "reps" },
