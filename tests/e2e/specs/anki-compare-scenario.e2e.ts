@@ -5,6 +5,7 @@ import * as fs from "fs";
 import { after, before, describe, it } from "mocha";
 import * as path from "path";
 import initSqlJs from "sql.js";
+import { setTimeout as delay } from "timers/promises";
 import { obsidianPage } from "wdio-obsidian-service";
 
 import { assertThrowawayAnkiUrl } from "../../unit/anki-sync/real-anki-guard";
@@ -159,7 +160,8 @@ async function buildPackage(cards: Card[]): Promise<Uint8Array> {
 // ---- Anki (AnkiConnect) ----
 
 async function anki<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
-    const reply = await fetch(ANKI_URL as string, {
+    // Node's own fetch: this runs in the wdio runner, where Obsidian's requestUrl is not
+    const reply = await window.fetch(ANKI_URL as string, {
         method: "POST",
         body: JSON.stringify({ action, version: 6, params }),
     });
@@ -239,8 +241,7 @@ async function renameDeck(oldName: string, newName: string): Promise<{ ok: boole
         JSON.stringify({ old: oldName, new: newName }),
     );
     const started = Date.now();
-    while (!fs.existsSync(out) && Date.now() - started < 15000)
-        await new Promise((resolve) => setTimeout(resolve, 200));
+    while (!fs.existsSync(out) && Date.now() - started < 15000) await delay(200);
     if (!fs.existsSync(out)) throw new Error("the rename add-on did not answer");
     return JSON.parse(fs.readFileSync(out, "utf8")) as { ok: boolean };
 }
@@ -450,7 +451,7 @@ async function pollJob<T>(): Promise<T> {
             if (job.error !== undefined) throw new Error(job.error);
             return job.value as T;
         }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await delay(1000);
     }
 }
 
@@ -968,7 +969,7 @@ const note = (key: string, value: unknown): void => {
             await anki("updateNoteFields", {
                 note: { id: ankiPick.noteId, fields: { Back: "ANKI ONLY" } },
             });
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await delay(1500);
             const report = await syncPass();
             const ankiNow = await ankiNotes();
             note("9a single-side edits", {
@@ -1010,7 +1011,7 @@ const note = (key: string, value: unknown): void => {
             await anki("updateNoteFields", {
                 note: { id: pick.noteId, fields: { Back: "ANKI EDIT" } },
             });
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await delay(1500);
             const report = await syncPass();
             const ankiAfter = (await ankiNotes()).find((n) => n.noteId === pick.noteId);
             const vaultAfter = vaultCards().find((c) => c.front === pick.front);
@@ -1049,7 +1050,7 @@ const note = (key: string, value: unknown): void => {
                     .replace(card.block, "")
                     .replace(/\n{3,}/g, "\n\n"),
             );
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await delay(1500);
             const report = await syncPass();
             const ankiNow = await ankiNotes();
             const vaultNow = vaultCards();
@@ -1146,7 +1147,7 @@ const note = (key: string, value: unknown): void => {
                     files.set(card.file, text.replace(card.block, edited));
                 }
                 for (const [file, text] of files) await obsidianPage.write(file, text);
-                await new Promise((resolve) => setTimeout(resolve, 2000));
+                await delay(2000);
                 const editedVault = await syncPass();
                 note("big sync after editing 10 in the vault", { report: editedVault });
                 const targets = afterFirst.slice(-10);
@@ -1179,7 +1180,7 @@ const note = (key: string, value: unknown): void => {
                 const started = Date.now();
                 let seen = 0;
                 while (seen < 1500 && Date.now() - started < 600000) {
-                    await new Promise((resolve) => setTimeout(resolve, 300));
+                    await delay(300);
                     seen = (await anki<number[]>("findNotes", { query: ours })).length;
                 }
                 process.kill(pid, "SIGKILL");
@@ -1215,7 +1216,7 @@ const note = (key: string, value: unknown): void => {
                         break;
                     } catch {
                         if (Date.now() - upAt > 90000) throw new Error("Anki did not come back");
-                        await new Promise((resolve) => setTimeout(resolve, 1000));
+                        await delay(1000);
                     }
                 }
                 const pgrep = spawnSync("pgrep", ["-lf", `aqt.run\\(\\) -b ${base}`])
