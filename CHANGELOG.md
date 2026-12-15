@@ -8,6 +8,17 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 - Two-way sync with Anki desktop through the AnkiConnect add-on, for the decks you tick (desktop app only). Cards, edits, answers, suspend and flags reach the other side on their own; conflicts and deletions wait for your choice in the sync panel. See the [Sync with Anki](docs/docs/anki-sync.md) guide.
 
+### Fixed
+
+- Sync with Anki no longer overwrites a note you edited in Anki while a sync was running; the edit is picked up on the next pass.
+- An answer Anki refuses (for example a suspended card) is kept and sent on a later sync, not lost.
+- An Anki note that has the same question as one of your cards but a different answer is no longer linked on its own; the card is listed under **Fix by hand**.
+- Cards that share one Anki id take no part in answer, schedule, suspend or flag sync.
+- A card you reset to new in Anki becomes new in your note too.
+- Sync with Anki keeps the answers and the reset record of a card whose deck you untick for a while, and sends answers in the order they were given.
+- Sync with Anki no longer overwrites a note edited in Anki while pictures were being prepared, and code blocks keep their indentation and underscores when a card is compared.
+- Answers given while two cards shared one id are no longer sent to either card; the sync result says how many.
+
 ## [0.26.0]
 
 ### Added

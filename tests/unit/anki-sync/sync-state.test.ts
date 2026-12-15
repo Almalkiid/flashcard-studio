@@ -52,6 +52,13 @@ const state: SyncState = {
     cardStates: { "g1:0": { susp: true, flag: 3 } },
     lastSentReviewT: { "mac-3f9a": 123 },
     lastSyncAt: 456,
+    refusedReviews: [
+        {
+            device: "mac-3f9a",
+            entry: { t: 100, c: "aaa111", r: 3, k: 1, ivl: 1, li: 1, ms: 4000, dk: "S", f: "a.md" },
+        },
+    ],
+    cardIds: { aaa111: "g1" },
 };
 
 function make() {
@@ -72,6 +79,8 @@ describe("SyncStateStore", () => {
             cardStates: {},
             lastSentReviewT: {},
             lastSyncAt: 0,
+            refusedReviews: [],
+            cardIds: {},
         });
     });
 
@@ -170,6 +179,26 @@ describe("SyncStateStore", () => {
         const loaded = await store.load("User 1/Work");
         expect(loaded.links.g1.linkedAt).toBe(456);
         expect(loaded.lastSentReviewT).toEqual({ "mac-3f9a": 123 });
+    });
+
+    test("a file from before refused reviews loads with none", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const old = JSON.parse(adapter.files.get(path) ?? "") as Record<string, unknown>;
+        delete old.refusedReviews;
+        adapter.files.set(path, JSON.stringify(old));
+        expect((await store.load("User 1/Work")).refusedReviews).toEqual([]);
+    });
+
+    test("a file from before card ids loads with none", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const path = [...adapter.files.keys()][0];
+        const old = JSON.parse(adapter.files.get(path) ?? "") as Record<string, unknown>;
+        delete old.cardIds;
+        adapter.files.set(path, JSON.stringify(old));
+        expect((await store.load("User 1/Work")).cardIds).toEqual({});
     });
 
     test("a file from before card states loads with none", async () => {

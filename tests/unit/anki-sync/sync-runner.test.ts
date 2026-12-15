@@ -166,6 +166,7 @@ function setup(files: Record<string, string>, over: Partial<StudioSettings> = {}
         passes,
         written,
         over,
+        entries,
         conversions: () => conversions,
     };
 }
@@ -542,6 +543,53 @@ describe("SyncRunner pass", () => {
         expect(/<!--SR:![^>]*-->/.exec(vault.texts.get(A))?.[0]).toBe(pulled);
     });
 
+    test("a card reset to new in Anki becomes new in the note; one only ever new in Anki keeps its schedule", async () => {
+        const { fake, vault, runner } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n\nperro::dog\n",
+        });
+        await runner.syncNow();
+        const text = vault.texts.get(A);
+        const hola = noteWithGuid(fake, guidIn(text, "hola::hello"));
+        const perro = noteWithGuid(fake, guidIn(text, "perro::dog"));
+        // hola was reviewed in Anki; perro is new in Anki but has history in Obsidian
+        fake.addFakeCard({
+            cardId: hola.cards[0],
+            note: hola.noteId,
+            type: 2,
+            queue: 2,
+            due: fake.todayIndex + 5,
+            interval: 5,
+            factor: 2500,
+        });
+        vault.texts.set(
+            A,
+            vault.texts.get(A).replace("perro::dog\n", "perro::dog\n<!--SR:!2030-01-01,9,130-->\n"),
+        );
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toMatch(/,5,250/);
+        expect(vault.texts.get(A)).toContain("!2030-01-01,9,130");
+
+        // Reset in Anki: hola is new again (its mod moves on)
+        Object.assign(fake.cards.get(hola.cards[0]), {
+            type: 0,
+            queue: 0,
+            due: 3,
+            interval: 0,
+            reps: 0,
+            mod: 99_999,
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).not.toMatch(/,5,250/);
+        expect(vault.texts.get(A)).toContain("!2000-01-01,");
+        expect(vault.texts.get(A)).toContain("!2030-01-01,9,130");
+        expect(perro.cards).toHaveLength(1);
+
+        // Nothing more to do on the next pass
+        const settled = vault.texts.get(A);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toBe(settled);
+    });
+
     test("two Anki decks of one tag: the deck is the one the import gave that tag (its deck note's tag)", async () => {
         // An earlier import made "Irregular. Verbs" the deck of #flashcards/Spanish/Irregular-Verbs; "Irregular Verbs"
         // came later in Anki. Without the deck note's tag, the new deck would take the tag and the card would go there
@@ -712,6 +760,66 @@ describe("SyncRunner triggers", () => {
         } finally {
             platform.isDesktopApp = true;
         }
+    });
+});
+
+describe("SyncRunner: an Anki edit in the same second as the sync's own write", () => {
+    const CARD = "#flashcards/Spanish\n\nhola::hello\n";
+
+    test("it is pulled by the next pass though the note's mod did not move, and is not read again after", async () => {
+        const { fake, vault, runner, conversions } = setup({ [A]: CARD });
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        const note = noteWithGuid(fake, guid);
+        // Edited in Anki in the same whole second: the mod is the one the sync recorded
+        note.fields.Back = "hi";
+        const second = await runner.syncNow();
+        expect(second.errors).toEqual([]);
+        expect(second.pulled).toBe(1);
+        expect(vault.texts.get(A)).toBe(
+            `#flashcards/Spanish\n\nhola::hi\n${formatGuidComment(guid)}\n`,
+        );
+
+        // The pull is a write too, so that note is read once more; then it is settled and not converted again
+        const third = await runner.syncNow();
+        expect(third.pulled).toBe(0);
+        const read = conversions();
+        const fourth = await runner.syncNow();
+        expect([fourth.pulled, fourth.pushed, fourth.conflicts.length]).toEqual([0, 0, 0]);
+        expect(conversions()).toBe(read);
+    });
+
+    test("the flag stays while the read is in the same second as the note's mod, and clears in a later one", async () => {
+        const { vault, runner, store } = setup({ [A]: CARD });
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        const flagged = async (ankiMod: number) => {
+            const state = await store.load("User 1");
+            state.links[guid].ankiMod = ankiMod;
+            await store.save(state);
+        };
+        const nowSeconds = Math.floor(Date.now() / 1000);
+        // The note was written in this very second: a pass now must keep the flag for the next one
+        await flagged(nowSeconds + 60);
+        await runner.syncNow();
+        expect((await store.load("User 1")).links[guid].recheck).toBe(true);
+        // Written in an earlier second: one pass settles it
+        await flagged(nowSeconds - 5);
+        await runner.syncNow();
+        expect((await store.load("User 1")).links[guid].recheck).toBeUndefined();
+    });
+
+    test("with the card also edited in Obsidian it is a conflict, and stays listed until chosen", async () => {
+        const { fake, vault, runner } = setup({ [A]: CARD });
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        noteWithGuid(fake, guid).fields.Back = "hi there";
+        vault.texts.set(A, vault.texts.get(A).replace("hola::hello", "hola::hey"));
+        const second = await runner.syncNow();
+        expect(second.conflicts).toHaveLength(1);
+        const third = await runner.syncNow();
+        expect(third.conflicts).toHaveLength(1);
+        expect(noteWithGuid(fake, guid).fields.Back).toBe("hi there");
     });
 });
 
@@ -1024,5 +1132,128 @@ describe("SyncRunner resolve (the panel's choices)", () => {
         });
         const report = await runner.syncNow();
         expect(report.notSyncedCards.length).toBe(report.notSynced);
+    });
+});
+
+describe("SyncRunner: a deck unticked for a while keeps the links of its cards", () => {
+    test("an Anki reset remains recognized after the deck is unselected for one completed pass", async () => {
+        const { fake, vault, runner, store, over } = setup(
+            {
+                [A]: "#flashcards/Spanish\n\nhola::hello\n",
+                "Notes/b.md": "#flashcards/Other\n\nperro::dog\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/Other"] },
+        );
+        await runner.syncNow();
+        const hola = noteWithGuid(fake, guidIn(vault.texts.get(A), "hola::hello"));
+        const ankiCard = fake.addFakeCard({
+            cardId: hola.cards[0],
+            note: hola.noteId,
+            type: 2,
+            queue: 2,
+            due: fake.todayIndex + 5,
+            interval: 5,
+            factor: 2500,
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toMatch(/,5,250/);
+        const prior = await store.load("User 1");
+        expect(prior.pulledCardMods.fromAnki[String(ankiCard.cardId)]).toBe(true);
+        over.ankiLinkedDecks = ["flashcards/Other"];
+        await runner.syncNow();
+        Object.assign(ankiCard, { type: 0, queue: 0, due: 3, interval: 0, reps: 0, mod: 99_999 });
+        over.ankiLinkedDecks = ["flashcards/Spanish", "flashcards/Other"];
+        await runner.syncNow();
+        expect(vault.texts.get(A)).not.toMatch(/,5,250/);
+        expect(vault.texts.get(A)).toContain("!2000-01-01,");
+    });
+
+    test("unselecting a still-existing deck does not expire its pending answer merely because the answer is old", async () => {
+        const { vault, runner, store, over } = setup(
+            {
+                [A]: "#flashcards/Spanish\n\nhola::hello\n",
+                "Notes/b.md": "#flashcards/Other\n\nperro::dog\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/Other"] },
+        );
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        vault.texts.set(
+            A,
+            vault.texts
+                .get(A)
+                .replace("hola::hello\n", "hola::hello\n<!--SR:!2026-10-01,5,250,id=aaa111-->\n"),
+        );
+        const state = await store.load("User 1");
+        state.links[guid].linkedAt = Date.now() - 50 * 86400000;
+        const t = Date.now() - 40 * 86400000;
+        state.refusedReviews = [
+            {
+                device: "mac",
+                entry: {
+                    t,
+                    c: "aaa111",
+                    r: 3,
+                    k: 1,
+                    ivl: 5,
+                    li: 2,
+                    ms: 4000,
+                    dk: "flashcards/Spanish",
+                    f: A,
+                },
+            },
+        ];
+        state.lastSentReviewT = { mac: t };
+        await store.save(state);
+        over.ankiLinkedDecks = ["flashcards/Other"];
+        await runner.syncNow();
+        expect(vault.texts.get(A)).toContain("id=aaa111");
+        const after = await store.load("User 1");
+        expect(after.links[guid]).toBeDefined();
+        expect(after.refusedReviews).toHaveLength(1);
+    });
+});
+
+describe("SyncRunner: answers of cards that are never sent to Anki", () => {
+    test("an answer on an image occlusion card in a linked deck is not queued and shows no line", async () => {
+        const { runner, store, entries } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n\n```image-occlusion\nimage: [[Heart.png]]\nquestion: Name\nmask: a rect 0 0 .5 .5 | Left\n```\n<!--SR:!2026-12-10,4,250,id=occ111-->\n",
+        });
+        entries.push({
+            device: "mac",
+            entry: { t: 1000, c: "occ111", r: 3, k: 1, ivl: 1, li: 1, ms: 4000, dk: "S", f: A },
+        });
+        const report = await runner.syncNow();
+        expect(report.notSynced).toBe(1);
+        expect(report.errors).toEqual([]);
+        expect((await store.load("User 1")).refusedReviews).toEqual([]);
+        const again = await runner.syncNow();
+        expect(again.errors).toEqual([]);
+    });
+
+    test("answers waiting for a card whose link was removed are dropped at once, with one line", async () => {
+        const { vault, runner, store, over } = setup({
+            [A]: "#flashcards/Spanish\n\nhola::hello\n<!--SR:!2026-12-10,4,250,id=aaa111-->\n",
+        });
+        await runner.syncNow();
+        const state = await store.load("User 1");
+        const [guid] = Object.keys(state.links);
+        state.cardIds = { aaa111: guid };
+        state.refusedReviews = [
+            {
+                device: "mac",
+                entry: { t: 1000, c: "aaa111", r: 3, k: 1, ivl: 1, li: 1, ms: 4000, dk: "S", f: A },
+            },
+        ];
+        delete state.links[guid];
+        await store.save(state);
+        // The card is out of the vault's decks too, so only the kept id says what the answer was for
+        over.ankiLinkedDecks = ["flashcards/Other"];
+        vault.texts.set(A, "#flashcards/Spanish\n\nother::text\n");
+        const report = await runner.syncNow();
+        expect(report.errors).toContain("1 answer dropped: its card is no longer linked");
+        const after = await store.load("User 1");
+        expect(after.refusedReviews).toEqual([]);
+        expect(after.cardIds).toEqual({});
     });
 });

@@ -1,7 +1,7 @@
 import type { Moment } from "moment";
 
 import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
-import type { CardState, LinkRecord } from "src/anki-sync/sync-state";
+import type { CardState, LinkRecord, WaitingReview } from "src/anki-sync/sync-state";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import type { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import type { LinkedCard } from "src/import-export/export-collector";
@@ -38,6 +38,25 @@ export interface LinkedSegment {
     linkedAt: number;
 }
 
+/** The `id=` tokens that two or more of the linked segments have (a copied card keeps the original's). */
+export function sharedIdsOf(linked: LinkedSegment[]): Set<string> {
+    const seen = new Set<string>();
+    const shared = new Set<string>();
+    for (const { card, segment } of linked) {
+        const id = card.segments[segment]?.cardId;
+        if (!id) continue;
+        if (seen.has(id)) shared.add(id);
+        seen.add(id);
+    }
+    return shared;
+}
+
+/** The linked segments that are not on a shared `id=` token: Anki's schedule, suspend and flag go to these only. */
+export function withoutSharedIds(linked: LinkedSegment[]): LinkedSegment[] {
+    const shared = sharedIdsOf(linked);
+    return linked.filter(({ card, segment }) => !shared.has(card.segments[segment]?.cardId ?? ""));
+}
+
 /**
  * A change to one segment of a card's `<!--SR:...-->` comment, carried out by `applyScheduleUpdates`.
  *
@@ -45,6 +64,8 @@ export interface LinkedSegment {
  *           metadata tokens (`id=`, `susp`, `flag=`, unknown ones) are kept from the note. Null keeps the schedule.
  * @property keepFields - Fields of `srSegment` (by index after the `!`, `fsrs` being 0) to take from the note's
  *           current segment instead, when that segment is in the same format: what Anki did not report.
+ * @property toNew - Make the segment a never-reviewed card's (a card reset to new in Anki): `srSegment` is null, the
+ *           metadata tokens are kept.
  * @property meta - Suspended and flag to set (from `syncStates`); left out, they stay as they are.
  */
 export interface ScheduleUpdate {
@@ -52,6 +73,7 @@ export interface ScheduleUpdate {
     segment: number;
     srSegment: string | null;
     keepFields?: number[];
+    toNew?: true;
     meta?: { suspended?: boolean; flag?: number };
 }
 
@@ -122,6 +144,7 @@ export interface AnkiReadCache {
  * Finds the Anki card of every schedule segment of the linked cards: the note from the card's link record, then the
  * note's card of the segment's ord (see `cardOrd`).
  *
+ * @param cards - All the collected cards; those sharing a guid with another card are left out.
  * @param links - The sync state's link records, by guid.
  * @returns The segments with their Anki card, and the segments that should have a card in Anki but have none.
  */
@@ -131,7 +154,14 @@ export async function linkSegments(
     links: Record<string, LinkRecord>,
     cache?: AnkiReadCache,
 ): Promise<{ linked: LinkedSegment[]; unmatched: { card: LinkedCard; segment: number }[] }> {
-    const known = cards.filter((card) => card.guid !== null && links[card.guid] !== undefined);
+    // A guid on two or more cards (a copied card) is not guessed at, as in `planSync`: none of them is linked
+    const guidCount = new Map<string, number>();
+    for (const card of cards)
+        if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
+    const known = cards.filter(
+        (card) =>
+            card.guid !== null && links[card.guid] !== undefined && guidCount.get(card.guid) === 1,
+    );
     const noteIds = unique(known.map((card) => links[card.guid].noteId));
     if (noteIds.length === 0) return { linked: [], unmatched: [] };
 
@@ -227,6 +257,41 @@ async function answerCard(
     return taken === true ? null : NOT_TAKEN;
 }
 
+/** One panel line per card, and one for all entries with no known card, for the answers `sendReviews` holds. */
+export function describeHeld(held: SendResult["held"], cards: LinkedCard[]): string[] {
+    const cardOfId = new Map<string, LinkedCard>();
+    for (const card of cards)
+        for (const { cardId } of card.segments) if (cardId) cardOfId.set(cardId, card);
+    const REASONS = {
+        "shared-guid": "shares its Anki link with a copy",
+        "shared-id": "has the same card id as another card",
+        "card-missing": "is not linked to an Anki card right now",
+    };
+    const perCard = new Map<LinkedCard, { count: number; reason: keyof typeof REASONS }>();
+    let notFound = 0;
+    for (const { entry, reason } of held) {
+        const card = cardOfId.get(entry.c);
+        if (card === undefined) {
+            notFound++;
+            continue;
+        }
+        const found = perCard.get(card);
+        if (found === undefined) perCard.set(card, { count: 1, reason });
+        else found.count++;
+    }
+    const answers = (count: number): string => `${count} answer${count === 1 ? "" : "s"}`;
+    const lines = [...perCard].map(([card, { count, reason }]) => {
+        const front = card.front.replace(/\s+/g, " ").trim();
+        const start = front.length > 40 ? `${front.slice(0, 40)}…` : front;
+        return `${answers(count)} waiting for ${card.sourcePath} "${start}": ${REASONS[reason]}`;
+    });
+    if (notFound > 0) lines.push(`${answers(notFound)} waiting for cards not found`);
+    return lines;
+}
+
+/** Days a waiting answer is kept when none of the cards of the vault has its id any more. */
+export const WAITING_DAYS = 30;
+
 export interface SendOptions {
     /** The time of the newest entry already dealt with, per review-log device (`SyncState.lastSentReviewT`). */
     lastSentReviewT: Record<string, number>;
@@ -235,6 +300,24 @@ export interface SendOptions {
      * watermark. The runner saves the sync state here, so a stop halfway resends nothing that was sent.
      */
     onSent?: (device: string, lastT: number) => void | Promise<void>;
+    /**
+     * Entries Anki refused on an earlier pass (`SyncState.refusedReviews`), retried first, oldest first. The list is
+     * changed in place, before `onSent` is called for the entry, so the saved state always holds what is still waiting:
+     * an entry Anki takes, or that is dropped, leaves it; a new one Anki refuses joins it.
+     */
+    refusedReviews?: WaitingReview[];
+    /** The `id=` tokens of cards that are never sent to Anki (not synced, or unlinked in the panel): not queued. */
+    skipIds?: Set<string>;
+    /** The persisted `id=` token to guid map (`SyncState.cardIds`): tells a card of an unticked deck from an unknown id. */
+    cardIds?: Record<string, string>;
+    /** The cards collected this pass, to tell a card that is only missing from `linked` from one that is gone. */
+    cards?: LinkedCard[];
+    /** The sync state's link records, by guid. */
+    links?: Record<string, LinkRecord>;
+    /** False until the deck index is built (as for `planSync`): `cards` is partial then, so nothing expires. */
+    indexReady?: boolean;
+    /** The time now, epoch ms (default `Date.now()`), to age the waiting entries. */
+    now?: number;
 }
 
 export interface SendResult {
@@ -242,8 +325,20 @@ export interface SendResult {
     dropped: number;
     /** The new `lastSentReviewT`, per device (devices with nothing new keep their value). */
     lastT: Record<string, number>;
-    /** Entries Anki refused (a card suspended, buried or missing in Anki), for the panel. */
+    /** Entries Anki refused (a card suspended, buried or missing in Anki) and that are still waiting, for the panel. */
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
+    /** Waiting entries given up because no card of theirs was in the vault for `WAITING_DAYS` days. */
+    expired: number;
+    /** Waiting entries not sent: given while two cards had the same `id=` token, so the card they were for is unknown. */
+    ambiguous: number;
+    /** Waiting entries given up because their card's link record is gone. */
+    unlinked: number;
+    /** Entries kept waiting because their card is not on `linked` this pass, for the panel. */
+    held: {
+        device: string;
+        entry: ReviewLogEntry;
+        reason: "shared-guid" | "shared-id" | "card-missing";
+    }[];
     /** The Anki cards whose entries were dealt with (sent, dropped or refused): their schedule is pulled again. */
     cardIds: number[];
 }
@@ -264,6 +359,11 @@ export interface SendResult {
  *   at most the rest of one card's queue is lost, never sent twice. For the same reason a phone answer that arrives
  *   after the card was answered in Anki (or sent from another device's log) is dropped.
  * - Answers count in Anki at the time they are sent; their original time cannot be kept.
+ * - An entry Anki refuses is kept in `options.refusedReviews` and retried on each pass before the new entries, under
+ *   the same rules: dropped when Anki has a newer review of the card, or the card is no longer on a linked segment.
+ *   Its device's watermark has already moved past it, so it is never sent twice. An entry is also kept there, not lost,
+ *   when its card is only missing from `linked` this pass (a shared guid, a deck unticked, the index not ready); it is
+ *   given up when the card's link record is gone or the card was linked after the answer (`options.cards`, `links`).
  *
  * @param entries - The review log with each entry's device (`ReviewLogStore.readAllWithDevice`).
  * @param linked - The linked segments (see `linkSegments`); an entry's card id (`c`) is the segment's `id=`.
@@ -277,37 +377,154 @@ export async function sendReviews(
     options: SendOptions,
 ): Promise<SendResult> {
     const segmentOfId = new Map<string, LinkedSegment>();
+    // An `id=` token on two linked segments (a copied card keeps the original's) is not guessed at: its answers wait
+    const sharedIds = sharedIdsOf(linked);
     for (const segment of linked) {
         const id = segment.card.segments[segment.segment]?.cardId;
         if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
     }
-    const queue = entries
-        .filter(({ device, entry }) => {
-            const segment = segmentOfId.get(entry.c);
-            return (
-                segment !== undefined &&
-                entry.t > (options.lastSentReviewT[device] ?? 0) &&
-                entry.t > segment.linkedAt &&
-                entry.r !== 0
-            );
-        })
-        .sort((a, b) => a.entry.t - b.entry.t);
+    for (const id of sharedIds) segmentOfId.delete(id);
+    type Queued = WaitingReview & { retry: WaitingReview | null };
+    const waiting = options.refusedReviews ?? [];
+    const now = options.now ?? Date.now();
     const result: SendResult = {
         sent: 0,
         dropped: 0,
         lastT: { ...options.lastSentReviewT },
         refused: [],
+        held: [],
+        expired: 0,
+        ambiguous: 0,
+        unlinked: 0,
         cardIds: [],
     };
-    if (queue.length === 0) return result;
+    // The collected cards by segment id, and how many cards have each id, to tell a card that is only missing from
+    // `linked` this pass (a deck unticked, the index not ready, a shared guid) from one whose link record is gone
+    const cardOfId = new Map<string, LinkedCard>();
+    const cardsWithId = new Map<string, number>();
+    for (const card of options.cards ?? [])
+        for (const id of new Set(card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])))) {
+            cardOfId.set(id, card);
+            cardsWithId.set(id, (cardsWithId.get(id) ?? 0) + 1);
+        }
+    /** The guid of the card an id belongs to: from this pass's cards, else from the ids kept in the sync state. */
+    const guidOfId = (id: string): string | null | undefined =>
+        cardOfId.has(id) ? cardOfId.get(id)?.guid : options.cardIds?.[id];
+    const recordOfId = (id: string): LinkRecord | undefined => {
+        const guid = guidOfId(id);
+        return guid === null || guid === undefined ? undefined : options.links?.[guid];
+    };
+    /** The card is known (this pass or an earlier one) but has no link record any more: its entries are given up. */
+    const isGone = (id: string): boolean => {
+        const guid = guidOfId(id);
+        return guid !== undefined && recordOfId(id) === undefined;
+    };
+    /** An id no card of this pass or of the sync state has: an answer for it can only wait for a card to come back. */
+    const isUnknown = (id: string): boolean => guidOfId(id) === undefined;
+    /** Some live link record is of the file the answer was given in: its deck is probably only unticked. */
+    const inLinkedFile = (entry: ReviewLogEntry): boolean =>
+        Object.values(options.links ?? {}).some((link) => link.path === entry.f);
+    const isAmbiguous = (id: string): boolean =>
+        sharedIds.has(id) || (cardsWithId.get(id) ?? 0) > 1;
+    /** Fills `result.held`: every entry still waiting whose card is not on `linked`, and why. */
+    const listHeld = (): void => {
+        const guidCount = new Map<string, number>();
+        for (const card of options.cards ?? [])
+            if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
+        for (const { device, entry } of waiting) {
+            if (segmentOfId.has(entry.c)) continue;
+            const guid = cardOfId.get(entry.c)?.guid;
+            const shared = guid !== null && guid !== undefined && (guidCount.get(guid) ?? 0) > 1;
+            const reason = sharedIds.has(entry.c)
+                ? "shared-id"
+                : shared
+                  ? "shared-guid"
+                  : "card-missing";
+            result.held.push({ device, entry, reason });
+        }
+    };
+
+    // Waiting earlier: retried, under the rules of new entries. One given up (its card has no link record any more,
+    // or the answer was given before the card was linked) leaves the list. One whose card is only missing from this
+    // pass stays while its link exists. One for an id no card has is counted from `missingSince`, and goes after 30 days.
+    const retries: WaitingReview[] = [];
+    for (const item of [...waiting]) {
+        const id = item.entry.c;
+        const segment = segmentOfId.get(id);
+        const leave = (counter: "dropped" | "expired" | "ambiguous" | "unlinked"): void => {
+            waiting.splice(waiting.indexOf(item), 1);
+            result[counter]++;
+        };
+        if (segment !== undefined) {
+            // Answered while two cards had the same id: which card it was for is not known, so it is not sent
+            if (item.ambiguous === true) leave("ambiguous");
+            else if (item.entry.t <= segment.linkedAt) leave("dropped");
+            else retries.push(item);
+        } else if (isGone(id)) {
+            leave("unlinked");
+        } else if (isUnknown(id)) {
+            item.missingSince ??= now;
+            if (
+                options.cards !== undefined &&
+                options.indexReady === true &&
+                now - item.missingSince > WAITING_DAYS * 24 * 60 * 60 * 1000
+            )
+                leave("expired");
+        } else if (item.entry.t <= (recordOfId(id)?.linkedAt ?? 0)) {
+            leave("dropped");
+        }
+    }
+    // New entries; those of a card that is not on `linked` but has a link record (a shared guid, a card missing for
+    // this pass, a deck unticked) are queued to wait instead of being passed over with the watermark
+    const fresh: Queued[] = [];
+    const movedPast = new Map<string, number>();
+    for (const { device, entry } of entries) {
+        if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) continue;
+        if (options.skipIds?.has(entry.c)) continue;
+        const segment = segmentOfId.get(entry.c);
+        if (segment !== undefined) {
+            if (entry.t > segment.linkedAt) fresh.push({ device, entry, retry: null });
+        } else if (isGone(entry.c)) {
+            // Its card has no link record any more: nothing to send it to, nothing to wait for; counted once, as
+            // the watermark moves past it
+            result.unlinked++;
+            movedPast.set(device, Math.max(movedPast.get(device) ?? 0, entry.t));
+        } else {
+            const known = !isUnknown(entry.c);
+            if (known ? entry.t <= (recordOfId(entry.c)?.linkedAt ?? 0) : !inLinkedFile(entry))
+                continue;
+            const item: Queued = { device, entry, retry: null };
+            if (!known) item.missingSince = now;
+            if (isAmbiguous(entry.c)) item.ambiguous = true;
+            fresh.push(item);
+        }
+    }
+    /** The watermark moves past the answers of unlinked cards once the others are dealt with. */
+    const flushGone = async (): Promise<void> => {
+        for (const [device, t] of movedPast) {
+            result.lastT[device] = Math.max(result.lastT[device] ?? 0, t);
+            await options.onSent?.(device, result.lastT[device]);
+        }
+    };
+    // Everything in the order it was answered, whichever device or list it came from
+    const queue: Queued[] = [
+        ...retries.map((item): Queued => ({ ...item, retry: item })),
+        ...fresh,
+    ].sort((a, b) => a.entry.t - b.entry.t);
+    if (queue.length === 0) {
+        await flushGone();
+        listHeld();
+        return result;
+    }
     const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
-    result.cardIds = unique(queue.map(({ entry }) => cardOf(entry)));
+    const sendable = queue.filter(({ entry }) => segmentOfId.has(entry.c));
+    result.cardIds = unique(sendable.map(({ entry }) => cardOf(entry)));
 
     // The newest review in Anki before this sync sends anything: the answers it sends are not counted against the
     // later entries of the same card
     const history = await reviewsOf(
         client,
-        queue.map(({ entry }) => cardOf(entry)),
+        sendable.map(({ entry }) => cardOf(entry)),
     );
     const newest = new Map<number, number>();
     for (const [id, reviews] of history)
@@ -316,18 +533,34 @@ export async function sendReviews(
             reviews.reduce((latest, review) => Math.max(latest, review.id), 0),
         );
 
-    for (const { device, entry } of queue) {
+    for (const queued of queue) {
+        const { device, entry, retry } = queued;
+        if (!segmentOfId.has(entry.c)) {
+            // Not on `linked` (a shared guid, a card missing this pass): kept to be sent when the card is back
+            const item: WaitingReview = { device, entry };
+            if (queued.missingSince !== undefined) item.missingSince = queued.missingSince;
+            if (queued.ambiguous === true) item.ambiguous = true;
+            waiting.push(item);
+            result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
+            await options.onSent?.(device, result.lastT[device]);
+            continue;
+        }
         const cardId = cardOf(entry);
-        if ((newest.get(cardId) ?? 0) > entry.t) {
-            result.dropped++;
-        } else {
-            const refusal = await answerCard(client, cardId, entry);
+        let refusal: string | null = null;
+        if ((newest.get(cardId) ?? 0) > entry.t) result.dropped++;
+        else {
+            refusal = await answerCard(client, cardId, entry);
             if (refusal === null) result.sent++;
             else result.refused.push({ device, entry, error: refusal });
         }
+        if (retry !== null) {
+            if (refusal === null) waiting.splice(waiting.indexOf(retry), 1);
+        } else if (refusal !== null) waiting.push({ device, entry });
         result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
         await options.onSent?.(device, result.lastT[device]);
     }
+    await flushGone();
+    listHeld();
     return result;
 }
 
@@ -417,6 +650,12 @@ export interface PullOptions {
      */
     seenMods?: Record<string, number>;
     force?: Set<number>;
+    /**
+     * Anki cards whose schedule this sync has pulled from Anki while it was not new (`pulledCardMods.fromAnki`). A card
+     * that is new in Anki now is cleared to new only if it is here: a card just linked that is new in Anki but has
+     * Obsidian history is never wiped.
+     */
+    previouslyPulled?: Set<number>;
 }
 
 /**
@@ -424,7 +663,8 @@ export interface PullOptions {
  * (see `applyScheduleUpdates`, which writes them). Nothing is written here.
  *
  * - Due day, interval, ease (SM-2), state, reps and lapses come from `cardsInfo`. A learning card due in minutes is
- *   due today (the date only). A card that is new in Anki gets no update: its segment stays as it is.
+ *   due today (the date only). A card that is new in Anki gets no update, its segment stays as it is, unless it was
+ *   pulled from Anki before (`previouslyPulled`): then it was reset in Anki, and its segment is cleared (`toNew`).
  * - FSRS stability and difficulty come from `/api/v1` `cards.getMany` when Anki has them; otherwise the note's old
  *   values are kept (`keepFields`). The last review is the newest answer in Anki's history (kept when it has none).
  *   The learning step is kept for a learning card and 0 otherwise.
@@ -435,6 +675,8 @@ export async function pullSchedules(
     linked: LinkedSegment[],
     options: PullOptions,
 ): Promise<ScheduleUpdate[]> {
+    // Cards sharing an `id=` token wait for the user: Anki's schedule must not overwrite the answers held for them
+    linked = withoutSharedIds(linked);
     const all = await cardInfos(
         client,
         linked.map((segment) => segment.ankiCardId),
@@ -468,7 +710,12 @@ export async function pullSchedules(
     const updates: ScheduleUpdate[] = [];
     for (const { card, segment, ankiCardId } of linked) {
         const info = infos.get(ankiCardId);
-        if (info === undefined || typeof info.type !== "number" || info.type === 0) continue;
+        if (info === undefined || typeof info.type !== "number") continue;
+        if (info.type === 0) {
+            if (options.previouslyPulled?.has(ankiCardId) === true)
+                updates.push({ card, segment, srSegment: null, toNew: true });
+            continue;
+        }
         const due = dueDay(info, today, todayIndex);
         if (due === null) continue;
         const keepFields: number[] = [];
@@ -570,6 +817,7 @@ export async function syncStates(
     linked: LinkedSegment[],
     options: StateOptions,
 ): Promise<StateResult> {
+    linked = withoutSharedIds(linked);
     const infos = await cardInfos(
         client,
         linked.map((segment) => segment.ankiCardId),

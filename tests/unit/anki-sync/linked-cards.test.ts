@@ -116,7 +116,7 @@ describe("collectLinkedCards", () => {
             ["Anatomy"],
         );
         expect(cards.map((c) => c.front)).toEqual(["plain"]);
-        expect(notSynced).toEqual([{ path: "Notes/a.md", line: 2 }]);
+        expect(notSynced).toEqual([{ path: "Notes/a.md", line: 2, cardIds: [] }]);
     });
 
     it("gives the guid of a card that was synced and is no longer read, so it is not taken as deleted", async () => {
@@ -128,6 +128,7 @@ describe("collectLinkedCards", () => {
             "question: Name",
             "mask: a rect 0 0 .5 .5 | Left",
             "```",
+            "<!--SR:!2026-12-10,4,250,id=occ111-->",
             "<!--anki:was-synced-->",
             "",
         ].join("\n");
@@ -136,7 +137,9 @@ describe("collectLinkedCards", () => {
             settings,
             ["Anatomy"],
         );
-        expect(notSynced).toEqual([{ path: "Notes/a.md", line: 2, guid: "was-synced" }]);
+        expect(notSynced).toEqual([
+            { path: "Notes/a.md", line: 2, guid: "was-synced", cardIds: ["occ111"] },
+        ]);
     });
 });
 

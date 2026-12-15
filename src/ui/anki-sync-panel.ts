@@ -169,7 +169,12 @@ export class AnkiSyncPanel extends Modal {
                 entries: unlinked("orphan-note"),
             },
         ];
-        const byHand = [...unlinked("duplicate-guid"), ...unlinked("ambiguous-match")];
+        const byHand = [
+            ...unlinked("duplicate-guid"),
+            ...unlinked("ambiguous-match"),
+            ...unlinked("back-differs"),
+            ...unlinked("shared-id"),
+        ];
         const nothing =
             lists.every((list) => list.entries.length === 0) &&
             byHand.length === 0 &&
@@ -323,7 +328,15 @@ export class AnkiSyncPanel extends Modal {
                           count: entry.noteIds.length,
                           notes: entry.noteIds.join(", "),
                       })
-                    : t("ANKI_PANEL_DUPLICATE");
+                    : entry.kind === "unlinked" && entry.reason === "back-differs"
+                      ? t(
+                            entry.taken === true
+                                ? "ANKI_PANEL_BACK_TAKEN"
+                                : "ANKI_PANEL_BACK_DIFFERS",
+                        )
+                      : entry.kind === "unlinked" && entry.reason === "shared-id"
+                        ? t("ANKI_PANEL_SHARED_ID")
+                        : t("ANKI_PANEL_DUPLICATE");
             body.createDiv({ cls: "fs-anki-sync-desc", text: hint });
         }
     }

@@ -86,5 +86,12 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
 - **Anki keeps the schedule for linked decks.** After a sync, Anki's due dates replace Flashcard Studio's. An answer
   given in Flashcard Studio is not sent when Anki already has a later review of that card, so Anki's state is kept;
   otherwise it is sent.
+- **Anki's memory values may be an estimate.** When Anki doesn't give its FSRS memory values (AnkiConnect without
+  `/api/v1`), Flashcard Studio stores an estimate worked out from Anki's ease and interval. It only matters if you turn
+  the sync off later.
+- **Answers given while a copy and its original share an id are not sent to Anki.** The review log records only the
+  card's `id=` token, so while two cards share it, it isn't known which one was answered. Those answers wait, and once
+  the ids differ they are dropped with one line in the sync result; the review log in Obsidian keeps them. Delete the
+  `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its later answers go to the original.
 - **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
   stays in Anki.

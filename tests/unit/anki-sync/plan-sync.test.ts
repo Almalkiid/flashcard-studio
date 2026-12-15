@@ -90,8 +90,25 @@ describe("planSync: the sync-loop table", () => {
     it("Obsidian changed, Anki not: push-update", () => {
         const c = card({ back: "hi" });
         expect(plan({ cards: [c], notes: [note()], records: [record()] })).toEqual([
-            { kind: "push-update", card: c, noteId: 100 },
+            { kind: "push-update", card: c, noteId: 100, noteMod: 50 },
         ]);
+    });
+
+    it("a record flagged for a recheck sees an Anki edit whose mod did not move: pull-update, or conflict", () => {
+        const edited = note({ fieldsMarkdown: { front: "hola", back: "hi" } });
+        const c = card();
+        expect(plan({ cards: [c], notes: [edited], records: [record()] })).toEqual([]);
+        expect(plan({ cards: [c], notes: [edited], records: [record({ recheck: true })] })).toEqual(
+            [{ kind: "pull-update", card: c, note: edited }],
+        );
+        const changed = card({ back: "hey" });
+        expect(
+            plan({ cards: [changed], notes: [edited], records: [record({ recheck: true })] }),
+        ).toEqual([{ kind: "conflict", card: changed, note: edited }]);
+        // Nothing differs: nothing to do
+        expect(plan({ cards: [c], notes: [note()], records: [record({ recheck: true })] })).toEqual(
+            [],
+        );
     });
 
     it("Anki changed, Obsidian not: pull-update", () => {
@@ -221,9 +238,72 @@ describe("planSync: extra cases", () => {
 
     it("imported card with no FS id note, deck and front match: match-imported", () => {
         const c = card({ guid: "anki-orig" });
-        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: " hola", back: "x" } });
+        const n = note({
+            noteId: 300,
+            fsId: null,
+            fieldsMarkdown: { front: " hola", back: "hello " },
+        });
         expect(plan({ cards: [c], notes: [n] })).toEqual([
             { kind: "match-imported", card: c, noteId: 300 },
+        ]);
+    });
+
+    it("imported card with the same front but a different back: not linked, listed as back-differs", () => {
+        const c = card({ guid: "anki-orig" });
+        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "unlinked", reason: "back-differs", card: c, noteId: 300 },
+        ]);
+    });
+
+    it("a same-front note with another back is not swallowed when the card links to the exact one", () => {
+        const c = card({ guid: "anki-orig" });
+        const differs = note({
+            noteId: 300,
+            fsId: null,
+            fieldsMarkdown: { front: "hola", back: "x" },
+        });
+        const exact = note({ noteId: 301, fsId: null });
+        expect(plan({ cards: [c], notes: [differs, exact] })).toEqual([
+            { kind: "match-imported", card: c, noteId: 301 },
+            { kind: "pull-add", note: differs },
+        ]);
+    });
+
+    it("back-differs says when the Anki note is being linked to another card", () => {
+        const first = card({ guid: "a1" });
+        const second = card({ guid: "a2", back: "other", firstLine: 5, lastLine: 5 });
+        const n = note({ noteId: 300, fsId: null });
+        expect(plan({ cards: [first, second], notes: [n] })).toEqual([
+            { kind: "match-imported", card: first, noteId: 300 },
+            { kind: "unlinked", reason: "back-differs", card: second, noteId: 300, taken: true },
+        ]);
+    });
+
+    it("back-differs is not 'taken' when the cards that fit the note are ambiguous and none is linked", () => {
+        const c1 = card({ guid: "a1" });
+        const c2 = card({ guid: "a2", firstLine: 5, lastLine: 5 });
+        const c3 = card({ guid: "a3", back: "other", firstLine: 8, lastLine: 8 });
+        const n = note({ noteId: 300, fsId: null });
+        const actions = plan({ cards: [c1, c2, c3], notes: [n] });
+        expect(actions.map((a) => (a.kind === "unlinked" ? a.reason : a.kind))).toEqual([
+            "ambiguous-match",
+            "ambiguous-match",
+            "back-differs",
+        ]);
+        expect(actions[2]).toEqual({
+            kind: "unlinked",
+            reason: "back-differs",
+            card: c3,
+            noteId: 300,
+        });
+    });
+
+    it("a guid-less card with the same front but a different back: not linked, not added", () => {
+        const c = card({ guid: null, guidLine: null });
+        const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
+        expect(plan({ cards: [c], notes: [n] })).toEqual([
+            { kind: "unlinked", reason: "back-differs", card: c, noteId: 300 },
         ]);
     });
 
@@ -339,6 +419,44 @@ describe("planSync: extra cases", () => {
     });
 });
 
+describe("planSync: two linked cards with the same id= token", () => {
+    const withId = (over: Partial<LinkedCard>, cardId: string | null) =>
+        card({ segments: [{ cardId, meta: emptyCardMeta() }], ...over });
+
+    test("each is listed in 'Fix by hand' as shared-id, apart from a shared guid", () => {
+        const a = withId({ guid: "g1" }, "aaa111");
+        const b = withId({ guid: "g2", firstLine: 6, lastLine: 6 }, "aaa111");
+        const other = withId({ guid: "g3", firstLine: 9, lastLine: 9 }, "bbb222");
+        const notes = [
+            note(),
+            note({ noteId: 200, fsId: "g2" }),
+            note({ noteId: 300, fsId: "g3" }),
+        ];
+        const actions = plan({
+            cards: [a, b, other],
+            notes,
+            records: [
+                record(),
+                record({ guid: "g2", noteId: 200 }),
+                record({ guid: "g3", noteId: 300 }),
+            ],
+        });
+        expect(actions).toEqual([
+            { kind: "unlinked", reason: "shared-id", card: a },
+            { kind: "unlinked", reason: "shared-id", card: b },
+        ]);
+    });
+
+    test("cards sharing a guid are only duplicate-guid, not also shared-id", () => {
+        const a = withId({ guid: "g1" }, "aaa111");
+        const b = withId({ guid: "g1", firstLine: 6, lastLine: 6 }, "aaa111");
+        const reasons = plan({ cards: [a, b], notes: [note()], records: [record()] }).map((x) =>
+            x.kind === "unlinked" ? x.reason : x.kind,
+        );
+        expect(reasons).toEqual(["duplicate-guid", "duplicate-guid"]);
+    });
+});
+
 describe("planSync: an add that did not finish (pendingAdds)", () => {
     const pending = { g1: { path: "Spanish.md", deck: "Spanish" } };
 
@@ -367,5 +485,19 @@ describe("planSync: an add that did not finish (pendingAdds)", () => {
         const c = card({ guid: null, guidLine: null, front: "adios" });
         const n = note({ fsId: "g1" });
         expect(kinds(plan({ cards: [c], notes: [n], pending }))).toEqual(["push-add", "unlinked"]);
+    });
+});
+
+describe("planSync: code blocks", () => {
+    test("changing significant indentation in a fenced Python block creates a sync action", () => {
+        const before = "```python\nif ok:\n    run()\n    finish()\n```";
+        const after = "```python\nif ok:\n    run()\nfinish()\n```";
+        const hash = cardHash(before, "hello");
+        const actions = plan({
+            cards: [card({ front: after })],
+            notes: [note({ fieldsMarkdown: { front: before, back: "hello" } })],
+            records: [record({ obsidianHash: hash, ankiMarkdownHash: hash })],
+        });
+        expect(kinds(actions)).toContain("push-update");
     });
 });
