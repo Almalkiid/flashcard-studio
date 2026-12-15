@@ -1035,6 +1035,10 @@ export class SyncRunner {
 
         const state = await store.load(profile);
         const save = () => store.save(state);
+        // The state as loaded, but for the time of the last pass: a pass that changed nothing else keeps that time, so
+        // it writes nothing
+        const unchanged = (now: SyncState): string => JSON.stringify({ ...now, lastSyncAt: 0 });
+        const loaded = unchanged(state);
         const ignoredGuids = new Set(state.ignored?.guids ?? []);
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
         const { ankiOptions: conversion, notesOptions } = this.options(settings);
@@ -1395,7 +1399,7 @@ export class SyncRunner {
             fromAnki,
         };
 
-        state.lastSyncAt = Date.now();
+        if (unchanged(state) !== loaded) state.lastSyncAt = Date.now();
         await save();
         return "synced";
     }

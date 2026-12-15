@@ -18,7 +18,7 @@ import { FakeHost } from "../import-export/helpers/fake-host";
 import { simpleHtmlToMarkdown } from "../import-export/helpers/simple-html-to-markdown";
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
 import { FakeAnki, FakeNote } from "./fake-anki";
-import { deckOf, linkedNotesOf, settings, setup } from "./sync-setup";
+import { deckOf, linkedNotesOf, MemoryAdapter, settings, setup } from "./sync-setup";
 
 beforeAll(() => {
     unitTestSetupStandardDataStoreAlgorithm(settings);
@@ -89,6 +89,19 @@ describe("SyncRunner pass", () => {
         expect(Object.values(state.links).map((link) => link.noteId)).toContain(verb.noteId);
         expect(state.pendingAdds).toEqual({});
         expect(state.lastSyncAt).toBeGreaterThan(0);
+    });
+
+    test("a pass that changes nothing writes nothing to the sync state's file", async () => {
+        const { fake, runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "bye" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        // The next pass clears the records' `recheck` (set on the first pass's writes): a change, written
+        expect((await runner.syncNow()).errors).toEqual([]);
+        const writes = ["write", "remove", "rename"].map((method) =>
+            jest.spyOn(MemoryAdapter.prototype, method as "write"),
+        );
+        for (let pass = 0; pass < 3; pass++) expect((await runner.syncNow()).errors).toEqual([]);
+        for (const spy of writes) expect(spy).not.toHaveBeenCalled();
     });
 
     test("Anki failing halfway keeps the finished actions, and the rest run on the next pass", async () => {

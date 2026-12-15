@@ -238,10 +238,13 @@ export class SyncStateStore {
         await this.adapter.write(this.profilePath(), JSON.stringify({ profile }));
     }
 
+    /** Writes the state, unless the file already holds it (a pass that changed nothing writes nothing). */
     async save(state: SyncState): Promise<void> {
         const path = this.path(state.profile);
         const temp = `${path}.tmp`;
-        await this.adapter.write(temp, JSON.stringify(state));
+        const text = JSON.stringify(state);
+        if ((await this.adapter.exists(path)) && (await this.adapter.read(path)) === text) return;
+        await this.adapter.write(temp, text);
         if (await this.adapter.exists(path)) await this.adapter.remove(path);
         await this.adapter.rename(temp, path);
     }
