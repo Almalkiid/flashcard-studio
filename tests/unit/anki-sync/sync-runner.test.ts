@@ -1662,6 +1662,31 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(vault.log).toEqual([]);
     });
 
+    test("a pending add in a note with no owner is listed under Not synced with its reason, and is sent once the note is a deck's", async () => {
+        const path = `${IMPORTED}/C-/C-.md`;
+        const { fake, vault, runner, store } = setup(
+            { [path]: "#flashcards/C\n<!--anki-deck-mixed-->\n\nq::a\n<!--anki:Pend1-->\n" },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        await store.setLinkedProfile("User 1");
+        const state = await store.load("User 1");
+        // Its guid reached the card, its note never reached Anki
+        state.pendingAdds.Pend1 = { path, deck: "C" };
+        await store.save(state);
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pushed).toBe(0);
+        expect(report.notSyncedCards).toEqual([
+            { path, line: 3, guid: "Pend1", reason: "no-single-deck" },
+        ]);
+        fake.decks.add("C");
+        vault.texts.set(path, "#flashcards/C\n<!--anki-deck:C-->\n\nq::a\n<!--anki:Pend1-->\n");
+        const next = await runner.syncNow();
+        expect(next.errors).toEqual([]);
+        expect(next.pushed).toBe(1);
+        expect(next.notSyncedCards).toEqual([]);
+    });
+
     test("a file where a new deck's note would go holds the deck: nothing is written into it", async () => {
         const path = `${IMPORTED}/French/French.md`;
         const mine = "#flashcards/French\n\nMy own notes.\n";
