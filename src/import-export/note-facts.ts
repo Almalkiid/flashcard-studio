@@ -1,5 +1,10 @@
 import { DeckNoteVault, deckTagOfNote, isDeckNotePath } from "src/import-export/deck-note";
-import { DeckLine, findDeckLine, findGuids } from "src/import-export/guid-comment";
+import {
+    DeckLine,
+    findDeckLine,
+    findGuids,
+    startsWithTagLine,
+} from "src/import-export/guid-comment";
 
 /** What a note says that decides which deck it belongs to. */
 export interface NoteFacts {
@@ -10,6 +15,8 @@ export interface NoteFacts {
     tag: string | null;
     /** The Anki guids recorded in it. */
     guids: string[];
+    /** Whether line 1 is a tag line (only such a note can take a deck line); left out where it is not read. */
+    tagLine?: boolean;
 }
 
 /** A vault that can list every note with what shows that it changed. */
@@ -22,6 +29,8 @@ interface Entry {
     facts: NoteFacts;
     /** Whether the note is a deck note: it has a deck line, or is named like its folder. */
     kept: boolean;
+    /** A value worked out from the note's text (see `derived`), kept until the note changes. */
+    memo?: { name: string; value: unknown };
 }
 
 /** Reads the facts of every note in the vault, and reads again only the notes whose path, mtime or size changed. */
@@ -63,6 +72,7 @@ export class NoteFactsCache {
                     line,
                     tag: deckTagOfNote(text, flashcardTag),
                     guids: findGuids(text),
+                    tagLine: startsWithTagLine(text),
                 },
             });
         }
@@ -79,5 +89,24 @@ export class NoteFactsCache {
             ),
             reads,
         };
+    }
+
+    /**
+     * A value worked out from a note's text by `compute`, read and worked out again only when the note changed: it is
+     * kept with the note's facts, which the next `read` drops when the note's mtime or size changes. `name` tells one
+     * kind of value from another (and the settings it was worked out with); a note the last `read` did not list is
+     * read every time.
+     */
+    async derived<T>(
+        vault: Pick<FactsVault, "readText">,
+        path: string,
+        name: string,
+        compute: (text: string) => T,
+    ): Promise<T> {
+        const entry = this.entries.get(path);
+        if (entry?.memo !== undefined && entry.memo.name === name) return entry.memo.value as T;
+        const value = compute(await vault.readText(path));
+        if (entry !== undefined) entry.memo = { name, value };
+        return value;
     }
 }

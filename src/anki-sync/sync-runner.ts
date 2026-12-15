@@ -416,7 +416,7 @@ export async function listDeckNotes(
             ...(result.reason === undefined ? {} : { reason: result.reason }),
             ...(result.bulk === true ? { bulk: true as const } : {}),
             line: fact.line,
-            tagLine: startsWithTagLine(await vault.readText(fact.path)),
+            tagLine: fact.tagLine ?? startsWithTagLine(await vault.readText(fact.path)),
             cards,
             decks,
             hints: [...hinted.values()].sort((a, b) => b.cards - a.cards || byText(a.deck, b.deck)),
@@ -459,6 +459,62 @@ export class SyncRunner {
     private matchNotes: { key: string; notes: AnkiNoteView[] } | null = null;
     /** The text matches made from `matchNotes`, with its key and the claimed note ids they were made for. */
     private matches: { key: string; found: Map<string, TextMatch[]> } | null = null;
+    /**
+     * Per guid, what `guidDecksOf` told of it (its decks, or that its linked note is gone) and the link it was asked
+     * with, valid while Anki's stamp (see `ankiNotesStamp`) is `stamp`: a card moved, a note added, edited or deleted,
+     * or a deck renamed changes the stamp, and the guids are asked again.
+     */
+    private guidDecks: {
+        stamp: string;
+        byGuid: Map<string, { link: number | null; decks: string[] | null; gone: boolean }>;
+    } | null = null;
+
+    /** The guid cards of a note (see `guidCardsOf`), read again only when the note changed. */
+    private guidCards(
+        path: string,
+        settings: StudioSettings,
+    ): Promise<{ guid: string; front: string; back: string }[]> {
+        return this.noteFacts.derived(
+            this.host.vault,
+            path,
+            `guid-cards ${JSON.stringify(settings)}`,
+            (text) => guidCardsOf(text, settings),
+        );
+    }
+
+    /**
+     * `guidDecksOf` for `guids`, asking Anki only of the guids not asked since Anki's stamp last changed (or whose link
+     * changed since): the same answers as asking for all, as nothing that changes them leaves the stamp the same.
+     */
+    private async cachedGuidDecks(
+        guids: string[],
+        links: SyncState["links"],
+        stamp: string,
+        gone: Set<string>,
+    ): Promise<Map<string, string[]>> {
+        if (this.guidDecks?.stamp !== stamp) this.guidDecks = { stamp, byGuid: new Map() };
+        const { byGuid } = this.guidDecks;
+        const linkOf = (guid: string): number | null => links[guid]?.noteId ?? null;
+        const unique = [...new Set(guids)];
+        const ask = unique.filter((guid) => byGuid.get(guid)?.link !== linkOf(guid));
+        if (ask.length > 0) {
+            const lost = new Set<string>();
+            const found = await guidDecksOf(this.host.client, ask, links, lost);
+            for (const guid of ask)
+                byGuid.set(guid, {
+                    link: linkOf(guid),
+                    decks: found.get(guid) ?? null,
+                    gone: lost.has(guid),
+                });
+        }
+        const evidence = new Map<string, string[]>();
+        for (const guid of unique) {
+            const told = byGuid.get(guid);
+            if (told?.decks != null) evidence.set(guid, told.decks);
+            if (told?.gone === true) gone.add(guid);
+        }
+        return evidence;
+    }
 
     /** The report of the last pass that ended, less the entries the user dealt with in the panel since. */
     lastReport: SyncReport | null = null;
@@ -767,12 +823,17 @@ export class SyncRunner {
             return isOlder(fact) || releases(fact) || (deck !== null && !inAnki.has(deckKey(deck)));
         });
         const gone = new Set<string>();
-        const evidence = await guidDecksOf(
-            client,
-            evidenced.flatMap((fact) => fact.guids),
-            state.links,
-            gone,
-        );
+        // Anki's stamp, read once for the pass: the guids' decks and the text matches are asked again only when it
+        // changed (the notes waiting in Fix by hand, and those kept as mixed or none, are asked of on every pass)
+        const evidencedGuids = evidenced.flatMap((fact) => fact.guids);
+        const { ids, stamp } =
+            evidencedGuids.length === 0
+                ? { ids: [], stamp: "" }
+                : await ankiNotesStamp(client, ankiDecks);
+        const evidence =
+            evidencedGuids.length === 0
+                ? new Map<string, string[]>()
+                : await this.cachedGuidDecks(evidencedGuids, state.links, stamp, gone);
         // A linked card whose Anki note was deleted tells nothing of its note's deck
         const facts = read.map((fact) =>
             fact.guids.some((guid) => gone.has(guid))
@@ -794,7 +855,7 @@ export class SyncRunner {
         if (untold.length > 0) {
             const cards: { path: string; guid: string; front: string; back: string }[] = [];
             for (const fact of untold)
-                for (const card of guidCardsOf(await vault.readText(fact.path), settings))
+                for (const card of await this.guidCards(fact.path, settings))
                     cards.push({ path: fact.path, ...card });
             for (const card of cards) {
                 const questions = questionsOf.get(card.path) ?? new Set<string>();
@@ -802,7 +863,6 @@ export class SyncRunner {
                 questionsOf.set(card.path, questions);
             }
             // Read in full only when the older notes' cards or Anki's notes changed: an older note can wait for weeks
-            const { ids, stamp } = await ankiNotesStamp(client, ankiDecks);
             const key = JSON.stringify([cards, stamp]);
             if (this.matchNotes?.key !== key)
                 this.matchNotes = {
@@ -963,7 +1023,7 @@ export class SyncRunner {
             const unlinked = (guid: string) => state.links[guid] === undefined && !seen.has(guid);
             for (const [path, guids] of deckNotes.guidPaths) {
                 if (!guids.some(unlinked)) continue;
-                for (const card of guidCardsOf(await this.host.vault.readText(path), settings))
+                for (const card of await this.guidCards(path, settings))
                     if (unlinked(card.guid)) vaultCards.push({ path, ...card });
             }
         }

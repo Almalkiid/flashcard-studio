@@ -8,6 +8,7 @@ import { AnkiReadCache, cardInfos } from "src/anki-sync/review-sync";
 import { LinkRecord } from "src/anki-sync/sync-state";
 import { ankiMediaName, ExportMediaHost } from "src/import-export/anki-exporter";
 import { sanitizeMediaName } from "src/import-export/anki-importer";
+import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
 import { ExportKind, LinkedCard } from "src/import-export/export-collector";
 import {
     FieldConversionContext,
@@ -203,13 +204,20 @@ export async function ankiNotesStamp(
     ankiDecks: string[],
 ): Promise<{ ids: number[]; stamp: string }> {
     if (ankiDecks.length === 0) return { ids: [], stamp: "" };
-    const found = (await client.multi(
-        ankiDecks.flatMap((deck) => [
-            { action: "findNotes", params: { query: deckQuery(deck) } },
-            { action: "findCards", params: { query: deckQuery(deck) } },
-        ]),
-    )) as number[][];
-    const ids = [...new Set(found.filter((_, at) => at % 2 === 0).flat())];
+    // A deck's search finds its subdecks' notes too: the notes are found from the decks no other deck holds, and the
+    // cards of every deck (a card moved between a deck and its subdeck changes only that deck's cards)
+    const names = new Set(ankiDecks);
+    const roots = ankiDecks.filter((deck) => {
+        const levels = deck.split(ANKI_DECK_SEPARATOR);
+        for (let at = 1; at < levels.length; at++)
+            if (names.has(levels.slice(0, at).join(ANKI_DECK_SEPARATOR))) return false;
+        return true;
+    });
+    const found = (await client.multi([
+        ...roots.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
+        ...ankiDecks.map((deck) => ({ action: "findCards", params: { query: deckQuery(deck) } })),
+    ])) as number[][];
+    const ids = [...new Set(found.slice(0, roots.length).flat())];
     const mods =
         ids.length === 0
             ? []

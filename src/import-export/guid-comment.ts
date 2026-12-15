@@ -78,6 +78,12 @@ function readDeckLine(raw: string | undefined): DeckLine | null {
     return { kind: suffix === "-extra" ? "extra" : "owner", deck: decodeGuid(name.trim()) };
 }
 
+/** Whether line 1 of a note is a tag line, the only kind of note that is marked with a deck line. */
+export function startsWithTagLine(text: string): boolean {
+    const first = text.split("\n")[0].trim();
+    return first.length > 0 && first.split(/\s+/).every((word) => word.startsWith("#"));
+}
+
 /** The deck line on line 2 of a note (the line after the tag line), or null if that line is not one. */
 export function findDeckLine(text: string): DeckLine | null {
     return readDeckLine(text.split("\n")[1]);

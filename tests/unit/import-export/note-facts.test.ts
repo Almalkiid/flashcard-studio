@@ -51,6 +51,43 @@ function fill(vault: Vault): void {
 }
 
 describe("NoteFactsCache", () => {
+    it("keeps a value worked out from a note's text until the note changes, per name", async () => {
+        const vault = new Vault();
+        fill(vault);
+        const cache = new NoteFactsCache();
+        await cache.read(vault, TAG);
+        const lengthOf = (name: string) =>
+            cache.derived(vault, "Old/Old.md", name, (text) => text.length);
+        vault.reads = 0;
+        const first = await lengthOf("length");
+        expect(await lengthOf("length")).toBe(first);
+        expect(vault.reads).toBe(1);
+        // Another name (other settings) is worked out again
+        await lengthOf("length, other settings");
+        expect(vault.reads).toBe(2);
+
+        await cache.read(vault, TAG);
+        vault.reads = 0;
+        await lengthOf("length, other settings");
+        expect(vault.reads).toBe(0);
+
+        vault.set("Old/Old.md", `${vault.texts.get("Old/Old.md") ?? ""}\nmore`, 2);
+        await cache.read(vault, TAG);
+        vault.reads = 0;
+        expect(await lengthOf("length, other settings")).toBe(first + 5);
+        expect(vault.reads).toBe(1);
+    });
+
+    it("tells whether line 1 of each note is a tag line", async () => {
+        const vault = new Vault();
+        fill(vault);
+        vault.set("Front/Front.md", `---\na: 1\n---\n${card("g5")}`);
+        const { facts } = await new NoteFactsCache().read(vault, TAG);
+        const tagLine = Object.fromEntries(facts.map((fact) => [fact.path, fact.tagLine]));
+        expect(tagLine["Old/Old.md"]).toBe(true);
+        expect(tagLine["Front/Front.md"]).toBe(false);
+    });
+
     it("tells which note holds each guid, every note of the vault included", async () => {
         const vault = new Vault();
         fill(vault);

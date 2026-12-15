@@ -1,6 +1,7 @@
 import { Platform } from "obsidian";
 
 import { AnkiConnect } from "src/anki-sync/anki-connect";
+import * as applyAnkiModule from "src/anki-sync/apply-anki";
 import * as cardTextModule from "src/anki-sync/card-text";
 import { cardHash } from "src/anki-sync/card-text";
 import * as planModule from "src/anki-sync/plan-sync";
@@ -1873,6 +1874,85 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         edited.mod = 100_000;
         expect((await runner.syncNow()).errors).toEqual([]);
         expect(match).toHaveBeenCalledTimes(2);
+    });
+
+    describe("a warm pass re-reads nothing that did not change", () => {
+        const SPANISH = `${IMPORTED}/Spanish/Spanish.md`;
+        const MIX = `${IMPORTED}/Mix/Mix.md`;
+        function warmSetup() {
+            const env = setup(
+                {
+                    // An older note whose cards Anki can't tell of, one edited in Anki: it waits in the bulk entry
+                    [SPANISH]:
+                        "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n",
+                    // A note kept as mixed, whose cards Anki tells of by their FS id
+                    [MIX]: "#flashcards/Mix\n<!--anki-deck-mixed-->\n\nuno::one\n<!--anki:m1-->\n\ndos::two\n<!--anki:m2-->\n",
+                },
+                { ankiLinkedDecks: ["flashcards/Other"] },
+            );
+            env.fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+            env.fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "goodbye" } });
+            env.fake.addFakeNote({
+                deck: "Numbers A",
+                fields: { Front: "uno", Back: "one", "FS id": "m1" },
+            });
+            const dos = env.fake.addFakeNote({
+                deck: "Numbers B",
+                fields: { Front: "dos", Back: "two", "FS id": "m2" },
+            });
+            const reads: string[] = [];
+            const readText = env.vault.readText.bind(env.vault);
+            env.vault.readText = (path: string) => {
+                reads.push(path);
+                return readText(path);
+            };
+            const guidDecks = jest.spyOn(applyAnkiModule, "guidDecksOf");
+            const resolve = jest.spyOn(deckMapModule, "resolveDeckMap");
+            const evidence = (guid: string) =>
+                resolve.mock.calls[resolve.mock.calls.length - 1]?.[0].evidence.get(guid);
+            return { ...env, dos, reads, guidDecks, evidence };
+        }
+
+        test("no note is read and no guid is asked of Anki for unchanged older and settled notes", async () => {
+            const { runner, reads, guidDecks, evidence } = warmSetup();
+            const cold = await runner.syncNow();
+            expect(cold.errors).toEqual([]);
+            expect(cold.deckNotes).toMatchObject([{ path: SPANISH, bulk: true }]);
+            expect(evidence("m2")).toEqual(["Numbers B"]);
+            reads.length = 0;
+            guidDecks.mockClear();
+
+            const warm = await runner.syncNow();
+            expect(warm.errors).toEqual([]);
+            expect(warm.deckNotes).toEqual(cold.deckNotes);
+            expect(reads).toEqual([]);
+            expect(guidDecks).not.toHaveBeenCalled();
+            expect(evidence("m2")).toEqual(["Numbers B"]);
+        });
+
+        test("a card moved in Anki is asked of again; a note edited is read again", async () => {
+            const { fake, vault, runner, dos, reads, guidDecks, evidence } = warmSetup();
+            expect((await runner.syncNow()).errors).toEqual([]);
+            expect((await runner.syncNow()).errors).toEqual([]);
+            guidDecks.mockClear();
+            reads.length = 0;
+
+            fake.decks.add("Numbers C");
+            fake.cardDecks.set(dos.cards[0], "Numbers C");
+            expect((await runner.syncNow()).errors).toEqual([]);
+            expect(guidDecks).toHaveBeenCalled();
+            expect(evidence("m2")).toEqual(["Numbers C"]);
+            expect(reads).toEqual([]);
+
+            vault.texts.set(SPANISH, (vault.texts.get(SPANISH) ?? "").replace("bye", "goodbye"));
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            expect(reads).toContain(SPANISH);
+            // Every card now matches exactly: the note is settled as Spanish's
+            expect(vault.texts.get(SPANISH)?.split("\n")[1]).toBe(
+                formatDeckLine({ kind: "owner", deck: "Spanish" }),
+            );
+        });
     });
 
     test("Confirm all over several bulk notes reads the deck map once, and settles each", async () => {

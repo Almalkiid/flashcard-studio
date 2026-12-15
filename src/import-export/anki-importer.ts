@@ -28,7 +28,7 @@ import {
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
-import { DeckLine, setDeckLine } from "src/import-export/guid-comment";
+import { DeckLine, setDeckLine, startsWithTagLine } from "src/import-export/guid-comment";
 import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
@@ -133,11 +133,8 @@ function defaultParserOptions(separators: CardSeparators, markers: CardMarkers):
     });
 }
 
-/** Whether line 1 of a note is a tag line, the only kind of note that is marked with a deck line. */
-export function startsWithTagLine(text: string): boolean {
-    const first = text.split("\n")[0].trim();
-    return first.length > 0 && first.split(/\s+/).every((word) => word.startsWith("#"));
-}
+// Kept in guid-comment (the note facts read it too, and they cannot import this module); exported here as before
+export { startsWithTagLine };
 
 /** The text with the deck line set; a note that does not start with a tag line (frontmatter, say) is left as it is. */
 export function stampedText(text: string, line: DeckLine): string {

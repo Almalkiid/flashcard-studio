@@ -1,10 +1,15 @@
 // Not shipped (not in the build or the package). Measures the resolver path of a sync pass over vaults of 1,000,
 // 10,000 and 50,000 cards: NoteFactsCache.read + resolveDeckMap, cold then warm. Prints JSON.
 //   npx tsx scripts/measure-deck-map.mjs [outDir]
+// With `pass`, measures whole sync passes over a fake Anki instead (tests/unit/anki-sync/deck-map-measure.test.ts, run
+// by jest): older notes in the pull folder that Anki cannot tell of, matched by text against as many Anki notes;
+// cold, warm and again, with the vault reads and Anki calls of each. Prints JSON.
+//   node scripts/measure-deck-map.mjs pass [notes,cardsPerNote ...]
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SIZES = [1000, 10000, 50000];
 const SHAPES = [50, 5]; // cards per deck note: a typical vault, and many small decks
@@ -98,7 +103,28 @@ async function measure(cards, root, CARDS_PER_NOTE) {
 }
 
 const [mode, a, b] = process.argv.slice(2);
-if (mode === "child") {
+if (mode === "pass") {
+    const shapes = process.argv.slice(3);
+    const results = [];
+    for (const shape of shapes.length > 0 ? shapes : ["20,50", "60,50"]) {
+        const r = spawnSync(
+            "npx",
+            ["jest", "tests/unit/anki-sync/deck-map-measure.test.ts", "--coverage=false"],
+            {
+                encoding: "utf8",
+                env: { ...process.env, MEASURE_DECK_MAP: shape },
+                cwd: path.join(path.dirname(fileURLToPath(import.meta.url)), ".."),
+            },
+        );
+        const line = `${r.stdout}\n${r.stderr}`
+            .split("\n")
+            .find((text) => text.trim().startsWith("MEASURE "));
+        if (r.status !== 0 || line === undefined)
+            throw new Error(`${r.error ?? ""}\n${r.stdout}\n${r.stderr}`);
+        results.push(JSON.parse(line.trim().slice("MEASURE ".length)));
+    }
+    console.log(JSON.stringify(results, null, 2));
+} else if (mode === "child") {
     console.log(JSON.stringify(await measure(Number(a), b, Number(process.argv[5]))));
 } else {
     const out = mode ?? fs.mkdtempSync(path.join(os.tmpdir(), "deck-map-"));
