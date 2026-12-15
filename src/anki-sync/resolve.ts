@@ -24,12 +24,7 @@ import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost, startsWithTagLine } from "src/import-export/anki-importer";
 import { isUnder } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
-import {
-    DeckLine,
-    findDeckLine,
-    formatDeckLine,
-    setDeckLine,
-} from "src/import-export/guid-comment";
+import { DeckLine, findDeckLine, setDeckLine } from "src/import-export/guid-comment";
 
 /**
  * What the user can choose for one entry of the sync panel:
@@ -387,9 +382,12 @@ export async function resolveAction(
             // Anki notes are found first, so a card that can't be moved leaves the note unwritten
             const moves = line.kind === "owner" ? await movesFor(ctx, action, line.deck) : [];
             // Tried again after the moves failed: the line is there already, only the moves are left to make
-            const current = findDeckLine(await vault.readText(action.path));
-            const written = current !== null && formatDeckLine(current) === formatDeckLine(line);
-            if (!written) await writeDeckLine(vault, action.path, action.line, line);
+            await writeDeckLine(
+                vault,
+                action.path,
+                (now) => sameLine(now, action.line) || sameLine(now, line),
+                line,
+            );
             if (moves.length > 0)
                 throwIfFailed(await applyToAnki(client, moves, vault, ctx.ankiOptions));
             return;
@@ -444,7 +442,7 @@ export async function writeDeckLine(
         const same = typeof expected === "function" ? expected(now) : sameLine(now, expected);
         if (!same) throw inWords(CHANGED_SINCE_PLANNING);
     };
-    check(await vault.readText(path));
+    // Read once, in the write: a check that fails rejects before anything is written
     await vault.processText(path, (text) => {
         check(text);
         return setDeckLine(text, line);

@@ -472,11 +472,9 @@ describe("Rulings: moves with this-deck, and never a second owner", () => {
         expect(findDeckLine(vault.texts.get(PATH) ?? "")).toEqual({ kind: "owner", deck: "C#" });
         const written = vault.texts.get(PATH);
         handlers.set("changeDeck", changeDeck);
-        vault.log.length = 0;
         await resolveAction(ctx, listed, "this-deck:C#");
         expect(stray.deck).toBe("C#");
         expect(vault.texts.get(PATH)).toBe(written);
-        expect(vault.log).toEqual([]);
     });
 
     const owned: SyncAction = {
@@ -515,6 +513,38 @@ describe("Rulings: moves with this-deck, and never a second owner", () => {
         expect(vault.texts.get(PATH)).toBe(
             "#flashcards/Medicine\n<!--anki-deck-extra:Archive-->\n\nq::a\n",
         );
+    });
+});
+
+describe("a deck line choice reads the note once", () => {
+    test.each([
+        ["extra:<deck> of a deck note", "deck-note"],
+        ["extra:<deck> of a whole-note move", "whole-note-move"],
+    ])("%s: one read, in the write itself", async (_name, kind) => {
+        const text =
+            kind === "deck-note"
+                ? OLDER
+                : `#flashcards/Medicine\n${formatDeckLine({ kind: "owner", deck: "Medicine" })}\n\nq::a\n`;
+        const { ctx, vault } = context({ [PATH]: text });
+        const reads = jest.spyOn(vault, "readText");
+        const action: SyncAction =
+            kind === "deck-note"
+                ? entry({
+                      outcome: "unresolved",
+                      reason: "owner-has-note",
+                      decks: [{ deck: "C#", cards: 3, owned: true }],
+                  })
+                : {
+                      kind: "unlinked",
+                      reason: "whole-note-move",
+                      path: PATH,
+                      ownerDeck: "Medicine",
+                      cards: [{ guid: "m0", deck: "Archive" }],
+                      owned: ["Archive"],
+                  };
+        await resolveAction(ctx, action, kind === "deck-note" ? "extra:C#" : "extra:Archive");
+        expect(reads).toHaveBeenCalledTimes(1);
+        expect(findDeckLine(vault.texts.get(PATH) ?? "")?.kind).toBe("extra");
     });
 });
 
