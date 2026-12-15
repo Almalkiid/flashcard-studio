@@ -39,6 +39,8 @@ export interface AnkiNoteView {
  *     not the same back, so they are not linked; the user makes one side match (carries the card and the note id; `taken` when
  *     another card is being linked to that note);
  *   - `needs-linking`: an imported card (guid, no record, no note with that FS id) that fits no note (carries the card);
+ *   - `shared-id`: two or more linked cards have the same `id=` token (a copied card keeps the original's); each is
+ *     listed (carries the card). Answers cannot tell them apart, so they wait and Anki's schedule is not pulled;
  *   - `duplicate-guid`: two or more cards share one guid; each copy is listed and skipped (carries the card);
  *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note).
  */
@@ -58,6 +60,7 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "needs-linking"; card: LinkedCard }
     | { kind: "unlinked"; reason: "back-differs"; card: LinkedCard; noteId: number; taken?: true }
     | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
+    | { kind: "unlinked"; reason: "shared-id"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
     | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "match-imported"; card: LinkedCard; noteId: number };
@@ -277,6 +280,22 @@ export function planSync(input: PlanInput): SyncAction[] {
     for (const [card, exact] of candidates)
         for (const note of exact.length > 0 ? exact : (sameFront.get(card) ?? []))
             claimed.add(note.noteId);
+
+    // Linked cards (one guid, a record) whose `id=` token another linked card has too: listed for the user to fix
+    const linkedCards = cards.filter(
+        (card) =>
+            card.guid !== null &&
+            state.links[card.guid] !== undefined &&
+            guidCount.get(card.guid) === 1 &&
+            notesById.has(state.links[card.guid].noteId),
+    );
+    const idCount = new Map<string, number>();
+    for (const card of linkedCards)
+        for (const { cardId } of card.segments)
+            if (cardId) idCount.set(cardId, (idCount.get(cardId) ?? 0) + 1);
+    for (const card of linkedCards)
+        if (card.segments.some(({ cardId }) => cardId && (idCount.get(cardId) ?? 0) > 1))
+            add(card.guid, { kind: "unlinked", reason: "shared-id", card });
 
     // Records whose card is no longer collected.
     if (indexReady) {

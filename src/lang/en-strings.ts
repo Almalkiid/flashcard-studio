@@ -983,6 +983,8 @@ const en = {
         "In Anki with a different answer. Edit one side to match the other, then sync.",
     ANKI_PANEL_BACK_TAKEN:
         "Another card is already linked to this Anki note. Change this card's question or answer so it is its own card, then sync.",
+    ANKI_PANEL_SHARED_ID:
+        "These cards have the same card id. Delete the id=… part on the copy (or on one of them), then sync. Answers given in Obsidian are kept until then.",
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",

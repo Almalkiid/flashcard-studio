@@ -38,6 +38,25 @@ export interface LinkedSegment {
     linkedAt: number;
 }
 
+/** The `id=` tokens that two or more of the linked segments have (a copied card keeps the original's). */
+export function sharedIdsOf(linked: LinkedSegment[]): Set<string> {
+    const seen = new Set<string>();
+    const shared = new Set<string>();
+    for (const { card, segment } of linked) {
+        const id = card.segments[segment]?.cardId;
+        if (!id) continue;
+        if (seen.has(id)) shared.add(id);
+        seen.add(id);
+    }
+    return shared;
+}
+
+/** The linked segments that are not on a shared `id=` token: Anki's schedule, suspend and flag go to these only. */
+export function withoutSharedIds(linked: LinkedSegment[]): LinkedSegment[] {
+    const shared = sharedIdsOf(linked);
+    return linked.filter(({ card, segment }) => !shared.has(card.segments[segment]?.cardId ?? ""));
+}
+
 /**
  * A change to one segment of a card's `<!--SR:...-->` comment, carried out by `applyScheduleUpdates`.
  *
@@ -310,12 +329,10 @@ export async function sendReviews(
 ): Promise<SendResult> {
     const segmentOfId = new Map<string, LinkedSegment>();
     // An `id=` token on two linked segments (a copied card keeps the original's) is not guessed at: its answers wait
-    const sharedIds = new Set<string>();
+    const sharedIds = sharedIdsOf(linked);
     for (const segment of linked) {
         const id = segment.card.segments[segment.segment]?.cardId;
-        if (!id) continue;
-        if (segmentOfId.has(id)) sharedIds.add(id);
-        else segmentOfId.set(id, segment);
+        if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
     }
     for (const id of sharedIds) segmentOfId.delete(id);
     type Waiting = { device: string; entry: ReviewLogEntry };
@@ -546,6 +563,8 @@ export async function pullSchedules(
     linked: LinkedSegment[],
     options: PullOptions,
 ): Promise<ScheduleUpdate[]> {
+    // Cards sharing an `id=` token wait for the user: Anki's schedule must not overwrite the answers held for them
+    linked = withoutSharedIds(linked);
     const all = await cardInfos(
         client,
         linked.map((segment) => segment.ankiCardId),
@@ -686,6 +705,7 @@ export async function syncStates(
     linked: LinkedSegment[],
     options: StateOptions,
 ): Promise<StateResult> {
+    linked = withoutSharedIds(linked);
     const infos = await cardInfos(
         client,
         linked.map((segment) => segment.ankiCardId),

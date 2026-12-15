@@ -32,6 +32,7 @@ import {
     linkSegments,
     pullSchedules,
     sendReviews,
+    withoutSharedIds,
     syncStates,
 } from "src/anki-sync/review-sync";
 import {
@@ -574,11 +575,13 @@ export class SyncRunner {
         }
 
         // Answers to Anki, then Anki's schedules, suspends and flags into the notes
-        const { linked } = await linkSegments(client, cards, state.links, cache);
+        const { linked: allLinked } = await linkSegments(client, cards, state.links, cache);
+        // Anki's schedule, suspend and flag are pulled for the cards whose `id=` token is their own
+        const linked = withoutSharedIds(allLinked);
         const sent = await sendReviews(
             client,
             await this.host.reviewLog().readAllWithDevice(),
-            linked,
+            allLinked,
             {
                 lastSentReviewT: state.lastSentReviewT,
                 refusedReviews: (state.refusedReviews ??= []),

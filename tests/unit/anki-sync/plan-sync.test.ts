@@ -402,6 +402,44 @@ describe("planSync: extra cases", () => {
     });
 });
 
+describe("planSync: two linked cards with the same id= token", () => {
+    const withId = (over: Partial<LinkedCard>, cardId: string | null) =>
+        card({ segments: [{ cardId, meta: emptyCardMeta() }], ...over });
+
+    test("each is listed in 'Fix by hand' as shared-id, apart from a shared guid", () => {
+        const a = withId({ guid: "g1" }, "aaa111");
+        const b = withId({ guid: "g2", firstLine: 6, lastLine: 6 }, "aaa111");
+        const other = withId({ guid: "g3", firstLine: 9, lastLine: 9 }, "bbb222");
+        const notes = [
+            note(),
+            note({ noteId: 200, fsId: "g2" }),
+            note({ noteId: 300, fsId: "g3" }),
+        ];
+        const actions = plan({
+            cards: [a, b, other],
+            notes,
+            records: [
+                record(),
+                record({ guid: "g2", noteId: 200 }),
+                record({ guid: "g3", noteId: 300 }),
+            ],
+        });
+        expect(actions).toEqual([
+            { kind: "unlinked", reason: "shared-id", card: a },
+            { kind: "unlinked", reason: "shared-id", card: b },
+        ]);
+    });
+
+    test("cards sharing a guid are only duplicate-guid, not also shared-id", () => {
+        const a = withId({ guid: "g1" }, "aaa111");
+        const b = withId({ guid: "g1", firstLine: 6, lastLine: 6 }, "aaa111");
+        const reasons = plan({ cards: [a, b], notes: [note()], records: [record()] }).map((x) =>
+            x.kind === "unlinked" ? x.reason : x.kind,
+        );
+        expect(reasons).toEqual(["duplicate-guid", "duplicate-guid"]);
+    });
+});
+
 describe("planSync: an add that did not finish (pendingAdds)", () => {
     const pending = { g1: { path: "Spanish.md", deck: "Spanish" } };
 

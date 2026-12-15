@@ -542,6 +542,48 @@ describe("sendReviews", () => {
         }
     });
 
+    test("after one card's id= is changed, the held answers go to the card that keeps it, once", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g3: record("g3", 300) };
+        const text = (copyId: string) =>
+            [
+                "#flashcards/S",
+                "",
+                "hola::hello",
+                "<!--SR:!2026-12-10,4,250,id=aaa111-->",
+                "<!--anki:g1-->",
+                "",
+                "hola::hello copy",
+                `<!--SR:!2026-12-10,4,250,id=${copyId}-->`,
+                "<!--anki:g3-->",
+                "",
+            ].join("\n");
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const same = await cardsOf(text("aaa111"));
+        const first = await sendReviews(
+            client,
+            [entry(1000, "aaa111")],
+            (await linkSegments(client, same, links)).linked,
+            { lastSentReviewT: {}, refusedReviews: waiting, cards: same, links },
+        );
+        expect(first.sent).toBe(0);
+        expect(waiting).toHaveLength(1);
+
+        const fixed = await cardsOf(text("ccc333"));
+        const second = await sendReviews(
+            client,
+            [entry(1000, "aaa111")],
+            (await linkSegments(client, fixed, links)).linked,
+            { lastSentReviewT: first.lastT, refusedReviews: waiting, cards: fixed, links },
+        );
+        expect(second.sent).toBe(1);
+        expect(waiting).toEqual([]);
+        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+    });
+
     test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);
@@ -697,6 +739,29 @@ describe("pullSchedules: a card reset to new in Anki", () => {
             expect(first).toMatch(/,id=aaa111,flag=2,extra7$/);
             expect(first).not.toContain("2026-12-10");
         }
+    });
+});
+
+describe("pullSchedules and syncStates: cards sharing an id= token", () => {
+    test("Anki's schedule and state are not written over the cards that share it", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const text =
+            BASIC + "hola::hello copy\n<!--SR:!2026-12-10,4,250,id=aaa111-->\n<!--anki:g3-->\n";
+        const cards = await cardsOf(text);
+        const { linked } = await linkSegments(client, cards, {
+            g1: record("g1", 100),
+            g2: record("g2", 200),
+            g3: record("g3", 300),
+        });
+        expect(linked).toHaveLength(3);
+        const pulled = await pullSchedules(client, linked, { scheduler: SchedulerKind.SM2 });
+        expect(pulled.map((u) => u.card.guid)).toEqual(["g2"]);
+        const states = await syncStates(client, linked, { cardStates: {} });
+        expect(states.updates.map((u) => u.card.guid)).not.toContain("g1");
+        expect(states.updates.map((u) => u.card.guid)).not.toContain("g3");
     });
 });
 
