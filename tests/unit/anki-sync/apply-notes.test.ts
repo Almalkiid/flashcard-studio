@@ -626,9 +626,73 @@ describe("applyToNotes", () => {
         expect(result.failed).toEqual([]);
         const text = host.texts.get("Flashcards/Imported/Spanish/Verbs/Verbs.md");
         expect(text).toBe(
-            "#flashcards/Spanish/Verbs\n\nir\n?\nto go\n<!--anki:v1-->\n\nser\n?\nto be\n<!--anki:v2-->\n",
+            "#flashcards/Spanish/Verbs\n<!--anki-deck:Spanish%3A%3AVerbs-->\n\nir\n?\nto go\n<!--anki:v1-->\n\nser\n?\nto be\n<!--anki:v2-->\n",
         );
         expect(result.records.map((r) => r.noteId)).toEqual([1, 2]);
+    });
+
+    describe("pull-add: decks whose names make the same note name", () => {
+        const pull = (deck: string, guid: string, noteId: number): SyncAction => ({
+            kind: "pull-add",
+            guid,
+            note: view({
+                fsId: null,
+                noteId,
+                deck,
+                fieldsMarkdown: { front: `front ${guid}`, back: `back ${guid}` },
+            }),
+        });
+        const decks = ["C#", "C?"];
+
+        test("C? is pulled into a note and a tag of its own and the note of C# is untouched", async () => {
+            const host = new FakeHost();
+            const own = "#flashcards/C\n<!--anki-deck:C#-->\n\nold\n?\ncard\n<!--anki:old1-->\n";
+            host.texts.set("Flashcards/Imported/C-/C-.md", own);
+            const result = await applyToNotes(host, [pull("C?", "v1", 1)], { ...options, decks });
+            expect(result.failed).toEqual([]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(own);
+            const other = [...host.texts].find(([path]) => path !== "Flashcards/Imported/C-/C-.md");
+            expect(other?.[0]).toBe("Flashcards/Imported/C- 2/C- 2.md");
+            expect(other?.[1]).toBe(
+                "#flashcards/C-2\n<!--anki-deck:C%3F-->\n\nfront v1\n?\nback v1\n<!--anki:v1-->\n",
+            );
+            expect(result.records[0].path).toBe("Flashcards/Imported/C- 2/C- 2.md");
+        });
+
+        test("a deck that collides with nothing keeps its plain path and tag", async () => {
+            const host = new FakeHost();
+            host.texts.set(
+                "Flashcards/Imported/Spanish/Spanish.md",
+                "#flashcards/Spanish\n\nold\n?\ncard\n<!--anki:old1-->\n",
+            );
+            const result = await applyToNotes(
+                host,
+                [pull("Spanish", "v1", 1), pull("French", "v2", 2)],
+                {
+                    ...options,
+                    decks: ["Spanish", "French"],
+                },
+            );
+            expect(result.failed).toEqual([]);
+            expect(host.texts.get("Flashcards/Imported/Spanish/Spanish.md")).toContain(
+                "<!--anki:v1-->",
+            );
+            expect(host.texts.get("Flashcards/Imported/French/French.md")?.split("\n")[0]).toBe(
+                "#flashcards/French",
+            );
+        });
+
+        test("an older note without a deck comment at the plain path is still the deck's", async () => {
+            const host = new FakeHost();
+            host.texts.set(
+                "Flashcards/Imported/C-/C-.md",
+                "#flashcards/C\n\nold\n?\ncard\n<!--anki:old1-->\n",
+            );
+            const result = await applyToNotes(host, [pull("C#", "v1", 1)], { ...options, decks });
+            expect(result.failed).toEqual([]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("<!--anki:v1-->");
+            expect(host.texts.size).toBe(1);
+        });
     });
 
     test("pull-add with no guid fails: guids are assigned first", async () => {

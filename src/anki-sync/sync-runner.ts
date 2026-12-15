@@ -543,7 +543,15 @@ export class SyncRunner {
         await save();
 
         // The notes first: a new card has its guid before Anki has its note
-        const onNotes = await applyToNotes(vault, actions, notesOptions);
+        const deckGuids = new Map<string, Set<string>>();
+        for (const card of cards)
+            if (card.guid !== null)
+                deckGuids.set(card.deck, (deckGuids.get(card.deck) ?? new Set()).add(card.guid));
+        const onNotes = await applyToNotes(vault, actions, {
+            ...notesOptions,
+            decks: ankiDecks,
+            deckGuids,
+        });
         storeRecords(state, onNotes.records);
         settlePendingAdds(state, onNotes.records);
         await save();
