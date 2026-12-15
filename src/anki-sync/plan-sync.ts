@@ -41,7 +41,8 @@ export interface AnkiNoteView {
  */
 export type SyncAction =
     | { kind: "push-add"; card: LinkedCard }
-    | { kind: "push-update"; card: LinkedCard; noteId: number }
+    /** `noteMod`: the Anki note's `mod` when this was planned, so a note edited in Anki meanwhile is not overwritten. */
+    | { kind: "push-update"; card: LinkedCard; noteId: number; noteMod: number }
     | { kind: "pull-update"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "pull-add"; note: AnkiNoteView; guid?: string }
     | { kind: "conflict"; card: LinkedCard; note: AnkiNoteView }
@@ -207,7 +208,7 @@ export function planSync(input: PlanInput): SyncAction[] {
             add(card.guid, { kind: "relink", card, note });
         else if (obsidianChanged && ankiChanged) add(card.guid, { kind: "conflict", card, note });
         else if (obsidianChanged)
-            add(card.guid, { kind: "push-update", card, noteId: note.noteId });
+            add(card.guid, { kind: "push-update", card, noteId: note.noteId, noteMod: note.mod });
         else if (ankiChanged) add(card.guid, { kind: "pull-update", card, note });
         if (note.deck !== card.deck)
             add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });

@@ -492,7 +492,14 @@ describe("applyToNotes", () => {
         const [again] = await cardsOf(host.texts.get(PATH) ?? "");
         await applyToAnki(
             client,
-            [{ kind: "push-update", card: again, noteId: stored.noteId }],
+            [
+                {
+                    kind: "push-update",
+                    card: again,
+                    noteId: stored.noteId,
+                    noteMod: stored.mod,
+                },
+            ],
             vaultMedia,
             ankiOptions,
         );
@@ -660,7 +667,7 @@ describe("applyToNotes", () => {
         const result = await applyToNotes(
             host,
             [
-                { kind: "push-update", card: cards[0], noteId: 1 },
+                { kind: "push-update", card: cards[0], noteId: 1, noteMod: 1 },
                 { kind: "move-back", noteId: 1, deck: "Spanish" },
                 { kind: "relink", card: cards[0], note: view() },
                 { kind: "match-imported", card: cards[0], noteId: 1 },

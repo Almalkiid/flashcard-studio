@@ -419,6 +419,9 @@ export async function applyToAnki(
                     if (card.guid === null) throw new Error("card has no guid");
                     const info = infos.get(noteId);
                     if (info === undefined) throw new Error(`note ${noteId} not found in Anki`);
+                    // Edited in Anki since the planner read it: write nothing; the next pass sees the edit
+                    if (info.mod !== action.noteMod)
+                        throw new Error("changed in Anki during the sync; checked again next pass");
                     const html = await render(card);
                     await client.call("updateNoteFields", {
                         note: {

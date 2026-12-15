@@ -149,7 +149,7 @@ export async function resolveAction(
                 await expectUnchanged(client, note.noteId, note.mod);
                 const result = await applyToAnki(
                     client,
-                    [{ kind: "push-update", card, noteId: note.noteId }],
+                    [{ kind: "push-update", card, noteId: note.noteId, noteMod: note.mod }],
                     vault,
                     ctx.ankiOptions,
                 );

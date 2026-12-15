@@ -90,7 +90,7 @@ describe("planSync: the sync-loop table", () => {
     it("Obsidian changed, Anki not: push-update", () => {
         const c = card({ back: "hi" });
         expect(plan({ cards: [c], notes: [note()], records: [record()] })).toEqual([
-            { kind: "push-update", card: c, noteId: 100 },
+            { kind: "push-update", card: c, noteId: 100, noteMod: 50 },
         ]);
     });
 
