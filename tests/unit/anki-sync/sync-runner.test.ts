@@ -588,11 +588,18 @@ describe("SyncRunner pass", () => {
         );
         const note = fake.addFakeNote({ deck: "C#", fields: { Front: "q", Back: "a" } });
         fake.addFakeNote({ deck: "C?", fields: { Front: "x", Back: "y" } });
-        // First sync links the imported card to its note: C# is the deck of the older note
-        expect((await runner.syncNow()).errors).toEqual([]);
-        expect(Object.values((await store.load("User 1")).links).map((l) => l.noteId)).toContain(
-            note.noteId,
-        );
+        // The card was linked to its note in C# earlier (a held note's card is never linked by its text in a pass: the
+        // user linked it in the panel)
+        const state = await store.load("User 1");
+        state.links.Zz9 = {
+            guid: "Zz9",
+            noteId: note.noteId,
+            ankiMod: note.mod,
+            obsidianHash: cardHash("q", "a"),
+            ankiMarkdownHash: cardHash("q", "a"),
+            path,
+        };
+        await store.save(state);
         // C# is renamed Csharp in Anki
         note.deck = "Csharp";
         fake.decks.add("Csharp");

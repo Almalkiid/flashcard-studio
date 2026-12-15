@@ -740,4 +740,24 @@ describe("planSync: which deck a card is in, and moves (deck notes)", () => {
             { kind: "unlinked", reason: "no-single-deck", card: handWritten },
         ]);
     });
+
+    it("an imported card in a note with no single deck is never linked by its text: the deck it is read with is a guess", () => {
+        // Read with the deck its tag gives (C# of C# and C?), though its note is held: a match there decides nothing
+        const imported = card({ guid: "Xg", deck: "C#", front: "x", back: "y", sourcePath: MED });
+        const twin = note({
+            noteId: 7,
+            fsId: null,
+            deck: "C#",
+            fieldsMarkdown: { front: "x", back: "y" },
+        });
+        const actions = planDecks(
+            { cards: [imported], notes: [twin], records: [] },
+            { [MED]: null },
+        );
+        expect(kinds(actions)).not.toContain("match-imported");
+        expect(actions).toEqual([
+            { kind: "unlinked", reason: "no-single-deck", card: imported },
+            { kind: "pull-add", note: twin },
+        ]);
+    });
 });

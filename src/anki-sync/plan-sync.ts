@@ -391,8 +391,10 @@ export function planSync(input: PlanInput): SyncAction[] {
     const suitors = new Map<number, number>();
     for (const card of [...importedCards, ...newCards]) {
         const front = frontKey(card.front);
+        // A note with no single deck has no deck to match in: the deck its cards are read with is a guess (S1b)
         const sameFrontNotes = notes.filter(
             (note) =>
+                !noSingleDeck(card) &&
                 note.fsId === null &&
                 !claimed.has(note.noteId) &&
                 inCardDeck(note, card) &&
