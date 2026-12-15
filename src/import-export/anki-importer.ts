@@ -276,8 +276,11 @@ export async function importNotes(
 
     // What every note of the vault says of itself: the cards in any of them are not brought again, and the deck
     // lines and older notes decide which note each deck of the batch goes to
-    const { facts, vaultGuids } = await new NoteFactsCache().read(host, context.flashcardTag);
-    if (facts.length > 0) progress("scanning", facts.length, facts.length);
+    const { facts, vaultGuids } = await new NoteFactsCache().read(
+        host,
+        context.flashcardTag,
+        (done, total) => progress("scanning", done, total),
+    );
     const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
     const lineDecks = facts.flatMap(({ line }) =>
@@ -431,7 +434,7 @@ export async function importNotes(
         .sort((a, b) => a.name.localeCompare(b.name));
     let written = 0;
     for (const { name: deckName, deck, entry } of notesOfDecks) {
-        progress("writing", written++, decks.size);
+        progress("writing", written++, notesOfDecks.length);
         const path = entry.path;
         const tags = Array.from(deck.tags).sort();
         const stamp = stampOf.get(path);
@@ -479,6 +482,6 @@ export async function importNotes(
     for (const [path, line] of stampOf) {
         if (!withCards.has(path)) await host.processText(path, (text) => stampedText(text, line));
     }
-    progress("writing", decks.size, decks.size);
+    progress("writing", notesOfDecks.length, notesOfDecks.length);
     return result;
 }

@@ -174,6 +174,45 @@ describe("importNotes of a package", () => {
         expect([...phases]).toEqual(["media", "converting", "writing"]);
     });
 
+    test("progress: the vault scan is reported while it runs, over every note, and writing counts only the decks written", async () => {
+        const host = new FakeHost();
+        for (let i = 0; i < 120; i++) host.texts.set(`Notes/n${i}.md`, `note ${i}`);
+        // A file where French's note would go, and an older note of German that shares no card with the package
+        host.texts.set("Flashcards/Imported/French/French.md", "#flashcards/French\n\nMine\n");
+        host.texts.set(
+            "Flashcards/Imported/German/German.md",
+            "#flashcards/German\n\nq::a\n<!--anki:zz-->\n",
+        );
+        const note = (guid: string, deck: string): AnkiNote => ({
+            guid,
+            deck,
+            kind: "basic",
+            noteTypeName: "Basic",
+            fieldNames: ["Front", "Back"],
+            fields: [`front ${guid}`, "back"],
+            tags: [],
+        });
+        const calls: [string, number, number][] = [];
+        const result = await importNotes(
+            [note("s1", "Spanish"), note("g1", "German")],
+            NO_MEDIA,
+            options,
+            {
+                host,
+                htmlToMarkdown: simpleHtmlToMarkdown,
+                flashcardTag: "#flashcards",
+                onProgress: (phase, done, total) => calls.push([phase, done, total]),
+            },
+        );
+        expect(result.held.map(({ deck }) => deck)).toEqual(["German"]);
+        const scanning = calls.filter(([phase]) => phase === "scanning");
+        expect(scanning.length).toBeGreaterThan(1);
+        expect(scanning.every(([, , total]) => total === 122)).toBe(true);
+        expect(scanning[scanning.length - 1]).toEqual(["scanning", 122, 122]);
+        const writing = calls.filter(([phase]) => phase === "writing");
+        expect(writing.every(([, , total]) => total === result.decks)).toBe(true);
+    });
+
     test("uses the tag from the settings for the tag line", async () => {
         const host = new FakeHost();
         const pack = await openAnkiPackage(apkg, SQL);
