@@ -37,6 +37,7 @@ import {
     withoutSharedIds,
 } from "src/anki-sync/review-sync";
 import {
+    clearRechecks,
     recordPendingAdds,
     settlePendingAdds,
     storeRecords,
@@ -537,8 +538,7 @@ export class SyncRunner {
                 return [];
             }),
         );
-        for (const link of Object.values(state.links))
-            if (link.recheck === true && !standing.has(link.guid)) delete link.recheck;
+        clearRechecks(state, standing, Date.now());
         recordPendingAdds(state, actions);
         await save();
 

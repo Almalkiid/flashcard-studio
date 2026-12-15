@@ -244,3 +244,15 @@ export function storeRecords(state: SyncState, records: LinkRecord[]): void {
 export function settlePendingAdds(state: SyncState, records: LinkRecord[]): void {
     for (const record of records) delete state.pendingAdds[record.guid];
 }
+
+/**
+ * Clears the recheck flag of the records no action stands for (a conflict waits for the user, a failed pull is tried
+ * again) and whose note was written in an earlier whole second than `nowMs`: a read in the same second as the write
+ * could still miss an Anki edit made later in that second, so the flag stays for the next pass.
+ */
+export function clearRechecks(state: SyncState, standing: Set<string>, nowMs: number): void {
+    const nowSeconds = Math.floor(nowMs / 1000);
+    for (const link of Object.values(state.links))
+        if (link.recheck === true && !standing.has(link.guid) && nowSeconds > link.ankiMod)
+            delete link.recheck;
+}

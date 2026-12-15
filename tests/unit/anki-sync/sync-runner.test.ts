@@ -788,6 +788,26 @@ describe("SyncRunner: an Anki edit in the same second as the sync's own write", 
         expect(conversions()).toBe(read);
     });
 
+    test("the flag stays while the read is in the same second as the note's mod, and clears in a later one", async () => {
+        const { vault, runner, store } = setup({ [A]: CARD });
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        const flagged = async (ankiMod: number) => {
+            const state = await store.load("User 1");
+            state.links[guid].ankiMod = ankiMod;
+            await store.save(state);
+        };
+        const nowSeconds = Math.floor(Date.now() / 1000);
+        // The note was written in this very second: a pass now must keep the flag for the next one
+        await flagged(nowSeconds + 60);
+        await runner.syncNow();
+        expect((await store.load("User 1")).links[guid].recheck).toBe(true);
+        // Written in an earlier second: one pass settles it
+        await flagged(nowSeconds - 5);
+        await runner.syncNow();
+        expect((await store.load("User 1")).links[guid].recheck).toBeUndefined();
+    });
+
     test("with the card also edited in Obsidian it is a conflict, and stays listed until chosen", async () => {
         const { fake, vault, runner } = setup({ [A]: CARD });
         await runner.syncNow();
