@@ -3079,67 +3079,113 @@ describe("Send to Anki for many cards", () => {
         expect(env.fake.notes.size).toBe(59);
     });
 
-    test("Anki killed at any point of a Send to Anki of 60 cards: sending again ends with each card in Anki once, linked", async () => {
-        // How many actions Anki answers in an uncut Send to Anki
-        const clean = setup({ [A]: imported(60) });
-        const listed = await clean.runner.syncNow();
-        const from = clean.fake.calls.length;
-        await clean.runner.resolveAll(listed.unlinked, "send-to-anki");
-        const total = clean.fake.calls.length - from;
-        expect(total).toBeGreaterThan(60);
+    /** Imported cards where every fifth back reads back from Anki as other Markdown (`==x==` comes back as `x`). */
+    const roundTrips = (n: number): string =>
+        `#flashcards/Spanish\n\n${Array.from(
+            { length: n },
+            (_, at) =>
+                `q${at}::${at % 5 === 0 ? `==a${at}==` : `a${at}`}\n${formatGuidComment(`g${at}`)}`,
+        ).join("\n\n")}\n`;
 
-        for (let k = 1; k <= total; k++) {
-            const env = setup({ [A]: imported(60) });
-            const report = await env.runner.syncNow();
-            env.fake.killMidRequest = true;
-            let calls = 0;
-            for (const [action, handler] of [...env.fake.handlers])
-                env.fake.on(action, (params) => {
-                    const result = handler(params);
-                    if (++calls === k) env.fake.closed = true;
-                    return result;
+    test.each([
+        ["the request in flight gets no reply", true],
+        ["the request in flight is answered", false],
+    ])(
+        "Anki killed at any point of a Send to Anki of 60 cards (%s): the next passes link quietly, each card in Anki once",
+        async (_, killMidRequest) => {
+            // How many actions Anki answers in an uncut Send to Anki
+            const clean = setup({ [A]: roundTrips(60) });
+            const listed = await clean.runner.syncNow();
+            const from = clean.fake.calls.length;
+            await clean.runner.resolveAll(listed.unlinked, "send-to-anki");
+            const total = clean.fake.calls.length - from;
+            expect(total).toBeGreaterThan(60);
+
+            for (let k = 1; k <= total; k++) {
+                const env = setup({ [A]: roundTrips(60) });
+                const report = await env.runner.syncNow();
+                env.fake.killMidRequest = killMidRequest;
+                let calls = 0;
+                for (const [action, handler] of [...env.fake.handlers])
+                    env.fake.on(action, (params) => {
+                        const result = handler(params);
+                        if (++calls === k) env.fake.closed = true;
+                        return result;
+                    });
+                const failed = await env.runner.resolveAll(report.unlinked, "send-to-anki");
+                expect({ k, closed: env.fake.closed }).toEqual({ k, closed: true });
+                // A card that failed is not linked; one whose note may be in Anki stays pending, so the next pass
+                // links it quietly instead of listing a conflict
+                const cut = await env.store.load("User 1");
+                const inAnki = new Set(
+                    [...env.fake.notes.values()].map((note) => note.fields["FS id"]),
+                );
+                for (const { action } of failed) {
+                    const guid = (action as { card: { guid: string } }).card.guid;
+                    expect({ k, guid, linked: guid in cut.links }).toEqual({
+                        k,
+                        guid,
+                        linked: false,
+                    });
+                    if (inAnki.has(guid))
+                        expect({ k, guid, pending: guid in cut.pendingAdds }).toEqual({
+                            k,
+                            guid,
+                            pending: true,
+                        });
+                }
+
+                // Anki back (relaunched): a pass, then Send to Anki for what it still lists, then a last pass
+                env.fake.closed = false;
+                env.fake.killMidRequest = false;
+                const again = await env.runner.syncNow();
+                expect({ k, errors: again.errors, conflicts: again.conflicts }).toEqual({
+                    k,
+                    errors: [],
+                    conflicts: [],
                 });
-            const failed = await env.runner.resolveAll(report.unlinked, "send-to-anki");
-            expect({ k, closed: env.fake.closed }).toEqual({ k, closed: true });
-            // A card is left pending only when its note went into Anki (its record could not be read back); a card
-            // that failed has no link and nothing pending
-            const cut = await env.store.load("User 1");
-            const inAnki = new Set(
-                [...env.fake.notes.values()].map((note) => note.fields["FS id"]),
-            );
-            for (const guid of Object.keys(cut.pendingAdds))
-                expect({ k, guid, inAnki: inAnki.has(guid) }).toEqual({ k, guid, inAnki: true });
-            for (const { action } of failed) {
-                const guid = (action as { card: { guid: string } }).card.guid;
+                const still = again.unlinked.filter(
+                    (action) => action.kind === "unlinked" && action.reason === "needs-linking",
+                );
+                expect(await env.runner.resolveAll(still, "send-to-anki")).toEqual([]);
+                const last = await env.runner.syncNow();
                 expect({
                     k,
-                    guid,
-                    linked: guid in cut.links,
-                    pending: guid in cut.pendingAdds,
+                    unlinked: last.unlinked,
+                    errors: last.errors,
+                    conflicts: last.conflicts,
                 }).toEqual({
                     k,
-                    guid,
-                    linked: false,
-                    pending: false,
+                    unlinked: [],
+                    errors: [],
+                    conflicts: [],
                 });
+                await expectOnePerCard(env, 60);
             }
+        },
+    );
 
-            // Anki back (relaunched): a pass, then Send to Anki for what it still lists, then a last pass
-            env.fake.closed = false;
-            env.fake.killMidRequest = false;
-            const again = await env.runner.syncNow();
-            expect({ k, errors: again.errors }).toEqual({ k, errors: [] });
-            const still = again.unlinked.filter(
-                (action) => action.kind === "unlinked" && action.reason === "needs-linking",
-            );
-            expect(await env.runner.resolveAll(still, "send-to-anki")).toEqual([]);
-            const last = await env.runner.syncNow();
-            expect({ k, unlinked: last.unlinked, errors: last.errors }).toEqual({
-                k,
-                unlinked: [],
-                errors: [],
-            });
-            await expectOnePerCard(env, 60);
-        }
+    test("the cards of a batch are saved as pending before Anki is written", async () => {
+        const env = setup({ [A]: imported(60) });
+        const report = await env.runner.syncNow();
+        const saved: string[][] = [];
+        const save = env.store.save.bind(env.store);
+        env.store.save = async (state) => {
+            saved.push(Object.keys(state.pendingAdds).sort());
+            return save(state);
+        };
+        const atAdd: (string[] | undefined)[] = [];
+        const addNote = env.fake.handlers.get("addNote");
+        if (addNote === undefined) throw new Error("no addNote");
+        env.fake.on("addNote", (p) => {
+            atAdd.push(saved[saved.length - 1]);
+            return addNote(p);
+        });
+        await env.runner.resolveAll(report.unlinked, "send-to-anki");
+        const guidsOf = (actions: SyncAction[]) =>
+            actions.map((action) => (action as { card: { guid: string } }).card.guid).sort();
+        // When Anki gets the first note of each batch, the last save holds that batch's cards as pending
+        expect(atAdd[0]).toEqual(guidsOf(report.unlinked.slice(0, 50)));
+        expect(atAdd[50]).toEqual(guidsOf(report.unlinked.slice(50)));
     });
 });

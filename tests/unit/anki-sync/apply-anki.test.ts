@@ -752,6 +752,52 @@ describe("applyToAnki: new notes go to Anki in batches", () => {
         expect(fake.notes.size).toBe(59);
     });
 
+    test("a deck deleted in Anki after it was made: it is made once more and only its cards are sent again, once", async () => {
+        const { fake, client } = await setup();
+        const createDeck = fake.handlers.get("createDeck");
+        if (createDeck === undefined) throw new Error("no createDeck");
+        fake.on("createDeck", (p) => {
+            const id = createDeck(p);
+            // Deleted in Anki right after the first createDeck, before the notes arrive
+            if (callsOf(fake, "createDeck").length === 2) fake.decks.delete("Spanish::Verbs");
+            return id;
+        });
+        fake.requests.length = 0;
+        const actions = adds(30);
+        const result = await applyToAnki(client, actions, media(), options);
+        expect(result.failed).toEqual([]);
+        expect(result.done).toEqual(actions);
+        expect(fake.notes.size).toBe(30);
+        // One more createDeck, for the deck that went, and one more batch, of its 10 cards only
+        expect(callsOf(fake, "createDeck").map((call) => call.params.deck)).toEqual([
+            "Spanish::Verbs",
+            "Spanish",
+            "Spanish::Verbs",
+        ]);
+        expect(fake.requests.filter((action) => action === "multi")).toHaveLength(2);
+        expect(callsOf(fake, "addNote")).toHaveLength(40);
+    });
+
+    test("a deck that is gone again on the retry: its cards fail with Anki's words, no further retry", async () => {
+        const { fake, client } = await setup();
+        const addNote = fake.handlers.get("addNote");
+        if (addNote === undefined) throw new Error("no addNote");
+        fake.on("addNote", (p) => {
+            fake.decks.delete("Spanish::Verbs");
+            return addNote(p);
+        });
+        const actions = adds(6);
+        const result = await applyToAnki(client, actions, media(), options);
+        const verbs = actions.filter((_, at) => at % 3 === 0);
+        expect(result.failed).toEqual(
+            verbs.map((action) => ({ action, error: "deck was not found: Spanish::Verbs" })),
+        );
+        expect(
+            callsOf(fake, "createDeck").filter((c) => c.params.deck === "Spanish::Verbs"),
+        ).toHaveLength(2);
+        expect(fake.notes.size).toBe(4);
+    });
+
     test("Anki killed during a batch: that batch and the later ones fail as unreachable, the earlier ones are done", async () => {
         const { fake, client } = await setup();
         fake.killMidRequest = true;

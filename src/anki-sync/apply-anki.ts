@@ -522,11 +522,37 @@ export async function applyToAnki(
 
     // New notes, rendered (their media uploaded) and waiting to be sent: ADD_BATCH at a time, in one request, each
     // note answered on its own (a note Anki refuses fails only its card, with Anki's words)
-    let waiting: { action: SyncAction; card: LinkedCard; note: object }[] = [];
+    type Waiting = {
+        action: SyncAction;
+        card: LinkedCard;
+        note: { deckName: string } & Record<string, unknown>;
+    };
+    let waiting: Waiting[] = [];
     const sendWaiting = async (): Promise<void> => {
         const batch = waiting;
         waiting = [];
         if (batch.length === 0) return;
+        // A deck deleted or renamed in Anki since it was made: made once more, and its cards sent once more (no loop)
+        const retry = await send(batch, true);
+        if (retry.length === 0) return;
+        const failedDecks = new Map<string, unknown>();
+        for (const deck of new Set(retry.map(({ note }) => note.deckName))) {
+            try {
+                await client.call("createDeck", { deck });
+            } catch (error) {
+                failedDecks.set(deck, error);
+            }
+        }
+        for (const { action, note } of retry)
+            if (failedDecks.has(note.deckName)) fail(action, failedDecks.get(note.deckName));
+        await send(
+            retry.filter(({ note }) => !failedDecks.has(note.deckName)),
+            false,
+        );
+    };
+    /** Sends notes in one request; returns those that failed only because their deck is gone, when `deckGone`. */
+    const send = async (batch: Waiting[], deckGone: boolean): Promise<Waiting[]> => {
+        if (batch.length === 0) return [];
         let replies: Awaited<ReturnType<AnkiConnect["multiEach"]>>;
         try {
             replies = await client.multiEach(
@@ -534,13 +560,25 @@ export async function applyToAnki(
             );
         } catch (error) {
             for (const { action } of batch) fail(action, error);
-            return;
+            return [];
         }
-        batch.forEach(({ action, card }, at) => {
+        const gone: Waiting[] = [];
+        batch.forEach((entry, at) => {
             const reply = replies[at];
-            if ("error" in reply) fail(action, reply.error);
-            else pending.push({ action, card, noteId: reply.result as number });
+            if (!("error" in reply))
+                pending.push({
+                    action: entry.action,
+                    card: entry.card,
+                    noteId: reply.result as number,
+                });
+            else if (
+                deckGone &&
+                reply.error.message === `deck was not found: ${entry.note.deckName}`
+            )
+                gone.push(entry);
+            else fail(entry.action, reply.error);
         });
+        return gone;
     };
 
     const linkedAt = options.now ?? Date.now();

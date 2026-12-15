@@ -698,7 +698,13 @@ export class SyncRunner {
                     for (let from = 0; from < actions.length; from += SEND_BATCH) {
                         const batch = actions.slice(from, from + SEND_BATCH);
                         const errors = await resolveSendAll(
-                            { client, vault, state, ...this.options(settings) },
+                            {
+                                client,
+                                vault,
+                                state,
+                                ...this.options(settings),
+                                savePending: () => store.save(state),
+                            },
                             batch,
                         );
                         batch.forEach((action, at) => {

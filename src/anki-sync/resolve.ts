@@ -204,6 +204,11 @@ export interface ResolveContext {
     /** As the pass gives `applyToNotes`. */
     notesOptions: NotesApplyOptions;
     now?: number;
+    /**
+     * Saves the state; called when cards are sent to Anki, once their adds are recorded as pending and before Anki is
+     * written, as a pass does (if the plugin stops mid-send, the next pass links the notes that reached Anki).
+     */
+    savePending?: () => Promise<void>;
 }
 
 /** An executor's error, in words the panel can show. */
@@ -576,23 +581,32 @@ async function sendAllToAnki(
         }
     };
     recordPendingAdds(state, [...adds.keys()]);
+    // Cards whose add Anki may have made although the reply never came (Anki could not be reached)
+    const maybeAdded = new Set<number>();
     let onAnki: ApplyResult | null = null;
     try {
+        await ctx.savePending?.();
         // The cards have their comment already, so the note side has nothing to write; it checks that, as in a pass
         const onNotes = await applyToNotes(ctx.vault, [...adds.keys()], ctx.notesOptions);
         for (const { action, error } of onNotes.failed) failAll([action], inWords(error));
         if (adds.size > 0) {
             onAnki = await applyToAnki(ctx.client, [...adds.keys()], ctx.vault, ctx.ankiOptions);
-            for (const { action, error } of onAnki.failed) failAll([action], inWords(error));
+            for (const { action, error, unreachable } of onAnki.failed) {
+                const at = adds.get(action);
+                if (unreachable === true && at !== undefined) maybeAdded.add(at);
+                failAll([action], inWords(error));
+            }
         }
     } catch (error) {
         failAll([...adds.keys()], error);
     }
     for (const [at, error] of errors.entries()) {
         const guid = cards[at].guid;
-        // Not added: the state stays as it was, so the next sync does not add the card on its own
+        // Not added: the state stays as it was, so the next sync does not add the card on its own. When Anki could
+        // not be reached the note may be there all the same: the pending add stays, so the next pass links that note
+        // quietly (or, when Anki has none, adds the card the user chose to send)
         if (error !== null) {
-            if (guid !== null) delete state.pendingAdds[guid];
+            if (guid !== null && !maybeAdded.has(at)) delete state.pendingAdds[guid];
             continue;
         }
         if (guid === null) continue;
