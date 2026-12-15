@@ -588,6 +588,29 @@ describe("sendReviews", () => {
     });
 
     test.each([
+        [false, 0, 1],
+        [true, 1, 0],
+    ])(
+        "a 40-day-old waiting answer with no card, index ready %s: expired %s, kept %s",
+        async (indexReady, expired, kept) => {
+            const fake = ankiForBasic();
+            const client = new AnkiConnect("http://fake", fake.request);
+            const now = 100 * DAY;
+            const waiting = [{ device: "mac", entry: entry(now - 40 * DAY, "zzz999").entry }];
+            const result = await sendReviews(client, [], [], {
+                lastSentReviewT: { mac: now },
+                refusedReviews: waiting,
+                cards: [],
+                links: {},
+                now,
+                indexReady,
+            });
+            expect(result.expired).toBe(expired);
+            expect(waiting).toHaveLength(kept);
+        },
+    );
+
+    test.each([
         ["31 days old with no card in the vault is dropped and counted", 31, "zzz999", 1, 0],
         ["29 days old with no card in the vault is kept", 29, "zzz999", 0, 1],
         ["31 days old but its card is in the vault is kept", 31, "aaa111", 0, 1],
@@ -604,6 +627,7 @@ describe("sendReviews", () => {
             cards,
             links,
             now,
+            indexReady: true,
         });
         expect(result.expired).toBe(expired);
         expect(waiting).toHaveLength(kept);

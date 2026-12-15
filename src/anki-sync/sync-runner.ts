@@ -588,6 +588,7 @@ export class SyncRunner {
                 refusedReviews: (state.refusedReviews ??= []),
                 cards,
                 links: state.links,
+                indexReady: this.host.indexReady(),
                 onSent: async (device, t) => {
                     state.lastSentReviewT[device] = t;
                     await save();
@@ -599,7 +600,7 @@ export class SyncRunner {
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
         if (sent.expired > 0)
             report.errors.push(
-                `${sent.expired} answers dropped: their cards were not found for 30 days`,
+                `${sent.expired} answer${sent.expired === 1 ? "" : "s"} dropped: their cards were not found for 30 days`,
             );
         for (const line of describeHeld(sent.held, cards)) report.errors.push(line);
 

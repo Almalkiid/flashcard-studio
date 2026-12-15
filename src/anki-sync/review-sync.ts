@@ -310,6 +310,8 @@ export interface SendOptions {
     cards?: LinkedCard[];
     /** The sync state's link records, by guid. */
     links?: Record<string, LinkRecord>;
+    /** False until the deck index is built (as for `planSync`): `cards` is partial then, so nothing expires. */
+    indexReady?: boolean;
     /** The time now, epoch ms (default `Date.now()`), to age the waiting entries. */
     now?: number;
 }
@@ -426,6 +428,7 @@ export async function sendReviews(
         const orphaned =
             segment === undefined &&
             options.cards !== undefined &&
+            options.indexReady === true &&
             !cardOfId.has(item.entry.c) &&
             item.entry.t < (options.now ?? Date.now()) - WAITING_DAYS * 24 * 60 * 60 * 1000;
         if (orphaned) {
