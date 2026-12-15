@@ -311,6 +311,18 @@ describe("requestAiReply", () => {
             expect((error as AiError).message).not.toContain(key);
         }
     });
+
+    test("a key that the shortening of the reason would cut in two is taken out first", async () => {
+        const key = "AIzaSyTestKeyWithNoKnownPrefix0123456789";
+        const error = await requestAiReply(settings, key, prompt, () =>
+            Promise.resolve({
+                status: 400,
+                text: JSON.stringify({ error: { message: "x".repeat(190) + key } }),
+            }),
+        ).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(AiError);
+        expect((error as AiError).message).not.toContain(key.slice(0, 8));
+    });
 });
 
 describe("aiSetupProblem", () => {
