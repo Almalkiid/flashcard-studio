@@ -157,6 +157,23 @@ describe("linkSegments", () => {
     });
 });
 
+describe("linkSegments: a guid on two cards", () => {
+    test("cards sharing one guid take no part: neither is linked, the others are", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(
+            BASIC.replace("<!--anki:g2-->", "<!--anki:g1-->"), // the second card is a copy of the first
+        );
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        expect((await linkSegments(client, cards, links)).linked).toEqual([]);
+
+        const [first, second] = cards;
+        const other = { ...second, guid: "g2" };
+        const { linked } = await linkSegments(client, [first, other], links);
+        expect(linked.map((l) => l.card.guid)).toEqual(["g1", "g2"]);
+    });
+});
+
 describe("sendReviews", () => {
     test("with a newer Anki review, the entry is dropped and not sent", async () => {
         const fake = ankiForBasic();

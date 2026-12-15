@@ -122,6 +122,7 @@ export interface AnkiReadCache {
  * Finds the Anki card of every schedule segment of the linked cards: the note from the card's link record, then the
  * note's card of the segment's ord (see `cardOrd`).
  *
+ * @param cards - All the collected cards; those sharing a guid with another card are left out.
  * @param links - The sync state's link records, by guid.
  * @returns The segments with their Anki card, and the segments that should have a card in Anki but have none.
  */
@@ -131,7 +132,14 @@ export async function linkSegments(
     links: Record<string, LinkRecord>,
     cache?: AnkiReadCache,
 ): Promise<{ linked: LinkedSegment[]; unmatched: { card: LinkedCard; segment: number }[] }> {
-    const known = cards.filter((card) => card.guid !== null && links[card.guid] !== undefined);
+    // A guid on two or more cards (a copied card) is not guessed at, as in `planSync`: none of them is linked
+    const guidCount = new Map<string, number>();
+    for (const card of cards)
+        if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
+    const known = cards.filter(
+        (card) =>
+            card.guid !== null && links[card.guid] !== undefined && guidCount.get(card.guid) === 1,
+    );
     const noteIds = unique(known.map((card) => links[card.guid].noteId));
     if (noteIds.length === 0) return { linked: [], unmatched: [] };
 
