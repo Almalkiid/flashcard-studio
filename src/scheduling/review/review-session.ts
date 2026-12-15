@@ -57,6 +57,9 @@ export interface CardPlace {
 /**
  * Everything needed to revert one answer.
  */
+/** How many failed tries to restore the note an undo makes before it skips that answer (see `UNDO_GAVE_UP`). */
+const MAX_UNDO_RESTORE_TRIES = 3;
+
 export interface UndoRecord {
     owner: ReviewSession;
     card: Card;
@@ -74,6 +77,8 @@ export interface UndoRecord {
      * Each index is counted with the answered card and the siblings noted before it in the same list taken out.
      */
     takenSiblings: CardPlace[];
+    /** How many times restoring the note for this answer has thrown, so one that never can is not kept for good. */
+    failedRestores?: number;
 }
 
 /** One review session over a deck hierarchy: which card is up, and what an answer, a skip or an edit does to it. */
@@ -666,7 +671,16 @@ export class ReviewSession implements IReviewSession {
 
         const previousText = question.questionText.actualQuestion;
         question.questionText.actualQuestion = text;
-        if (!(await question.writeQuestion(this.settings))) {
+        let written: boolean;
+        try {
+            written = await question.writeQuestion(this.settings);
+        } catch (error) {
+            // A write that threw saved nothing: the question keeps its text, so a later answer cannot write this edit
+            question.questionText.actualQuestion = previousText;
+            new Notice(t("CHANGE_NOT_SAVED_TRY_AGAIN"));
+            throw new NoteWriteError(error);
+        }
+        if (!written) {
             question.questionText.actualQuestion = previousText;
             new Notice(t("CHANGE_NOT_SAVED_NOTE_CHANGED"));
             return;
@@ -701,24 +715,39 @@ export class ReviewSession implements IReviewSession {
      * when the answer was given in this session, the queue. When the note changed since the answer nothing is touched.
      */
     async undoLastAnswer(): Promise<UndoResult> {
-        const record = this.undoHistory.pop();
+        // The record stays in the history until the note has been restored: a write that throws leaves it to try again
+        const record = this.undoHistory.peek();
         if (!record) return UndoResult.Nothing;
 
         const { card, question } = record;
         // Put back the exact text the question had before the answer, so undo leaves no trace in the note
-        const restored =
-            question.questionText.original === record.postAnswerText &&
-            (await question.replaceOriginalText(record.preAnswerText));
+        let restored: boolean;
+        try {
+            restored =
+                question.questionText.original === record.postAnswerText &&
+                (await question.replaceOriginalText(record.preAnswerText));
+        } catch (error) {
+            record.failedRestores = (record.failedRestores ?? 0) + 1;
+            if (record.failedRestores < MAX_UNDO_RESTORE_TRIES) throw new NoteWriteError(error);
+            // A note that cannot be written (deleted, read-only) would block every older answer: skip this one
+            console.error(
+                "Flashcard Studio: undo skipped an answer whose note cannot be restored",
+                error,
+            );
+            this.undoHistory.pop();
+            new Notice(t("UNDO_GAVE_UP"));
+            return UndoResult.Failed;
+        }
+        this.undoHistory.pop();
         if (!restored) {
             new Notice(t("UNDO_FAILED_NOTE_CHANGED"));
             return UndoResult.Failed;
         }
 
+        // From here the note is back, so everything the answer counted is taken back with it, whatever fails next.
         // D5b: the list knows the question by the text it has after the answer, so this comes before the text goes back
-        if (!record.wasPostponed && this.postponed.includes(question)) {
-            this.postponed.remove(question);
-            await this.postponed.write();
-        }
+        const unburied = !record.wasPostponed && this.postponed.includes(question);
+        if (unburied) this.postponed.remove(question);
         question.questionText = QuestionText.create(
             record.preAnswerText,
             question.questionText.textDirection,
@@ -735,6 +764,7 @@ export class ReviewSession implements IReviewSession {
                     "Flashcard Studio: could not remove the undone answer from the review log",
                     error,
                 );
+                new Notice(t("UNDO_LOG_FAILED"));
             }
         }
         this.dailyLimits?.unrecord(record.entry);
@@ -745,6 +775,16 @@ export class ReviewSession implements IReviewSession {
         }
         if (record.histogramDecrementKey !== null) {
             this.histogram.increment(record.histogramDecrementKey);
+        }
+
+        if (unburied) {
+            try {
+                await this.postponed.write();
+            } catch (error) {
+                // The undo is done; the list is only not kept for later sessions
+                console.error("Flashcard Studio: could not save the buried cards", error);
+                new Notice(t("UNDO_BURY_FAILED"));
+            }
         }
 
         // An answer from an earlier session refers to cards that are no longer in this queue

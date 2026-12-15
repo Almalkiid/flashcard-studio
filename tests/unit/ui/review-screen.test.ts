@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { ExamRunOptions } from "src/exam/exam-run";
 import { t } from "src/lang/translate";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
-import { IReviewSession, UndoRecord } from "src/scheduling/review/review-session";
+import { IReviewSession, NoteWriteError, UndoRecord } from "src/scheduling/review/review-session";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { UndoHistory } from "src/scheduling/undo-history";
 import { DesktopShellActions } from "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell";
@@ -398,6 +398,25 @@ describe("a session started from the waiting screen", () => {
 });
 
 describe("undo", () => {
+    test("an undo whose note write throws is reported as not saved, and the answer can be undone again", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+        const { cm, note } = await setUp("#flashcards QA::A\n\n#flashcards QB::B\n");
+        await cm.open();
+        await cm._showAnswer();
+        await cm._processReview(ReviewResponse.Good);
+        const undo = jest
+            .spyOn(note.reviewSession, "undoLastAnswer")
+            .mockRejectedValueOnce(new NoteWriteError(new Error("transient I/O failure")));
+        (Notice as unknown as jest.Mock).mockClear();
+
+        await cm.cardActions.undo();
+
+        expect((Notice as unknown as jest.Mock).mock.calls).toEqual([
+            [t("CHANGE_NOT_SAVED_TRY_AGAIN")],
+        ]);
+        expect(undo).toHaveBeenCalledTimes(1);
+    });
+
     // The bug: a Reset is not one of the session's answers (the progress bar and the side panel leave it out), but
     // undoing it took the last answer off them all the same: here the Good of the first card, which still stands.
     test("taking back a Reset leaves the session's answers as they are", async () => {

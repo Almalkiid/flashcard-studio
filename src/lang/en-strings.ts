@@ -211,10 +211,15 @@ const en = {
     NEXT_REVIEW_IN: "next in ${interval}",
     NOTHING_TO_UNDO: "Nothing to undo",
     UNDO_FAILED_NOTE_CHANGED: "Couldn't undo, because the note changed after the answer.",
+    UNDO_GAVE_UP:
+        "Couldn't undo this answer after three tries. It stays recorded; undo again for the one before it.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "Couldn't save this answer: the note changed. Review it again.",
     ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
     ANSWER_SAVED_THEN_FAILED:
         "Your answer was saved, but a step after it failed. Don't answer this card again.",
+    UNDO_LOG_FAILED:
+        "Undone, but the review log could not be updated, so statistics may still count the answer.",
+    UNDO_BURY_FAILED: "Undone, but saving the buried cards failed.",
     ANSWER_SAVED_BURY_FAILED: "Answer saved, but burying its siblings failed.",
     CHANGE_NOT_SAVED_TRY_AGAIN: "Couldn't save this change. Try again.",
     CHANGE_SAVED_THEN_FAILED: "The change was saved, but a step after it failed.",

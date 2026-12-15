@@ -10,6 +10,8 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ### Fixed
 
+- Undo can be tried again after the note could not be saved (after three failed tries that answer is skipped, so older answers can still be undone), and a failed undo no longer leaves the card's schedule, review log and daily limit out of step with the note.
+- An edit that could not be saved is undone in full, so the next answer no longer saves it.
 - Sync with Anki no longer overwrites a note you edited in Anki while a sync was running; the edit is picked up on the next pass.
 - An answer Anki refuses (for example a suspended card) is kept and sent on a later sync, not lost.
 - An Anki note that has the same question as one of your cards but a different answer is no longer linked on its own; the card is listed under **Fix by hand**.

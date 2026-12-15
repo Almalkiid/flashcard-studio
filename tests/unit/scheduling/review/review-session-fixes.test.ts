@@ -6,7 +6,7 @@ import { DataStore } from "src/data/data-store/store";
 import { t } from "src/lang/translate";
 import { countToday } from "src/scheduling/daily-limits";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
-import { removalConfirmation } from "src/scheduling/review/review-session";
+import { NoteWriteError, removalConfirmation } from "src/scheduling/review/review-session";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
@@ -180,6 +180,26 @@ describe("D2 #2: an answer the note can no longer take is not saved, logged, cou
         expect(c.front).toBe("Q1");
         expect(c.reviewSession.currentQuestion.questionText.actualQuestion).toBe("Q1::A1");
         expect(notices.mock.calls).toEqual([[t("CHANGE_NOT_SAVED_NOTE_CHANGED")]]);
+    });
+
+    test("an edit whose write throws restores the question text, so the next answer does not write it", async () => {
+        const c = await open("#flashcards A::a\n");
+        const question = c.reviewSession.currentQuestion;
+        const original = c.text;
+        jest.spyOn(c.vault.vault, "process").mockRejectedValueOnce(
+            new Error("transient I/O failure"),
+        );
+
+        await expect(c.reviewSession.updateCurrentQuestionTextAndCards("B::b")).rejects.toThrow(
+            NoteWriteError,
+        );
+        expect(c.text).toBe(original);
+        expect(question.questionText.actualQuestion).toBe("A::a");
+        expect(notices.mock.calls).toEqual([[t("CHANGE_NOT_SAVED_TRY_AGAIN")]]);
+
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        expect(c.text).toContain("A::a");
+        expect(c.text).not.toContain("B::b");
     });
 });
 
@@ -381,6 +401,84 @@ describe("D3 #9: the card just answered is not shown again while another card ca
         expect(c.front).toBe("Q2");
         expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
         expect(c.front).toBe("Q1");
+    });
+});
+
+describe("undo recovers from a failed write", () => {
+    test("a note restore that throws leaves the answer to undo again", async () => {
+        const c = await open("#flashcards A::a\n", SM2);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        const answered = c.text;
+        jest.spyOn(c.vault.vault, "process").mockRejectedValueOnce(
+            new Error("transient I/O failure"),
+        );
+
+        await expect(c.reviewSession.undoLastAnswer()).rejects.toThrow("transient I/O failure");
+        expect(c.text).toBe(answered);
+        expect(c.log.entries).toHaveLength(1);
+        expect(c.reviewSession.canUndo).toBe(true);
+
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(c.log.entries).toHaveLength(0);
+        expect(c.reviewSession.canUndo).toBe(false);
+    });
+
+    test("a restore that keeps failing is dropped after three tries, so older answers can still be undone", async () => {
+        quietly();
+        const c = await open("#flashcards Q1::A1\n#flashcards Q2::A2\n", SM2);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        expect(c.log.entries).toHaveLength(2);
+        const write = jest
+            .spyOn(c.vault.vault, "process")
+            .mockRejectedValue(new Error("note is read-only"));
+        notices.mockClear();
+
+        await expect(c.reviewSession.undoLastAnswer()).rejects.toThrow(NoteWriteError);
+        await expect(c.reviewSession.undoLastAnswer()).rejects.toThrow(NoteWriteError);
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Failed);
+        expect(notices.mock.calls).toEqual([[t("UNDO_GAVE_UP")]]);
+        expect(c.reviewSession.canUndo).toBe(true);
+
+        write.mockRestore();
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(c.front).toBe("Q1");
+        expect(c.log.entries).toHaveLength(1);
+        expect(c.reviewSession.canUndo).toBe(false);
+    });
+
+    test("a review log that cannot be updated is reported, and the undo still counts", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+        const c = await open("#flashcards A::a\n", SM2);
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        jest.spyOn(c.log, "remove").mockRejectedValueOnce(new Error("disk full"));
+        notices.mockClear();
+
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(notices.mock.calls).toEqual([[t("UNDO_LOG_FAILED")]]);
+    });
+
+    test("a buried-cards list that cannot be saved does not leave the answer counted after the note is restored", async () => {
+        quietly();
+        const c = await open("#flashcards A:::a\n\n#flashcards B::b\n", {
+            ...SM2,
+            settings: { burySiblingCards: true },
+            limits: { newCardsPerDay: 5, reviewsPerDay: 5 },
+        });
+        const original = c.text;
+        const card = c.reviewSession.currentCard;
+        await c.reviewSession.processReview(ReviewResponse.Good);
+        expect(c.buriedCards.includes(card.question)).toBe(true);
+        jest.spyOn(c.buriedCards, "write").mockRejectedValueOnce(new Error("data.json failed"));
+        notices.mockClear();
+
+        expect(await c.reviewSession.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(c.text).toBe(original);
+        expect(card.scheduleInfo).toBeNull();
+        expect(c.log.entries).toHaveLength(0);
+        expect(c.limits.remainingNew()).toBe(5);
+        expect(c.buriedCards.includes(card.question)).toBe(false);
+        expect(notices.mock.calls).toEqual([[t("UNDO_BURY_FAILED")]]);
     });
 });
 
