@@ -123,7 +123,7 @@ function replaceOutsideCode(
 ): string {
     const ranges = protectedRanges(text);
     return text.replace(pattern, (match: string, ...rest: unknown[]) => {
-        const offset = rest.find((value) => typeof value === "number") as number;
+        const offset = rest.find((value) => typeof value === "number");
         const groups = rest.slice(0, rest.indexOf(offset)) as string[];
         const at = offset + startOf(match, groups);
         if (ranges.some(([from, to]) => at >= from && at < to)) return match;
