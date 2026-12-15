@@ -270,6 +270,83 @@ describe("sendReviews", () => {
         expect(fake.answers.map((a) => a.cardId)).toEqual([2000]);
     });
 
+    test("a refused entry is kept, retried on the next pass and sent once when Anki takes it", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).queue = -1;
+        const { client, linked } = await linkedBasic(fake);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+        });
+        expect(first).toMatchObject({ sent: 0, lastT: { mac: 1000 } });
+        expect(waiting.map((r) => r.entry.t)).toEqual([1000]);
+
+        // Still suspended: refused again, still waiting, and listed for the panel
+        const second = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+        });
+        expect(second.sent).toBe(0);
+        expect(second.refused.map((r) => r.entry.t)).toEqual([1000]);
+        expect(waiting).toHaveLength(1);
+        expect(fake.answers).toEqual([]);
+
+        // Unsuspended: sent on the next pass, and never again after that
+        fake.cards.get(1000).queue = 2;
+        const third = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: second.lastT,
+            refusedReviews: waiting,
+        });
+        expect(third).toMatchObject({ sent: 1, refused: [] });
+        expect(waiting).toEqual([]);
+        const fourth = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: third.lastT,
+            refusedReviews: waiting,
+        });
+        expect(fourth).toMatchObject({ sent: 0, dropped: 0 });
+        expect(fake.answers.map((a) => [a.cardId, a.ease])).toEqual([[1000, 3]]);
+    });
+
+    test("a refused entry is dropped when Anki has a newer review of the card by then", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).queue = -1;
+        const { client, linked } = await linkedBasic(fake);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+        });
+        fake.cards.get(1000).queue = 2;
+        fake.revlog.set(1000, [
+            { id: 5000, ease: 3, ivl: 5, lastIvl: 2, factor: 2500, time: 1, type: 1 },
+        ]);
+        const second = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+        });
+        expect(second).toMatchObject({ sent: 0, dropped: 1, refused: [] });
+        expect(waiting).toEqual([]);
+        expect(fake.answers).toEqual([]);
+    });
+
+    test("a refused entry whose card is no longer linked is dropped", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).queue = -1;
+        const { client, linked } = await linkedBasic(fake);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+        });
+        const second = await sendReviews(client, [], [], {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+        });
+        expect(second).toMatchObject({ sent: 0, dropped: 1 });
+        expect(waiting).toEqual([]);
+    });
+
     test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);

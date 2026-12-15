@@ -581,12 +581,14 @@ export class SyncRunner {
             linked,
             {
                 lastSentReviewT: state.lastSentReviewT,
+                refusedReviews: (state.refusedReviews ??= []),
                 onSent: async (device, t) => {
                     state.lastSentReviewT[device] = t;
                     await save();
                 },
             },
         );
+        await save(); // the retried entries given up (card no longer linked) leave the list
         report.reviewsSent = sent.sent;
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
 

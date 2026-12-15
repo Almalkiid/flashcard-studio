@@ -235,6 +235,12 @@ export interface SendOptions {
      * watermark. The runner saves the sync state here, so a stop halfway resends nothing that was sent.
      */
     onSent?: (device: string, lastT: number) => void | Promise<void>;
+    /**
+     * Entries Anki refused on an earlier pass (`SyncState.refusedReviews`), retried first, oldest first. The list is
+     * changed in place, before `onSent` is called for the entry, so the saved state always holds what is still waiting:
+     * an entry Anki takes, or that is dropped, leaves it; a new one Anki refuses joins it.
+     */
+    refusedReviews?: { device: string; entry: ReviewLogEntry }[];
 }
 
 export interface SendResult {
@@ -242,7 +248,7 @@ export interface SendResult {
     dropped: number;
     /** The new `lastSentReviewT`, per device (devices with nothing new keep their value). */
     lastT: Record<string, number>;
-    /** Entries Anki refused (a card suspended, buried or missing in Anki), for the panel. */
+    /** Entries Anki refused (a card suspended, buried or missing in Anki) and that are still waiting, for the panel. */
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
     /** The Anki cards whose entries were dealt with (sent, dropped or refused): their schedule is pulled again. */
     cardIds: number[];
@@ -264,6 +270,9 @@ export interface SendResult {
  *   at most the rest of one card's queue is lost, never sent twice. For the same reason a phone answer that arrives
  *   after the card was answered in Anki (or sent from another device's log) is dropped.
  * - Answers count in Anki at the time they are sent; their original time cannot be kept.
+ * - An entry Anki refuses is kept in `options.refusedReviews` and retried on each pass before the new entries, under
+ *   the same rules: dropped when Anki has a newer review of the card, or the card is no longer on a linked segment.
+ *   Its device's watermark has already moved past it, so it is never sent twice.
  *
  * @param entries - The review log with each entry's device (`ReviewLogStore.readAllWithDevice`).
  * @param linked - The linked segments (see `linkSegments`); an entry's card id (`c`) is the segment's `id=`.
@@ -281,7 +290,24 @@ export async function sendReviews(
         const id = segment.card.segments[segment.segment]?.cardId;
         if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
     }
-    const queue = entries
+    const waiting = options.refusedReviews ?? [];
+    const result: SendResult = {
+        sent: 0,
+        dropped: 0,
+        lastT: { ...options.lastSentReviewT },
+        refused: [],
+        cardIds: [],
+    };
+    // Refused earlier: retried first; one whose card is no longer linked is given up
+    const retries = waiting
+        .filter((item) => {
+            if (segmentOfId.has(item.entry.c)) return true;
+            waiting.splice(waiting.indexOf(item), 1);
+            result.dropped++;
+            return false;
+        })
+        .sort((a, b) => a.entry.t - b.entry.t);
+    const fresh = entries
         .filter(({ device, entry }) => {
             const segment = segmentOfId.get(entry.c);
             return (
@@ -292,13 +318,10 @@ export async function sendReviews(
             );
         })
         .sort((a, b) => a.entry.t - b.entry.t);
-    const result: SendResult = {
-        sent: 0,
-        dropped: 0,
-        lastT: { ...options.lastSentReviewT },
-        refused: [],
-        cardIds: [],
-    };
+    const queue = [
+        ...retries.map((item) => ({ ...item, retry: item })),
+        ...fresh.map((item) => ({ ...item, retry: null as typeof item | null })),
+    ];
     if (queue.length === 0) return result;
     const cardOf = (entry: ReviewLogEntry): number => segmentOfId.get(entry.c).ankiCardId;
     result.cardIds = unique(queue.map(({ entry }) => cardOf(entry)));
@@ -316,15 +339,18 @@ export async function sendReviews(
             reviews.reduce((latest, review) => Math.max(latest, review.id), 0),
         );
 
-    for (const { device, entry } of queue) {
+    for (const { device, entry, retry } of queue) {
         const cardId = cardOf(entry);
-        if ((newest.get(cardId) ?? 0) > entry.t) {
-            result.dropped++;
-        } else {
-            const refusal = await answerCard(client, cardId, entry);
+        let refusal: string | null = null;
+        if ((newest.get(cardId) ?? 0) > entry.t) result.dropped++;
+        else {
+            refusal = await answerCard(client, cardId, entry);
             if (refusal === null) result.sent++;
             else result.refused.push({ device, entry, error: refusal });
         }
+        if (retry !== null) {
+            if (refusal === null) waiting.splice(waiting.indexOf(retry), 1);
+        } else if (refusal !== null) waiting.push({ device, entry });
         result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
         await options.onSent?.(device, result.lastT[device]);
     }

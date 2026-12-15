@@ -1,6 +1,7 @@
 import type { DataAdapter } from "obsidian";
 
 import type { SyncAction } from "src/anki-sync/plan-sync";
+import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { sanitizeFileName } from "src/import-export/deck-note";
 import { cyrb53 } from "src/utils/hash";
 
@@ -49,6 +50,12 @@ export interface SyncState {
     lastSentReviewT: Record<string, number>;
     lastSyncAt: number;
     /**
+     * Answers Anki refused (a card suspended, buried or missing there) that are waiting to be sent again, oldest
+     * first. The watermark has moved past them, so they are kept here and retried on each sync (see `sendReviews`).
+     * Files from before have none.
+     */
+    refusedReviews?: { device: string; entry: ReviewLogEntry }[];
+    /**
      * What the user unlinked or ignored in the panel, so it is not listed again: cards by guid (left out of the sync)
      * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
      */
@@ -74,6 +81,7 @@ function emptyState(profile: string): SyncState {
         cardStates: {},
         lastSentReviewT: {},
         lastSyncAt: 0,
+        refusedReviews: [],
     };
 }
 
@@ -145,6 +153,8 @@ export class SyncStateStore {
                         : {},
                 lastSentReviewT: watermarks,
                 lastSyncAt,
+                // Files from before refused reviews have none
+                refusedReviews: Array.isArray(data.refusedReviews) ? data.refusedReviews : [],
                 ...(typeof data.ignored === "object" &&
                 data.ignored !== null &&
                 Array.isArray(data.ignored.guids) &&
