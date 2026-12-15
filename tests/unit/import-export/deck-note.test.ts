@@ -249,16 +249,45 @@ describe("allocateDeckNotePaths", () => {
         });
     });
 
-    test("reads only the notes a deck's path could be", async () => {
+    test("adding a colliding deck never moves another deck's note", async () => {
+        const files = {
+            "T/C-/C-.md": "#flashcards/C\n<!--anki-deck:C%23-->\n\nQ\n?\nA\n",
+            "T/C- 2/C- 2.md": "#flashcards/C-2\n<!--anki-deck:C%3F-->\n\nQ\n?\nB\n",
+        };
+        const before = await allocateDeckNotePaths(vault(files), "T", ["C#", "C?"], ownership);
+        for (const extra of ["C*", "C!", "C"]) {
+            const after = await allocateDeckNotePaths(
+                vault(files),
+                "T",
+                [extra, "C#", "C?"],
+                ownership,
+            );
+            expect(after.get("C#")).toBe(before.get("C#"));
+            expect(after.get("C?")).toBe(before.get("C?"));
+            expect([before.get("C#"), before.get("C?")]).not.toContain(after.get(extra));
+        }
+    });
+
+    test("an older note keeps the deck whose guid it holds, whatever the decks are", async () => {
+        const files = { "T/C-/C-.md": "#flashcards/C\n\nq::a\n<!--anki:g1-->\n" };
+        const paths = await allocateDeckNotePaths(vault(files), "T", ["C#", "C?"], {
+            ...ownership,
+            guids: new Map([["C?", new Set(["g1"])]]),
+        });
+        expect(paths.get("C?")).toBe("T/C-/C-.md");
+        expect(paths.get("C#")).toBe("T/C- 2/C- 2.md");
+    });
+
+    test("reads the deck notes of the folder, and only those", async () => {
         const read = jest.fn((path: string) => Promise.resolve(`#flashcards/X\n${path}`));
-        const files = { "T/A/A.md": "", "T/B/B.md": "", "T/Z/Z.md": "" };
+        const files = { "T/A/A.md": "", "T/B/B.md": "", "T/Z/loose.md": "" };
         await allocateDeckNotePaths(
             { listNotes: () => Promise.resolve(Object.keys(files)), readText: read },
             "T",
             ["A"],
             ownership,
         );
-        expect(read.mock.calls).toEqual([["T/A/A.md"]]);
+        expect(read.mock.calls).toEqual([["T/A/A.md"], ["T/B/B.md"]]);
     });
 
     test("gives exactly deckNotePath to a deck that collides with nothing, whatever the numbers in the tags", async () => {

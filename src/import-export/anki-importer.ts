@@ -12,6 +12,7 @@ import {
     NO_MARKERS,
 } from "src/import-export/card-builder";
 import {
+    ancestorTags,
     ankiTagToObsidianTag,
     appendToDeckNote,
     deckNotePaths,
@@ -171,6 +172,28 @@ export async function writeMediaFile(
 }
 
 /**
+ * The tags in use on notes anywhere in the vault. The host's index has them; without one, the notes outside the target
+ * folder are read (those inside are read by the caller).
+ */
+export async function vaultFlashcardTags(
+    host: ImportHost,
+    targetFolder: string,
+    flashcardTag: string,
+): Promise<string[]> {
+    if (host.vaultTags !== undefined) return host.vaultTags();
+    const tags: string[] = [];
+    if (targetFolder !== "") {
+        const targetPrefix = `${targetFolder}/`;
+        for (const path of await host.listNotes("")) {
+            if (path.startsWith(targetPrefix)) continue;
+            const tag = deckTagOfNote(await host.readText(path), flashcardTag);
+            if (tag !== null) tags.push(tag);
+        }
+    }
+    return tags;
+}
+
+/**
  * Writes Anki notes into the vault as one note per deck, in folders that follow the deck hierarchy, and their media into an
  * `attachments` folder.
  *
@@ -216,17 +239,7 @@ export async function importNotes(
     }
     // The tags on notes anywhere in the vault are in use too. The host's index has them; without one, the notes
     // outside the target folder are read (those inside have been read above)
-    const vaultTags: string[] = [];
-    if (host.vaultTags !== undefined) {
-        vaultTags.push(...host.vaultTags());
-    } else if (options.targetFolder !== "") {
-        const targetPrefix = `${options.targetFolder}/`;
-        for (const path of await host.listNotes("")) {
-            if (path.startsWith(targetPrefix)) continue;
-            const tag = deckTagOfNote(await host.readText(path), context.flashcardTag);
-            if (tag !== null) vaultTags.push(tag);
-        }
-    }
+    const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
     const fresh: AnkiNote[] = [];
     for (const note of notes) {
         if (knownGuids.has(note.guid)) {
@@ -336,7 +349,8 @@ export async function importNotes(
     for (const [deckName, path] of notePaths) {
         notePaths.set(deckName, nameOnDisk.get(path.toLowerCase()) ?? path);
     }
-    const existingTags = new Map<string, string>();
+    // The tag of a parent deck that has a note is that deck's, so a child deck is tagged under it
+    const existingTags = ancestorTags(options.targetFolder, batchDecks, noteDecks);
     const batchPaths = new Set(notePaths.values());
     for (const deckName of batchDecks) {
         const tag = noteTags.get(notePaths.get(deckName));

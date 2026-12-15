@@ -625,3 +625,46 @@ describe("sanitizeMediaName", () => {
         expect(sanitizeMediaName(name)).toBe(expected);
     });
 });
+
+describe("importNotes: decks that already have notes", () => {
+    const ankiNote = (guid: string, deck: string, front: string): AnkiNote => ({
+        guid,
+        deck,
+        kind: "basic",
+        noteTypeName: "Basic",
+        fieldNames: ["Front", "Back"],
+        fields: [front, "answer"],
+        tags: [],
+    });
+    const run = (host: FakeHost, notes: AnkiNote[]) =>
+        importNotes(
+            notes,
+            NO_MEDIA,
+            { ...options },
+            { host, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+        );
+
+    test("a new card of C? joins the note C? has, when C# comes in with it", async () => {
+        const host = new FakeHost();
+        await run(host, [ankiNote("g1", "C?", "first")]);
+        const note = [...host.texts.keys()];
+        expect(note).toEqual(["Flashcards/Imported/C-/C-.md"]);
+        await run(host, [
+            ankiNote("g1", "C?", "first"),
+            ankiNote("g2", "C?", "second"),
+            ankiNote("g3", "C#", "third"),
+        ]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("second");
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).not.toContain("third");
+        expect(host.texts.get("Flashcards/Imported/C- 2/C- 2.md")).toContain("third");
+    });
+
+    test("a child deck is tagged under the tag its parent's note has", async () => {
+        const host = new FakeHost();
+        await run(host, [ankiNote("g1", "Spanish", "uno")]);
+        await run(host, [ankiNote("g2", "Spanish::Verbs", "comer")]);
+        expect(host.texts.get("Flashcards/Imported/Spanish/Verbs/Verbs.md")?.split("\n")[0]).toBe(
+            "#flashcards/Spanish/Verbs",
+        );
+    });
+});
