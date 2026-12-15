@@ -33,7 +33,7 @@ import {
     planSync,
     SyncAction,
 } from "src/anki-sync/plan-sync";
-import { Resolution, resolveAction } from "src/anki-sync/resolve";
+import { Resolution, resolveAction, resolveSendAll } from "src/anki-sync/resolve";
 import {
     AnkiReadCache,
     cardOrd,
@@ -243,6 +243,9 @@ function deckNoteDecks(deckMap: DeckMap): Map<string, string | null> {
 
 /** The one line for every failure whose cause is that Anki could not be reached (Anki closed mid-pass). */
 export const ANKI_UNREACHABLE = "Anki can't be reached";
+
+/** The most cards one batch of "Send to Anki" sends (the state is saved after each batch). */
+const SEND_BATCH = 50;
 
 /** Adds an error line to a report; the line that Anki can't be reached only once. */
 function addError(report: SyncReport, line: string): void {
@@ -689,6 +692,24 @@ export class SyncRunner {
         const done = new Set<SyncAction>();
         try {
             await this.withLinkedState(async (state) => {
+                // Send to Anki: the cards go to Anki SEND_BATCH at a time (one request per batch, not per card), each
+                // as when chosen on its own; the state is saved after each batch (the last as the state is let go)
+                if (choice === "send-to-anki") {
+                    for (let from = 0; from < actions.length; from += SEND_BATCH) {
+                        const batch = actions.slice(from, from + SEND_BATCH);
+                        const errors = await resolveSendAll(
+                            { client, vault, state, ...this.options(settings) },
+                            batch,
+                        );
+                        batch.forEach((action, at) => {
+                            const error = errors[at];
+                            if (error === null) done.add(action);
+                            else failed.push({ action, error });
+                        });
+                        if (from + SEND_BATCH < actions.length) await store.save(state);
+                    }
+                    return;
+                }
                 // Read once for the owner checks of the whole batch; the decks this batch makes owners are added to it
                 let owners: PassDeckMap | null = null;
                 const chosen = new Set<string>();

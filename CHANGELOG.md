@@ -10,6 +10,7 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ### Fixed
 
+- Sending many cards to Anki is much faster.
 - Anki import and sync now agree on which note is a deck's. Nothing is guessed: a note that can't be placed waits under **Fix by hand**, in the sync panel or the import result, until you choose.
 - Anki import never adds a card that is already anywhere in your vault, and holds a deck it can't place instead of adding to the wrong note.
 - A card in a note of several decks is no longer linked to an Anki card only because the text matches; it's listed so you can link it.

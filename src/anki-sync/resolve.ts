@@ -545,29 +545,103 @@ async function sendToAnki(
     card: Extract<SyncAction, { kind: "push-add" }>["card"],
     now: number,
 ): Promise<void> {
+    const [error] = await sendAllToAnki(ctx, [card], now);
+    if (error !== null) throw error;
+}
+
+/**
+ * Adds cards that have guids to Anki as new notes, each as {@link sendToAnki} adds one, with the executors called once
+ * for all of them (so the notes go to Anki in batches). Returns, per card in order, null when it was added, else why
+ * not; a card not added leaves the state as it was.
+ */
+async function sendAllToAnki(
+    ctx: ResolveContext,
+    cards: Extract<SyncAction, { kind: "push-add" }>["card"][],
+    now: number,
+): Promise<(Error | null)[]> {
     const { state } = ctx;
-    const guid = card.guid;
-    if (guid === null) throw new Error("card has no guid");
-    const add: SyncAction = { kind: "push-add", card };
-    recordPendingAdds(state, [add]);
-    let onAnki: ApplyResult;
+    const errors: (Error | null)[] = cards.map((card) =>
+        card.guid === null ? new Error("card has no guid") : null,
+    );
+    const adds = new Map<SyncAction, number>();
+    cards.forEach((card, at) => {
+        if (errors[at] === null) adds.set({ kind: "push-add", card }, at);
+    });
+    const failAll = (actions: Iterable<SyncAction>, error: unknown): void => {
+        for (const action of actions) {
+            const at = adds.get(action);
+            if (at === undefined) continue;
+            errors[at] = error instanceof Error ? error : new Error(errorText(error));
+            adds.delete(action);
+        }
+    };
+    recordPendingAdds(state, [...adds.keys()]);
+    let onAnki: ApplyResult | null = null;
     try {
-        // The card has its comment already, so the note side has nothing to write; it checks that, as in a pass
-        throwIfFailed(await applyToNotes(ctx.vault, [add], ctx.notesOptions));
-        onAnki = await applyToAnki(ctx.client, [add], ctx.vault, ctx.ankiOptions);
-        throwIfFailed(onAnki);
+        // The cards have their comment already, so the note side has nothing to write; it checks that, as in a pass
+        const onNotes = await applyToNotes(ctx.vault, [...adds.keys()], ctx.notesOptions);
+        for (const { action, error } of onNotes.failed) failAll([action], inWords(error));
+        if (adds.size > 0) {
+            onAnki = await applyToAnki(ctx.client, [...adds.keys()], ctx.vault, ctx.ankiOptions);
+            for (const { action, error } of onAnki.failed) failAll([action], inWords(error));
+        }
     } catch (error) {
-        // Nothing was added: the state stays as it was, so the next sync does not add the card on its own
-        delete state.pendingAdds[guid];
-        throw error;
+        failAll([...adds.keys()], error);
     }
-    // Added: the old link and its card states go, then the new link is stored (with a pending add kept until then)
-    const pending = state.pendingAdds[guid];
-    forget(state, guid);
-    if (pending !== undefined) state.pendingAdds[guid] = pending;
-    if (state.ignored !== undefined)
-        state.ignored.guids = state.ignored.guids.filter((ignored) => ignored !== guid);
-    store(state, onAnki, now);
+    for (const [at, error] of errors.entries()) {
+        const guid = cards[at].guid;
+        // Not added: the state stays as it was, so the next sync does not add the card on its own
+        if (error !== null) {
+            if (guid !== null) delete state.pendingAdds[guid];
+            continue;
+        }
+        if (guid === null) continue;
+        // Added: the old link and its card states go, then the new link is stored (with a pending add kept until then)
+        const pending = state.pendingAdds[guid];
+        forget(state, guid);
+        if (pending !== undefined) state.pendingAdds[guid] = pending;
+        if (state.ignored !== undefined)
+            state.ignored.guids = state.ignored.guids.filter((ignored) => ignored !== guid);
+    }
+    if (onAnki !== null) store(state, onAnki, now);
+    return errors;
+}
+
+/**
+ * Carries out `send-to-anki` for several entries (cards with a guid that fit no note, cards deleted in Anki), each as
+ * {@link resolveAction} does, with the cards sent to Anki together. Returns, per entry in order, null when it was done,
+ * else why not.
+ */
+export async function resolveSendAll(
+    ctx: ResolveContext,
+    actions: SyncAction[],
+): Promise<(Error | null)[]> {
+    const now = ctx.now ?? Date.now();
+    const errors: (Error | null)[] = [];
+    const cards: Extract<SyncAction, { kind: "push-add" }>["card"][] = [];
+    const sent: number[] = [];
+    for (const [at, action] of actions.entries()) {
+        try {
+            const card =
+                action.kind === "gone-in-anki" ||
+                (action.kind === "unlinked" && action.reason === "needs-linking")
+                    ? action.card
+                    : null;
+            if (card === null || !choicesFor(action).includes("send-to-anki"))
+                refuse(action, "send-to-anki");
+            if (card === null || card.guid === null) throw new Error("card has no guid");
+            cards.push(card);
+            sent.push(at);
+            errors.push(null);
+        } catch (error) {
+            errors.push(error instanceof Error ? error : new Error(errorText(error)));
+        }
+    }
+    const results = await sendAllToAnki(ctx, cards, now);
+    results.forEach((error, at) => {
+        errors[sent[at]] = error;
+    });
+    return errors;
 }
 
 /** Rejects, in words for the panel, when Anki's note is gone or its `mod` is not `mod` any more. */

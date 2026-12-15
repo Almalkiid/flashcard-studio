@@ -148,6 +148,8 @@ describe("SyncRunner pass", () => {
             [A]: "#flashcards/Spanish\n\nuno::one\n\ndos::two\n\ntres::three\n",
         });
         const addNote = fake.handlers.get("addNote");
+        // Killed while adding the notes (sent in one request): every add fails, the request gets no reply
+        fake.killMidRequest = true;
         fake.on("addNote", (p) => {
             const id = addNote(p);
             fake.closed = true;
@@ -3014,5 +3016,130 @@ describe("SyncRunner: Fix by hand for deck notes (the panel's choices)", () => {
             expect(changeDecks(fake)).toEqual([]);
             expect(vault.texts.size).toBe(1);
         });
+    });
+});
+
+describe("Send to Anki for many cards", () => {
+    /** A note of `n` imported cards (each with a guid) that Anki does not hold: each is listed needs-linking. */
+    const imported = (n: number): string =>
+        `#flashcards/Spanish\n\n${Array.from(
+            { length: n },
+            (_, at) => `q${at}::a${at}\n${formatGuidComment(`g${at}`)}`,
+        ).join("\n\n")}\n`;
+
+    /** Every card in Anki once, linked, with no add left pending: no duplicate and no orphan on either side. */
+    async function expectOnePerCard(env: ReturnType<typeof setup>, n: number): Promise<void> {
+        const fsIds = [...env.fake.notes.values()].map((note) => note.fields["FS id"]);
+        expect(fsIds.sort()).toEqual(Array.from({ length: n }, (_, at) => `g${at}`).sort());
+        const state = await env.store.load("User 1");
+        expect(Object.keys(state.links).sort()).toEqual([...fsIds].sort());
+        for (const [guid, link] of Object.entries(state.links))
+            expect(env.fake.notes.get(link.noteId)?.fields["FS id"]).toBe(guid);
+        expect(state.pendingAdds).toEqual({});
+    }
+
+    test("120 cards are written to Anki in 3 requests of addNote, not one request per card", async () => {
+        const env = setup({ [A]: imported(120) });
+        const report = await env.runner.syncNow();
+        expect(report.unlinked).toHaveLength(120);
+        env.fake.requests.length = 0;
+        const failed = await env.runner.resolveAll(report.unlinked, "send-to-anki");
+        expect(failed).toEqual([]);
+        expect(env.fake.requests.filter((action) => action === "multi")).toHaveLength(3);
+        expect(env.fake.requests).not.toContain("addNote");
+        // A handful of requests per batch (connection, note types, decks, the notes, their read back), not per card
+        expect(env.fake.requests.length).toBeLessThanOrEqual(3 * 8 + 2);
+        await expectOnePerCard(env, 120);
+        const next = await env.runner.syncNow();
+        expect(next).toMatchObject({ unlinked: [], errors: [], pushed: 0 });
+    });
+
+    test("a card Anki refuses fails alone, with Anki's words; the others are linked", async () => {
+        const env = setup({ [A]: imported(60) });
+        const report = await env.runner.syncNow();
+        const addNote = env.fake.handlers.get("addNote");
+        if (addNote === undefined) throw new Error("no addNote");
+        env.fake.on("addNote", (p) => {
+            if ((p.note as { fields: Record<string, string> }).fields.Front === "q7")
+                throw new Error("cannot create note because it is empty");
+            return addNote(p);
+        });
+        const failed = await env.runner.resolveAll(report.unlinked, "send-to-anki");
+        const g7 = report.unlinked.find(
+            (action) =>
+                action.kind === "unlinked" && "card" in action && action.card?.guid === "g7",
+        );
+        expect(failed.map(({ action, error }) => [action, error.message])).toEqual([
+            [g7, "cannot create note because it is empty"],
+        ]);
+        const state = await env.store.load("User 1");
+        expect(Object.keys(state.links)).toHaveLength(59);
+        expect(state.links.g7).toBeUndefined();
+        expect(state.pendingAdds).toEqual({});
+        expect(env.fake.notes.size).toBe(59);
+    });
+
+    test("Anki killed at any point of a Send to Anki of 60 cards: sending again ends with each card in Anki once, linked", async () => {
+        // How many actions Anki answers in an uncut Send to Anki
+        const clean = setup({ [A]: imported(60) });
+        const listed = await clean.runner.syncNow();
+        const from = clean.fake.calls.length;
+        await clean.runner.resolveAll(listed.unlinked, "send-to-anki");
+        const total = clean.fake.calls.length - from;
+        expect(total).toBeGreaterThan(60);
+
+        for (let k = 1; k <= total; k++) {
+            const env = setup({ [A]: imported(60) });
+            const report = await env.runner.syncNow();
+            env.fake.killMidRequest = true;
+            let calls = 0;
+            for (const [action, handler] of [...env.fake.handlers])
+                env.fake.on(action, (params) => {
+                    const result = handler(params);
+                    if (++calls === k) env.fake.closed = true;
+                    return result;
+                });
+            const failed = await env.runner.resolveAll(report.unlinked, "send-to-anki");
+            expect({ k, closed: env.fake.closed }).toEqual({ k, closed: true });
+            // A card is left pending only when its note went into Anki (its record could not be read back); a card
+            // that failed has no link and nothing pending
+            const cut = await env.store.load("User 1");
+            const inAnki = new Set(
+                [...env.fake.notes.values()].map((note) => note.fields["FS id"]),
+            );
+            for (const guid of Object.keys(cut.pendingAdds))
+                expect({ k, guid, inAnki: inAnki.has(guid) }).toEqual({ k, guid, inAnki: true });
+            for (const { action } of failed) {
+                const guid = (action as { card: { guid: string } }).card.guid;
+                expect({
+                    k,
+                    guid,
+                    linked: guid in cut.links,
+                    pending: guid in cut.pendingAdds,
+                }).toEqual({
+                    k,
+                    guid,
+                    linked: false,
+                    pending: false,
+                });
+            }
+
+            // Anki back (relaunched): a pass, then Send to Anki for what it still lists, then a last pass
+            env.fake.closed = false;
+            env.fake.killMidRequest = false;
+            const again = await env.runner.syncNow();
+            expect({ k, errors: again.errors }).toEqual({ k, errors: [] });
+            const still = again.unlinked.filter(
+                (action) => action.kind === "unlinked" && action.reason === "needs-linking",
+            );
+            expect(await env.runner.resolveAll(still, "send-to-anki")).toEqual([]);
+            const last = await env.runner.syncNow();
+            expect({ k, unlinked: last.unlinked, errors: last.errors }).toEqual({
+                k,
+                unlinked: [],
+                errors: [],
+            });
+            await expectOnePerCard(env, 60);
+        }
     });
 });

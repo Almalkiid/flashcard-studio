@@ -245,6 +245,9 @@ export function fsIdQuery(guid: string): string {
 /** The most guids looked up in one round-trip. */
 const GUID_BATCH = 50;
 
+/** The most new notes sent in one round-trip (`multi` of `addNote`). */
+const ADD_BATCH = 50;
+
 /**
  * The Anki decks of the notes of the given guids: for each guid, the sorted unique decks of ALL cards of its note (a
  * note with cards in two decks gives both). A guid with a link record is the linked note's; one without is looked
@@ -517,6 +520,29 @@ export async function applyToAnki(
         return html;
     };
 
+    // New notes, rendered (their media uploaded) and waiting to be sent: ADD_BATCH at a time, in one request, each
+    // note answered on its own (a note Anki refuses fails only its card, with Anki's words)
+    let waiting: { action: SyncAction; card: LinkedCard; note: object }[] = [];
+    const sendWaiting = async (): Promise<void> => {
+        const batch = waiting;
+        waiting = [];
+        if (batch.length === 0) return;
+        let replies: Awaited<ReturnType<AnkiConnect["multiEach"]>>;
+        try {
+            replies = await client.multiEach(
+                batch.map(({ note }) => ({ action: "addNote", params: { note } })),
+            );
+        } catch (error) {
+            for (const { action } of batch) fail(action, error);
+            return;
+        }
+        batch.forEach(({ action, card }, at) => {
+            const reply = replies[at];
+            if ("error" in reply) fail(action, reply.error);
+            else pending.push({ action, card, noteId: reply.result as number });
+        });
+    };
+
     const linkedAt = options.now ?? Date.now();
     for (const action of todo) {
         try {
@@ -526,7 +552,9 @@ export async function applyToAnki(
                     if (card.guid === null)
                         throw new Error("card has no guid: call assignGuids first");
                     const html = await render(card);
-                    const noteId = await client.call<number>("addNote", {
+                    waiting.push({
+                        action,
+                        card,
                         note: {
                             deckName: card.deck,
                             modelName: modelFor(card.kind),
@@ -536,7 +564,7 @@ export async function applyToAnki(
                             options: { allowDuplicate: true },
                         },
                     });
-                    pending.push({ action, card, noteId });
+                    if (waiting.length >= ADD_BATCH) await sendWaiting();
                     break;
                 }
                 case "push-update": {
@@ -645,6 +673,7 @@ export async function applyToAnki(
             fail(action, error);
         }
     }
+    await sendWaiting();
 
     // The written notes as Anki now has them, for the records. If this read fails the actions are still done; the
     // next sync re-links them by FS id.

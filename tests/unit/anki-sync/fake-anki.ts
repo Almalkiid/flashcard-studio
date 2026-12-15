@@ -107,6 +107,13 @@ export class FakeAnki {
     }[] = [];
     /** True to act as Anki closed: every request is refused, as the connection is. */
     closed = false;
+    /**
+     * True to act as Anki killed while answering: a request during which `closed` turns true gets no reply (it fails as
+     * the connection does), and a `multi` runs none of its actions after that point.
+     */
+    killMidRequest = false;
+    /** The action of every request that reached Anki, in order (a `multi` once, not per sub-action). */
+    readonly requests: string[] = [];
     /** Whether `/api/v1` exists (false: the port answers 404 there, as an older AnkiConnect). */
     rpc = true;
     readonly rpcHandlers = new Map<string, RpcHandler>();
@@ -453,6 +460,9 @@ export class FakeAnki {
         this.on("multi", (p) =>
             (p.actions as { action: string; params?: Record<string, unknown> }[]).map(
                 (a): { result: unknown; error: string | null } => {
+                    // Killed mid-request: nothing after that point runs (the reply is lost, see `request`)
+                    if (this.killMidRequest && this.closed)
+                        return { result: null, error: "Anki was killed" };
                     try {
                         if (!this.handlers.has(a.action))
                             throw new Error(`unsupported action: ${a.action}`);
@@ -517,6 +527,16 @@ export class FakeAnki {
         if (this.closed) throw new Error("net::ERR_CONNECTION_REFUSED");
         if (p.url.endsWith("/api/v1")) return this.rpcReply(p.body);
         const body = JSON.parse(p.body) as { action: string; params?: Record<string, unknown> };
+        this.requests.push(body.action);
+        const reply = this.reply(body);
+        if (this.killMidRequest && this.closed) throw new Error("net::ERR_CONNECTION_RESET");
+        return reply;
+    };
+
+    private reply(body: { action: string; params?: Record<string, unknown> }): {
+        status: number;
+        text: string;
+    } {
         if (!this.handlers.has(body.action)) {
             return {
                 status: 200,
@@ -535,5 +555,5 @@ export class FakeAnki {
                 }),
             };
         }
-    };
+    }
 }
