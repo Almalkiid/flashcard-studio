@@ -1637,6 +1637,37 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(changeDecks(fake)).toEqual([]);
     });
 
+    test("an Anki note made again with the text of a card whose Anki note was deleted is listed already-in-vault, not pulled", async () => {
+        const spanish = `${IMPORTED}/Spanish/Spanish.md`;
+        const { fake, vault, runner } = setup({
+            [spanish]: `#flashcards/Spanish\n${owner("Spanish")}\n\nhola::hello\n<!--anki:g1-->\n`,
+        });
+        const first = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        // Deleted in Anki, then made again (the deck imported into Anki once more): a new note, no FS id
+        fake.notes.delete(first.noteId);
+        const again = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello" },
+        });
+
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.pulled).toBe(0);
+        expect(count(vault, "hola")).toBe(1);
+        expect(reasons(report.deletions)).toEqual(["gone-in-anki"]);
+        expect(report.unlinked).toEqual([
+            expect.objectContaining({
+                reason: "already-in-vault",
+                note: expect.objectContaining({ noteId: again.noteId }) as unknown,
+                path: spanish,
+            }),
+        ]);
+    });
+
     test("stamps are written in the same write as the pulled cards", async () => {
         const path = `${IMPORTED}/Spanish Verbs/Spanish Verbs.md`;
         const { fake, vault, runner } = setup(

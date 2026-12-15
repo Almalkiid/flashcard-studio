@@ -907,13 +907,25 @@ export class SyncRunner {
                     if (unlinked(card.guid)) vaultCards.push({ path, ...card });
             }
         }
+        // A card whose linked Anki note was deleted is linked to nothing: a note made again with its text is its twin
+        const gone = new Set(
+            actions.flatMap((action): string[] =>
+                action.kind === "gone-in-anki" && action.card.guid !== null
+                    ? [action.card.guid]
+                    : [],
+            ),
+        );
         // Each vault card hashed once: its question for `sameQuestion`, its text for the twin of a new note
         const fronts = new Set<string>();
         const twins = new Map<string, { path: string; card?: LinkedCard }>();
         for (const card of [...vaultCards].sort((a, b) => byText(a.path, b.path))) {
             const front = cardHash(card.front, "");
             fronts.add(front);
-            if (card.guid === null || state.links[card.guid] !== undefined) continue;
+            if (
+                card.guid === null ||
+                (state.links[card.guid] !== undefined && !gone.has(card.guid))
+            )
+                continue;
             const key = `${front}\u0000${cardHash(card.front, card.back)}`;
             if (!twins.has(key)) twins.set(key, { path: card.path, card: card.card });
         }
