@@ -1,6 +1,7 @@
 import { cardHash } from "src/anki-sync/card-text";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
-import { TextMatch } from "src/import-export/deck-map";
+import { isUnder, TextMatch } from "src/import-export/deck-map";
+import { deckKey } from "src/import-export/deck-map-paths";
 import { LinkedCard } from "src/import-export/export-collector";
 
 /** One Anki note as the sync sees it: its fields already converted to Markdown. */
@@ -57,7 +58,9 @@ export function matchAcrossDecks(
  *   text; write a LinkRecord from both hashes.
  * - `match-imported`: an imported card, or a card with no guid (a deck sent earlier with the .apkg export), matched
  *   once, by deck, front and back, to a note with no FS id. A card with no guid gets one from `assignGuids`.
- * - `move-back`: the note is in another deck in Anki; move it back to the card's deck.
+ * - `move-back`: the note is in another deck in Anki; move it back to the card's deck. In a deck note (see
+ *   `PlanInput.noteDecks`) only out of the owner's deck tree, never for a note with no single deck, and only under the
+ *   whole-note rule (see `whole-note-move`).
  * - `gone-in-obsidian` / `gone-in-anki`: one side deleted; listed until the user confirms.
  * - `unlinked`, by reason:
  *   - `file-missing`: a record's file was renamed or lost its deck tag (carries the record);
@@ -72,6 +75,11 @@ export function matchAcrossDecks(
  *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note);
  *   - `already-in-vault`: a note new in Anki whose text is exactly that of one card in the vault that is not linked
  *     yet (`path` is that card's note): never pulled, so the card is not written twice; the user links it.
+ *   - `whole-note-move`: more than 3 of an owned or extra note's linked cards, or more than half of them, are in Anki
+ *     outside the owner's deck tree (moved in Anki, or the deck line edited to another deck): none is moved until the
+ *     user confirms (`cards`: each stray card's guid and Anki deck). The note's other actions carry on;
+ *   - `no-single-deck`: a card with no link in a note with no single deck (unresolved, mixed, conflict, none): never
+ *     sent to Anki, so no card is added to a deck the note may not be (the sync lists it under Not synced).
  * - `pull-preview`: the new notes of a deck released by a mixed or none deck line, or pointed to by the text of a note
  *   that waits in Fix by hand, listed instead of pulled (`sameQuestion`: those whose front is a vault card's front).
  *   Made by the sync from the `pull-add`s, never by the planner.
@@ -102,6 +110,14 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "shared-id"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
     | { kind: "unlinked"; reason: "already-in-vault"; note: AnkiNoteView; path: string }
+    | {
+          kind: "unlinked";
+          reason: "whole-note-move";
+          path: string;
+          ownerDeck: string;
+          cards: { guid: string; deck: string }[];
+      }
+    | { kind: "unlinked"; reason: "no-single-deck"; card: LinkedCard }
     | { kind: "pull-preview"; deck: string; notes: AnkiNoteView[]; sameQuestion: AnkiNoteView[] }
     | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "match-imported"; card: LinkedCard; noteId: number };
@@ -120,6 +136,12 @@ export interface PlanInput {
      * cloze patterns no longer read): their records are left alone, never listed as deleted in Obsidian.
      */
     notSyncedGuids?: Set<string>;
+    /**
+     * The Anki deck of each deck note's cards, by note path, from the deck map (see `ankiDeckResolver`): the owner's
+     * deck for an owned or extra note, null for a note with no single deck (unresolved, mixed, conflict, none). A note
+     * not here is a study note: its cards' deck is their tag's (`card.deck`).
+     */
+    noteDecks?: ReadonlyMap<string, string | null>;
 }
 
 const noteHash = (note: AnkiNoteView): string =>
@@ -151,7 +173,36 @@ export function planSync(input: PlanInput): SyncAction[] {
     const keyed: { key: string; group: number; action: SyncAction }[] = [];
     const add = (key: string, action: SyncAction, group = 0) => keyed.push({ key, group, action });
 
+    const noteDecks = input.noteDecks ?? new Map<string, string | null>();
     const notesById = new Map(notes.map((note) => [note.noteId, note]));
+
+    // Moves: a study note's card goes back to its tag's deck; a deck note's cards are weighed per note (whole-note rule)
+    const strays = new Map<
+        string,
+        { owner: string; linked: number; cards: { guid: string; noteId: number; deck: string }[] }
+    >();
+    const placeCard = (card: LinkedCard, guid: string, note: AnkiNoteView): void => {
+        if (!noteDecks.has(card.sourcePath)) {
+            if (note.deck !== card.deck)
+                add(guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+            return;
+        }
+        const owner = noteDecks.get(card.sourcePath);
+        if (owner === null || owner === undefined) return;
+        const group = strays.get(card.sourcePath) ?? { owner, linked: 0, cards: [] };
+        strays.set(card.sourcePath, group);
+        group.linked++;
+        const accepted = state.links[guid]?.acceptedDeck;
+        if (
+            isUnder(note.deck, owner) ||
+            (accepted !== undefined && deckKey(accepted) === deckKey(note.deck))
+        )
+            return;
+        group.cards.push({ guid, noteId: note.noteId, deck: note.deck });
+    };
+    /** Whether a card's note has no single deck: its new cards are never sent to Anki. */
+    const noSingleDeck = (card: LinkedCard): boolean =>
+        noteDecks.has(card.sourcePath) && noteDecks.get(card.sourcePath) === null;
     const notesByFsId = new Map<string, AnkiNoteView>();
     for (const note of notes)
         if (note.fsId !== null && !notesByFsId.has(note.fsId)) notesByFsId.set(note.fsId, note);
@@ -203,8 +254,7 @@ export function planSync(input: PlanInput): SyncAction[] {
                 claimed.add(note.noteId);
                 cardGuids.add(guid);
                 add(guid, { kind: "relink", card: { ...card, guid }, note });
-                if (note.deck !== card.deck)
-                    add(guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+                placeCard(card, guid, note);
             } else {
                 // Matched by deck and front first (a deck sent with the .apkg export has notes with no FS id), and
                 // added only when nothing fits
@@ -232,9 +282,9 @@ export function planSync(input: PlanInput): SyncAction[] {
                 } else {
                     add(card.guid, { kind: "conflict", card, note: byFsId });
                 }
-                if (byFsId.deck !== card.deck) {
-                    add(card.guid, { kind: "move-back", noteId: byFsId.noteId, deck: card.deck });
-                }
+                placeCard(card, card.guid, byFsId);
+            } else if (isPending && noSingleDeck(card)) {
+                add(card.guid, { kind: "unlinked", reason: "no-single-deck", card });
             } else if (isPending) {
                 // The guid reached the card, but the note never reached Anki: add it again
                 add(card.guid, { kind: "push-add", card });
@@ -269,8 +319,27 @@ export function planSync(input: PlanInput): SyncAction[] {
                 ...(note.fieldsHtml === undefined ? {} : { noteHtml: note.fieldsHtml }),
             });
         else if (ankiChanged) add(card.guid, { kind: "pull-update", card, note });
-        if (note.deck !== card.deck)
-            add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+        placeCard(card, card.guid, note);
+    }
+
+    // The whole-note rule: a few stray cards go back to the owner's deck; more than 3, or more than half of the note's
+    // linked cards, wait for the user (a deck line edited, or cards moved in Anki on purpose)
+    for (const [path, { owner, linked, cards: stray }] of strays) {
+        if (stray.length === 0) continue;
+        if (stray.length > 3 || stray.length * 2 > linked) {
+            add(path, {
+                kind: "unlinked",
+                reason: "whole-note-move",
+                path,
+                ownerDeck: owner,
+                cards: stray
+                    .map(({ guid, deck }) => ({ guid, deck }))
+                    .sort((a, b) => (a.guid < b.guid ? -1 : a.guid > b.guid ? 1 : 0)),
+            });
+        } else {
+            for (const { guid, noteId } of stray)
+                add(guid, { kind: "move-back", noteId, deck: owner });
+        }
     }
 
     // Imported cards and cards with no guid: match once by deck, front and back to a note with no FS id that no card
@@ -317,7 +386,8 @@ export function planSync(input: PlanInput): SyncAction[] {
             const noteIds = other.map((note) => note.noteId).sort((a, b) => a - b);
             add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });
         } else if (found.length === 0) {
-            if (card.guid === null) add(guid, { kind: "push-add", card });
+            if (noSingleDeck(card)) add(guid, { kind: "unlinked", reason: "no-single-deck", card });
+            else if (card.guid === null) add(guid, { kind: "push-add", card });
             else add(guid, { kind: "unlinked", reason: "needs-linking", card });
         } else if (found.length === 1 && suitors.get(found[0].noteId) === 1) {
             add(guid, { kind: "match-imported", card, noteId: found[0].noteId });
@@ -378,4 +448,27 @@ export function planSync(input: PlanInput): SyncAction[] {
         .map((entry, at) => ({ ...entry, at }))
         .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : a.at - b.at))
         .map((entry) => entry.action);
+}
+
+/**
+ * Clears the accepted deck (see `LinkRecord.acceptedDeck`) of each linked card of an owned or extra note that is back
+ * in the owner's deck tree, or that was moved in Anki to another deck than the one accepted. A card whose Anki note
+ * was not read, or that is in no deck note, keeps it.
+ */
+export function clearAcceptedDecks(
+    state: SyncState,
+    cards: LinkedCard[],
+    notes: AnkiNoteView[],
+    noteDecks: ReadonlyMap<string, string | null>,
+): void {
+    const notesById = new Map(notes.map((note) => [note.noteId, note]));
+    for (const card of cards) {
+        const record = card.guid === null ? undefined : state.links[card.guid];
+        const owner = noteDecks.get(card.sourcePath);
+        if (record?.acceptedDeck === undefined || owner === null || owner === undefined) continue;
+        const note = notesById.get(record.noteId);
+        if (note === undefined) continue;
+        if (isUnder(note.deck, owner) || deckKey(note.deck) !== deckKey(record.acceptedDeck))
+            delete record.acceptedDeck;
+    }
 }

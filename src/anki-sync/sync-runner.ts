@@ -26,7 +26,13 @@ import {
 } from "src/anki-sync/apply-notes";
 import { cardHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
-import { AnkiNoteView, matchAcrossDecks, planSync, SyncAction } from "src/anki-sync/plan-sync";
+import {
+    AnkiNoteView,
+    clearAcceptedDecks,
+    matchAcrossDecks,
+    planSync,
+    SyncAction,
+} from "src/anki-sync/plan-sync";
 import { Resolution, resolveAction } from "src/anki-sync/resolve";
 import {
     AnkiReadCache,
@@ -170,7 +176,8 @@ function connectionStatus(status: ConnectionStatus): RunnerStatus {
 }
 
 /**
- * The Anki deck each deck name read from Obsidian stands for. A card's deck name comes from its tag
+ * The Anki deck each deck name read from Obsidian stands for, for the cards of a study note (a deck note's cards
+ * take their deck from the deck map, see {@link ankiDeckResolver}). A card's deck name comes from its tag
  * (`#flashcards/Spanish/Irregular-Verbs` is "Spanish::Irregular-Verbs"), and a tag cannot hold every character a deck
  * name can: an Anki deck whose tag, as the importer makes it ({@link deckTags}), gives that name is the deck meant
  * ("Spanish::Irregular Verbs"). A name Anki has as it is stays; one no deck gives stays too (a deck to create).
@@ -178,7 +185,7 @@ function connectionStatus(status: ConnectionStatus): RunnerStatus {
  * @param existing - The tags on the deck notes earlier imports and pulls made (see `existingDeckTags`), so two Anki
  *        decks of one tag are numbered as the import numbered them.
  */
-export function ankiDeckResolver(
+export function tagDeckResolver(
     ankiDecks: string[],
     flashcardTags: string[],
     existing: ReadonlyMap<string, string> = new Map(),
@@ -194,6 +201,35 @@ export function ankiDeckResolver(
         if (!byName.has(name)) byName.set(name, deck);
     }
     return (deck) => (exact.has(deck) ? deck : (byName.get(deck) ?? deck));
+}
+
+/**
+ * The Anki deck of a deck note's cards, from the shared deck map: the owner's deck for an owned or extra note, and
+ * null for every other outcome (unresolved, mixed, conflict, none, ignored) and for a note not in the map. The note's
+ * line-1 tag is not read: a retag moves nothing in Anki.
+ */
+export function ankiDeckResolver(deckMap: DeckMap): (notePath: string) => string | null {
+    return (notePath) => {
+        const result = deckMap.notes.get(notePath);
+        return result !== undefined &&
+            (result.outcome === "owned" || result.outcome === "extra") &&
+            result.deck !== undefined
+            ? result.deck
+            : null;
+    };
+}
+
+/**
+ * The Anki deck of the cards of every deck note the deck map knows, by note path (see `PlanInput.noteDecks`). An
+ * `ignored` note (a study note named like its folder, or an older note with no guid card) is left out: its cards'
+ * deck stays their tag's, as for any study note.
+ */
+function deckNoteDecks(deckMap: DeckMap): Map<string, string | null> {
+    const deckOf = ankiDeckResolver(deckMap);
+    const decks = new Map<string, string | null>();
+    for (const result of deckMap.notes.values())
+        if (result.outcome !== "ignored") decks.set(result.path, deckOf(result.path));
+    return decks;
 }
 
 /** The one line for every failure whose cause is that Anki could not be reached (Anki closed mid-pass). */
@@ -217,7 +253,9 @@ const subjectOf = (action: SyncAction): string =>
             ? `Anki note ${action.note.noteId}`
             : "noteId" in action
               ? `Anki note ${action.noteId}`
-              : action.record.path;
+              : "record" in action
+                ? action.record.path
+                : action.path;
 
 /** The shared deck map as one pass reads it, and what the pass needs from it besides. */
 interface PassDeckMap {
@@ -234,7 +272,7 @@ interface PassDeckMap {
      * (`cardHash(front, "")`) of that note's cards: a new card of the deck with one of those questions is listed.
      */
     hinted: Map<string, Set<string>>;
-    /** The tag of each deck's cards and the tags no deck takes, for {@link ankiDeckResolver}. */
+    /** The tag of each deck's cards and the tags no deck takes, for {@link tagDeckResolver}. */
     tags: Map<string, string>;
     reserved: string[];
 }
@@ -811,27 +849,37 @@ export class SyncRunner {
         // Which note each deck's new cards go to, and which decks wait for the user, before anything is compared. A
         // failed Anki call here stops the pass: nothing is written, as no deck can be placed without the evidence
         const deckNotes = await this.readDeckMap(state, settings, conversion);
-        const ankiDeck = ankiDeckResolver(
+        const ankiDeck = tagDeckResolver(
             deckNotes.ankiDecks,
             settings.flashcardTags,
             deckNotes.tags,
             deckNotes.reserved,
         );
+        // A deck note's cards are in its owner's deck (none for a note with no single deck); a study note's, its tag's
+        const noteDecks = deckNoteDecks(deckNotes.map);
+        // The cards with no link in a note with no single deck, as the plan lists them (kept when cards are collected again)
+        let noSingleDeck: NotSynced[] = [];
         const collect = async (): Promise<LinkedCard[]> => {
             const collected = await collectLinkedCards(
                 await this.host.deckRoot(),
                 settings,
                 settings.ankiLinkedDecks,
             );
-            report.notSynced = collected.notSynced.length;
-            report.notSyncedCards = collected.notSynced;
+            report.notSyncedCards = [...collected.notSynced, ...noSingleDeck];
+            report.notSynced = report.notSyncedCards.length;
             this.linkedPaths = new Set(collected.cards.map((card) => card.sourcePath));
             // Cards the user unlinked in the panel are left out of the sync, and listed so they can be put back
             const ignored = (card: LinkedCard) => card.guid !== null && ignoredGuids.has(card.guid);
             report.ignoredCards = collected.cards.filter(ignored);
             return collected.cards
                 .filter((card) => !ignored(card))
-                .map((card) => ({ ...card, deck: ankiDeck(card.deck) }));
+                .map((card) => {
+                    const owner = noteDecks.get(card.sourcePath);
+                    return {
+                        ...card,
+                        deck: typeof owner === "string" ? owner : ankiDeck(card.deck),
+                    };
+                });
         };
 
         // Compare
@@ -866,8 +914,10 @@ export class SyncRunner {
                         card.guid === undefined ? [] : [card.guid],
                     ),
                 ),
+                noteDecks,
             }),
         );
+        clearAcceptedDecks(state, cards, notes, noteDecks);
         // New notes from Anki only where the deck map puts them; a note already in the vault, and the first new
         // notes of a released or hinted deck, are listed instead
         const actions = await this.placePullAdds(planned, deckNotes, state, [
@@ -882,8 +932,24 @@ export class SyncRunner {
         report.unlinked = actions.filter(
             (action) =>
                 action.kind === "unlinked" &&
+                action.reason !== "no-single-deck" &&
                 !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
         );
+        // Cards with no link in a note with no single deck are not sent to Anki: listed under Not synced
+        noSingleDeck = actions.flatMap((action): NotSynced[] =>
+            action.kind === "unlinked" && action.reason === "no-single-deck"
+                ? [
+                      {
+                          path: action.card.sourcePath,
+                          line: action.card.firstLine,
+                          ...(action.card.guid === null ? {} : { guid: action.card.guid }),
+                          reason: "no-single-deck",
+                      },
+                  ]
+                : [],
+        );
+        report.notSyncedCards = [...report.notSyncedCards, ...noSingleDeck];
+        report.notSynced = report.notSyncedCards.length;
         report.previews = actions.filter((action) => action.kind === "pull-preview");
         // A record is rechecked once: unless an action still stands for its card (a conflict waits for the user, a
         // failed pull is tried again), the flag is cleared now that the pass has compared the note

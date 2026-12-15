@@ -88,8 +88,8 @@ function namedLine(line: DeckLine | null): { kind: "owner" | "extra"; deck: stri
     return line.deck.trim() === "" ? null : line;
 }
 
-/** Whether `deck` is `ancestor` or one of its subdecks. */
-function isUnder(deck: string, ancestor: string): boolean {
+/** Whether `deck` is `ancestor` or one of its subdecks (by deck key). */
+export function isUnder(deck: string, ancestor: string): boolean {
     const [key, top] = [deckKey(deck), deckKey(ancestor)];
     return key === top || key.startsWith(`${top}${ANKI_DECK_SEPARATOR}`);
 }

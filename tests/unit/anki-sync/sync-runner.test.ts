@@ -4,7 +4,7 @@ import { AnkiConnect } from "src/anki-sync/anki-connect";
 import * as cardTextModule from "src/anki-sync/card-text";
 import { cardHash } from "src/anki-sync/card-text";
 import * as planModule from "src/anki-sync/plan-sync";
-import { RunnerStatus, SyncRunner } from "src/anki-sync/sync-runner";
+import { ankiDeckResolver, RunnerStatus, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
 import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
@@ -12,6 +12,7 @@ import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import * as deckMapModule from "src/import-export/deck-map";
+import { DeckMap, NoteOutcome, NoteResult } from "src/import-export/deck-map";
 import { importNotes, NO_MEDIA } from "src/import-export/anki-importer";
 import { AnkiNote } from "src/import-export/anki-types";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
@@ -2152,6 +2153,196 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(child).toMatchObject({ cards: 1, decks: 1, refusedDecks: [] });
         expect(host.texts.get(child.notePaths[0])?.split("\n")[0]).toBe(
             "#flashcards/Spanish/Verbs",
+        );
+    });
+});
+
+describe("SyncRunner: which deck a card is in, and moves", () => {
+    const MED = "Flashcards/Imported/Medicine/Medicine.md";
+    const owner = (deck: string): string => formatDeckLine({ kind: "owner", deck });
+    const linked = { ankiLinkedDecks: ["flashcards/Medicine", "flashcards/Biology"] };
+    const changeDecks = (fake: FakeAnki) =>
+        fake.calls.filter((call) => call.action === "changeDeck");
+    const adds = (fake: FakeAnki) =>
+        fake.calls.filter((call) => call.action === "addNote" || call.action === "addNotes");
+    const wholeNote = (report: { unlinked: planModule.SyncAction[] }) =>
+        report.unlinked.filter(
+            (action) => action.kind === "unlinked" && action.reason === "whole-note-move",
+        );
+    const cardsText = (n: number): string =>
+        Array.from(
+            { length: n },
+            (_, i) => `organ ${i}::part ${i}\n${formatGuidComment(`m${i}`)}\n`,
+        ).join("\n");
+    /** The owned note Medicine.md with `n` cards, all linked by a first pass. */
+    async function linkedMedicine(n: number) {
+        const ctx = setup(
+            { [MED]: `#flashcards/Medicine\n${owner("Medicine")}\n\n${cardsText(n)}` },
+            linked,
+        );
+        ctx.fake.decks.add("Biology");
+        const notes = Array.from({ length: n }, (_, i) =>
+            ctx.fake.addFakeNote({
+                deck: "Medicine",
+                fields: { Front: `organ ${i}`, Back: `part ${i}`, "FS id": `m${i}` },
+            }),
+        );
+        const first = await ctx.runner.syncNow();
+        expect(first.errors).toEqual([]);
+        expect(Object.keys((await ctx.store.load("User 1")).links)).toHaveLength(n);
+        ctx.fake.calls.length = 0;
+        return { ...ctx, notes };
+    }
+
+    test("ankiDeckResolver: the owner's deck for owned and extra notes, null for every other outcome (C14)", () => {
+        const result = (path: string, outcome: NoteOutcome, deck?: string): NoteResult => ({
+            path,
+            outcome,
+            ...(deck === undefined ? {} : { deck }),
+            candidates: [],
+            evidenceDecks: [],
+            hintDecks: [],
+        });
+        const map: DeckMap = {
+            notes: new Map(
+                [
+                    result("o.md", "owned", "Medicine"),
+                    result("e.md", "extra", "Medicine"),
+                    result("u.md", "unresolved", "Medicne"),
+                    result("h.md", "unresolved"),
+                    result("m.md", "mixed"),
+                    result("c.md", "conflict", "Medicine"),
+                    result("n.md", "none"),
+                    result("i.md", "ignored"),
+                ].map((entry) => [entry.path, entry]),
+            ),
+            decks: new Map(),
+            stamps: [],
+        };
+        const deckOfNote = ankiDeckResolver(map);
+        expect(deckOfNote("o.md")).toBe("Medicine");
+        expect(deckOfNote("e.md")).toBe("Medicine");
+        for (const path of ["u.md", "h.md", "m.md", "c.md", "n.md", "i.md", "elsewhere.md"])
+            expect(deckOfNote(path)).toBeNull();
+    });
+
+    test("a card in a held older note is never offered Send to Anki: listed under Not synced (C14, S1)", async () => {
+        const C = "Flashcards/Imported/C-/C-.md";
+        const { fake, runner } = setup(
+            { [C]: "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n\nnew::card\n" },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        fake.addFakeNote({ deck: "C?", fields: { Front: "q", Back: "a" } });
+        fake.addFakeNote({ deck: "C#", fields: { Front: "x", Back: "y" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(adds(fake)).toEqual([]);
+        expect(
+            report.unlinked.filter((a) => a.kind === "unlinked" && a.reason === "needs-linking"),
+        ).toEqual([]);
+        expect(report.notSyncedCards).toEqual([
+            { path: C, line: 2, guid: "Abc", reason: "no-single-deck" },
+            { path: C, line: 5, reason: "no-single-deck" },
+        ]);
+    });
+
+    test("a retag moves nothing", async () => {
+        const { fake, vault, runner } = await linkedMedicine(3);
+        vault.texts.set(
+            MED,
+            vault.texts.get(MED)!.replace("#flashcards/Medicine", "#flashcards/Biology"),
+        );
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
+        expect(wholeNote(report)).toEqual([]);
+    });
+
+    test("a deck line edited to another existing deck lists the move and moves nothing until confirmed", async () => {
+        const { fake, vault, runner, notes } = await linkedMedicine(3);
+        vault.texts.set(MED, vault.texts.get(MED)!.replace(owner("Medicine"), owner("Biology")));
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
+        expect(notes.map((note) => note.deck)).toEqual(["Medicine", "Medicine", "Medicine"]);
+        expect(wholeNote(report)).toEqual([
+            {
+                kind: "unlinked",
+                reason: "whole-note-move",
+                path: MED,
+                ownerDeck: "Biology",
+                cards: [
+                    { guid: "m0", deck: "Medicine" },
+                    { guid: "m1", deck: "Medicine" },
+                    { guid: "m2", deck: "Medicine" },
+                ],
+            },
+        ]);
+    });
+
+    test("a typo in the deck line moves nothing (deck-not-in-anki)", async () => {
+        const { fake, vault, runner, notes } = await linkedMedicine(3);
+        notes[0].deck = "Biology";
+        vault.texts.set(
+            MED,
+            `${vault.texts.get(MED)!.replace(owner("Medicine"), owner("Medicne"))}\nnew::card\n`,
+        );
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
+        expect(adds(fake)).toEqual([]);
+        expect(wholeNote(report)).toEqual([]);
+        expect(fake.decks.has("Medicne")).toBe(false);
+    });
+
+    test("new hand-written cards in a non-owned note are listed under Not synced", async () => {
+        const mixed = "Notes/mixed.md";
+        const { fake, runner } = setup(
+            {
+                [mixed]: `#flashcards/Medicine\n${formatDeckLine({ kind: "mixed" })}\n\nnew::card\n`,
+            },
+            linked,
+        );
+        fake.decks.add("Medicine");
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(adds(fake)).toEqual([]);
+        expect(report.pushed).toBe(0);
+        expect(report.notSyncedCards).toEqual([{ path: mixed, line: 3, reason: "no-single-deck" }]);
+    });
+
+    test("the leeches sequence: 5 cards moved to Archive, leave them, sync three times: listed once, never moved", async () => {
+        const { fake, vault, runner, store, notes } = await linkedMedicine(8);
+        const text = vault.texts.get(MED);
+        for (const note of notes.slice(0, 5)) note.deck = "Archive";
+        fake.decks.add("Archive");
+        const listed = await runner.syncNow();
+        expect(listed.errors).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
+        expect(wholeNote(listed)).toHaveLength(1);
+        // "Leave these cards where they are" (the button is Task 9's): the accepted deck on each record
+        const state = await store.load("User 1");
+        for (const guid of ["m0", "m1", "m2", "m3", "m4"])
+            state.links[guid].acceptedDeck = "Archive";
+        await store.save(state);
+        for (let pass = 0; pass < 3; pass++) {
+            const report = await runner.syncNow();
+            expect(report.errors).toEqual([]);
+            expect(wholeNote(report)).toEqual([]);
+            expect(report.movedBack).toEqual([]);
+        }
+        expect(changeDecks(fake)).toEqual([]);
+        expect(notes.map((note) => note.deck)).toEqual([
+            ...Array(5).fill("Archive"),
+            "Medicine",
+            "Medicine",
+            "Medicine",
+        ]);
+        // Owned throughout: its deck line is never changed, and the accepted decks are kept
+        expect(vault.texts.get(MED)).toBe(text);
+        const kept = await store.load("User 1");
+        expect(["m0", "m1", "m2", "m3", "m4"].map((guid) => kept.links[guid].acceptedDeck)).toEqual(
+            Array(5).fill("Archive"),
         );
     });
 });
