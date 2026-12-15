@@ -36,6 +36,7 @@ nav:
     - Commands: commands.md
     - Data and storage: data-storage.md
     - Import and export: import-export.md
+    - Sync with Anki: anki-sync.md
     - FAQ and troubleshooting: faq.md
     - Changelog: changelog.md
     - Contributing: contributing.md

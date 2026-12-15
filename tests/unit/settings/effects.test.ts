@@ -21,6 +21,7 @@ function fakeHost() {
         leaveTabMode: () => calls.push("leaveTabMode"),
         setScheduleCommentHiding: (on) => calls.push(`setScheduleCommentHiding:${on}`),
         forgetDeckFolding: () => calls.push("forgetDeckFolding"),
+        restartAnkiSync: () => calls.push("restartAnkiSync"),
     };
     return { host, calls };
 }
@@ -41,6 +42,9 @@ test.each([
     ["flashcardGoodText", ["setHotkeys:false"]],
     ["hideScheduleCommentsWhileEditing", ["setScheduleCommentHiding:true"]],
     ["initiallyExpandAllSubdecksInTree", ["forgetDeckFolding"]],
+    ["ankiSyncEnabled", ["restartAnkiSync"]],
+    ["ankiConnectUrl", ["restartAnkiSync"]],
+    ["ankiLinkedDecks", ["restartAnkiSync"]],
     ["newCardsPerDay", []],
 ] as const)("%s triggers exactly its effect", (key, expected) => {
     const { host, calls } = fakeHost();
@@ -291,7 +295,7 @@ describe("the review stops opening in a tab", () => {
 });
 
 describe("applyReloadedSettings: everything a reload of the settings has to redo", () => {
-    test("runs the scheduler, math macro, reminders, status bar, day start, parser, hotkey and editor effects once each", () => {
+    test("runs the scheduler, math macro, reminders, status bar, day start, parser, hotkey, editor and Anki sync effects once each", () => {
         const { host, calls } = fakeHost();
         const settings = {
             ...cloneDefaultSettings(),
@@ -309,9 +313,20 @@ describe("applyReloadedSettings: everything a reload of the settings has to redo
             "setParserDebug:false",
             "setHotkeys:false",
             "setScheduleCommentHiding:true",
+            "restartAnkiSync",
         ]);
         // The model is not reset to the provider's default, as it is when a person switches provider
         expect(settings.aiModel).toBe("keep-me");
+    });
+
+    test("the Anki sync is restarted on every reload, so a new address or deck list is used", () => {
+        const { host, calls } = fakeHost();
+        applyReloadedSettings(
+            { ...cloneDefaultSettings(), ankiConnectUrl: "http://127.0.0.1:8766" },
+            host,
+            desktop,
+        );
+        expect(calls.filter((call) => call === "restartAnkiSync")).toHaveLength(1);
     });
 
     test("an effect that throws is reported and the others still run", () => {

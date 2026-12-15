@@ -1,0 +1,276 @@
+import { cardHash } from "src/anki-sync/card-text";
+import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
+import { LinkedCard } from "src/import-export/export-collector";
+
+/** One Anki note as the sync sees it: its fields already converted to Markdown. */
+export interface AnkiNoteView {
+    noteId: number;
+    /** The note's "FS id" field, or null for a note that has none (made in Anki, or imported). */
+    fsId: string | null;
+    deck: string;
+    modelName: string;
+    fieldsMarkdown: { front: string; back: string };
+    /** The same two fields as Anki holds them (HTML), to find the media a pulled note needs. */
+    fieldsHtml?: { front: string; back: string };
+    tags: string[];
+    mod: number;
+}
+
+/**
+ * What one sync should do. The planner only decides; nothing is changed here. Deleting is never an action: the
+ * `gone-*` and `unlinked` kinds only put a card or note on a list for the user.
+ *
+ * - `push-add`: a card with no guid; add a note to Anki and write the guid comment.
+ * - `push-update`: Obsidian changed since the last sync; write the card into the note.
+ * - `pull-update`: Anki changed since the last sync; write the note into the card's lines.
+ * - `pull-add`: a note with no FS id that no card owns; add it to the deck's file, as the importer does. Its `guid`
+ *   (for the card's comment and the note's FS id) is filled by `assignGuids` before the executors run.
+ * - `conflict`: both sides changed (or, with no record, the texts differ); neither side is touched.
+ * - `relink`: card and note (by FS id) agree but no record exists (lost state), or both sides changed to the same
+ *   text; write a LinkRecord from both hashes.
+ * - `match-imported`: an imported card, or a card with no guid (a deck sent earlier with the .apkg export), matched
+ *   once, by deck and front, to a note with no FS id. A card with no guid gets one from `assignGuids`.
+ * - `move-back`: the note is in another deck in Anki; move it back to the card's deck.
+ * - `gone-in-obsidian` / `gone-in-anki`: one side deleted; listed until the user confirms.
+ * - `unlinked`, by reason:
+ *   - `file-missing`: a record's file was renamed or lost its deck tag (carries the record);
+ *   - `ambiguous-match`: an imported card fits 2+ notes, or a note fits 2+ cards (carries the card and note ids);
+ *   - `needs-linking`: an imported card (guid, no record, no note with that FS id) that fits no note (carries the card);
+ *   - `duplicate-guid`: two or more cards share one guid; each copy is listed and skipped (carries the card);
+ *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note).
+ */
+export type SyncAction =
+    | { kind: "push-add"; card: LinkedCard }
+    | { kind: "push-update"; card: LinkedCard; noteId: number }
+    | { kind: "pull-update"; card: LinkedCard; note: AnkiNoteView }
+    | { kind: "pull-add"; note: AnkiNoteView; guid?: string }
+    | { kind: "conflict"; card: LinkedCard; note: AnkiNoteView }
+    | { kind: "move-back"; noteId: number; deck: string }
+    /** `noteMod`: the Anki note's `mod` when this was planned, so "Delete in Anki" deletes only the note listed. */
+    | { kind: "gone-in-obsidian"; record: LinkRecord; noteMod: number }
+    | { kind: "gone-in-anki"; card: LinkedCard }
+    | { kind: "unlinked"; reason: "file-missing"; record: LinkRecord }
+    | { kind: "unlinked"; reason: "ambiguous-match"; card: LinkedCard; noteIds: number[] }
+    | { kind: "unlinked"; reason: "needs-linking"; card: LinkedCard }
+    | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
+    | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
+    | { kind: "relink"; card: LinkedCard; note: AnkiNoteView }
+    | { kind: "match-imported"; card: LinkedCard; noteId: number };
+
+export interface PlanInput {
+    cards: LinkedCard[];
+    /** The notes in the linked decks, plus the notes of every record (wherever they are now). */
+    notes: AnkiNoteView[];
+    state: SyncState;
+    /** False until the deck index is built: then no card or note is reported as gone. */
+    indexReady: boolean;
+    /** The files that exist and are still in a linked deck. A record whose file is not here is "unlinked". */
+    knownPaths: Set<string>;
+    /**
+     * Guids of cards that are still in their notes but are not read for the sync (now an image cloze, or a cloze the
+     * cloze patterns no longer read): their records are left alone, never listed as deleted in Obsidian.
+     */
+    notSyncedGuids?: Set<string>;
+}
+
+const noteHash = (note: AnkiNoteView): string =>
+    cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
+const frontKey = (front: string): string => cardHash(front, "");
+
+/** A key that orders the actions the same way every time: card actions by guid, then new notes by note id. */
+function cardKey(card: LinkedCard): string {
+    return card.guid ?? `￿${card.sourcePath}\u0000${String(card.firstLine).padStart(9, "0")}`;
+}
+
+/**
+ * Decides what a sync does, from Obsidian's cards, Anki's notes and what was true at the last sync.
+ *
+ * - "Obsidian changed": the card's hash differs from the record's. "Anki changed": the note's `mod` is newer than the
+ *   record's AND its Markdown hash differs. Both: conflict, neither side is touched.
+ * - A card with a guid and no record whose note (by FS id) is still in Anki is re-linked after lost state: `relink`
+ *   when the texts match, `conflict` when they differ (there is no evidence of which side is newer).
+ * - An imported card (guid, no record, no note with that FS id) is matched once by deck and front to a note with no
+ *   FS id. Two or more possible pairings are not guessed ("ambiguous-match"); no pairing is "needs-linking". A card
+ *   with no guid is matched the same way before it is added: no pairing is "push-add".
+ * - Cards sharing a guid are each "duplicate-guid" and take part in no other rule.
+ * - Only notes with no FS id are pulled as new; an unowned note with an FS id is an "orphan-note".
+ */
+export function planSync(input: PlanInput): SyncAction[] {
+    const { cards, notes, state, indexReady, knownPaths } = input;
+    const notSyncedGuids = input.notSyncedGuids ?? new Set<string>();
+    const keyed: { key: string; group: number; action: SyncAction }[] = [];
+    const add = (key: string, action: SyncAction, group = 0) => keyed.push({ key, group, action });
+
+    const notesById = new Map(notes.map((note) => [note.noteId, note]));
+    const notesByFsId = new Map<string, AnkiNoteView>();
+    for (const note of notes)
+        if (note.fsId !== null && !notesByFsId.has(note.fsId)) notesByFsId.set(note.fsId, note);
+
+    // Notes that belong to a card already, so they are never pulled as new.
+    const claimed = new Set<number>();
+    for (const record of Object.values(state.links)) claimed.add(record.noteId);
+
+    const cardGuids = new Set<string>();
+    const importedCards: LinkedCard[] = [];
+    const newCards: LinkedCard[] = [];
+    const pendingAdds = state.pendingAdds ?? {};
+
+    // An add whose note was made in Anki but whose guid never reached the card: the card (same file, deck and front,
+    // with no guid) gets the pending guid back and is re-linked, instead of being added a second time.
+    const resumed = new Map<LinkedCard, string>();
+    const allGuids = new Set(cards.flatMap((card) => (card.guid === null ? [] : [card.guid])));
+    for (const guid of Object.keys(pendingAdds).sort()) {
+        const note = notesByFsId.get(guid);
+        if (note === undefined || allGuids.has(guid) || state.links[guid] !== undefined) continue;
+        const { path, deck } = pendingAdds[guid];
+        const found = cards.filter(
+            (card) =>
+                card.guid === null &&
+                !resumed.has(card) &&
+                card.sourcePath === path &&
+                card.deck === deck &&
+                frontKey(card.front) === frontKey(note.fieldsMarkdown.front),
+        );
+        if (found.length === 1) resumed.set(found[0], guid);
+    }
+
+    // A guid on two or more cards (a copied card) is not guessed at: each copy is listed and skipped.
+    const guidCount = new Map<string, number>();
+    for (const card of cards)
+        if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
+    const byPlace = (a: LinkedCard, b: LinkedCard): number =>
+        a.sourcePath < b.sourcePath
+            ? -1
+            : a.sourcePath > b.sourcePath
+              ? 1
+              : a.firstLine - b.firstLine;
+
+    for (const card of [...cards].sort(byPlace)) {
+        if (card.guid === null) {
+            const guid = resumed.get(card);
+            if (guid !== undefined) {
+                const note = notesByFsId.get(guid);
+                claimed.add(note.noteId);
+                cardGuids.add(guid);
+                add(guid, { kind: "relink", card: { ...card, guid }, note });
+                if (note.deck !== card.deck)
+                    add(guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+            } else {
+                // Matched by deck and front first (a deck sent with the .apkg export has notes with no FS id), and
+                // added only when nothing fits
+                newCards.push(card);
+            }
+            continue;
+        }
+        cardGuids.add(card.guid);
+        const record = state.links[card.guid];
+        const byFsId = notesByFsId.get(card.guid);
+        if (byFsId !== undefined) claimed.add(byFsId.noteId);
+
+        if ((guidCount.get(card.guid) ?? 0) > 1) {
+            add(card.guid, { kind: "unlinked", reason: "duplicate-guid", card });
+            continue;
+        }
+
+        if (record === undefined) {
+            const isPending = pendingAdds[card.guid] !== undefined;
+            if (byFsId !== undefined) {
+                // Re-link after lost state: the note is still in Anki with this card's FS id. A pending add's note
+                // was made from this card, so a difference is only the conversion, not an edit.
+                if (isPending || cardHash(card.front, card.back) === noteHash(byFsId)) {
+                    add(card.guid, { kind: "relink", card, note: byFsId });
+                } else {
+                    add(card.guid, { kind: "conflict", card, note: byFsId });
+                }
+                if (byFsId.deck !== card.deck) {
+                    add(card.guid, { kind: "move-back", noteId: byFsId.noteId, deck: card.deck });
+                }
+            } else if (isPending) {
+                // The guid reached the card, but the note never reached Anki: add it again
+                add(card.guid, { kind: "push-add", card });
+            } else {
+                importedCards.push(card);
+            }
+            continue;
+        }
+
+        const note = notesById.get(record.noteId) ?? byFsId;
+        if (note === undefined) {
+            if (indexReady) add(card.guid, { kind: "gone-in-anki", card });
+            continue;
+        }
+        claimed.add(note.noteId);
+        const obsidianChanged = cardHash(card.front, card.back) !== record.obsidianHash;
+        const ankiChanged = note.mod > record.ankiMod && noteHash(note) !== record.ankiMarkdownHash;
+        // The same edit on both sides (or a pull-update written before its record was saved): nothing to merge
+        if (obsidianChanged && ankiChanged && cardHash(card.front, card.back) === noteHash(note))
+            add(card.guid, { kind: "relink", card, note });
+        else if (obsidianChanged && ankiChanged) add(card.guid, { kind: "conflict", card, note });
+        else if (obsidianChanged)
+            add(card.guid, { kind: "push-update", card, noteId: note.noteId });
+        else if (ankiChanged) add(card.guid, { kind: "pull-update", card, note });
+        if (note.deck !== card.deck)
+            add(card.guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
+    }
+
+    // Imported cards and cards with no guid: match once by deck and front to a note with no FS id that no card owns.
+    const candidates = new Map<LinkedCard, AnkiNoteView[]>();
+    const suitors = new Map<number, number>();
+    for (const card of [...importedCards, ...newCards]) {
+        const front = frontKey(card.front);
+        const found = notes.filter(
+            (note) =>
+                note.fsId === null &&
+                !claimed.has(note.noteId) &&
+                note.deck === card.deck &&
+                frontKey(note.fieldsMarkdown.front) === front,
+        );
+        candidates.set(card, found);
+        for (const note of found) suitors.set(note.noteId, (suitors.get(note.noteId) ?? 0) + 1);
+    }
+    for (const card of [...importedCards, ...newCards]) {
+        const found = candidates.get(card) ?? [];
+        const guid = cardKey(card);
+        if (found.length === 0) {
+            if (card.guid === null) add(guid, { kind: "push-add", card });
+            else add(guid, { kind: "unlinked", reason: "needs-linking", card });
+        } else if (found.length === 1 && suitors.get(found[0].noteId) === 1) {
+            add(guid, { kind: "match-imported", card, noteId: found[0].noteId });
+        } else {
+            const noteIds = found.map((note) => note.noteId).sort((a, b) => a - b);
+            add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });
+        }
+    }
+    for (const found of candidates.values()) for (const note of found) claimed.add(note.noteId);
+
+    // Records whose card is no longer collected.
+    if (indexReady) {
+        for (const record of Object.values(state.links)) {
+            if (cardGuids.has(record.guid) || notSyncedGuids.has(record.guid)) continue;
+            if (!knownPaths.has(record.path)) {
+                add(record.guid, { kind: "unlinked", reason: "file-missing", record });
+            } else {
+                const note = notesById.get(record.noteId) ?? notesByFsId.get(record.guid);
+                if (note !== undefined)
+                    add(record.guid, { kind: "gone-in-obsidian", record, noteMod: note.mod });
+            }
+        }
+    }
+
+    // Notes new in Anki. Only a note with no FS id is new; one with an FS id nobody has is an orphan (a deletion
+    // or lost state), and pulling it would silently undo that.
+    for (const note of notes) {
+        if (claimed.has(note.noteId)) continue;
+        const key = String(note.noteId).padStart(16, "0");
+        if (note.fsId === null) {
+            add(key, { kind: "pull-add", note }, 1);
+        } else if (!cardGuids.has(note.fsId) && state.links[note.fsId] === undefined) {
+            add(key, { kind: "unlinked", reason: "orphan-note", note }, 1);
+        }
+    }
+
+    return keyed
+        .map((entry, at) => ({ ...entry, at }))
+        .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : a.at - b.at))
+        .map((entry) => entry.action);
+}

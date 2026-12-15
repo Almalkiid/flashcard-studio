@@ -1,0 +1,226 @@
+import type { DataAdapter } from "obsidian";
+
+import type { SyncAction } from "src/anki-sync/plan-sync";
+import { sanitizeFileName } from "src/import-export/deck-note";
+import { cyrb53 } from "src/utils/hash";
+
+/** What is known about one card that is linked to an Anki note. */
+export interface LinkRecord {
+    guid: string;
+    noteId: number;
+    ankiMod: number;
+    obsidianHash: string;
+    ankiMarkdownHash: string;
+    /** The file the card was in at the last sync, to tell a deleted card from one whose file was renamed. */
+    path: string;
+    /**
+     * When the card was first linked, epoch ms. Answers given before it are never sent to Anki (the note there starts
+     * from its own state). Set by the executors on the records that link a card (push-add, pull-add, relink,
+     * match-imported); left out of update records, and `storeRecords` keeps the stored one.
+     */
+    linkedAt?: number;
+}
+
+/** A card's suspend and flag as last synced. */
+export interface CardState {
+    susp: boolean;
+    flag: number;
+}
+
+/** The sync memory for one device and one Anki profile. Lives beside the plugin, not in data.json. */
+export interface SyncState {
+    profile: string;
+    links: Record<string, LinkRecord>;
+    /**
+     * Adds that were started but have no record yet, by guid: written down before the executors run, so an add that
+     * stops halfway (the guid on the card but no note, or the note but no guid on the card) is finished on the next
+     * sync instead of being added twice. See `recordPendingAdds` and `settlePendingAdds`.
+     */
+    pendingAdds: Record<string, { path: string; deck: string }>;
+    /**
+     * Suspend and flag of each linked Anki card as both sides had them after the last sync, by `${guid}:${ord}`: the
+     * base `syncStates` tells which side changed from.
+     */
+    cardStates: Record<string, CardState>;
+    /**
+     * The time of the newest review-log entry dealt with by `sendReviews`, per device of the review log: each device's
+     * log arrives through vault sync on its own schedule, so a phone's answer that arrives late is still sent.
+     */
+    lastSentReviewT: Record<string, number>;
+    lastSyncAt: number;
+    /**
+     * What the user unlinked or ignored in the panel, so it is not listed again: cards by guid (left out of the sync)
+     * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
+     */
+    ignored?: { guids: string[]; noteIds: number[] };
+    /**
+     * Each linked Anki card's `mod` when its schedule was last written into the note, by card id, for the scheduler
+     * named, and the schedule its segment had in the note then (`schedules`, see `segmentSchedule`): a card Anki has not
+     * changed since, whose segment still has that schedule, is not pulled again (see `pullSchedules`). Files from
+     * before have none.
+     */
+    pulledCardMods?: {
+        scheduler: string;
+        mods: Record<string, number>;
+        schedules?: Record<string, string>;
+    };
+}
+
+function emptyState(profile: string): SyncState {
+    return {
+        profile,
+        links: {},
+        pendingAdds: {},
+        cardStates: {},
+        lastSentReviewT: {},
+        lastSyncAt: 0,
+    };
+}
+
+export class SyncStateStore {
+    constructor(
+        private adapter: DataAdapter,
+        private pluginDir: string,
+        private deviceId: string,
+    ) {}
+
+    private path(profile: string): string {
+        return `${this.pluginDir}/anki-sync-${sanitizeFileName(this.deviceId)}-${sanitizeFileName(profile)}-${cyrb53(profile)}.json`;
+    }
+
+    async load(profile: string): Promise<SyncState> {
+        const path = this.path(profile);
+        // `save` removes the file before it renames the new one into place: a stop in between leaves only the .tmp
+        let source = path;
+        if (!(await this.adapter.exists(path))) {
+            source = `${path}.tmp`;
+            if (!(await this.adapter.exists(source))) return emptyState(profile);
+        }
+        const text = await this.adapter.read(source);
+        try {
+            const data = JSON.parse(text) as Partial<SyncState> | null;
+            if (
+                data !== null &&
+                typeof data === "object" &&
+                typeof data.profile === "string" &&
+                data.profile !== profile
+            ) {
+                return emptyState(profile); // another profile's file: not ours to read or back up
+            }
+            if (
+                data === null ||
+                typeof data !== "object" ||
+                data.profile !== profile ||
+                typeof data.links !== "object" ||
+                data.links === null
+            ) {
+                throw new Error("not a sync state");
+            }
+            const lastSyncAt = Number(data.lastSyncAt) || 0;
+            // A file from before per-device watermarks holds one number: entries up to it were dealt with
+            const raw: unknown = data.lastSentReviewT;
+            const oldWatermark: number | null = typeof raw === "number" ? raw : null;
+            const links: Record<string, LinkRecord> = {};
+            for (const [guid, link] of Object.entries(data.links)) {
+                // A link from before linkedAt: its history up to the old watermark (or the last sync) is not replayed
+                links[guid] =
+                    typeof link.linkedAt === "number"
+                        ? link
+                        : { ...link, linkedAt: oldWatermark ?? lastSyncAt };
+            }
+            const watermarks =
+                typeof raw === "object" && raw !== null ? (raw as Record<string, number>) : {};
+            return {
+                profile,
+                links,
+                // Files from before pending adds have none
+                pendingAdds:
+                    typeof data.pendingAdds === "object" && data.pendingAdds !== null
+                        ? data.pendingAdds
+                        : {},
+                // Files from before card states have none
+                cardStates:
+                    typeof data.cardStates === "object" && data.cardStates !== null
+                        ? data.cardStates
+                        : {},
+                lastSentReviewT: watermarks,
+                lastSyncAt,
+                ...(typeof data.ignored === "object" &&
+                data.ignored !== null &&
+                Array.isArray(data.ignored.guids) &&
+                Array.isArray(data.ignored.noteIds)
+                    ? { ignored: data.ignored }
+                    : {}),
+                ...(typeof data.pulledCardMods === "object" &&
+                data.pulledCardMods !== null &&
+                typeof data.pulledCardMods.scheduler === "string" &&
+                typeof data.pulledCardMods.mods === "object" &&
+                data.pulledCardMods.mods !== null
+                    ? { pulledCardMods: data.pulledCardMods }
+                    : {}),
+            };
+        } catch {
+            await this.adapter.write(`${path}.bak`, text);
+            return emptyState(profile);
+        }
+    }
+
+    private profilePath(): string {
+        return `${this.pluginDir}/anki-sync-${sanitizeFileName(this.deviceId)}-profile.json`;
+    }
+
+    /**
+     * The Anki profile this device syncs with, or null before the first sync. While another profile is open in Anki,
+     * the sync pauses instead of starting a fresh state there (which would add every card to that profile).
+     */
+    async linkedProfile(): Promise<string | null> {
+        const path = this.profilePath();
+        if (!(await this.adapter.exists(path))) return null;
+        try {
+            const data = JSON.parse(await this.adapter.read(path)) as { profile?: unknown } | null;
+            return typeof data?.profile === "string" ? data.profile : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async setLinkedProfile(profile: string): Promise<void> {
+        await this.adapter.write(this.profilePath(), JSON.stringify({ profile }));
+    }
+
+    async save(state: SyncState): Promise<void> {
+        const path = this.path(state.profile);
+        const temp = `${path}.tmp`;
+        await this.adapter.write(temp, JSON.stringify(state));
+        if (await this.adapter.exists(path)) await this.adapter.remove(path);
+        await this.adapter.rename(temp, path);
+    }
+}
+
+/** Writes down every push-add that has its guid (call after `assignGuids`, before the executors, and save). */
+export function recordPendingAdds(state: SyncState, actions: SyncAction[]): void {
+    for (const action of actions) {
+        if (action.kind === "push-add" && action.card.guid !== null) {
+            state.pendingAdds[action.card.guid] = {
+                path: action.card.sourcePath,
+                deck: action.card.deck,
+            };
+        }
+    }
+}
+
+/**
+ * Stores the executors' records in the state, by guid. A card already linked keeps its stored `linkedAt` (an update
+ * record has none, a relink of a known card must not move it); a new link takes the record's.
+ */
+export function storeRecords(state: SyncState, records: LinkRecord[]): void {
+    for (const record of records) {
+        const stored = state.links[record.guid]?.linkedAt;
+        state.links[record.guid] = stored === undefined ? record : { ...record, linkedAt: stored };
+    }
+}
+
+/** Forgets the pending adds that now have a record. */
+export function settlePendingAdds(state: SyncState, records: LinkRecord[]): void {
+    for (const record of records) delete state.pendingAdds[record.guid];
+}

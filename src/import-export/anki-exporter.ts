@@ -34,7 +34,7 @@ export const STOCK_NOTETYPE_NAMES: Record<ExportKind, string> = {
     cloze: "Cloze",
 };
 
-const CARD_CSS = `.card {
+export const CARD_CSS = `.card {
     font-family: arial;
     font-size: 20px;
     text-align: center;
@@ -42,7 +42,7 @@ const CARD_CSS = `.card {
     background-color: white;
 }
 `;
-const CLOZE_CSS = `.cloze {
+export const CLOZE_CSS = `.cloze {
     font-weight: bold;
     color: blue;
 }
@@ -56,7 +56,7 @@ const CLOZE_CSS = `.cloze {
  * `isValid` is Anki's own rule as ankipack applies it. Anki refuses a whole package for one name it does not accept,
  * so such a name is replaced by a plain one made from a hash.
  */
-function ankiMediaName(
+export function ankiMediaName(
     name: string,
     taken: Set<string>,
     isValid: (name: string) => boolean,

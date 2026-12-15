@@ -40,6 +40,7 @@ export function pluginEffectHost(plugin: FlashcardStudioPlugin): EffectHost {
         },
         setScheduleCommentHiding: (on) => plugin.setScheduleCommentHiding(on),
         forgetDeckFolding: () => forgetDeckFolding(plugin.app),
+        restartAnkiSync: () => plugin.restartAnkiSync(),
     };
 }
 

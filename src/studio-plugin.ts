@@ -10,14 +10,20 @@ import "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell.cs
 import "src/ui/obsidian-ui-components/content-container/desktop/desktop-home.css";
 import "src/occlusion/occlusion.css";
 import { Extension } from "@codemirror/state";
-import { getLanguage, Notice, Plugin } from "obsidian";
+import { getAllTags, getLanguage, Notice, Platform, Plugin } from "obsidian";
 
+import { AnkiConnect, checkConnection } from "src/anki-sync/anki-connect";
+import { SyncRunner } from "src/anki-sync/sync-runner";
+import { SyncStateStore } from "src/anki-sync/sync-state";
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
 import { DataManager } from "src/data/data-hub";
+import { getDeviceId } from "src/data/review-log/device-id";
 import { PluginDataManager, SettingsManager } from "src/data/stored-data";
 import { setScheduleCommentHider } from "src/editor/schedule-comment-hider";
 import { registerStudioIcon } from "src/icons/studio-icon";
+import { noteInLinkedDecks } from "src/import-export/export-collector";
+import { ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
 import { setLocale, t } from "src/lang/translate";
 import { setClozeMathMacro } from "src/math/cloze-macro";
 import { NextNoteReviewHandler } from "src/note-review/next-note-review-handler";
@@ -27,6 +33,7 @@ import { showWelcomeOnFirstRun } from "src/onboarding/onboarding";
 import { ReminderManager } from "src/scheduling/reminders";
 import { reapplySettings } from "src/settings/effect-host";
 import { renderReviewLog } from "src/ui/review-log-renderer";
+import { ankiStatusText } from "src/ui/status-bar-model";
 import { UIManager } from "src/ui/studio-ui";
 import { registerHoverLinkSource } from "src/utils/markdown-render";
 import { TextDirection } from "src/utils/text";
@@ -58,6 +65,8 @@ export default class FlashcardStudioPlugin extends Plugin {
     private _uiManager: UIManager | null = null;
     private _nextNoteReviewHandler: NextNoteReviewHandler | null = null;
     private _reminderManager: ReminderManager | null = null;
+    /** The two-way Anki sync, while it is on (desktop app only). */
+    private ankiSync: SyncRunner | null = null;
     private unloaded = false;
     /** Set when data.json was read again before the plugin was ready: the effects are redone once it is. */
     private settingsReloadedBeforeReady = false;
@@ -105,6 +114,7 @@ export default class FlashcardStudioPlugin extends Plugin {
         this.unloaded = true;
         void setClozeMathMacro(false);
         this._reminderManager?.stopReviewReminders();
+        this.ankiSync?.stop();
         this._uiManager?.destroy();
     }
 
@@ -167,6 +177,11 @@ export default class FlashcardStudioPlugin extends Plugin {
             this._reminderManager = new ReminderManager(this, ui, data);
             this.isInitialized = true;
             this._reminderManager.restartReviewReminders();
+            // A change to a note with linked cards starts the Anki sync a moment later
+            this.registerEvent(
+                this.app.vault.on("modify", (file) => this.ankiSync?.noteModified(file.path)),
+            );
+            this.restartAnkiSync();
         } catch (error) {
             console.error("Flashcard Studio: could not read the notes", error);
             new Notice(t("STUDIO_SCAN_FAILED", { reason: reasonOf(error) }));
@@ -217,6 +232,136 @@ export default class FlashcardStudioPlugin extends Plugin {
         } catch (error) {
             console.error("Flashcard Studio: could not apply the settings changed on disk", error);
         }
+    }
+
+    /**
+     * Stops the Anki sync and starts it again from the current settings: on the desktop app, once the plugin is ready,
+     * when sync is turned on. The settings' effects call this when the switch, the address or the linked decks change.
+     */
+    public restartAnkiSync(): void {
+        const old = this.ankiSync;
+        old?.stop();
+        this.ankiSync = null;
+        this._uiManager?.renderAnkiSync(null);
+        if (!this.isInitialized || this.unloaded || !Platform.isDesktopApp) return;
+        const data = this.dataManager;
+        const settings = data.settingsManager.settings;
+        if (!settings.ankiSyncEnabled) return;
+        const vault = new ObsidianVaultHost(this.app);
+        const runner = new SyncRunner({
+            client: new AnkiConnect(settings.ankiConnectUrl),
+            settings: () => data.settingsManager.settings,
+            store: this.ankiSyncStore(),
+            vault,
+            // The decks as the notes are now (the scan reads only what changed)
+            deckRoot: async () => {
+                await data.sync();
+                return data.vaultIndex.reviewableRoot;
+            },
+            indexReady: () => this.isInitialized && data.isVaultIndexLoaded(),
+            vaultPaths: () => this.app.vault.getFiles().map((file) => file.path),
+            linkedNotePaths: () => {
+                const current = data.settingsManager.settings;
+                return this.app.vault
+                    .getMarkdownFiles()
+                    .filter((file) =>
+                        noteInLinkedDecks(
+                            {
+                                path: file.path,
+                                getAllTagsFromCache: () =>
+                                    getAllTags(this.app.metadataCache.getFileCache(file)) ?? [],
+                            },
+                            current,
+                            current.ankiLinkedDecks,
+                        ),
+                    )
+                    .map((file) => file.path);
+            },
+            reviewLog: () => data.reviewLog,
+            notesWritten: (paths) => vault.waitForIndexing(paths),
+            registerInterval: (id) => this.registerInterval(id),
+        });
+        this.ankiSync = runner;
+        runner.onStatus((status) => {
+            if (this.ankiSync === runner) this._uiManager?.renderAnkiSync(status);
+        });
+        // One sync at a time: the new runner starts once the old one's pass has ended
+        void (old?.idle() ?? Promise.resolve()).then(() => {
+            if (this.ankiSync === runner) runner.start();
+        });
+    }
+
+    /** The Anki sync while it is on (desktop app only), for the settings and the sync panel. */
+    public get ankiSyncRunner(): SyncRunner | null {
+        return this.ankiSync;
+    }
+
+    /** This device's Anki sync memory, beside the plugin. */
+    private ankiSyncStore(): SyncStateStore {
+        return new SyncStateStore(
+            this.app.vault.adapter,
+            this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`,
+            getDeviceId(this.app),
+        );
+    }
+
+    /** Opens the "Sync with Anki" panel, or says that the sync is off. */
+    public async openAnkiSyncPanel(): Promise<void> {
+        const runner = this.ankiSync;
+        if (runner === null) {
+            new Notice(t("ANKI_SYNC_OFF"));
+            return;
+        }
+        const { AnkiSyncPanel } = await import("src/ui/anki-sync-panel");
+        new AnkiSyncPanel(this.app, runner).open();
+    }
+
+    /** Runs an Anki sync now and says how it went, or that the sync is off. */
+    public async ankiSyncNow(): Promise<void> {
+        const runner = this.ankiSync;
+        if (runner === null) {
+            new Notice(t("ANKI_SYNC_OFF"));
+            return;
+        }
+        const report = await runner.syncNow();
+        const status = runner.status ?? "error";
+        new Notice(
+            status === "synced"
+                ? t("ANKI_SYNC_DONE", { pushed: report.pushed, pulled: report.pulled })
+                : ankiStatusText(status),
+        );
+    }
+
+    /** The Anki profile this device syncs with, or null before the first sync. */
+    public ankiLinkedProfile(): Promise<string | null> {
+        return this.ankiSyncStore().linkedProfile();
+    }
+
+    /** What Anki at the address in the settings says, in words, for the settings while the sync is off. */
+    public async checkAnkiConnection(): Promise<string> {
+        const url = this.dataManager.settingsManager.settings.ankiConnectUrl;
+        const { status, profile } = await checkConnection(new AnkiConnect(url));
+        if (typeof status === "object") return status.error;
+        if (status !== "connected") return ankiStatusText(status);
+        return profile ? t("ANKI_STATUS_CONNECTED") : ankiStatusText("no-profile");
+    }
+
+    /**
+     * Links this device to the profile open in Anki, then starts the sync again: its cards go to that profile from
+     * the next sync. Rejects with words for the user when Anki has no profile open.
+     */
+    public async linkOpenAnkiProfile(): Promise<string> {
+        const url = this.dataManager.settingsManager.settings.ankiConnectUrl;
+        const { status, profile } = await checkConnection(new AnkiConnect(url));
+        if (typeof status === "object") throw new Error(status.error);
+        if (status !== "connected") throw new Error(ankiStatusText(status));
+        if (!profile) throw new Error(ankiStatusText("no-profile"));
+        // No pass may run while the link changes
+        this.ankiSync?.stop();
+        await this.ankiSync?.idle();
+        await this.ankiSyncStore().setLinkedProfile(profile);
+        this.restartAnkiSync();
+        return profile;
     }
 
     public addCustomHotkeys(): void {

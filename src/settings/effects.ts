@@ -14,7 +14,8 @@ export type Effect =
     | "openInTab"
     | "hotkeys"
     | "editorExtensions"
-    | "deckFolding";
+    | "deckFolding"
+    | "ankiSync";
 
 /** The order effects run in, whichever keys asked for them. */
 const EFFECT_ORDER: readonly Effect[] = [
@@ -30,6 +31,7 @@ const EFFECT_ORDER: readonly Effect[] = [
     "hotkeys",
     "editorExtensions",
     "deckFolding",
+    "ankiSync",
 ];
 
 export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
@@ -65,6 +67,9 @@ export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
     flashcardEasyText: ["hotkeys"],
     hideScheduleCommentsWhileEditing: ["editorExtensions"],
     initiallyExpandAllSubdecksInTree: ["deckFolding"],
+    ankiSyncEnabled: ["ankiSync"],
+    ankiConnectUrl: ["ankiSync"],
+    ankiLinkedDecks: ["ankiSync"],
 };
 
 /** What the rest of the plugin does for each effect; `pluginEffectHost` is the real one. */
@@ -83,6 +88,8 @@ export interface EffectHost {
     setScheduleCommentHiding(on: boolean): void;
     /** Forgets which decks were folded by hand on this device, so every deck follows "Expand decks" again. */
     forgetDeckFolding(): void;
+    /** Stops the Anki sync and starts it again with the current settings (if it is on, on the desktop app). */
+    restartAnkiSync(): void;
 }
 
 /**
@@ -101,6 +108,8 @@ const RELOAD_KEYS: readonly StoredKey[] = [
     "showParserDebugMessages",
     "useCustomHotkeys",
     "hideScheduleCommentsWhileEditing",
+    "ankiSyncEnabled",
+    "ankiConnectUrl",
 ];
 
 /** The effects the changed keys call for, each once, in a fixed order. */
@@ -179,6 +188,9 @@ export function applyEffects(
                     break;
                 case "deckFolding":
                     host.forgetDeckFolding();
+                    break;
+                case "ankiSync":
+                    host.restartAnkiSync();
                     break;
             }
         } catch (error) {

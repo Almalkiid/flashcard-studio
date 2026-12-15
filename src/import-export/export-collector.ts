@@ -1,8 +1,16 @@
 import { CardFrontBackUtil } from "src/cards/expand";
 import { hasImageClozeBlock } from "src/cards/image-cloze-question";
+import {
+    CardMeta,
+    emptyCardMeta,
+    parseCommentMeta,
+    parseCommentSchedules,
+} from "src/data/card-meta";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
+import type { INoteFile } from "src/data/data-structures/file/vault-note";
 import { Deck } from "src/data/decks/deck";
+import { TopicPath } from "src/data/decks/topic-path";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { hasAnkiCloze } from "src/import-export/anki-cloze";
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
@@ -41,12 +49,16 @@ const GUID_LINE = /^\s*<!--anki:(.*?)-->\s*$/;
 /**
  * The Anki guid an import left after a card, so that exporting the card again updates the note in Anki instead of
  * adding a copy. The comment is on the line after the card's last line, or on its last line for a card that ends
- * before a blank line.
+ * before a blank line. The result also says which line the comment is on.
  */
-function importedGuid(lines: string[], firstLine: number, lastLine: number): string | null {
+function importedGuid(
+    lines: string[],
+    firstLine: number,
+    lastLine: number,
+): { guid: string; guidLine: number } | null {
     for (let i = firstLine; i <= lastLine + 1 && i < lines.length; i++) {
         const found = GUID_LINE.exec(lines[i]);
-        if (found !== null) return decodeGuid(found[1]);
+        if (found !== null) return { guid: decodeGuid(found[1]), guidLine: i };
     }
     return null;
 }
@@ -102,20 +114,78 @@ function ankiTagsOf(fileTags: string[], settings: StudioSettings): string[] {
 }
 
 /**
- * Reads the flashcards of a deck hierarchy (and its subdecks) as notes to export. A question with several cards, such
- * as a reversed card or a cloze, is one note. Notes come in the order of the deck hierarchy, and in each deck in the order of
- * their notes and lines.
- *
- * @param root - The deck to export: the root of the tree for everything, or one deck of it.
+ * The notes one question makes, as the export and the sync read it: one note per question, except an occlusion block,
+ * which is one note for each mask. Null when Anki cannot show the question (an image cloze, a cloze that cannot be
+ * read under the cloze patterns, or an occlusion block with `occlusion` set to `skip`).
  */
-export async function collectExportNotes(root: Deck, settings: StudioSettings): Promise<Collected> {
-    const collected: Collected = { notes: [], skipped: 0 };
+export function questionSides(
+    type: CardType,
+    text: string,
+    settings: StudioSettings,
+    occlusion: "export" | "skip",
+): { kind: ExportKind; front: string; back: string }[] | null {
+    const sides: { kind: ExportKind; front: string; back: string }[] = [];
+    // An image cloze has no Anki form yet, and the picture without its masks would give the answers away
+    if (
+        type === CardType.ImageCloze ||
+        (type === CardType.Cloze && hasImageClozeBlock(text)) ||
+        (type === CardType.ImageOcclusion && occlusion === "skip")
+    ) {
+        return null;
+    }
+    if (type === CardType.Cloze) {
+        const converted = convertClozesToAnki(text, settings.clozePatterns);
+        if (converted === null) return null;
+        const parts = splitClozeExtra(converted.trim());
+        sides.push({ kind: "cloze", front: parts.text, back: parts.extra });
+    } else if (type === CardType.ImageOcclusion) {
+        for (const side of occlusionSides(text)) sides.push({ kind: "basic", ...side });
+    } else {
+        const side = CardFrontBackUtil.expand(type, text, settings)[0];
+        sides.push({
+            kind:
+                type === CardType.SingleLineReversed || type === CardType.MultiLineReversed
+                    ? "reversed"
+                    : "basic",
+            front: side.front.trim(),
+            back: side.back.trim(),
+        });
+    }
+    return sides;
+}
+
+/** A question read from the deck hierarchy, with the notes it makes and the guid comment after it. */
+interface QuestionEntry {
+    question: Question;
+    deckName: string;
+    sides: { kind: ExportKind; front: string; back: string }[];
+    path: string;
+    imported: { guid: string; guidLine: number } | null;
+}
+
+/**
+ * The questions of a deck hierarchy (and its subdecks) as notes to write, each question once, in the order of the deck
+ * hierarchy, and in each deck in the order of their notes and lines. The part of the export that linked cards share.
+ *
+ * @param occlusion - What to do with an image occlusion block: `export` makes a basic note of each mask, `skip` leaves
+ *                    the block out as not synced.
+ * @param include - Decks to leave out, by their Anki name (none left out when not given).
+ * @returns The questions, and the ones Anki cannot show (an image cloze, a cloze that cannot be read, a skipped occlusion).
+ */
+async function readQuestionEntries(
+    root: Deck,
+    settings: StudioSettings,
+    occlusion: "export" | "skip",
+    include: (deckName: string) => boolean = () => true,
+): Promise<{ entries: QuestionEntry[]; skipped: NotSynced[] }> {
+    const entries: QuestionEntry[] = [];
+    const skipped: NotSynced[] = [];
     const seenQuestions = new Set<Question>();
-    const seenGuids = new Set<string>();
     const fileLines = new Map<string, string[]>();
 
     for (const deck of root.toDeckArray()) {
         const deckName = ankiDeckName(deck.getTopicPath().path, settings.flashcardTags);
+        if (!include(deckName)) continue;
         const questions: Question[] = [];
         for (const item of [...deck.newReviewItems, ...deck.dueReviewItems]) {
             if (!(item instanceof Card) || seenQuestions.has(item.question)) continue;
@@ -129,39 +199,8 @@ export async function collectExportNotes(root: Deck, settings: StudioSettings): 
         for (const question of questions) {
             const type = question.questionType;
             const text = question.questionText.actualQuestion;
-            // One question is one note, except an occlusion block, which is one note for each mask
-            const sides: { kind: ExportKind; front: string; back: string }[] = [];
-            // An image cloze has no Anki form yet, and the picture without its masks would give the answers away
-            if (
-                type === CardType.ImageCloze ||
-                (type === CardType.Cloze && hasImageClozeBlock(text))
-            ) {
-                collected.skipped++;
-                continue;
-            }
-            if (type === CardType.Cloze) {
-                const converted = convertClozesToAnki(text, settings.clozePatterns);
-                if (converted === null) {
-                    collected.skipped++;
-                    continue;
-                }
-                const parts = splitClozeExtra(converted.trim());
-                sides.push({ kind: "cloze", front: parts.text, back: parts.extra });
-            } else if (type === CardType.ImageOcclusion) {
-                for (const side of occlusionSides(text)) sides.push({ kind: "basic", ...side });
-            } else {
-                const side = CardFrontBackUtil.expand(type, text, settings)[0];
-                sides.push({
-                    kind:
-                        type === CardType.SingleLineReversed || type === CardType.MultiLineReversed
-                            ? "reversed"
-                            : "basic",
-                    front: side.front.trim(),
-                    back: side.back.trim(),
-                });
-            }
-
             const path = question.note.filePath;
+            const sides = questionSides(type, text, settings, occlusion);
             if (!fileLines.has(path)) {
                 fileLines.set(path, (await question.note.file.cachedRead()).split("\n"));
             }
@@ -170,26 +209,212 @@ export async function collectExportNotes(root: Deck, settings: StudioSettings): 
                 question.parsedQuestionInfo.firstLineNum,
                 question.parsedQuestionInfo.lastLineNum,
             );
-
-            for (const { kind, front, back } of sides) {
-                // Cards made in Obsidian get an id from their content, so that exporting them again gives the same note
-                let guid = imported ?? "cw-" + cyrb53([deckName, kind, front, back].join("\u001f"));
-                // Two notes of one guid would be one note in Anki: the same card twice in a deck gets a number
-                const baseGuid = guid;
-                for (let repeat = 2; seenGuids.has(guid); repeat++) guid = `${baseGuid}-${repeat}`;
-                seenGuids.add(guid);
-
-                collected.notes.push({
-                    deck: deckName,
-                    kind,
-                    front,
-                    back,
-                    tags: ankiTagsOf(question.note.file.getAllTagsFromCache(), settings),
-                    guid,
-                    sourcePath: path,
+            if (sides === null) {
+                skipped.push({
+                    path,
+                    line: question.lineNo,
+                    ...(imported === null ? {} : { guid: imported.guid }),
                 });
+                continue;
             }
+            entries.push({ question, deckName, sides, path, imported });
+        }
+    }
+    return { entries, skipped };
+}
+
+/**
+ * Reads the flashcards of a deck hierarchy (and its subdecks) as notes to export. A question with several cards, such
+ * as a reversed card or a cloze, is one note. Notes come in the order of the deck hierarchy, and in each deck in the order of
+ * their notes and lines.
+ *
+ * @param root - The deck to export: the root of the tree for everything, or one deck of it.
+ */
+export async function collectExportNotes(root: Deck, settings: StudioSettings): Promise<Collected> {
+    const { entries, skipped } = await readQuestionEntries(root, settings, "export");
+    const collected: Collected = { notes: [], skipped: skipped.length };
+    const seenGuids = new Set<string>();
+
+    for (const { question, deckName, sides, path, imported } of entries) {
+        for (const { kind, front, back } of sides) {
+            // Cards made in Obsidian get an id from their content, so that exporting them again gives the same note
+            let guid =
+                imported?.guid ?? "cw-" + cyrb53([deckName, kind, front, back].join("\u001f"));
+            // Two notes of one guid would be one note in Anki: the same card twice in a deck gets a number
+            const baseGuid = guid;
+            for (let repeat = 2; seenGuids.has(guid); repeat++) guid = `${baseGuid}-${repeat}`;
+            seenGuids.add(guid);
+
+            collected.notes.push({
+                deck: deckName,
+                kind,
+                front,
+                back,
+                tags: ankiTagsOf(question.note.file.getAllTagsFromCache(), settings),
+                guid,
+                sourcePath: path,
+            });
         }
     }
     return collected;
+}
+
+/**
+ * A card of a linked deck, with where it is in its note: what the sync needs to read it, to find its `<!--anki:...-->`
+ * comment and to write one.
+ *
+ * @property guid - The id in the card's `<!--anki:` comment, null while it has none.
+ * @property firstLine - The first line of the card (0-based).
+ * @property lastLine - The last line of the card (0-based).
+ * @property guidLine - The line of the `<!--anki:` comment, null when there is none.
+ * @property srSegments - How many cards (schedule segments) the question makes.
+ * @property clozeNumbers - The cloze numbers in the text, sorted; empty for other cards.
+ * @property segments - One entry per schedule segment, in segment order: the card's id, metadata and schedule (its
+ *           fixed fields) from the `<!--SR:...-->` comment, or no id, empty metadata and no schedule for a card that
+ *           has none yet.
+ */
+export interface LinkedCard extends ExportNote {
+    guid: string | null;
+    firstLine: number;
+    lastLine: number;
+    guidLine: number | null;
+    srSegments: number;
+    clozeNumbers: number[];
+    segments: { cardId: string | null; meta: CardMeta; schedule?: string }[];
+}
+
+/**
+ * The cards of an image occlusion block or other kind Anki cannot show, by where they are, with the guid of their
+ * `<!--anki:` comment when they have one (a card that was synced before it became one Anki cannot show).
+ */
+export interface NotSynced {
+    path: string;
+    line: number;
+    guid?: string;
+}
+
+/** The cloze numbers (`{{c1::`) in an Anki cloze text, sorted and without repeats. */
+export function clozeNumbersOf(text: string): number[] {
+    const numbers = new Set<number>();
+    for (const found of text.matchAll(/\{\{c(\d+)::/g)) numbers.add(Number(found[1]));
+    return [...numbers].sort((a, b) => a - b);
+}
+
+/**
+ * Whether a deck is a linked deck or one of its subdecks.
+ *
+ * `linkedDecks` holds Flashcard Studio deck paths with `/` or `::` between the levels. Each is turned into an Anki deck
+ * name with the same rule as the export ({@link ankiDeckName}: the flashcard tag at the start is left out when
+ * something follows it), and a deck belongs when its name is that name or starts with it plus `::`.
+ */
+function inLinkedDeck(deckName: string, linkedNames: string[]): boolean {
+    return linkedNames.some(
+        (linked) => deckName === linked || deckName.startsWith(linked + ANKI_DECK_SEPARATOR),
+    );
+}
+
+/** The Anki deck names of linked Flashcard Studio deck paths (`/` or `::` between the levels), each once. */
+export function linkedAnkiDeckNames(linkedDecks: string[], flashcardTags: string[]): string[] {
+    const names = linkedDecks.map((path) =>
+        ankiDeckName(
+            path.split(/\/|::/).filter((level) => level !== ""),
+            flashcardTags,
+        ),
+    );
+    return [...new Set(names)];
+}
+
+/**
+ * The linked deck that already has the Anki deck name `candidate` would have, or null when none does. Two Flashcard
+ * Studio decks that become one Anki deck (`flashcards/Biology` and `syntax/Biology` are both "Biology") cannot both be
+ * linked: their cards would share one Anki deck and each sync would move them back and forth.
+ */
+export function linkedDeckClash(
+    linkedDecks: string[],
+    candidate: string,
+    flashcardTags: string[],
+): string | null {
+    const [name] = linkedAnkiDeckNames([candidate], flashcardTags);
+    return (
+        linkedDecks.find(
+            (linked) =>
+                linked !== candidate && linkedAnkiDeckNames([linked], flashcardTags)[0] === name,
+        ) ?? null
+    );
+}
+
+/**
+ * Whether a note's deck (its tag or folder, as {@link TopicPath.getTopicPathOfFile} reads it) is a linked deck or one of
+ * its subdecks, by the same rule as {@link collectLinkedCards}. A note with a tag ignored for flashcards has no cards,
+ * so it is in no deck.
+ */
+export function noteInLinkedDecks(
+    file: Pick<INoteFile, "path" | "getAllTagsFromCache">,
+    settings: StudioSettings,
+    linkedDecks: string[],
+): boolean {
+    // As the scan loads a note's cards (`VaultCore.processFile`): a deck, and no ignored tag
+    const deck = TopicPath.getTopicPathOfFile(file as INoteFile, settings);
+    if (
+        deck.isEmptyPath ||
+        SettingsUtil.isAnyTagIgnoredForFlashcards(settings, file.getAllTagsFromCache())
+    )
+        return false;
+    return inLinkedDeck(
+        ankiDeckName(deck.path, settings.flashcardTags),
+        linkedAnkiDeckNames(linkedDecks, settings.flashcardTags),
+    );
+}
+
+/**
+ * Reads the cards of the linked decks (and their subdecks) as notes with their places in the note files, for the sync.
+ * Reuses the card loop of the export, so a card is read the same way for both. A question that makes several notes
+ * does not occur here, because an image occlusion block is left out.
+ *
+ * @param linkedDecks - Flashcard Studio deck paths.
+ * @returns The cards, and where the cards are that cannot be synced (image occlusion, image cloze, unreadable cloze).
+ */
+export async function collectLinkedCards(
+    root: Deck,
+    settings: StudioSettings,
+    linkedDecks: string[],
+): Promise<{ cards: LinkedCard[]; notSynced: NotSynced[] }> {
+    const linkedNames = linkedAnkiDeckNames(linkedDecks, settings.flashcardTags);
+    const { entries, skipped } = await readQuestionEntries(root, settings, "skip", (name) =>
+        inLinkedDeck(name, linkedNames),
+    );
+
+    const cards: LinkedCard[] = [];
+    for (const { question, deckName, sides, path, imported } of entries) {
+        const info = question.parsedQuestionInfo;
+        const metas = parseCommentMeta(question.questionText.original);
+        const schedules = parseCommentSchedules(question.questionText.original);
+        const srSegments = question.cards.length;
+        const segments = Array.from({ length: Math.max(srSegments, metas.length) }, (_, at) => {
+            const meta = metas[at] ?? emptyCardMeta();
+            return {
+                cardId: meta.id,
+                meta,
+                ...(schedules[at] === undefined ? {} : { schedule: schedules[at] }),
+            };
+        });
+        for (const { kind, front, back } of sides) {
+            cards.push({
+                deck: deckName,
+                kind,
+                front,
+                back,
+                tags: ankiTagsOf(question.note.file.getAllTagsFromCache(), settings),
+                guid: imported?.guid ?? null,
+                sourcePath: path,
+                firstLine: info.firstLineNum,
+                lastLine: info.lastLineNum,
+                guidLine: imported?.guidLine ?? null,
+                srSegments,
+                clozeNumbers: kind === "cloze" ? clozeNumbersOf(front) : [],
+                segments,
+            });
+        }
+    }
+    return { cards, notSynced: skipped };
 }

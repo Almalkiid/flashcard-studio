@@ -19,6 +19,12 @@ export interface StudioSettings {
     aiModel: string;
     aiProvider: AiProviderId;
     algorithm: SchedulerKind;
+    /** Where AnkiConnect listens. */
+    ankiConnectUrl: string;
+    /** Flashcard Studio deck paths kept in sync with Anki. */
+    ankiLinkedDecks: string[];
+    /** Two-way sync with a running Anki (desktop only). */
+    ankiSyncEnabled: boolean;
     answerKeys: AnswerKeys;
     /** A cloze card is only the line that holds the cloze, not the whole paragraph. */
     atomicClozes: boolean;
@@ -167,6 +173,9 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     aiModel: "claude-sonnet-5-5",
     aiProvider: "anthropic",
     algorithm: SchedulerKind.SM2,
+    ankiConnectUrl: "http://127.0.0.1:8765",
+    ankiLinkedDecks: [],
+    ankiSyncEnabled: false,
     answerKeys: "original",
     atomicClozes: false,
     autoNextNote: false,

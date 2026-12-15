@@ -1,0 +1,822 @@
+import { ClozeTypeEnum } from "clozecraft";
+import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
+import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
+
+import { AnkiUnreachableError } from "src/anki-sync/anki-connect";
+import { ApplyResult, errorText, failure, vaultFileName } from "src/anki-sync/apply-anki";
+import { cardHash } from "src/anki-sync/card-text";
+import { modelFor } from "src/anki-sync/note-types";
+import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
+import type { ScheduleUpdate } from "src/anki-sync/review-sync";
+import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
+import { QuestionText } from "src/data/data-structures/card/question";
+import { StudioSettings } from "src/data/settings-model";
+import {
+    ClozeSpan,
+    convertAnkiClozes,
+    overlappingLabel,
+    splitClozes,
+} from "src/import-export/anki-cloze";
+import {
+    ImportHost,
+    MEDIA_FOLDER,
+    sanitizeMediaName,
+    writeMediaFile,
+} from "src/import-export/anki-importer";
+import { NoteKind } from "src/import-export/anki-types";
+import {
+    BasicStyle,
+    BLANK_LINE_IN_CARD,
+    buildCard,
+    CardSeparators,
+    protectLeadingTag,
+    protectSeparators,
+} from "src/import-export/card-builder";
+import {
+    appendToDeckNote,
+    deckNotePath,
+    deckTagOfNote,
+    deckTags,
+    formatDeckNote,
+    ImportedCard,
+    joinPath,
+    tagLine,
+} from "src/import-export/deck-note";
+import {
+    clozeNumbersOf,
+    ExportKind,
+    LinkedCard,
+    questionSides,
+} from "src/import-export/export-collector";
+import {
+    fieldToMarkdown,
+    findMediaReferences,
+    isExternalReference,
+} from "src/import-export/field-to-markdown";
+import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
+import {
+    FSRS_COMMENT_PREFIX,
+    FSRS_EMPTY_SCHEDULE_COMMENT,
+    FSRS7_TOKEN_PREFIX,
+} from "src/scheduling/schedule/fsrs-state";
+import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
+import { Sm2State } from "src/scheduling/schedule/sm2-state";
+import { CommentParser } from "src/utils/schedule-comment";
+import { splitNoteIntoFrontmatterAndContent, TextDirection } from "src/utils/text";
+
+export interface NotesApplyOptions {
+    /** The settings the cards were collected with: the parser, separators and cloze patterns come from them. */
+    settings: StudioSettings;
+    /** Where new deck notes go, as the importer's target folder (deck folders and a note per deck in it). */
+    targetFolder: string;
+    /** The tag that makes a note flashcards (`#flashcards`), for the tag line of a new deck note. */
+    flashcardTag: string;
+    /** How new basic cards are written; the importer's default, several lines, when not given. */
+    basicStyle?: BasicStyle;
+    /** Obsidian's `htmlToMarkdown` (the default); tests pass a stand-in. */
+    htmlToMarkdown?: (html: string) => string;
+    /** A media file from Anki's media folder (see `ankiMediaFetcher`), or null when Anki has none of that name. */
+    retrieveMedia?: (name: string) => Promise<Uint8Array | null>;
+    /** The vault file an Anki media name stands for (`ankiMediaLookup`): a file the sync pushed, kept as it is. */
+    ankiMediaToVault?: (ankiName: string) => string | null;
+    /** The time a pulled card is linked (`LinkRecord.linkedAt`), epoch ms; now when not given. */
+    now?: number;
+}
+
+/** The card was edited (or moved) between planning and writing. */
+export const CHANGED_SINCE_PLANNING = "changed since planning";
+/** The card is what was planned, but its lines cannot take the new text and still read back as the same card. */
+export const FORMAT_NOT_SUPPORTED = "card format not supported for sync";
+
+type Sides = { front: string; back: string };
+
+const separatorsOf = (settings: StudioSettings): CardSeparators => ({
+    singleLine: settings.singleLineCardSeparator,
+    singleLineReversed: settings.singleLineReversedCardSeparator,
+    multiLine: settings.multilineCardSeparator,
+    multiLineReversed: settings.multilineReversedCardSeparator,
+});
+
+interface ReadCard extends Sides {
+    kind: ExportKind;
+    lastLine: number;
+    /** The question's text without its tag and schedule comment, as the collector reads it. */
+    actual: string;
+}
+
+/**
+ * The card that starts at a line of a note's text, read exactly as the collector reads it (same parser, same sides),
+ * or null when no single card that Anki can show starts there.
+ */
+function readCardAt(text: string, line: number, settings: StudioSettings): ReadCard | null {
+    const [, content] = splitNoteIntoFrontmatterAndContent(text);
+    const info = parse(content, parserOptionsFromSettings(settings)).find(
+        (question) => question.firstLineNum === line,
+    );
+    if (info === undefined) return null;
+    const actual = QuestionText.create(info.text, TextDirection.Ltr, settings).actualQuestion;
+    const sides = questionSides(info.cardType, actual, settings, "skip");
+    if (sides === null || sides.length !== 1) return null;
+    return { ...sides[0], lastLine: info.lastLineNum, actual };
+}
+
+const normalise = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+const sameNumbers = (a: number[], b: number[]): boolean =>
+    a.length === b.length && a.every((n, at) => n === b[at]);
+
+// clozecraft's own rules for the number and hint parts of a cloze pattern (they are not exported)
+const NUMBER_PART = /\[(?:(?:\\\])?[^\]]?)+?\d+(?:(?:\\\])?[^\]]?)+?\]/;
+const HINT_PART = /\[(?:(?:\\\])?[^\]]?)+?hint(?:(?:\\\])?[^\]]?)+?\]/;
+const partText = (part: string): string =>
+    part.slice(1, -1).replace(/\\\[/g, "[").replace(/\\]/g, "]");
+
+/** One cloze written in a pattern such as `==[123;;]answer[;;hint]==`; `number` null leaves the number part out. */
+function renderCloze(raw: string, answer: string, number: string | null, hint: string): string {
+    const numberPart = NUMBER_PART.exec(raw);
+    const hintPart = HINT_PART.exec(raw);
+    if (numberPart === null || hintPart === null) return answer;
+    const parts = [
+        {
+            at: numberPart.index,
+            length: numberPart[0].length,
+            text: number === null ? "" : partText(numberPart[0]).replace(/\d+/, number),
+        },
+        {
+            at: hintPart.index,
+            length: hintPart[0].length,
+            text: hint === "" ? "" : partText(hintPart[0]).replace("hint", hint),
+        },
+    ].sort((a, b) => b.at - a.at);
+    let out = raw;
+    for (const part of parts)
+        out = out.slice(0, part.at) + "\u0000" + out.slice(part.at + part.length);
+    // The answer keyword is outside the two parts; the parts go back in after it is replaced
+    out = out.replace("answer", () => answer);
+    for (const part of [...parts].reverse()) out = out.replace("\u0000", () => part.text);
+    return out;
+}
+
+/**
+ * Anki's cloze text in the cloze syntax the card already uses: the first cloze pattern of the settings that reads the
+ * card's current text, with its kind of numbering (none, numbers, or overlapping letters). When the card's syntax
+ * cannot hold Anki's clozes (or none is found), the importer's conversion is used.
+ */
+function clozeInCardSyntax(
+    ankiText: string,
+    currentText: string,
+    settings: StudioSettings,
+): string | null {
+    const pieces = splitClozes(ankiText);
+    if (pieces !== null) {
+        const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");
+        for (const raw of settings.clozePatterns) {
+            let type: ClozeTypeEnum | null;
+            try {
+                type = new ClozePattern(raw).getMainClozeType(currentText);
+            } catch {
+                continue;
+            }
+            if (type === null) continue;
+            const single = spans.every((span) => span.ids.length === 1);
+            let numberOf: ((span: ClozeSpan, at: number) => string | null) | null = null;
+            if (type === ClozeTypeEnum.CLASSIC && single) numberOf = (span) => String(span.ids[0]);
+            else if (type === ClozeTypeEnum.OVERLAPPING)
+                numberOf = (span) => overlappingLabel(span.ids);
+            else if (
+                type === ClozeTypeEnum.SIMPLE &&
+                single &&
+                spans.every((span, at) => span.ids[0] === at + 1)
+            )
+                numberOf = () => null;
+            if (numberOf === null) break;
+            let at = 0;
+            return pieces
+                .map((piece) =>
+                    typeof piece === "string"
+                        ? piece
+                        : renderCloze(raw, piece.text, numberOf(piece, at++), piece.hint),
+                )
+                .join("");
+        }
+    }
+    return convertAnkiClozes(ankiText);
+}
+
+/** The lines of one file, with the edits the actions make to them (see `applyToNotes`). */
+interface LineEdits {
+    text: string;
+    done: SyncAction[];
+    failed: ApplyResult["failed"];
+    records: ApplyResult["records"];
+}
+
+type LineAction = SyncAction & { kind: "pull-update" | "push-add" | "relink" | "match-imported" };
+
+/**
+ * Applies the line edits of one file to its text, from the bottom of the file up so the line numbers of the ones above
+ * stay right. Each card is first read again as the collector reads it: if it is not the card the planner saw, the edit
+ * fails as "changed since planning". A rewritten card must read back as the same kind of card with the new text (a
+ * cloze: with the same cloze numbers and text), or the edit fails as "card format not supported for sync".
+ */
+function editLines(
+    text: string,
+    actions: LineAction[],
+    pulled: Map<SyncAction, Sides>,
+    settings: StudioSettings,
+): LineEdits {
+    const separators = separatorsOf(settings);
+    const lines = text.split("\n");
+    const out: LineEdits = { text, done: [], failed: [], records: [] };
+    const sorted = [...actions].sort((a, b) => b.card.firstLine - a.card.firstLine);
+
+    for (const action of sorted) {
+        const { card } = action;
+        const fail = (error: string) => out.failed.push({ action, error });
+        if (action.kind !== "pull-update" && card.guid === null) {
+            fail("card has no guid: call assignGuids first");
+            continue;
+        }
+        // A retried push-add whose comment is there already: nothing to write
+        if (action.kind === "push-add" && card.guidLine !== null) {
+            out.done.push(action);
+            continue;
+        }
+        const current = readCardAt(lines.join("\n"), card.firstLine, settings);
+        if (
+            current === null ||
+            current.lastLine !== card.lastLine ||
+            current.kind !== card.kind ||
+            cardHash(current.front, current.back) !== cardHash(card.front, card.back)
+        ) {
+            fail(CHANGED_SINCE_PLANNING);
+            continue;
+        }
+
+        if (action.kind !== "pull-update") {
+            lines.splice(card.lastLine + 1, 0, formatGuidComment(card.guid));
+            out.done.push(action);
+            continue;
+        }
+
+        const { note } = action;
+        const markdown = pulled.get(action) ?? note.fieldsMarkdown;
+        const region = lines.slice(card.firstLine, card.lastLine + 1).join("\n");
+        let updated: string | null = null;
+        let written: Sides | null = null;
+        if (card.kind === "cloze") {
+            const converted = clozeInCardSyntax(markdown.front, current.actual, settings);
+            // The card's text without the comments the parser left in it
+            const core = current.actual.replace(/(\s*<!--[\s\S]*?-->)+\s*$/, "").trim();
+            const at = core === "" ? -1 : region.indexOf(core);
+            if (converted !== null && at >= 0) {
+                const newText = [protectSeparators(converted, separators), markdown.back.trim()]
+                    .filter((part) => part !== "")
+                    .join(`\n${BLANK_LINE_IN_CARD}\n`);
+                updated = region.slice(0, at) + newText + region.slice(at + core.length);
+            }
+        } else {
+            const frontAt = card.front === "" ? -1 : region.indexOf(card.front);
+            const frontEnd = frontAt + card.front.length;
+            const backAt =
+                frontAt < 0 || card.back === "" ? -1 : region.indexOf(card.back, frontEnd);
+            if (backAt >= 0) {
+                const sameText = (a: string, b: string): boolean =>
+                    cardHash(a, "") === cardHash(b, "");
+                const front = sameText(card.front, markdown.front)
+                    ? card.front
+                    : protectLeadingTag(protectSeparators(markdown.front, separators));
+                const back = sameText(card.back, markdown.back)
+                    ? card.back
+                    : protectSeparators(markdown.back, separators);
+                written = { front, back };
+                updated =
+                    region.slice(0, frontAt) +
+                    front +
+                    region.slice(frontEnd, backAt) +
+                    back +
+                    region.slice(backAt + card.back.length);
+            }
+        }
+        if (updated === null) {
+            fail(FORMAT_NOT_SUPPORTED);
+            continue;
+        }
+
+        const newLines = updated.split("\n");
+        const candidate = [...lines];
+        candidate.splice(card.firstLine, card.lastLine - card.firstLine + 1, ...newLines);
+        const readBack = readCardAt(candidate.join("\n"), card.firstLine, settings);
+        const readsBack =
+            readBack !== null &&
+            readBack.lastLine === card.firstLine + newLines.length - 1 &&
+            readBack.kind === card.kind &&
+            (card.kind === "cloze"
+                ? sameNumbers(clozeNumbersOf(readBack.front), clozeNumbersOf(markdown.front)) &&
+                  normalise(readBack.front) === normalise(markdown.front)
+                : written !== null &&
+                  cardHash(readBack.front, readBack.back) ===
+                      cardHash(written.front, written.back));
+        if (!readsBack) {
+            fail(FORMAT_NOT_SUPPORTED);
+            continue;
+        }
+        lines.splice(0, lines.length, ...candidate);
+        out.done.push(action);
+        out.records.push({
+            guid: card.guid ?? "",
+            noteId: note.noteId,
+            ankiMod: note.mod,
+            obsidianHash: cardHash(readBack.front, readBack.back),
+            ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
+            path: card.sourcePath,
+        });
+    }
+    out.text = lines.join("\n");
+    return out;
+}
+
+/** The kind of card a pulled note makes: by the plugin's own type, else by the name of the note's type. */
+function kindOf(note: AnkiNoteView): NoteKind {
+    if (note.modelName === modelFor("cloze") || /cloze/i.test(note.modelName)) return "cloze";
+    if (note.modelName === modelFor("reversed") || /revers/i.test(note.modelName))
+        return "reversed";
+    return "basic";
+}
+
+/**
+ * A pulled note's front and back as Markdown, with the media its fields name saved into the vault first. A file the
+ * sync pushed (known by its Anki name, see `ankiMediaLookup`) is the vault's own file: the card keeps embedding it,
+ * and nothing is downloaded. Any other file is downloaded and saved the way the importer saves imported media: into
+ * the `attachments` folder of the target folder, reusing a file of the same name and bytes, and under a numbered name
+ * when another file has that name. A file Anki does not have stays a reference, as in an import; a download that
+ * fails fails the action.
+ */
+async function pullMarkdown(
+    vault: ImportHost,
+    note: AnkiNoteView,
+    options: NotesApplyOptions,
+): Promise<Sides> {
+    if (note.fieldsHtml === undefined) return note.fieldsMarkdown;
+    const attachments = joinPath(options.targetFolder, MEDIA_FOLDER);
+    const names = new Map<string, string>();
+    const references = [
+        ...findMediaReferences(note.fieldsHtml.front),
+        ...findMediaReferences(note.fieldsHtml.back),
+    ];
+    for (const reference of references) {
+        if (isExternalReference(reference) || names.has(reference)) continue;
+        // A file the sync pushed: the card keeps embedding the vault's own file
+        const pushed = options.ankiMediaToVault?.(reference) ?? null;
+        let name = pushed === null ? sanitizeMediaName(reference) : vaultFileName(pushed);
+        if (pushed === null && options.retrieveMedia !== undefined) {
+            const data = await options.retrieveMedia(reference).catch((error: unknown) => {
+                if (error instanceof AnkiUnreachableError) throw error;
+                throw new Error(`could not download ${reference} from Anki: ${errorText(error)}`);
+            });
+            if (data !== null) {
+                // As the importer: the same name and bytes is the same file; other bytes get a free name
+                await vault.ensureFolder(attachments);
+                name = (await writeMediaFile(vault, attachments, name, data)).name;
+            }
+        }
+        names.set(reference, name);
+    }
+    const conversion = {
+        htmlToMarkdown: options.htmlToMarkdown ?? obsidianHtmlToMarkdown,
+        resolveMedia: (reference: string) =>
+            isExternalReference(reference)
+                ? null
+                : (names.get(reference) ?? sanitizeMediaName(reference)),
+    };
+    return {
+        front: fieldToMarkdown(note.fieldsHtml.front, conversion),
+        back: fieldToMarkdown(note.fieldsHtml.back, conversion),
+    };
+}
+
+/**
+ * The deck tag on the deck note an earlier import or pull made for each Anki deck (in `targetFolder`, at
+ * {@link deckNotePath}), by deck name: what {@link deckTags} needs as `existing` so a deck keeps the tag it was given.
+ */
+export async function existingDeckTags(
+    vault: Pick<ImportHost, "listNotes" | "readText">,
+    targetFolder: string,
+    decks: string[],
+    flashcardTag: string,
+): Promise<Map<string, string>> {
+    const existing = new Map<string, string>();
+    const paths = new Map(decks.map((name) => [deckNotePath(targetFolder, name), name]));
+    for (const notePath of await vault.listNotes(targetFolder)) {
+        const name = paths.get(notePath);
+        if (name === undefined) continue;
+        const tag = deckTagOfNote(await vault.readText(notePath), flashcardTag);
+        if (tag !== null) existing.set(name, tag);
+    }
+    return existing;
+}
+
+/**
+ * Carries out the note side of a plan, never writing outside a card's own lines and its comments:
+ *
+ * - `pull-update`: media first (see `pullMarkdown`), then the file is read again. The card must still be the card the
+ *   planner saw, read with the collector's parser, or the action fails with "changed since planning" and the file is
+ *   left as it is. Basic and reversed cards get only the changed side's text replaced in their lines (separators,
+ *   layout, SR and anki comments and every other byte stay); a cloze card's text is replaced by Anki's, written in the
+ *   cloze syntax the card already uses. The result must read back as the same kind of card with the new text, or the
+ *   action fails with "card format not supported for sync" and nothing is written.
+ * - `push-add`: the guid comment goes on the line after the card's last line, after the same check. The card must
+ *   have a guid already (see `assignGuids`). A card that has its comment already (a retried add) needs nothing.
+ * - `relink` of a card with no guid comment (a card matched again to its pending add), and `match-imported` of a card
+ *   with no guid comment (a card of a deck sent earlier with the .apkg export): the comment is written, as for a
+ *   push-add. With a comment, both are the Anki side's alone.
+ * - `pull-add`: the note becomes a card at the end of its deck's note in the target folder, as the importer adds
+ *   cards (a new deck note with the deck's tag when there is none). The tag line of an existing note is not changed.
+ *   The card's comment holds the action's guid (see `assignGuids`), which the Anki side writes into the note's FS id.
+ *
+ * All edits to one file are made in one read-modify-write, bottom-up. Not carried out here, and returned neither
+ * done nor failed: the Anki-side kinds (`push-update`, `move-back`, a match-imported or relink of a card with a
+ * comment), and `conflict`, `gone-*` and every `unlinked` reason, which go to the panel. Nothing is ever deleted.
+ */
+export async function applyToNotes(
+    vault: ImportHost,
+    actions: SyncAction[],
+    options: NotesApplyOptions,
+): Promise<ApplyResult> {
+    const result: ApplyResult = { done: [], failed: [], records: [] };
+
+    // Pulled text, with its media in the vault first
+    const pulled = new Map<SyncAction, Sides>();
+    const ready: SyncAction[] = [];
+    for (const action of actions) {
+        if (action.kind === "pull-add" && action.guid === undefined) {
+            result.failed.push({
+                action,
+                error: "no guid for the new card: call assignGuids first",
+            });
+            continue;
+        }
+        if (action.kind === "pull-update" || action.kind === "pull-add") {
+            try {
+                pulled.set(action, await pullMarkdown(vault, action.note, options));
+            } catch (error) {
+                result.failed.push(failure(action, error));
+                continue;
+            }
+        }
+        ready.push(action);
+    }
+
+    // Line edits, by file
+    const byFile = new Map<string, LineAction[]>();
+    for (const action of ready) {
+        const isLineEdit =
+            action.kind === "pull-update" ||
+            action.kind === "push-add" ||
+            ((action.kind === "relink" || action.kind === "match-imported") &&
+                action.card.guidLine === null);
+        if (!isLineEdit) continue;
+        const list = byFile.get(action.card.sourcePath) ?? [];
+        list.push(action);
+        byFile.set(action.card.sourcePath, list);
+    }
+    for (const [path, edits] of byFile) {
+        try {
+            const before = await vault.readText(path);
+            let outcome = editLines(before, edits, pulled, options.settings);
+            // A file none of whose edits changes it is not written at all
+            if (outcome.text !== before) {
+                await vault.processText(path, (text) => {
+                    outcome = editLines(text, edits, pulled, options.settings);
+                    return outcome.text;
+                });
+            }
+            result.done.push(...outcome.done);
+            result.failed.push(...outcome.failed);
+            result.records.push(...outcome.records);
+        } catch (error) {
+            for (const action of edits) result.failed.push({ action, error: errorText(error) });
+        }
+    }
+
+    // New notes from Anki, by deck
+    const byDeck = new Map<
+        string,
+        { action: SyncAction; note: AnkiNoteView; sides: Sides; card: ImportedCard }[]
+    >();
+    for (const action of ready) {
+        if (action.kind !== "pull-add" || action.guid === undefined) continue;
+        const { note } = action;
+        const sides = pulled.get(action) ?? note.fieldsMarkdown;
+        const built = buildCard(
+            kindOf(note),
+            [sides.front, sides.back],
+            options.basicStyle ?? "multi",
+            separatorsOf(options.settings),
+        );
+        if ("skipped" in built) {
+            result.failed.push({ action, error: `the note cannot be a card (${built.skipped})` });
+            continue;
+        }
+        const list = byDeck.get(note.deck) ?? [];
+        list.push({ action, note, sides, card: { markdown: built.markdown, guid: action.guid } });
+        byDeck.set(note.deck, list);
+    }
+    let tagOfDeck: Map<string, string> | null = null;
+    for (const [deck, entries] of byDeck) {
+        const path = deckNotePath(options.targetFolder, deck);
+        const cards = entries.map((entry) => entry.card);
+        try {
+            if (await vault.exists(path)) {
+                // No tags: the tag line of an existing note is never rewritten
+                await vault.processText(path, (text) => appendToDeckNote(text, cards, []));
+            } else {
+                if (tagOfDeck === null) {
+                    // As the importer: a deck note made again keeps the tag the folder's notes have
+                    const decks = [...byDeck.keys()];
+                    tagOfDeck = deckTags(
+                        options.flashcardTag,
+                        decks,
+                        await existingDeckTags(
+                            vault,
+                            options.targetFolder,
+                            decks,
+                            options.flashcardTag,
+                        ),
+                    );
+                }
+                await vault.ensureFolder(path.slice(0, path.lastIndexOf("/")));
+                await vault.createText(
+                    path,
+                    formatDeckNote(tagLine(tagOfDeck.get(deck), []), cards),
+                );
+            }
+        } catch (error) {
+            for (const { action } of entries)
+                result.failed.push({ action, error: errorText(error) });
+            continue;
+        }
+        for (const { action, note, sides, card } of entries) {
+            result.done.push(action);
+            result.records.push({
+                guid: card.guid,
+                noteId: note.noteId,
+                ankiMod: note.mod,
+                obsidianHash: cardHash(sides.front, sides.back),
+                ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
+                path,
+                linkedAt: options.now ?? Date.now(),
+            });
+        }
+    }
+    return result;
+}
+
+const GUID_COMMENT = /^\s*<!--anki:(.*?)-->\s*$/;
+
+/**
+ * The text without a card: its lines and its `<!--anki:...-->` comment (its schedule comment is in its lines), or null
+ * when the card is not the one the planner saw (read as the collector reads it) or its comment no longer holds its
+ * guid. No other line is touched, blank lines around the card included.
+ */
+function withoutCard(text: string, card: LinkedCard, settings: StudioSettings): string | null {
+    const lines = text.split("\n");
+    const current = readCardAt(text, card.firstLine, settings);
+    if (
+        current === null ||
+        current.lastLine !== card.lastLine ||
+        current.kind !== card.kind ||
+        cardHash(current.front, current.back) !== cardHash(card.front, card.back)
+    )
+        return null;
+    let last = card.lastLine;
+    if (card.guidLine !== null) {
+        const found = GUID_COMMENT.exec(lines[card.guidLine] ?? "");
+        if (found === null || decodeGuid(found[1]) !== card.guid) return null;
+        last = Math.max(last, card.guidLine);
+    }
+    lines.splice(card.firstLine, last - card.firstLine + 1);
+    return lines.join("\n");
+}
+
+/**
+ * Deletes a card from its note, for the panel's "Delete in Obsidian" after the user confirmed it: the card's lines and
+ * its comments go, nothing else. Rejects with "changed since planning", leaving the note as it is, when the card is
+ * not the one the sync listed.
+ */
+export async function deleteCardLines(
+    vault: ImportHost,
+    card: LinkedCard,
+    settings: StudioSettings,
+): Promise<void> {
+    if (withoutCard(await vault.readText(card.sourcePath), card, settings) === null)
+        throw new Error(CHANGED_SINCE_PLANNING);
+    await vault.processText(card.sourcePath, (text) => {
+        const updated = withoutCard(text, card, settings);
+        if (updated === null) throw new Error(CHANGED_SINCE_PLANNING);
+        return updated;
+    });
+}
+
+export interface ScheduleApplyResult {
+    done: ScheduleUpdate[];
+    failed: { update: ScheduleUpdate; error: string }[];
+    /** The schedule (fixed fields, see `segmentSchedule`) each done update's segment has in the note after it. */
+    written: Map<ScheduleUpdate, string>;
+}
+
+const SR_COMMENT = /<!--SR:(.*?)-->/;
+
+/** Whether a segment's fields are FSRS's (ten fixed fields) rather than SM-2's (three). */
+const isFsrs = (fields: string[]): boolean => fields[0].trim() === FSRS_COMMENT_PREFIX;
+
+/** A segment written for a card never reviewed, which holds no values to keep. */
+const isPlaceholder = (fields: string[]): boolean =>
+    isFsrs(fields)
+        ? fields[1]?.trim() === "-"
+        : fields[0].trim().startsWith(Sm2State.dummyDueDateForNewCard);
+
+/**
+ * One segment (the text between two `!`) with an update made to it: the new schedule (with `keepFields` from the old
+ * one when both are in the same format), then the old metadata tokens with the update's suspended and flag. A
+ * state-only update keeps the schedule's fields and FSRS-7's token as they were.
+ */
+function updatedSegment(old: string | null, update: ScheduleUpdate, placeholder: string): string {
+    const base = (old ?? placeholder).trim();
+    const fields = base.split(",");
+    const fixedCount = isFsrs(fields) ? 10 : 3;
+    const fixed = fields.slice(0, fixedCount);
+    const meta = parseSegmentMeta(base);
+    if (update.meta?.suspended !== undefined) meta.suspended = update.meta.suspended;
+    if (update.meta?.flag !== undefined) meta.flag = update.meta.flag;
+
+    let schedule: string[];
+    if (update.srSegment === null) {
+        const fsrs7 = fields
+            .slice(fixedCount)
+            .filter((token) => token.trim().startsWith(FSRS7_TOKEN_PREFIX));
+        schedule = [...fixed, ...fsrs7];
+    } else {
+        schedule = update.srSegment.replace(/^!/, "").split(",");
+        const keep = old !== null && isFsrs(schedule) === isFsrs(fields) && !isPlaceholder(fields);
+        for (const at of keep ? (update.keepFields ?? []) : []) {
+            if (at < schedule.length && fixed[at] !== undefined) schedule[at] = fixed[at].trim();
+        }
+    }
+    return schedule.join(",") + formatMetaTokens(meta);
+}
+
+/**
+ * The text of an SR comment (between `<!--SR:` and `-->`) with one segment changed, counting segments as the reader
+ * does (the non-empty pieces between `!`). A comment with fewer segments gets placeholders up to it.
+ */
+function editComment(comment: string, update: ScheduleUpdate, placeholder: string): string {
+    const pieces = comment.split("!");
+    let seen = -1;
+    for (let at = 0; at < pieces.length; at++) {
+        if (pieces[at].trim() === "") continue;
+        seen++;
+        if (seen === update.segment) {
+            pieces[at] = updatedSegment(pieces[at], update, placeholder);
+            return pieces.join("!");
+        }
+    }
+    let out = comment;
+    for (; seen < update.segment - 1; seen++) out += "!" + placeholder;
+    return out + "!" + updatedSegment(null, update, placeholder);
+}
+
+/**
+ * Applies the schedule updates of one file to its text, card by card from the bottom up. Each card is first read
+ * again as the collector reads it; a card that is not the one collected fails as "changed since planning". Only its
+ * SR comment changes: the first one in its lines, or a new one on the line after the card when it has none. The card
+ * must read back as the same card.
+ */
+function editSchedules(
+    text: string,
+    updates: ScheduleUpdate[],
+    settings: StudioSettings,
+): {
+    text: string;
+    done: ScheduleUpdate[];
+    failed: ScheduleApplyResult["failed"];
+    written: ScheduleApplyResult["written"];
+} {
+    const out = {
+        text,
+        done: [] as ScheduleUpdate[],
+        failed: [] as ScheduleApplyResult["failed"],
+        written: new Map<ScheduleUpdate, string>(),
+    };
+    const lines = text.split("\n");
+    const byCard = new Map<number, ScheduleUpdate[]>();
+    for (const update of updates) {
+        const list = byCard.get(update.card.firstLine) ?? [];
+        list.push(update);
+        byCard.set(update.card.firstLine, list);
+    }
+    const placeholder =
+        settings.algorithm === SchedulerKind.FSRS
+            ? FSRS_EMPTY_SCHEDULE_COMMENT.slice(1)
+            : `${Sm2State.dummyDueDateForNewCard},${Sm2State.initialInterval},${settings.baseEase}`;
+
+    for (const firstLine of [...byCard.keys()].sort((a, b) => b - a)) {
+        const group = byCard.get(firstLine);
+        const { card } = group[0];
+        const fail = (error: string) => {
+            for (const update of group) out.failed.push({ update, error });
+        };
+        const current = readCardAt(lines.join("\n"), card.firstLine, settings);
+        if (
+            current === null ||
+            current.lastLine !== card.lastLine ||
+            current.kind !== card.kind ||
+            cardHash(current.front, current.back) !== cardHash(card.front, card.back) ||
+            group.some((update) => update.card.lastLine !== card.lastLine)
+        ) {
+            fail(CHANGED_SINCE_PLANNING);
+            continue;
+        }
+
+        const candidate = [...lines];
+        let at = -1;
+        for (let line = card.firstLine; line <= card.lastLine && at < 0; line++)
+            if (SR_COMMENT.test(lines[line])) at = line;
+        let lastLine = card.lastLine;
+        if (at >= 0) {
+            candidate[at] = lines[at].replace(SR_COMMENT, (_match, comment: string) => {
+                let edited = comment;
+                for (const update of group) edited = editComment(edited, update, placeholder);
+                return `<!--SR:${edited}-->`;
+            });
+        } else {
+            let comment = "";
+            for (const update of group) comment = editComment(comment, update, placeholder);
+            candidate.splice(card.lastLine + 1, 0, `<!--SR:${comment}-->`);
+            lastLine++;
+        }
+
+        const readBack = readCardAt(candidate.join("\n"), card.firstLine, settings);
+        if (
+            readBack === null ||
+            readBack.lastLine !== lastLine ||
+            readBack.kind !== card.kind ||
+            cardHash(readBack.front, readBack.back) !== cardHash(card.front, card.back)
+        ) {
+            fail(FORMAT_NOT_SUPPORTED);
+            continue;
+        }
+        lines.splice(0, lines.length, ...candidate);
+        out.done.push(...group);
+        const comment = SR_COMMENT.exec(candidate[at >= 0 ? at : card.lastLine + 1])?.[1] ?? "";
+        const pieces = CommentParser.splitSegments(comment);
+        for (const update of group)
+            if (pieces[update.segment] !== undefined)
+                out.written.set(update, segmentSchedule(pieces[update.segment]));
+    }
+    out.text = lines.join("\n");
+    return out;
+}
+
+/**
+ * Writes Anki's schedules and card states (from `pullSchedules` and `syncStates`) into the cards' SR comments, never
+ * writing anything else: only the segments named change, and in them only the schedule fields and the `susp` and
+ * `flag=` tokens; `id=`, other tokens and every other byte of the note stay. A card with no SR comment gets one on the
+ * line after its last line, with placeholders for the segments before the one written.
+ *
+ * Each file is read, edited and written in one read-modify-write, the same guarded way as `applyToNotes`: a card whose
+ * text changed since it was collected is skipped and reported ("changed since planning"), and a card that would not
+ * read back as the same card is left as it was ("card format not supported for sync").
+ */
+export async function applyScheduleUpdates(
+    vault: ImportHost,
+    updates: ScheduleUpdate[],
+    options: { settings: StudioSettings },
+): Promise<ScheduleApplyResult> {
+    const result: ScheduleApplyResult = { done: [], failed: [], written: new Map() };
+    const byFile = new Map<string, ScheduleUpdate[]>();
+    for (const update of updates) {
+        const list = byFile.get(update.card.sourcePath) ?? [];
+        list.push(update);
+        byFile.set(update.card.sourcePath, list);
+    }
+    for (const [path, edits] of byFile) {
+        try {
+            const before = await vault.readText(path);
+            let outcome = editSchedules(before, edits, options.settings);
+            if (outcome.text !== before) {
+                await vault.processText(path, (text) => {
+                    outcome = editSchedules(text, edits, options.settings);
+                    return outcome.text;
+                });
+            }
+            result.done.push(...outcome.done);
+            result.failed.push(...outcome.failed);
+            for (const [update, schedule] of outcome.written) result.written.set(update, schedule);
+        } catch (error) {
+            for (const update of edits) result.failed.push({ update, error: errorText(error) });
+        }
+    }
+    return result;
+}

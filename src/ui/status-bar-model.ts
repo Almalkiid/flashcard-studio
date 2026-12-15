@@ -1,4 +1,6 @@
+import type { RunnerStatus } from "src/anki-sync/sync-runner";
 import { PRODUCT_NAME } from "src/data/product";
+import { IBaseLocale } from "src/lang/en-strings";
 import { t } from "src/lang/translate";
 
 export type StatusItemKind = "cards" | "notes" | "update";
@@ -60,4 +62,41 @@ export function isNewerVersion(latest: string, installed: string): boolean {
         if (difference !== 0) return difference > 0;
     }
     return false;
+}
+
+/** What a status of the Anki sync means for the person, in words that say what to do. */
+const ANKI_STATUS_TEXT: Record<RunnerStatus, keyof IBaseLocale> = {
+    synced: "ANKI_STATUS_SYNCED",
+    syncing: "ANKI_STATUS_SYNCING",
+    error: "ANKI_STATUS_ERROR",
+    "paused-profile": "ANKI_STATUS_PAUSED_PROFILE",
+    "no-profile": "ANKI_STATUS_NO_PROFILE",
+    "not-running": "ANKI_STATUS_NOT_RUNNING",
+    "not-ankiconnect": "ANKI_STATUS_NOT_ANKICONNECT",
+    "too-old": "ANKI_STATUS_TOO_OLD",
+};
+
+export function ankiStatusText(status: RunnerStatus): string {
+    return t(ANKI_STATUS_TEXT[status]);
+}
+
+export type AnkiDotLook = "synced" | "syncing" | "not-open" | "error";
+
+/**
+ * The Anki sync's status bar dot: hidden while the sync is off (no status), else one of four looks, with the status in
+ * words as its tooltip. Every problem other than a closed Anki looks like an error.
+ */
+export function ankiDotState(status: RunnerStatus | null): {
+    visible: boolean;
+    look: AnkiDotLook;
+    label: string;
+} {
+    if (status === null) return { visible: false, look: "synced", label: "" };
+    const look: AnkiDotLook =
+        status === "synced" || status === "syncing"
+            ? status
+            : status === "not-running"
+              ? "not-open"
+              : "error";
+    return { visible: true, look, label: ankiStatusText(status) };
 }

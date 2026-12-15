@@ -86,7 +86,7 @@ export interface ImportResult {
     notePaths: string[];
 }
 
-const MEDIA_FOLDER = "attachments";
+export const MEDIA_FOLDER = "attachments";
 
 /** Gives the browser a turn, so the progress display can update while a long import runs. */
 const yieldToUi = (): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -118,7 +118,7 @@ function findMediaName(reference: string, names: Set<string>): string | null {
 }
 
 /** Writes one media file into the attachments folder, unless the same file is already there. */
-async function writeMediaFile(
+export async function writeMediaFile(
     host: ImportHost,
     attachments: string,
     wanted: string,

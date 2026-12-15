@@ -1,6 +1,7 @@
 import "src/ui/global.css";
 import { Menu, Notice, Platform, TAbstractFile, TFile } from "obsidian";
 
+import type { RunnerStatus } from "src/anki-sync/sync-runner";
 import { DataStore } from "src/data/data-store/store";
 import { STUDIO_TAB_VIEW } from "src/data/formats";
 import { SettingsManager } from "src/data/stored-data";
@@ -98,6 +99,11 @@ export class UIManager {
     public onDataChanged(): void {
         this.updateStatusBar();
         this.sidebarManager.redraw();
+    }
+
+    /** Shows the Anki sync's status as the status bar dot; null hides it (sync off). */
+    public renderAnkiSync(status: RunnerStatus | null): void {
+        this.statusBar.renderAnkiSync(status);
     }
 
     public updateStatusBar(): void {

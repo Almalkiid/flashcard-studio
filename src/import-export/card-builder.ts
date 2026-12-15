@@ -55,7 +55,7 @@ function protectSeparator(text: string, separator: string): string {
 }
 
 /** Protects both single-line separators, the basic and the reversed one. */
-function protectSeparators(text: string, separators: CardSeparators): string {
+export function protectSeparators(text: string, separators: CardSeparators): string {
     return protectSeparator(
         protectSeparator(text, separators.singleLine),
         separators.singleLineReversed,
@@ -63,7 +63,7 @@ function protectSeparators(text: string, separators: CardSeparators): string {
 }
 
 /** A `#word` at the very start of a card is read as the card's deck. */
-function protectLeadingTag(text: string): string {
+export function protectLeadingTag(text: string): string {
     return /^\s*#[^\s#]/.test(text) ? text.replace("#", "\\#") : text;
 }
 

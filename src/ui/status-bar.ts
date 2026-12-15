@@ -1,6 +1,7 @@
 import "src/ui/status-bar.css";
 import { Platform, request, setIcon, setTooltip } from "obsidian";
 
+import type { RunnerStatus } from "src/anki-sync/sync-runner";
 import { LATEST_RELEASE_API_URL } from "src/data/product";
 import { STUDIO_ICON } from "src/icons/studio-icon";
 import { IBaseLocale } from "src/lang/en-strings";
@@ -8,6 +9,7 @@ import { t } from "src/lang/translate";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import type FlashcardStudioPlugin from "src/studio-plugin";
 import {
+    ankiDotState,
     isNewerVersion,
     StatusBarInput,
     StatusItemKind,
@@ -23,14 +25,15 @@ interface ItemSpec {
 }
 
 /**
- * The plugin's status bar items: cards due, notes due, and a hint that a newer release exists. Obsidian has no status
- * bar on a phone, so there the items are never made.
+ * The plugin's status bar items: cards due, notes due, a hint that a newer release exists, and the Anki sync's dot.
+ * Obsidian has no status bar on a phone, so there the items are never made.
  */
 export class StatusBar {
     private readonly items = new Map<StatusItemKind, { el: HTMLElement; text: HTMLElement }>();
     private updateAvailable = false;
     private lastUpdateCheck = 0;
     private lastInput: Omit<StatusBarInput, "updateAvailable"> | null = null;
+    private ankiDot: HTMLElement | null = null;
 
     constructor(private readonly plugin: FlashcardStudioPlugin) {
         if (Platform.isMobile) return;
@@ -60,6 +63,24 @@ export class StatusBar {
             }
             this.items.set(kind, { el, text });
         }
+
+        // The Anki sync: a dot that opens the sync panel, shown while the sync is on
+        const dot = plugin.addStatusBarItem();
+        dot.addClasses(["fs-status-item", "fs-anki-sync-dot", "mod-clickable", "fs-is-hidden"]);
+        dot.createSpan({ cls: "fs-anki-sync-dot-mark" });
+        dot.addEventListener("click", () => void this.plugin.openAnkiSyncPanel());
+        this.ankiDot = dot;
+    }
+
+    /** Shows the Anki sync's status as the dot (null: sync off, the dot hidden). */
+    public renderAnkiSync(status: RunnerStatus | null): void {
+        const dot = this.ankiDot;
+        if (dot === null) return;
+        const state = ankiDotState(status);
+        dot.toggleClass("fs-is-hidden", !state.visible);
+        dot.dataset.look = state.look;
+        dot.setAttribute("aria-label", state.label);
+        if (state.visible) setTooltip(dot, state.label);
     }
 
     /** Shows the items for `input`, and, when the update hint is on, looks for a newer release at most once a day. */

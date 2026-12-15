@@ -81,7 +81,7 @@ describe("loadData against the golden vectors (plugin-data.json)", () => {
         }).toEqual(expectedOf(c.name, c.result));
     });
 
-    test("the defaults are those of the golden run, plus the review order, the FSRS load balancing and schedule comment hiding", () => {
+    test("the defaults are those of the golden run, plus the review order, the FSRS load balancing and schedule comment hiding and the Anki sync keys", () => {
         const expected = JSON.parse(JSON.stringify(golden.defaultData));
         // JSON cannot hold undefined: the four legacy keys are marked in the golden file and left out of the copy
         for (const [key, value] of Object.entries(expected.settings)) {
@@ -97,6 +97,12 @@ describe("loadData against the golden vectors (plugin-data.json)", () => {
         delete actual.settings.fsrsVersion;
         expect(actual.settings.hideScheduleCommentsWhileEditing).toBe(true);
         delete actual.settings.hideScheduleCommentsWhileEditing;
+        expect(actual.settings.ankiSyncEnabled).toBe(false);
+        delete actual.settings.ankiSyncEnabled;
+        expect(actual.settings.ankiConnectUrl).toBe("http://127.0.0.1:8765");
+        delete actual.settings.ankiConnectUrl;
+        expect(actual.settings.ankiLinkedDecks).toEqual([]);
+        delete actual.settings.ankiLinkedDecks;
         expect(actual).toEqual(expected);
     });
 });
