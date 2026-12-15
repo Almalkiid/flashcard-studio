@@ -92,6 +92,10 @@ export class FakeAnki {
     readonly media = new Map<string, string>();
     /** Card scheduling state by card id (cards made with `addFakeCard`). */
     readonly cards = new Map<number, FakeCard>();
+    /** The deck of a card that is not in its note's deck (a note with cards in two decks, or a filtered deck). */
+    readonly cardDecks = new Map<number, string>();
+    /** Cards that sit in a filtered deck: `cardsInfo` reports that deck, `deck:filtered` finds them. */
+    readonly filteredCards = new Set<number>();
     /** Review history by card id. */
     readonly revlog = new Map<number, FakeReview[]>();
     /** Answers recorded by `answerCards` and `scheduling.answer`, in order. */
@@ -294,7 +298,12 @@ export class FakeAnki {
                 const card = this.cards.get(id);
                 const fields: Partial<FakeCard> = card === undefined ? {} : { ...card };
                 delete fields.fsrsMemory;
-                return { ...fields, cardId: id, note: note.noteId, deckName: note.deck };
+                return {
+                    ...fields,
+                    cardId: id,
+                    note: note.noteId,
+                    deckName: this.cardDecks.get(id) ?? note.deck,
+                };
             }),
         );
         this.on("getReviewsOfCards", (p) => {
@@ -332,6 +341,12 @@ export class FakeAnki {
             return keys.map(() => true);
         });
         this.on("findCards", (p) => {
+            const filtered = /^cid:([\d,]+) deck:filtered$/.exec(p.query as string);
+            if (filtered !== null)
+                return filtered[1]
+                    .split(",")
+                    .map(Number)
+                    .filter((id) => this.filteredCards.has(id));
             const found = /^cid:(\d+) prop:due<=(-?\d+)$/.exec(p.query as string);
             if (found === null)
                 throw new Error(`fake findCards: unsupported query ${JSON.stringify(p.query)}`);

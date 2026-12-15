@@ -1,5 +1,6 @@
 import { cardHash } from "src/anki-sync/card-text";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
+import { TextMatch } from "src/import-export/deck-map";
 import { LinkedCard } from "src/import-export/export-collector";
 
 /** One Anki note as the sync sees it: its fields already converted to Markdown. */
@@ -14,6 +15,32 @@ export interface AnkiNoteView {
     fieldsHtml?: { front: string; back: string };
     tags: string[];
     mod: number;
+}
+
+/**
+ * The exact text matches of vault cards against Anki notes in ANY deck: the evidence of which Anki deck a deck note
+ * belongs to. A match means what it means for imported cards in `planSync` (same front, same text) without the deck
+ * having to be the card's. Only notes with no FS id that no card claimed. Keyed by the card's note path; per card,
+ * `decks` has one entry per matching Anki note (empty when none match).
+ */
+export function matchAcrossDecks(
+    cards: { path: string; guid: string; front: string; back: string }[],
+    notes: AnkiNoteView[],
+    claimed: ReadonlySet<number>,
+): Map<string, TextMatch[]> {
+    const free = notes.filter((note) => note.fsId === null && !claimed.has(note.noteId));
+    const byPath = new Map<string, TextMatch[]>();
+    for (const card of cards) {
+        const front = frontKey(card.front);
+        const hash = cardHash(card.front, card.back);
+        const decks = free
+            .filter(
+                (note) => frontKey(note.fieldsMarkdown.front) === front && noteHash(note) === hash,
+            )
+            .map((note) => note.deck);
+        byPath.set(card.path, [...(byPath.get(card.path) ?? []), { guid: card.guid, decks }]);
+    }
+    return byPath;
 }
 
 /**

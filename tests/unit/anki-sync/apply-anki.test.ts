@@ -3,6 +3,7 @@ import {
     ankiMediaFetcher,
     applyToAnki,
     assignGuids,
+    guidDecksOf,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
@@ -615,5 +616,61 @@ describe("applyToAnki: an edit in the same second as the planner's read", () => 
         const result = await applyToAnki(client, [action], media(), options);
         expect(result.failed).toHaveLength(1);
         expect(note.fields.Back).toBe("edit made in Anki");
+    });
+});
+
+describe("guidDecksOf", () => {
+    test("every guid is looked up, in batches", async () => {
+        const { fake, client } = await setup();
+        const guids: string[] = [];
+        for (let i = 0; i < 60; i++) {
+            guids.push(`g${i}`);
+            fake.addFakeNote({
+                modelName: "Flashcard Studio Basic",
+                deck: "Spanish",
+                fields: { Front: `f${i}`, Back: "b", "FS id": `g${i}` },
+            });
+        }
+        fake.calls.length = 0;
+        const found = await guidDecksOf(client, guids, {});
+        expect(found.size).toBe(60);
+        expect(found.get("g59")).toEqual(["Spanish"]);
+        expect(callsOf(fake, "multi").length).toBeLessThanOrEqual(2);
+    });
+
+    test("a filtered-deck card gives no evidence", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "f", Back: "b", "FS id": "g1" },
+        });
+        fake.cardDecks.set(note.cards[0], "Filtered Deck 1");
+        fake.filteredCards.add(note.cards[0]);
+        expect((await guidDecksOf(client, ["g1"], {})).has("g1")).toBe(false);
+    });
+
+    test("an Anki note with cards in two decks gives both", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            cards: [501, 502, 503],
+            fields: { Front: "f", Back: "b", "FS id": "g1" },
+        });
+        fake.cardDecks.set(502, "French");
+        fake.cardDecks.set(503, "Filtered Deck 1");
+        fake.filteredCards.add(503);
+        const found = await guidDecksOf(client, ["g1", "g2"], {});
+        expect(found.get("g1")).toEqual(["French", "Spanish"]);
+        expect(found.has("g2")).toBe(false);
+        const linked = await guidDecksOf(client, ["g9"], { g9: { noteId: note.noteId } });
+        expect(linked.get("g9")).toEqual(["French", "Spanish"]);
+    });
+
+    test("a failed call throws", async () => {
+        const { fake, client } = await setup();
+        fake.closed = true;
+        await expect(guidDecksOf(client, ["g1"], {})).rejects.toThrow();
     });
 });

@@ -1,5 +1,5 @@
 import { cardHash } from "src/anki-sync/card-text";
-import { AnkiNoteView, planSync, SyncAction } from "src/anki-sync/plan-sync";
+import { AnkiNoteView, matchAcrossDecks, planSync, SyncAction } from "src/anki-sync/plan-sync";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { emptyCardMeta } from "src/data/card-meta";
 import { LinkedCard } from "src/import-export/export-collector";
@@ -499,5 +499,42 @@ describe("planSync: code blocks", () => {
             records: [record({ obsidianHash: hash, ankiMarkdownHash: hash })],
         });
         expect(kinds(actions)).toContain("push-update");
+    });
+});
+
+describe("matchAcrossDecks", () => {
+    const vaultCard = { path: "Spanish.md", guid: "g1", front: "hola", back: "hello" };
+    const free = (over: Partial<AnkiNoteView> = {}) => note({ fsId: null, ...over });
+
+    test("finds an exact match in any deck", () => {
+        const found = matchAcrossDecks([vaultCard], [free({ deck: "Other::Deck" })], new Set());
+        expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: ["Other::Deck"] }]);
+    });
+
+    test("the same question in two decks gives two decks", () => {
+        const found = matchAcrossDecks(
+            [vaultCard],
+            [free({ noteId: 1, deck: "A" }), free({ noteId: 2, deck: "B" })],
+            new Set(),
+        );
+        expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: ["A", "B"] }]);
+    });
+
+    test("an edited card gives no match", () => {
+        const found = matchAcrossDecks(
+            [vaultCard],
+            [free({ fieldsMarkdown: { front: "hola", back: "bye" } })],
+            new Set(),
+        );
+        expect(found.get("Spanish.md") ?? []).toEqual([{ guid: "g1", decks: [] }]);
+    });
+
+    test("a claimed or FS id note is never a match", () => {
+        const found = matchAcrossDecks(
+            [vaultCard],
+            [free({ noteId: 1 }), note({ noteId: 2, fsId: "g1" })],
+            new Set([1]),
+        );
+        expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: [] }]);
     });
 });

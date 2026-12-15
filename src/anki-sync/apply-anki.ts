@@ -206,59 +206,73 @@ function fsIdQuery(guid: string): string {
     return `"${FS_ID}:${guid.replace(/[\\"*_:]/g, "\\$&")}"`;
 }
 
-/** The most guids of one older deck note whose deck is looked up, by link record and by FS id each. */
-const GUID_PROBES = 5;
+/** The most guids looked up in one round-trip. */
+const GUID_BATCH = 50;
 
 /**
- * The guids of older deck notes whose Anki deck is known, by that deck: the proof of which deck such a note belongs to.
- * A guid with a link record is the linked note's (its deck now, so a deck renamed in Anki is told apart); one without
- * is looked for by FS id. Only the notes of those guids are read, a few guids per older note (`groups`, one list per
- * note). A guid no note has is left out: nothing is known of it.
+ * The Anki decks of the notes of the given guids: for each guid, the sorted unique decks of ALL cards of its note (a
+ * note with cards in two decks gives both). A guid with a link record is the linked note's; one without is looked
+ * for by FS id (AnkiConnect cannot search by guid). A guid no note has gives nothing. A card in a filtered deck
+ * contributes nothing (the filtered deck is not where the card lives). Every guid is looked up, in batches; a failed
+ * call throws, so the caller can pass empty evidence.
  */
 export async function guidDecksOf(
     client: AnkiConnect,
-    groups: string[][],
+    guids: string[],
     links: Record<string, { noteId: number }>,
-): Promise<Map<string, Set<string>>> {
-    const guids = new Map<string, Set<string>>();
-    const noteOf = new Map<string, number>();
-    const search: string[] = [];
-    for (const group of groups) {
-        const linked = group.filter((guid) => links[guid] !== undefined);
-        for (const guid of linked.slice(0, GUID_PROBES)) noteOf.set(guid, links[guid].noteId);
-        search.push(...group.filter((guid) => links[guid] === undefined).slice(0, GUID_PROBES));
+): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const unique = [...new Set(guids)];
+    for (let from = 0; from < unique.length; from += GUID_BATCH) {
+        const batch = unique.slice(from, from + GUID_BATCH);
+        const noteOf = new Map<string, number>();
+        const search: string[] = [];
+        for (const guid of batch) {
+            if (links[guid] !== undefined) noteOf.set(guid, links[guid].noteId);
+            else search.push(guid);
+        }
+        if (search.length > 0) {
+            const found = (await client.multi(
+                search.map((guid) => ({ action: "findNotes", params: { query: fsIdQuery(guid) } })),
+            )) as number[][];
+            search.forEach((guid, at) => {
+                if (found[at].length > 0) noteOf.set(guid, found[at][0]);
+            });
+        }
+        const infos = await notesInfo(client, [...new Set(noteOf.values())]);
+        const cardIds = new Set<number>();
+        for (const info of infos.values()) for (const id of info.cards) cardIds.add(id);
+        const deckOf = new Map<number, string>();
+        if (cardIds.size > 0) {
+            const ids = [...cardIds];
+            const read = await client.call<{ cardId?: number; deckName?: string }[]>("cardsInfo", {
+                cards: ids,
+            });
+            // A card in a filtered deck reports that deck as its own; `cardsInfo` has no way to tell, so the cards
+            // Anki's search puts in a filtered deck (`deck:filtered`, via `findCards`) are left out
+            const filtered = new Set(
+                await client.call<number[]>("findCards", {
+                    query: `cid:${ids.join(",")} deck:filtered`,
+                }),
+            );
+            for (const card of read)
+                if (card.cardId !== undefined && card.deckName !== undefined)
+                    if (!filtered.has(card.cardId)) deckOf.set(card.cardId, card.deckName);
+        }
+        for (const [guid, noteId] of noteOf) {
+            const info = infos.get(noteId);
+            if (info === undefined) continue;
+            // A note found by FS id is the guid's only when the field says so
+            if (links[guid] === undefined && info.fields[FS_ID]?.value.trim() !== guid) continue;
+            const decks = new Set<string>();
+            for (const id of info.cards) {
+                const deck = deckOf.get(id);
+                if (deck !== undefined) decks.add(deck);
+            }
+            if (decks.size > 0) result.set(guid, [...decks].sort());
+        }
     }
-    if (search.length > 0) {
-        const found = (await client.multi(
-            search.map((guid) => ({ action: "findNotes", params: { query: fsIdQuery(guid) } })),
-        )) as number[][];
-        search.forEach((guid, at) => {
-            if (found[at].length > 0) noteOf.set(guid, found[at][0]);
-        });
-    }
-    const infos = await notesInfo(client, [...new Set(noteOf.values())]);
-    const firstCards = new Map<number, number>();
-    for (const info of infos.values())
-        if (info.cards.length > 0) firstCards.set(info.noteId, info.cards[0]);
-    const cards = new Map<number, string>();
-    if (firstCards.size > 0) {
-        const read = await client.call<{ cardId?: number; deckName?: string }[]>("cardsInfo", {
-            cards: [...firstCards.values()],
-        });
-        for (const card of read)
-            if (card.cardId !== undefined && card.deckName !== undefined)
-                cards.set(card.cardId, card.deckName);
-    }
-    for (const [guid, noteId] of noteOf) {
-        const info = infos.get(noteId);
-        if (info === undefined) continue;
-        // A note found by FS id is the guid's only when the field says so
-        if (links[guid] === undefined && info.fields[FS_ID]?.value.trim() !== guid) continue;
-        const deck = cards.get(firstCards.get(noteId) ?? -1);
-        if (deck === undefined) continue;
-        guids.set(deck, (guids.get(deck) ?? new Set()).add(guid));
-    }
-    return guids;
+    return result;
 }
 
 /**

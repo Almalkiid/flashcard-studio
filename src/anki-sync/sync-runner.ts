@@ -462,15 +462,20 @@ export class SyncRunner {
         // Which deck an older deck note is the note of is told by the Anki decks of its guids (link records first,
         // then FS ids): read only for the notes of the guids of older notes at a plain path a deck could take
         const flashcardTag = settings.flashcardTags[0] ?? "#flashcards";
-        const ankiGuids = await guidDecksOf(
+        const guidDecks = await guidDecksOf(
             client,
             olderNoteGuids(
                 PULL_TARGET_FOLDER,
                 ankiDecks,
                 await readDeckNotes(vault, PULL_TARGET_FOLDER, flashcardTag),
-            ),
+            ).flat(),
             state.links,
         );
+        // Task 7 rewires the layout to the guid-to-decks shape; until then, the deck-to-guids shape it takes
+        const ankiGuids = new Map<string, Set<string>>();
+        for (const [guid, decks] of guidDecks)
+            for (const deck of decks)
+                ankiGuids.set(deck, (ankiGuids.get(deck) ?? new Set()).add(guid));
         const vaultTags = await vaultFlashcardTags(vault, PULL_TARGET_FOLDER, flashcardTag);
         const deckNotes = await deckNoteLayout(
             vault,
