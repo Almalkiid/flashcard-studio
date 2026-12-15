@@ -1,7 +1,11 @@
+import { Notice } from "obsidian";
+
+import { DataStore } from "src/data/data-store/store";
 import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { ExamRunOptions } from "src/exam/exam-run";
+import { t } from "src/lang/translate";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { IReviewSession, UndoRecord } from "src/scheduling/review/review-session";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
@@ -212,9 +216,10 @@ async function setUp(
         learnAheadMinutes?: number;
         app?: unknown;
         vaultRoot?: Deck;
+        settings?: Partial<StudioSettings>;
     } = {},
 ) {
-    const note = await ReviewSessionContext.create(text);
+    const note = await ReviewSessionContext.create(text, { settings: options.settings });
     const loader = new FakeLoader(note);
     const ui = new FakeUi();
     const plugin = {
@@ -440,4 +445,48 @@ test("opening the review forgets the folding of decks the vault no longer has, a
     vaultRoot.getOrCreateDeck(new TopicPath(["Biology"]));
     await setUp("#flashcards\n\nQ::A", { app, vaultRoot });
     expect(store.get("flashcard-studio-folded-decks")).toEqual({ Biology: true });
+});
+
+describe("an answer that could not be finished", () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test("a note that could not be written keeps the card on screen to answer again", async () => {
+        const { cm, note } = await setUp("#flashcards Q::A");
+        await cm.open();
+        await cm._showAnswer();
+        jest.spyOn(DataStore.getInstance(), "writeSchedule").mockRejectedValueOnce(
+            new Error("transient I/O failure"),
+        );
+        (Notice as unknown as jest.Mock).mockClear();
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+        await cm._processReview(ReviewResponse.Good);
+
+        expect(note.log.entries).toEqual([]);
+        expect((Notice as unknown as jest.Mock).mock.calls).toEqual([
+            [t("ANSWER_NOT_SAVED_TRY_AGAIN")],
+        ]);
+    });
+
+    test("a failure after the note was written is not an invitation to answer again", async () => {
+        const { cm, note } = await setUp("#flashcards Q:::A", {
+            settings: { burySiblingCards: true },
+        });
+        await cm.open();
+        await cm._showAnswer();
+        jest.spyOn(note.buriedCards, "write").mockRejectedValueOnce(new Error("data.json failed"));
+        (Notice as unknown as jest.Mock).mockClear();
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+        await cm._processReview(ReviewResponse.Good);
+
+        expect(note.log.entries).toHaveLength(1);
+        const told = (Notice as unknown as jest.Mock<void, [string]>).mock.calls.map(
+            ([text]) => text,
+        );
+        expect(told).toContain(t("ANSWER_SAVED_THEN_FAILED"));
+        expect(told).not.toContain(t("ANSWER_NOT_SAVED_TRY_AGAIN"));
+    });
 });

@@ -26,6 +26,7 @@ import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import {
     FlashcardReviewMode,
     IReviewSession,
+    NoteWriteError,
     removalConfirmation,
     UndoRecord,
 } from "src/scheduling/review/review-session";
@@ -735,10 +736,14 @@ export default class ContentManager {
             try {
                 await reviewSession.processReview(response, durationMs);
             } catch (error) {
-                // The write failed and the session restored the card: it stays on screen to answer again
-                console.error("Flashcard Studio: could not save the answer", error);
-                new Notice(t("ANSWER_NOT_SAVED_TRY_AGAIN"));
-                return;
+                console.error("Flashcard Studio: could not finish the answer", error);
+                if (error instanceof NoteWriteError) {
+                    // Nothing was saved and the card is as it was: it stays on screen to answer again
+                    new Notice(t("ANSWER_NOT_SAVED_TRY_AGAIN"));
+                    return;
+                }
+                // The answer is in the note and the log: answering again would count it twice
+                new Notice(t("ANSWER_SAVED_THEN_FAILED"));
             }
 
             // An answer that was not saved (the note changed under it) has no entry, and is not counted
@@ -776,11 +781,27 @@ export default class ContentManager {
             bury: () => this._changeCurrentCard((reviewSession) => reviewSession.buryCurrentCard()),
             setFlag: async (flag: number) => {
                 if (this.queueSeq === null || !this._hasCardOnScreen) return;
-                await this.queueSeq.setFlagCurrentCard(flag);
+                try {
+                    await this.queueSeq.setFlagCurrentCard(flag);
+                } catch (error) {
+                    this._reportChangeFailed(error);
+                    return;
+                }
                 this.cardPane.showFlag(flag);
             },
             currentFlag: () => this.queueSeq?.currentCard?.meta.flag ?? 0,
         };
+    }
+
+    private _reportChangeFailed(error: unknown): void {
+        console.error("Flashcard Studio: could not save the change", error);
+        new Notice(
+            t(
+                error instanceof NoteWriteError
+                    ? "CHANGE_NOT_SAVED_TRY_AGAIN"
+                    : "CHANGE_SAVED_THEN_FAILED",
+            ),
+        );
     }
 
     private async _changeCurrentCard(
@@ -788,7 +809,12 @@ export default class ContentManager {
     ): Promise<void> {
         await this._exclusive(async () => {
             if (this.queueSeq === null || !this._hasCardOnScreen) return;
-            await action(this.queueSeq);
+            try {
+                await action(this.queueSeq);
+            } catch (error) {
+                this._reportChangeFailed(error);
+                return;
+            }
             await this._advance();
         });
     }

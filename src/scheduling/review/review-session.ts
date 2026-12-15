@@ -28,6 +28,14 @@ import type { IScheduler } from "src/scheduling/schedule/scheduler-kind";
 import { UndoHistory, UndoResult } from "src/scheduling/undo-history";
 import { globalDateProvider } from "src/utils/clock";
 
+/** The note could not be written, so nothing was saved and the card is as it was: the same action can be tried again. */
+export class NoteWriteError extends Error {
+    constructor(readonly reason: unknown) {
+        super(reason instanceof Error ? reason.message : String(reason));
+        this.name = "NoteWriteError";
+    }
+}
+
 // The session's whole surface from one module, as callers have always imported it
 export { DeckStats, FlashcardReviewMode };
 
@@ -416,7 +424,7 @@ export class ReviewSession implements IReviewSession {
                 // A write that threw saved nothing: the card keeps its schedule, so the answer can be tried again
                 card.scheduleInfo = oldSchedule;
                 card.meta = prevMeta;
-                throw error;
+                throw new NoteWriteError(error);
             }
             if (!written) {
                 // The question's text is stale, so later answers could not be saved either: it leaves this session
@@ -789,7 +797,7 @@ export class ReviewSession implements IReviewSession {
             written = await DataStore.getInstance().writeSchedule(card.question);
         } catch (error) {
             card.meta = previous;
-            throw error;
+            throw new NoteWriteError(error);
         }
         if (!written) {
             card.meta = previous;
