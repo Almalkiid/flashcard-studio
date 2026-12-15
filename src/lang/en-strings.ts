@@ -1058,6 +1058,7 @@ const en = {
         "This Anki card is already in your vault. Link it so it isn't added twice.",
     ANKI_PANEL_ALREADY_IN_VAULT_DIFFERS:
         "This Anki card looks like a card in your vault, but a picture's name or a `::` was written differently when it was imported. If it is the same card, link it so it isn't added twice.",
+    ANKI_PANEL_NO_ONE_DECK: "This note has no one deck to confirm: choose its deck below.",
     ANKI_PANEL_DECK_HAS_NOTE: "${deck} has a note already: make this one an extra note of it.",
     ANKI_PANEL_NOT_LINKABLE: "Its note is not in a linked deck. Link that deck, then sync.",
     ANKI_PANEL_ERRORS: "Errors",

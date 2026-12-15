@@ -471,4 +471,28 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         const { el } = open(report({ unlinked: [entry] }));
         expect(el.textContent).toMatch(/picture's name or a `::` was written differently/);
     });
+
+    test("Confirm all checks the bulk note's one candidate deck: a note with none, or another deck owned, is left out", async () => {
+        const bulk = (path: string, decks: DeckNoteEntry["decks"]): DeckNoteEntry =>
+            deckNote({
+                path,
+                outcome: "unresolved",
+                reason: "text-short",
+                bulk: true,
+                cards: [{ guid: path, decks: [] }],
+                decks,
+            });
+        const ready = bulk("A/A.md", [{ deck: "A", cards: 0, owned: false }]);
+        const none = bulk("B/B.md", []);
+        const two = bulk("C/C.md", [
+            { deck: "C", cards: 0, owned: false },
+            { deck: "D", cards: 0, owned: true },
+        ]);
+        const { el, resolve } = open(report({ deckNotes: [ready, none, two] }));
+        el.querySelector<HTMLButtonElement>(
+            '[data-list="bulk"] button[data-choice="confirm-all"]',
+        )?.click();
+        await confirms[0].confirm();
+        expect(resolve.mock.calls).toEqual([[ready, "confirm-all"]]);
+    });
 });
