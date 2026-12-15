@@ -70,6 +70,11 @@ describe("monthsCovering", () => {
         const lastDay = new Date(2026, 9, 31, 12).getTime();
         expect(monthsCovering(lastDay, lastDay + 3600e3)).toEqual(["2026-10", "2026-11"]);
     });
+
+    test("a day that is the second to last of a month still reaches a writer 26 hours ahead", () => {
+        const secondToLast = new Date(2026, 9, 30, 12).getTime();
+        expect(monthsCovering(secondToLast, secondToLast + 3600e3)).toEqual(["2026-10", "2026-11"]);
+    });
 });
 
 describe("DailyLimits", () => {
