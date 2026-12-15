@@ -23,7 +23,7 @@ import { BasicStyle } from "src/import-export/card-builder";
 import { joinPath } from "src/import-export/deck-note";
 import { summariseImport } from "src/import-export/format-result";
 import { IMPORTABLE_EXTENSIONS, ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
-import { HeldChoice, HeldNote, heldNotes, settleHeld } from "src/import-export/settle-held";
+import { heldLabel, HeldNote, heldNotes, settleHeld } from "src/import-export/settle-held";
 import { loadSql } from "src/import-export/sql-loader";
 import { parseTextFile, textFileToNotes } from "src/import-export/text-file-parser";
 import { showResultView } from "src/import-export/ui/result-view";
@@ -222,14 +222,6 @@ export class AnkiImportModal extends Modal {
         throw new AnkiImportError(t("ANKI_IMPORT_ERR_NO_FILE"), "empty");
     }
 
-    private heldLabel(choice: HeldChoice): string {
-        if (choice === "mixed") return t("ANKI_IMPORT_HELD_MIXED");
-        if (choice === "none") return t("ANKI_IMPORT_HELD_NONE");
-        if (choice.startsWith("extra:"))
-            return t("ANKI_IMPORT_HELD_EXTRA", { deck: choice.slice("extra:".length) });
-        return t("ANKI_IMPORT_HELD_THIS_DECK", { deck: choice.slice("this-deck:".length) });
-    }
-
     /** The choices for the held notes of an import: each writes line 2 of its note, and nothing is moved. */
     private showHeld(parent: HTMLElement, notes: HeldNote[]): void {
         if (notes.length === 0) return;
@@ -243,7 +235,7 @@ export class AnkiImportModal extends Modal {
             const buttons: ButtonComponent[] = [];
             for (const option of note.options) {
                 const button = new ButtonComponent(row)
-                    .setButtonText(this.heldLabel(option.choice))
+                    .setButtonText(heldLabel(option.choice))
                     .setDisabled(option.disabled !== undefined)
                     .onClick(() => {
                         for (const each of buttons) each.setDisabled(true);

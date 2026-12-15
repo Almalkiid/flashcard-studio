@@ -563,10 +563,6 @@ const en = {
     ANKI_IMPORT_HELD_TITLE: "Held decks",
     ANKI_IMPORT_HELD_DESC:
         "These choices only write the note's deck line. No Anki is needed and no cards are moved; any moves are offered on the next Anki sync.",
-    ANKI_IMPORT_HELD_THIS_DECK: "This note is ${deck}'s",
-    ANKI_IMPORT_HELD_EXTRA: "Extra note of ${deck}",
-    ANKI_IMPORT_HELD_MIXED: "Cards of several decks",
-    ANKI_IMPORT_HELD_NONE: "Cards of no deck",
     ANKI_IMPORT_HELD_DONE: "Saved. Import the file again to add this deck's cards.",
     ANKI_IMPORT_HELD_FAILED: "Not saved: ${error}",
     ANKI_IMPORT_RESULT_CLOZE: "Cloze notes were written as {{1;;answer;;hint}}.",

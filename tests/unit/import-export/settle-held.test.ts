@@ -3,7 +3,7 @@
  */
 import { importNotes, ImportOptions, NO_MEDIA } from "src/import-export/anki-importer";
 import { AnkiNote } from "src/import-export/anki-types";
-import { heldNotes, settleHeld } from "src/import-export/settle-held";
+import { heldLabel, heldNotes, settleHeld } from "src/import-export/settle-held";
 
 import { FakeHost } from "./helpers/fake-host";
 import { simpleHtmlToMarkdown } from "./helpers/simple-html-to-markdown";
@@ -139,5 +139,28 @@ describe("settling a held deck in the import dialog", () => {
             "#flashcards",
         );
         expect(notes).toEqual([]);
+    });
+
+    test("a held entry whose reason is owner-has-note offers only extra, though no owner line shows it", async () => {
+        const host = new FakeHost();
+        // An older note owned through its cards' decks: frontmatter, never stamped with a deck line
+        host.texts.set(
+            "Flashcards/Imported/Owner/Owner.md",
+            "---\ntitle: x\n---\n\nQ\n?\nA\n<!--anki:own-->\n",
+        );
+        oldNote(host);
+        const [note] = await heldNotes(
+            host,
+            [{ deck: "C#", notePath: OLD, reason: "owner-has-note", candidates: ["C#"] }],
+            "#flashcards",
+        );
+        expect(note.options.map((option) => option.choice)).toEqual(["extra:C#", "mixed", "none"]);
+    });
+
+    test("the dialog's option labels are the sync panel's button labels", () => {
+        expect(heldLabel("this-deck:Biology")).toBe("This note is Biology's");
+        expect(heldLabel("extra:Biology")).toBe("Extra note of Biology");
+        expect(heldLabel("mixed")).toBe("Keep as mixed");
+        expect(heldLabel("none")).toBe("Not an Anki deck's note");
     });
 });

@@ -3,6 +3,7 @@ import { ImportHost, ImportResult, startsWithTagLine } from "src/import-export/a
 import { deckKey } from "src/import-export/deck-map-paths";
 import { DeckLine, findDeckLine } from "src/import-export/guid-comment";
 import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
+import { t } from "src/lang/translate";
 
 /** What the import dialog lets the user write on line 2 of a held deck note. */
 export type HeldChoice = `this-deck:${string}` | `extra:${string}` | "mixed" | "none";
@@ -47,7 +48,13 @@ export async function heldNotes(
         for (const entry of entries)
             for (const deck of entry.candidates) decks.set(deckKey(deck), deck);
         const disabled = startsWithTagLine(text) ? {} : { disabled: "no-tag-line" as const };
+        // The deck map says a deck has an owner by reason, which also covers an older note with no deck line
         const owned = (deck: string): boolean =>
+            entries.some(
+                (entry) =>
+                    entry.reason === "owner-has-note" &&
+                    entry.candidates.some((candidate) => deckKey(candidate) === deckKey(deck)),
+            ) ||
             facts.some(
                 (fact) =>
                     fact.path !== path &&
@@ -90,4 +97,13 @@ export async function settleHeld(
     const option = note.options.find((candidate) => candidate.choice === choice);
     if (option === undefined) throw new Error(`"${choice}" is not a choice for this note`);
     await writeDeckLine(host, note.path, note.line, lineOf(choice));
+}
+
+/** The text of a choice's button: the sync panel's words, so the dialog, the panel and the guide agree. */
+export function heldLabel(choice: HeldChoice): string {
+    if (choice === "mixed") return t("ANKI_KEEP_MIXED");
+    if (choice === "none") return t("ANKI_NOT_A_DECK");
+    if (choice.startsWith("extra:"))
+        return t("ANKI_EXTRA_OF", { deck: choice.slice("extra:".length) });
+    return t("ANKI_THIS_DECK", { deck: choice.slice("this-deck:".length) });
 }

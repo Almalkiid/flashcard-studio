@@ -92,10 +92,10 @@ A note can wait for one of these reasons:
 
 Choose one of these. Each one only writes line 2 of the note. The rest of the note stays as it is.
 
-- **This note is the deck's.** The note owns the deck. Its cards belong to that deck.
-- **Extra note of the deck.** The deck has a note already, and this one adds to it.
-- **Cards of several decks (mixed).** The note keeps cards of different decks; no deck owns it.
-- **Cards of no deck.** The note is not synced as a deck.
+- **This note is `<deck>`'s.** The note owns the deck. Its cards belong to that deck.
+- **Extra note of `<deck>`.** The deck has a note already, and this one adds to it.
+- **Keep as mixed.** The note keeps cards of different decks; no deck owns it.
+- **Not an Anki deck's note.** The note is not synced as a deck.
 
 In the sync panel, if choosing a deck would move cards in Anki, you see which cards first. Choose **Leave these cards
 where they are** to keep them where they are. In the import dialog nothing is moved, because import does not talk to
