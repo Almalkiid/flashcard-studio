@@ -210,7 +210,11 @@ export function planSync(input: PlanInput): SyncAction[] {
         }
         claimed.add(note.noteId);
         const obsidianChanged = cardHash(card.front, card.back) !== record.obsidianHash;
-        const ankiChanged = note.mod > record.ankiMod && noteHash(note) !== record.ankiMarkdownHash;
+        // A record a sync write made is compared whatever the note's `mod`: an Anki edit in the same second as that write
+        // keeps it (see `LinkRecord.recheck`)
+        const ankiChanged =
+            (note.mod > record.ankiMod || record.recheck === true) &&
+            noteHash(note) !== record.ankiMarkdownHash;
         // The same edit on both sides (or a pull-update written before its record was saved): nothing to merge
         if (obsidianChanged && ankiChanged && cardHash(card.front, card.back) === noteHash(note))
             add(card.guid, { kind: "relink", card, note });

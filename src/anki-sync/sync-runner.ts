@@ -496,6 +496,12 @@ export class SyncRunner {
                 noteIds: Object.values(state.links).map((link) => link.noteId),
                 cache,
                 converted: this.converted,
+                // Records a sync write made: their notes are read again whatever their `mod`
+                fresh: new Set(
+                    Object.values(state.links)
+                        .filter((link) => link.recheck === true)
+                        .map((link) => link.noteId),
+                ),
             },
         );
         const actions = assignGuids(
@@ -522,6 +528,17 @@ export class SyncRunner {
                 action.kind === "unlinked" &&
                 !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
         );
+        // A record is rechecked once: unless an action still stands for its card (a conflict waits for the user, a
+        // failed pull is tried again), the flag is cleared now that the pass has compared the note
+        const standing = new Set(
+            actions.flatMap((action) => {
+                if ("card" in action && action.card.guid !== null) return [action.card.guid];
+                if ("record" in action) return [action.record.guid];
+                return [];
+            }),
+        );
+        for (const link of Object.values(state.links))
+            if (link.recheck === true && !standing.has(link.guid)) delete link.recheck;
         recordPendingAdds(state, actions);
         await save();
 

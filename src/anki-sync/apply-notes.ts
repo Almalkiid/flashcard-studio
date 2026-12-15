@@ -331,6 +331,7 @@ function editLines(
             obsidianHash: cardHash(readBack.front, readBack.back),
             ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
             path: card.sourcePath,
+            recheck: true,
         });
     }
     out.text = lines.join("\n");
@@ -567,6 +568,7 @@ export async function applyToNotes(
                 ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
                 path,
                 linkedAt: options.now ?? Date.now(),
+                recheck: true,
             });
         }
     }

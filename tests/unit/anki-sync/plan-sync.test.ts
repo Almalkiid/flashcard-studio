@@ -94,6 +94,23 @@ describe("planSync: the sync-loop table", () => {
         ]);
     });
 
+    it("a record flagged for a recheck sees an Anki edit whose mod did not move: pull-update, or conflict", () => {
+        const edited = note({ fieldsMarkdown: { front: "hola", back: "hi" } });
+        const c = card();
+        expect(plan({ cards: [c], notes: [edited], records: [record()] })).toEqual([]);
+        expect(plan({ cards: [c], notes: [edited], records: [record({ recheck: true })] })).toEqual(
+            [{ kind: "pull-update", card: c, note: edited }],
+        );
+        const changed = card({ back: "hey" });
+        expect(
+            plan({ cards: [changed], notes: [edited], records: [record({ recheck: true })] }),
+        ).toEqual([{ kind: "conflict", card: changed, note: edited }]);
+        // Nothing differs: nothing to do
+        expect(plan({ cards: [c], notes: [note()], records: [record({ recheck: true })] })).toEqual(
+            [],
+        );
+    });
+
     it("Anki changed, Obsidian not: pull-update", () => {
         const c = card();
         const n = note({ mod: 60, fieldsMarkdown: { front: "hola", back: "hi" } });

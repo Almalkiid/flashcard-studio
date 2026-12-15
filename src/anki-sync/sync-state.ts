@@ -20,6 +20,11 @@ export interface LinkRecord {
      * match-imported); left out of update records, and `storeRecords` keeps the stored one.
      */
     linkedAt?: number;
+    /**
+     * Set on a record a sync write made: Anki stamps `mod` in whole seconds, so an edit in the same second as that
+     * write keeps `ankiMod`. The next pass compares the note by hash whatever its `mod`, then clears this (see `planSync`).
+     */
+    recheck?: true;
 }
 
 /** A card's suspend and flag as last synced. */

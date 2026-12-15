@@ -167,10 +167,11 @@ function toView(
     deck: string,
     conversion: FieldConversionContext,
     converted?: MarkdownCache,
+    reconvert = false,
 ): AnkiNoteView {
     const fsId = info.fields[FS_ID]?.value.trim() ?? "";
     // A note Anki has not changed since it was last converted is not converted again
-    const cached = converted?.get(info.noteId);
+    const cached = reconvert ? undefined : converted?.get(info.noteId);
     const sides = cached?.mod === info.mod ? cached.sides : sidesOf(info, conversion);
     converted?.set(info.noteId, { mod: info.mod, sides });
     return {
@@ -209,6 +210,7 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
  * @param options.cache - Filled with every card of the notes read and the cards of each note, for the pass's later
  *        steps (see `AnkiReadCache`).
  * @param options.converted - Notes converted on an earlier pass: one whose `mod` is the same is not converted again.
+ * @param options.fresh - Notes converted again whatever their `mod` (records flagged `recheck`).
  */
 export async function readAnkiNotes(
     client: AnkiConnect,
@@ -217,6 +219,7 @@ export async function readAnkiNotes(
         noteIds?: number[];
         cache?: AnkiReadCache;
         converted?: MarkdownCache;
+        fresh?: Set<number>;
     } = {},
 ): Promise<AnkiNoteView[]> {
     const extra = options.noteIds ?? [];
@@ -243,7 +246,13 @@ export async function readAnkiNotes(
     );
     const conversion = conversionContext(options);
     return infos.map((info) =>
-        toView(info, cards.get(info.cards[0])?.deckName ?? "", conversion, options.converted),
+        toView(
+            info,
+            cards.get(info.cards[0])?.deckName ?? "",
+            conversion,
+            options.converted,
+            options.fresh?.has(info.noteId) === true,
+        ),
     );
 }
 
@@ -487,6 +496,7 @@ export async function applyToAnki(
                         ),
                         path: card.sourcePath,
                         linkedAt,
+                        recheck: true,
                     });
                     break;
                 }
@@ -519,6 +529,7 @@ export async function applyToAnki(
             ankiMod: info.mod,
             obsidianHash: cardHash(card.front, card.back),
             ankiMarkdownHash: cardHash(sides.front, sides.back),
+            recheck: true,
             path: card.sourcePath,
             // A record that links the card; an update keeps the stored time (see storeRecords)
             ...(action.kind === "push-update" ? {} : { linkedAt }),

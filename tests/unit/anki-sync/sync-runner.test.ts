@@ -762,6 +762,46 @@ describe("SyncRunner triggers", () => {
     });
 });
 
+describe("SyncRunner: an Anki edit in the same second as the sync's own write", () => {
+    const CARD = "#flashcards/Spanish\n\nhola::hello\n";
+
+    test("it is pulled by the next pass though the note's mod did not move, and is not read again after", async () => {
+        const { fake, vault, runner, conversions } = setup({ [A]: CARD });
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        const note = noteWithGuid(fake, guid);
+        // Edited in Anki in the same whole second: the mod is the one the sync recorded
+        note.fields.Back = "hi";
+        const second = await runner.syncNow();
+        expect(second.errors).toEqual([]);
+        expect(second.pulled).toBe(1);
+        expect(vault.texts.get(A)).toBe(
+            `#flashcards/Spanish\n\nhola::hi\n${formatGuidComment(guid)}\n`,
+        );
+
+        // The pull is a write too, so that note is read once more; then it is settled and not converted again
+        const third = await runner.syncNow();
+        expect(third.pulled).toBe(0);
+        const read = conversions();
+        const fourth = await runner.syncNow();
+        expect([fourth.pulled, fourth.pushed, fourth.conflicts.length]).toEqual([0, 0, 0]);
+        expect(conversions()).toBe(read);
+    });
+
+    test("with the card also edited in Obsidian it is a conflict, and stays listed until chosen", async () => {
+        const { fake, vault, runner } = setup({ [A]: CARD });
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        noteWithGuid(fake, guid).fields.Back = "hi there";
+        vault.texts.set(A, vault.texts.get(A).replace("hola::hello", "hola::hey"));
+        const second = await runner.syncNow();
+        expect(second.conflicts).toHaveLength(1);
+        const third = await runner.syncNow();
+        expect(third.conflicts).toHaveLength(1);
+        expect(noteWithGuid(fake, guid).fields.Back).toBe("hi there");
+    });
+});
+
 describe("SyncRunner resolve (the panel's choices)", () => {
     const CARD = "#flashcards/Spanish\n\nhola::hello\n";
 

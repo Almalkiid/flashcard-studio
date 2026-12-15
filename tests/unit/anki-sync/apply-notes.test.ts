@@ -101,6 +101,7 @@ describe("applyToNotes", () => {
                 ankiMod: 77,
                 obsidianHash: cardHash("hola", "hi there"),
                 ankiMarkdownHash: cardHash("hola", "hi there"),
+                recheck: true,
                 path: PATH,
             },
         ]);
@@ -587,6 +588,7 @@ describe("applyToNotes", () => {
                 ankiMod: 9,
                 obsidianHash: cardHash("dos", "two"),
                 ankiMarkdownHash: cardHash("dos", "two"),
+                recheck: true,
                 path: deckNote,
                 linkedAt: 4242,
             },
