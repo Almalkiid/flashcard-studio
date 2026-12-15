@@ -25,7 +25,7 @@ import {
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
-import { findGuids } from "src/import-export/guid-comment";
+import { findDeckName, findGuids } from "src/import-export/guid-comment";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
 export interface ImportHost {
@@ -176,6 +176,8 @@ export async function importNotes(
     const knownGuids = new Set<string>();
     // The deck tags on the notes there, by path
     const noteTags = new Map<string, string>();
+    // The deck each of them says it is for, by path in lower case; null for a note that does not say
+    const noteDecks = new Map<string, string | null>();
     const existingNotes = await host.listNotes(options.targetFolder);
     for (const [index, path] of existingNotes.entries()) {
         progress("scanning", index, existingNotes.length);
@@ -183,6 +185,15 @@ export async function importNotes(
         for (const guid of findGuids(text)) knownGuids.add(guid);
         const tag = deckTagOfNote(text, context.flashcardTag);
         if (tag !== null) noteTags.set(path, tag);
+        noteDecks.set(path.toLowerCase(), findDeckName(text));
+    }
+    // The deck tags on notes anywhere else in the vault are in use too
+    const targetPrefix = options.targetFolder === "" ? null : `${options.targetFolder}/`;
+    const outsideTags: string[] = [];
+    for (const path of await host.listNotes("")) {
+        if (targetPrefix !== null && path.startsWith(targetPrefix)) continue;
+        const tag = deckTagOfNote(await host.readText(path), context.flashcardTag);
+        if (tag !== null) outsideTags.push(tag);
     }
     const fresh: AnkiNote[] = [];
     for (const note of notes) {
@@ -268,7 +279,7 @@ export async function importNotes(
     // numbers are given over every deck of the batch, not only those with new notes, so that a deck note made again
     // gets the tag it had. The tags on notes for decks that are not in the batch are kept back from it.
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
-    const notePaths = deckNotePaths(options.targetFolder, batchDecks);
+    const notePaths = deckNotePaths(options.targetFolder, batchDecks, noteDecks);
     const existingTags = new Map<string, string>();
     const batchPaths = new Set(notePaths.values());
     for (const deckName of batchDecks) {
@@ -276,9 +287,12 @@ export async function importNotes(
         if (tag !== undefined) existingTags.set(deckName, tag);
     }
     // The tags of the notes there that are for other decks are not given again
-    const reserved = Array.from(noteTags)
-        .filter(([path]) => !batchPaths.has(path))
-        .map(([, tag]) => tag);
+    const reserved = [
+        ...Array.from(noteTags)
+            .filter(([path]) => !batchPaths.has(path))
+            .map(([, tag]) => tag),
+        ...outsideTags,
+    ];
     const tagOfDeck = deckTags(context.flashcardTag, batchDecks, existingTags, reserved);
     let written = 0;
     for (const [deckName, deck] of Array.from(decks).sort(([a], [b]) => a.localeCompare(b))) {
@@ -291,7 +305,7 @@ export async function importNotes(
             await host.ensureFolder(path.slice(0, path.lastIndexOf("/")));
             await host.createText(
                 path,
-                formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards),
+                formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards, deckName),
             );
         }
         result.notePaths.push(path);

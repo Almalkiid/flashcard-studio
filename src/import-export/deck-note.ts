@@ -1,5 +1,5 @@
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
-import { formatGuidComment } from "src/import-export/guid-comment";
+import { formatDeckComment, formatGuidComment } from "src/import-export/guid-comment";
 
 /** Characters that cannot be in a file name on some platform, or that break a link to the file in Obsidian. */
 const UNSAFE_FILE_NAME_CHARS = /[\\/:*?"<>|#^[\]]/g;
@@ -51,7 +51,11 @@ export function deckNotePath(targetFolder: string, deck: string): string {
  * has a note of its own. The deck whose name is already a file name keeps it, then the others in order of name, so
  * the same decks always get the same paths.
  */
-export function deckNotePaths(targetFolder: string, decks: string[]): Map<string, string> {
+export function deckNotePaths(
+    targetFolder: string,
+    decks: string[],
+    existing: ReadonlyMap<string, string | null> = new Map(),
+): Map<string, string> {
     const levelsOf = (deck: string): string[] => {
         const levels = deckLevels(deck);
         return levels.length === 0 ? [""] : levels;
@@ -88,15 +92,39 @@ export function deckNotePaths(targetFolder: string, decks: string[]): Map<string
         used.add(name.toLowerCase());
         folderNames.set(key, name);
     }
-    return new Map(
-        Array.from(new Set(decks), (deck) => {
-            const levels = levelsOf(deck);
-            const names = levels.map((_, index) =>
-                folderNames.get(levels.slice(0, index + 1).join(ANKI_DECK_SEPARATOR)),
-            );
-            return [deck, joinPath(targetFolder, ...names, `${names[names.length - 1]}.md`)];
-        }),
-    );
+    const paths = new Map<string, string>();
+    for (const deck of new Set(decks)) {
+        const levels = levelsOf(deck);
+        const names = levels.map((_, index) =>
+            folderNames.get(levels.slice(0, index + 1).join(ANKI_DECK_SEPARATOR)),
+        );
+        paths.set(deck, joinPath(targetFolder, ...names, `${names[names.length - 1]}.md`));
+    }
+
+    // A note an earlier import made, for another deck, is not written to: the deck gets a number after its name. The
+    // names are compared in lower case, as most disks do. A note that says nothing of its deck is one of the deck
+    // whose name is a file name as it is.
+    const belongsTo = (deck: string, recorded: string | null | undefined): boolean =>
+        recorded === undefined ||
+        (recorded === null
+            ? deckLevels(deck).every((level) => level === sanitizeFileName(level))
+            : recorded === deck);
+    const usedPaths = new Set(Array.from(paths.values(), (path) => path.toLowerCase()));
+    for (const [deck, path] of paths) {
+        let current = path;
+        for (let number = 2; !belongsTo(deck, existing.get(current.toLowerCase())); number++) {
+            const parts = path.split("/");
+            const name = parts[parts.length - 2];
+            const numbered = `${name} ${number}`;
+            const candidate = [...parts.slice(0, -2), numbered, `${numbered}.md`].join("/");
+            if (!usedPaths.has(candidate.toLowerCase())) {
+                usedPaths.add(candidate.toLowerCase());
+                current = candidate;
+            }
+        }
+        paths.set(deck, current);
+    }
+    return paths;
 }
 
 /**
@@ -238,9 +266,10 @@ export function formatCard(card: ImportedCard): string {
     return [card.frame.before, text, card.frame.after].filter((part) => part !== "").join("\n");
 }
 
-/** The text of a new deck note: the tag line, then the cards. */
-export function formatDeckNote(tagLine: string, cards: ImportedCard[]): string {
-    return `${tagLine}\n\n${cards.map(formatCard).join("\n\n")}\n`;
+/** The text of a new deck note: the tag line, the deck it is for when that is given, then the cards. */
+export function formatDeckNote(tagLine: string, cards: ImportedCard[], deck?: string): string {
+    const head = deck === undefined ? tagLine : `${tagLine}\n${formatDeckComment(deck)}`;
+    return `${head}\n\n${cards.map(formatCard).join("\n\n")}\n`;
 }
 
 /** Adds cards to the end of an existing deck note, and the Anki tags it does not have yet to its tag line. */

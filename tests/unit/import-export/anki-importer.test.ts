@@ -355,6 +355,65 @@ describe("importNotes edge cases", () => {
         expect(parse(text, parserOptionsFromSettings(settings))).toHaveLength(3);
     });
 
+    test("a later import of a deck with the same file name gets a note and a tag of its own", async () => {
+        const host = new FakeHost();
+        const first = await importNotes(
+            [note(["one", "a"], { deck: "C#" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        const second = await importNotes(
+            [note(["two", "b"], { deck: "C?" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(first.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+        expect(second.notePaths).toEqual(["Flashcards/Imported/C- 2/C- 2.md"]);
+        const firstLine = (path: string) => host.texts.get(path).split("\n")[0];
+        expect(firstLine(first.notePaths[0])).toBe("#flashcards/C");
+        expect(firstLine(second.notePaths[0])).toBe("#flashcards/C-2");
+        expect(host.texts.get(first.notePaths[0])).not.toContain("two");
+    });
+
+    test("a deck whose name differs only in case from an earlier deck's gets a note of its own", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"], { deck: "cats" })], NO_MEDIA, options, context(host));
+        const second = await importNotes(
+            [note(["two", "b"], { deck: "Cats" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(second.notePaths).toEqual(["Flashcards/Imported/Cats 2/Cats 2.md"]);
+    });
+
+    test("the same deck imported again adds to its note", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"], { deck: "C#" })], NO_MEDIA, options, context(host));
+        const again = await importNotes(
+            [note(["two", "b"], { deck: "C#" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(again.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+        expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("two");
+    });
+
+    test("a deck tag on a note outside the target folder is not given again", async () => {
+        const host = new FakeHost();
+        host.texts.set("Elsewhere/C.md", "#flashcards/C\n\nQ::A\n");
+        const result = await importNotes(
+            [note(["one", "a"], { deck: "C" })],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(host.texts.get(result.notePaths[0]).split("\n")[0]).toBe("#flashcards/C-2");
+    });
+
     test("imports plain text as text when asked", async () => {
         const host = new FakeHost();
         await importNotes(
