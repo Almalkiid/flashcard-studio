@@ -219,7 +219,7 @@ export function planSync(input: PlanInput): SyncAction[] {
     }
 
     // Imported cards and cards with no guid: match once by deck, front and back to a note with no FS id that no card
-    // owns. `sameFront` also holds the notes whose back differs: they are never linked, but are not pulled as new.
+    // owns. `sameFront` also holds the notes whose back differs: they are never linked.
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
     const sameFront = new Map<LinkedCard, AnkiNoteView[]>();
     const suitors = new Map<number, number>();
@@ -258,7 +258,11 @@ export function planSync(input: PlanInput): SyncAction[] {
             add(guid, { kind: "unlinked", reason: "ambiguous-match", card, noteIds });
         }
     }
-    for (const found of sameFront.values()) for (const note of found) claimed.add(note.noteId);
+    // The notes a card pairs with (or, when none is exact, the same-front notes it is listed against) are not pulled as
+    // new; a same-front note with another back stays free when the card links to an exact one
+    for (const [card, exact] of candidates)
+        for (const note of exact.length > 0 ? exact : (sameFront.get(card) ?? []))
+            claimed.add(note.noteId);
 
     // Records whose card is no longer collected.
     if (indexReady) {

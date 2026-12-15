@@ -239,6 +239,20 @@ describe("planSync: extra cases", () => {
         ]);
     });
 
+    it("a same-front note with another back is not swallowed when the card links to the exact one", () => {
+        const c = card({ guid: "anki-orig" });
+        const differs = note({
+            noteId: 300,
+            fsId: null,
+            fieldsMarkdown: { front: "hola", back: "x" },
+        });
+        const exact = note({ noteId: 301, fsId: null });
+        expect(plan({ cards: [c], notes: [differs, exact] })).toEqual([
+            { kind: "match-imported", card: c, noteId: 301 },
+            { kind: "pull-add", note: differs },
+        ]);
+    });
+
     it("a guid-less card with the same front but a different back: not linked, not added", () => {
         const c = card({ guid: null, guidLine: null });
         const n = note({ noteId: 300, fsId: null, fieldsMarkdown: { front: "hola", back: "x" } });
