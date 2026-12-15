@@ -432,6 +432,21 @@ export async function applyToAnki(
                     if (info.mod !== action.noteMod)
                         throw new Error("changed in Anki during the sync; checked again next pass");
                     const html = await render(card);
+                    // The render reads and uploads media, which takes time: read the note once more right before the
+                    // write, and leave it alone when its `mod` or any field is not what the plan was made from
+                    const latest = (await notesInfo(client, [noteId])).get(noteId);
+                    const fieldsOf = (note: NoteInfo | undefined): string =>
+                        JSON.stringify(
+                            Object.entries(note?.fields ?? {})
+                                .map(([name, { value }]) => [name, value])
+                                .sort(),
+                        );
+                    if (
+                        latest === undefined ||
+                        latest.mod !== action.noteMod ||
+                        fieldsOf(latest) !== fieldsOf(info)
+                    )
+                        throw new Error("changed in Anki during the sync; checked again next pass");
                     await client.call("updateNoteFields", {
                         note: {
                             id: noteId,

@@ -565,3 +565,31 @@ describe("readAnkiNotes", () => {
         expect(fake.calls.length).toBe(before);
     });
 });
+
+describe("applyToAnki: a note edited in Anki while the media is prepared", () => {
+    test("a remote edit during media upload is preserved rather than overwritten", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "old", Back: "old back", "FS id": "g1" },
+        });
+        const remoteEdit = "important edit made in Anki while upload was pending";
+        const vaultMedia: ExportMediaHost = {
+            resolve: () => "picture.png",
+            read: async () => {
+                note.fields.Back = remoteEdit;
+                note.mod += 1;
+                return new Uint8Array([1, 2, 3]);
+            },
+        };
+        const action: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "local update ![[picture.png]]" }),
+            noteId: note.noteId,
+            noteMod: note.mod,
+        };
+        await applyToAnki(client, [action], vaultMedia, options);
+        expect(note.fields.Back).toBe(remoteEdit);
+    });
+});
