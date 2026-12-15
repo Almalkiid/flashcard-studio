@@ -1,6 +1,7 @@
 import type { DataAdapter } from "obsidian";
 
 import type { SyncAction } from "src/anki-sync/plan-sync";
+import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { sanitizeFileName } from "src/import-export/deck-note";
 import { cyrb53 } from "src/utils/hash";
 
@@ -19,6 +20,24 @@ export interface LinkRecord {
      * match-imported); left out of update records, and `storeRecords` keeps the stored one.
      */
     linkedAt?: number;
+    /**
+     * Set on a record a sync write made: Anki stamps `mod` in whole seconds, so an edit in the same second as that
+     * write keeps `ankiMod`. The next pass compares the note by hash whatever its `mod`, then clears this (see `planSync`).
+     */
+    recheck?: true;
+}
+
+/**
+ * An answer waiting to be sent to Anki (see `sendReviews`): refused by Anki, or held because its card is not on a
+ * linked segment this pass. `missingSince`: when it was first seen with no card of its own (epoch ms), from which
+ * the 30 days it may wait are counted. `ambiguous`: it was given while two cards had the same `id=` token, so which
+ * card it was for is unknown.
+ */
+export interface WaitingReview {
+    device: string;
+    entry: ReviewLogEntry;
+    missingSince?: number;
+    ambiguous?: true;
 }
 
 /** A card's suspend and flag as last synced. */
@@ -49,6 +68,18 @@ export interface SyncState {
     lastSentReviewT: Record<string, number>;
     lastSyncAt: number;
     /**
+     * Answers Anki refused (a card suspended, buried or missing there) that are waiting to be sent again, oldest
+     * first. The watermark has moved past them, so they are kept here and retried on each sync (see `sendReviews`).
+     * Files from before have none.
+     */
+    refusedReviews?: WaitingReview[];
+    /**
+     * The `id=` token of each linked card's segments (the review log's `c`) to the card's guid, as of the last pass
+     * that collected the card. An answer is judged against the card's link record through it, whichever decks are
+     * ticked now. An entry goes when its guid's link record does. Files from before have none.
+     */
+    cardIds?: Record<string, string>;
+    /**
      * What the user unlinked or ignored in the panel, so it is not listed again: cards by guid (left out of the sync)
      * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
      */
@@ -63,6 +94,11 @@ export interface SyncState {
         scheduler: string;
         mods: Record<string, number>;
         schedules?: Record<string, string>;
+        /**
+         * The Anki cards (by card id) whose schedule was pulled from Anki while it was not new: proof that a card
+         * that is new in Anki now was reset there, and not just linked (see `pullSchedules`). Files from before have none.
+         */
+        fromAnki?: Record<string, true>;
     };
 }
 
@@ -74,6 +110,8 @@ function emptyState(profile: string): SyncState {
         cardStates: {},
         lastSentReviewT: {},
         lastSyncAt: 0,
+        refusedReviews: [],
+        cardIds: {},
     };
 }
 
@@ -145,6 +183,11 @@ export class SyncStateStore {
                         : {},
                 lastSentReviewT: watermarks,
                 lastSyncAt,
+                // Files from before refused reviews have none
+                refusedReviews: Array.isArray(data.refusedReviews) ? data.refusedReviews : [],
+                // Files from before card ids have none
+                cardIds:
+                    typeof data.cardIds === "object" && data.cardIds !== null ? data.cardIds : {},
                 ...(typeof data.ignored === "object" &&
                 data.ignored !== null &&
                 Array.isArray(data.ignored.guids) &&
@@ -223,4 +266,16 @@ export function storeRecords(state: SyncState, records: LinkRecord[]): void {
 /** Forgets the pending adds that now have a record. */
 export function settlePendingAdds(state: SyncState, records: LinkRecord[]): void {
     for (const record of records) delete state.pendingAdds[record.guid];
+}
+
+/**
+ * Clears the recheck flag of the records no action stands for (a conflict waits for the user, a failed pull is tried
+ * again) and whose note was written in an earlier whole second than `nowMs`: a read in the same second as the write
+ * could still miss an Anki edit made later in that second, so the flag stays for the next pass.
+ */
+export function clearRechecks(state: SyncState, standing: Set<string>, nowMs: number): void {
+    const nowSeconds = Math.floor(nowMs / 1000);
+    for (const link of Object.values(state.links))
+        if (link.recheck === true && !standing.has(link.guid) && nowSeconds > link.ankiMod)
+            delete link.recheck;
 }

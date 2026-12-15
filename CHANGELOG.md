@@ -10,6 +10,14 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ### Fixed
 
+- Sync with Anki no longer overwrites a note you edited in Anki while a sync was running; the edit is picked up on the next pass.
+- An answer Anki refuses (for example a suspended card) is kept and sent on a later sync, not lost.
+- An Anki note that has the same question as one of your cards but a different answer is no longer linked on its own; the card is listed under **Fix by hand**.
+- Cards that share one Anki id take no part in answer, schedule, suspend or flag sync.
+- A card you reset to new in Anki becomes new in your note too.
+- Sync with Anki keeps the answers and the reset record of a card whose deck you untick for a while, and sends answers in the order they were given.
+- Sync with Anki no longer overwrites a note edited in Anki while pictures were being prepared, and code blocks keep their indentation and underscores when a card is compared.
+- Answers given while two cards shared one id are no longer sent to either card; the sync result says how many.
 - An answer that could not be saved no longer changes the card: it stays on screen with a notice, and you can answer again.
 - **Delete scheduling data** no longer touches code blocks, inline code or frontmatter values other than the tags.
 - Anki import keeps decks whose names make the same file name in separate notes, and no longer reuses a deck tag that a note in your vault already has.

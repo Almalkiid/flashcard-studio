@@ -214,6 +214,9 @@ async function readQuestionEntries(
                     path,
                     line: question.lineNo,
                     ...(imported === null ? {} : { guid: imported.guid }),
+                    cardIds: parseCommentMeta(question.questionText.original).flatMap(({ id }) =>
+                        id ? [id] : [],
+                    ),
                 });
                 continue;
             }
@@ -291,6 +294,8 @@ export interface NotSynced {
     path: string;
     line: number;
     guid?: string;
+    /** The `id=` tokens of the card's schedule segments: answers to them are not meant for Anki. */
+    cardIds?: string[];
 }
 
 /** The cloze numbers (`{{c1::`) in an Anki cloze text, sorted and without repeats. */

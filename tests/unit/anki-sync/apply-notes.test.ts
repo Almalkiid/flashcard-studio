@@ -101,6 +101,7 @@ describe("applyToNotes", () => {
                 ankiMod: 77,
                 obsidianHash: cardHash("hola", "hi there"),
                 ankiMarkdownHash: cardHash("hola", "hi there"),
+                recheck: true,
                 path: PATH,
             },
         ]);
@@ -492,7 +493,14 @@ describe("applyToNotes", () => {
         const [again] = await cardsOf(host.texts.get(PATH) ?? "");
         await applyToAnki(
             client,
-            [{ kind: "push-update", card: again, noteId: stored.noteId }],
+            [
+                {
+                    kind: "push-update",
+                    card: again,
+                    noteId: stored.noteId,
+                    noteMod: stored.mod,
+                },
+            ],
             vaultMedia,
             ankiOptions,
         );
@@ -580,6 +588,7 @@ describe("applyToNotes", () => {
                 ankiMod: 9,
                 obsidianHash: cardHash("dos", "two"),
                 ankiMarkdownHash: cardHash("dos", "two"),
+                recheck: true,
                 path: deckNote,
                 linkedAt: 4242,
             },
@@ -660,7 +669,7 @@ describe("applyToNotes", () => {
         const result = await applyToNotes(
             host,
             [
-                { kind: "push-update", card: cards[0], noteId: 1 },
+                { kind: "push-update", card: cards[0], noteId: 1, noteMod: 1 },
                 { kind: "move-back", noteId: 1, deck: "Spanish" },
                 { kind: "relink", card: cards[0], note: view() },
                 { kind: "match-imported", card: cards[0], noteId: 1 },

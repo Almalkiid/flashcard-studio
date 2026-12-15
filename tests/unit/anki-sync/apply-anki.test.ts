@@ -79,7 +79,7 @@ describe("assignGuids", () => {
         const actions: SyncAction[] = [
             { kind: "push-add", card: fresh },
             { kind: "push-add", card: card({ guid: "kept" }) },
-            { kind: "push-update", card: card(), noteId: 1 },
+            { kind: "push-update", card: card(), noteId: 1, noteMod: 1 },
             { kind: "pull-add", note: view({ fsId: null }) },
         ];
         const out = assignGuids(actions);
@@ -118,6 +118,7 @@ describe("applyToAnki", () => {
                 ankiMod: notes[0].mod,
                 obsidianHash: cardHash("hola", "hello"),
                 ankiMarkdownHash: cardHash("hola", "hello"),
+                recheck: true,
                 path: "Spanish.md",
                 linkedAt: NOW,
             },
@@ -161,6 +162,7 @@ describe("applyToAnki", () => {
             kind: "push-update",
             card: card({ front: "new **front**" }),
             noteId: note.noteId,
+            noteMod: note.mod,
         };
         const result = await applyToAnki(client, [action], media(), options);
 
@@ -192,7 +194,14 @@ describe("applyToAnki", () => {
         });
         const result = await applyToAnki(
             client,
-            [{ kind: "push-update", card: card({ tags: ["verbs"] }), noteId: note.noteId }],
+            [
+                {
+                    kind: "push-update",
+                    card: card({ tags: ["verbs"] }),
+                    noteId: note.noteId,
+                    noteMod: note.mod,
+                },
+            ],
             media(),
             options,
         );
@@ -205,9 +214,37 @@ describe("applyToAnki", () => {
         expect(fake.notes.get(note.noteId)?.tags).toEqual(["anki-only", "verbs"]);
     });
 
+    test("push-update of a note edited in Anki after planning is not written and fails", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "edited in Anki", Back: "b", "FS id": "g1" },
+        });
+        const action: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "new front" }),
+            noteId: note.noteId,
+            // The planner saw the note one tick before the edit
+            noteMod: note.mod - 1,
+        };
+        const result = await applyToAnki(client, [action], media(), options);
+
+        expect(callsOf(fake, "updateNoteFields")).toEqual([]);
+        expect(fake.notes.get(note.noteId)?.fields.Front).toBe("edited in Anki");
+        expect(result.done).toEqual([]);
+        expect(result.records).toEqual([]);
+        expect(result.failed).toEqual([
+            {
+                action,
+                error: expect.stringContaining("changed in Anki during the sync") as string,
+            },
+        ]);
+    });
+
     test("push-update of a note that is gone fails, and the others still run", async () => {
         const { fake, client } = await setup();
-        const missing: SyncAction = { kind: "push-update", card: card(), noteId: 999 };
+        const missing: SyncAction = { kind: "push-update", card: card(), noteId: 999, noteMod: 1 };
         const add: SyncAction = { kind: "push-add", card: card({ guid: "g2" }) };
         const result = await applyToAnki(client, [missing, add], media(), options);
         expect(result.failed).toEqual([
@@ -274,6 +311,7 @@ describe("applyToAnki", () => {
             kind: "push-update",
             card: card({ front: "![[gone.png]]" }),
             noteId: note.noteId,
+            noteMod: note.mod,
         };
         const add: SyncAction = {
             kind: "push-add",
@@ -363,6 +401,7 @@ describe("applyToAnki", () => {
                 ankiMod: fake.notes.get(note.noteId)?.mod,
                 obsidianHash: cardHash("hola", "hello"),
                 ankiMarkdownHash: cardHash("hola", "hello"),
+                recheck: true,
                 path: "Spanish.md",
                 linkedAt: NOW,
             },
@@ -410,6 +449,7 @@ describe("applyToAnki", () => {
                 ankiMod: 70,
                 obsidianHash: cardHash("hola", "hello"),
                 ankiMarkdownHash: cardHash("hola", "hello"),
+                recheck: true,
                 path: "Spanish.md",
                 linkedAt: NOW,
             },
@@ -523,5 +563,57 @@ describe("readAnkiNotes", () => {
         const before = fake.calls.length;
         expect(await readAnkiNotes(client, [], options)).toEqual([]);
         expect(fake.calls.length).toBe(before);
+    });
+});
+
+describe("applyToAnki: a note edited in Anki while the media is prepared", () => {
+    test("a remote edit during media upload is preserved rather than overwritten", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "old", Back: "old back", "FS id": "g1" },
+        });
+        const remoteEdit = "important edit made in Anki while upload was pending";
+        const vaultMedia: ExportMediaHost = {
+            resolve: () => "picture.png",
+            read: async () => {
+                note.fields.Back = remoteEdit;
+                note.mod += 1;
+                return new Uint8Array([1, 2, 3]);
+            },
+        };
+        const action: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "local update ![[picture.png]]" }),
+            noteId: note.noteId,
+            noteMod: note.mod,
+        };
+        await applyToAnki(client, [action], vaultMedia, options);
+        expect(note.fields.Back).toBe(remoteEdit);
+    });
+});
+
+describe("applyToAnki: an edit in the same second as the planner's read", () => {
+    test("a note whose fields changed with the same mod is not overwritten", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "old", Back: "old back", "FS id": "g1" },
+        });
+        const planned = { front: "old", back: "old back" };
+        // Anki's edit lands after the planner's read, in the same second: `mod` does not move
+        note.fields.Back = "edit made in Anki";
+        const action: SyncAction = {
+            kind: "push-update",
+            card: card({ front: "new front" }),
+            noteId: note.noteId,
+            noteMod: note.mod,
+            noteHtml: planned,
+        };
+        const result = await applyToAnki(client, [action], media(), options);
+        expect(result.failed).toHaveLength(1);
+        expect(note.fields.Back).toBe("edit made in Anki");
     });
 });

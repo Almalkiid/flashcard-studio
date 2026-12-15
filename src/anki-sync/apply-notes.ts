@@ -331,6 +331,7 @@ function editLines(
             obsidianHash: cardHash(readBack.front, readBack.back),
             ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
             path: card.sourcePath,
+            recheck: true,
         });
     }
     out.text = lines.join("\n");
@@ -567,6 +568,7 @@ export async function applyToNotes(
                 ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
                 path,
                 linkedAt: options.now ?? Date.now(),
+                recheck: true,
             });
         }
     }
@@ -652,7 +654,10 @@ function updatedSegment(old: string | null, update: ScheduleUpdate, placeholder:
     if (update.meta?.flag !== undefined) meta.flag = update.meta.flag;
 
     let schedule: string[];
-    if (update.srSegment === null) {
+    if (update.toNew === true) {
+        // As a never-reviewed card's segment is written
+        schedule = placeholder.split(",");
+    } else if (update.srSegment === null) {
         const fsrs7 = fields
             .slice(fixedCount)
             .filter((token) => token.trim().startsWith(FSRS7_TOKEN_PREFIX));

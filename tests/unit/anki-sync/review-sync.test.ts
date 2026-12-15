@@ -2,6 +2,7 @@ import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { applyScheduleUpdates, CHANGED_SINCE_PLANNING } from "src/anki-sync/apply-notes";
 import {
     cardOrd,
+    describeHeld,
     LinkedSegment,
     linkSegments,
     pullSchedules,
@@ -28,6 +29,7 @@ const settings: StudioSettings = {
     clozePatterns: [...DEFAULT_SETTINGS.clozePatterns, CURLY_CLOZE_PATTERN],
 };
 const PATH = "Notes/a.md";
+const DAY = 24 * 60 * 60 * 1000;
 
 beforeAll(() => {
     unitTestSetupStandardDataStoreAlgorithm(settings);
@@ -157,6 +159,23 @@ describe("linkSegments", () => {
     });
 });
 
+describe("linkSegments: a guid on two cards", () => {
+    test("cards sharing one guid take no part: neither is linked, the others are", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(
+            BASIC.replace("<!--anki:g2-->", "<!--anki:g1-->"), // the second card is a copy of the first
+        );
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        expect((await linkSegments(client, cards, links)).linked).toEqual([]);
+
+        const [first, second] = cards;
+        const other = { ...second, guid: "g2" };
+        const { linked } = await linkSegments(client, [first, other], links);
+        expect(linked.map((l) => l.card.guid)).toEqual(["g1", "g2"]);
+    });
+});
+
 describe("sendReviews", () => {
     test("with a newer Anki review, the entry is dropped and not sent", async () => {
         const fake = ankiForBasic();
@@ -270,6 +289,364 @@ describe("sendReviews", () => {
         expect(fake.answers.map((a) => a.cardId)).toEqual([2000]);
     });
 
+    test("a refused entry is kept, retried on the next pass and sent once when Anki takes it", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).queue = -1;
+        const { client, linked } = await linkedBasic(fake);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+        });
+        expect(first).toMatchObject({ sent: 0, lastT: { mac: 1000 } });
+        expect(waiting.map((r) => r.entry.t)).toEqual([1000]);
+
+        // Still suspended: refused again, still waiting, and listed for the panel
+        const second = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+        });
+        expect(second.sent).toBe(0);
+        expect(second.refused.map((r) => r.entry.t)).toEqual([1000]);
+        expect(waiting).toHaveLength(1);
+        expect(fake.answers).toEqual([]);
+
+        // Unsuspended: sent on the next pass, and never again after that
+        fake.cards.get(1000).queue = 2;
+        const third = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: second.lastT,
+            refusedReviews: waiting,
+        });
+        expect(third).toMatchObject({ sent: 1, refused: [] });
+        expect(waiting).toEqual([]);
+        const fourth = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: third.lastT,
+            refusedReviews: waiting,
+        });
+        expect(fourth).toMatchObject({ sent: 0, dropped: 0 });
+        expect(fake.answers.map((a) => [a.cardId, a.ease])).toEqual([[1000, 3]]);
+    });
+
+    test("a refused entry is dropped when Anki has a newer review of the card by then", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).queue = -1;
+        const { client, linked } = await linkedBasic(fake);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+        });
+        fake.cards.get(1000).queue = 2;
+        fake.revlog.set(1000, [
+            { id: 5000, ease: 3, ivl: 5, lastIvl: 2, factor: 2500, time: 1, type: 1 },
+        ]);
+        const second = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+        });
+        expect(second).toMatchObject({ sent: 0, dropped: 1, refused: [] });
+        expect(waiting).toEqual([]);
+        expect(fake.answers).toEqual([]);
+    });
+
+    test("a refused entry whose card has no link record any more is dropped", async () => {
+        const fake = ankiForBasic();
+        fake.cards.get(1000).queue = -1;
+        const { client, linked } = await linkedBasic(fake);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+        });
+        // The card is in the vault this pass, but its record is gone
+        const second = await sendReviews(client, [], [], {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+            cards: await cardsOf(BASIC),
+            links: { g2: record("g2", 200) },
+        });
+        expect(second).toMatchObject({ sent: 0, unlinked: 1 });
+        expect(waiting).toEqual([]);
+    });
+
+    test("removing a dropped retry does not skip the next one", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100) }; // g2 (bbb222) has no record any more
+        const { linked } = await linkSegments(client, cards, links);
+        const waiting = [
+            { device: "mac", entry: entry(1000, "bbb222").entry },
+            { device: "mac", entry: entry(1500, "aaa111").entry },
+        ];
+        const result = await sendReviews(client, [], linked, {
+            lastSentReviewT: { mac: 2000 },
+            refusedReviews: waiting,
+            cards,
+            links,
+        });
+        expect(result).toMatchObject({ sent: 1, unlinked: 1 });
+        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+        expect(waiting).toEqual([]);
+    });
+
+    test("a refused entry older than the card's relink is dropped, not sent", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100, 5000), g2: record("g2", 200, 5000) };
+        const { linked } = await linkSegments(client, cards, links);
+        const waiting = [{ device: "mac", entry: entry(1000, "aaa111").entry }];
+        const result = await sendReviews(client, [], linked, {
+            lastSentReviewT: { mac: 1000 },
+            refusedReviews: waiting,
+            cards,
+            links,
+        });
+        expect(result).toMatchObject({ sent: 0, dropped: 1 });
+        expect(fake.answers).toEqual([]);
+        expect(waiting).toEqual([]);
+    });
+
+    test("a card missing from one pass keeps its waiting entry; it is sent when the card is back", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const waiting = [{ device: "mac", entry: entry(1000, "aaa111").entry }];
+        const away = await sendReviews(client, [], [], {
+            lastSentReviewT: { mac: 1000 },
+            refusedReviews: waiting,
+            cards,
+            links,
+        });
+        expect(away).toMatchObject({ sent: 0, dropped: 0 });
+        expect(waiting).toHaveLength(1);
+
+        const { linked } = await linkSegments(client, cards, links);
+        const back = await sendReviews(client, [], linked, {
+            lastSentReviewT: { mac: 1000 },
+            refusedReviews: waiting,
+            cards,
+            links,
+        });
+        expect(back.sent).toBe(1);
+        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+        expect(waiting).toEqual([]);
+    });
+
+    test("an answer on a card that shares its guid is queued, and sent once the copy is fixed", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const copied = await cardsOf(BASIC.replace("<!--anki:g2-->", "<!--anki:g1-->"));
+        const none = (await linkSegments(client, copied, links)).linked;
+        expect(none).toEqual([]);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const first = await sendReviews(client, [entry(1000, "aaa111")], none, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+            cards: copied,
+            links,
+        });
+        expect(first).toMatchObject({ sent: 0, lastT: { mac: 1000 } });
+        expect(waiting.map((w) => w.entry.t)).toEqual([1000]);
+        expect(fake.answers).toEqual([]);
+
+        // The copy gets its own guid
+        const fixed = await cardsOf(BASIC);
+        const { linked } = await linkSegments(client, fixed, links);
+        const second = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+            cards: fixed,
+            links,
+        });
+        expect(second.sent).toBe(1);
+        expect(waiting).toEqual([]);
+        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+    });
+
+    test("every entry still waiting is reported with its reason: a shared guid, or a card missing this pass", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const copied = await cardsOf(BASIC.replace("<!--anki:g2-->", "<!--anki:g1-->"));
+        const none = (await linkSegments(client, copied, links)).linked;
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const shared = await sendReviews(client, [entry(1000, "aaa111")], none, {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+            cards: copied,
+            links,
+        });
+        expect(shared.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "shared-guid"]]);
+
+        // The next pass holds it again, with nothing new to send
+        const again = await sendReviews(client, [], none, {
+            lastSentReviewT: shared.lastT,
+            refusedReviews: waiting,
+            cards: copied,
+            links,
+        });
+        expect(again.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "shared-guid"]]);
+
+        // The card is not collected this pass at all
+        const away = await sendReviews(client, [], [], {
+            lastSentReviewT: shared.lastT,
+            refusedReviews: waiting,
+            cards: [],
+            links,
+            now: 5000,
+        });
+        expect(away.held.map((h) => [h.entry.t, h.reason])).toEqual([[1000, "card-missing"]]);
+    });
+
+    test("a true copy carries the original's id= token: its answers are held, not sent to either card", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = {
+            g1: record("g1", 100),
+            g2: record("g2", 200),
+            g3: record("g3", 300),
+        };
+        const original = ["hola::hello", "<!--SR:!2026-12-10,4,250,id=aaa111,flag=2,extra7-->"];
+        const copy = ["hola::hello copy", "<!--SR:!2026-12-10,4,250,id=aaa111-->"];
+        for (const [first, second, firstGuid, secondGuid] of [
+            [copy, original, "g3", "g1"],
+            [original, copy, "g1", "g3"],
+        ] as const) {
+            const text = [
+                "#flashcards/S",
+                "",
+                ...first,
+                `<!--anki:${firstGuid}-->`,
+                "",
+                ...second,
+                `<!--anki:${secondGuid}-->`,
+                "",
+            ].join("\n");
+            const cards = await cardsOf(text);
+            const { linked } = await linkSegments(client, cards, links);
+            expect(linked.map((l) => l.ankiCardId).sort()).toEqual([1000, 3000]);
+            const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+            const result = await sendReviews(client, [entry(1000, "aaa111")], linked, {
+                lastSentReviewT: {},
+                refusedReviews: waiting,
+                cards,
+                links,
+            });
+            expect(fake.answers).toEqual([]);
+            expect(result).toMatchObject({ sent: 0, lastT: { mac: 1000 } });
+            expect(waiting).toHaveLength(1);
+            expect(result.held.map((h) => h.reason)).toEqual(["shared-id"]);
+        }
+    });
+
+    test("after one card's id= is changed, answers given while the ids were the same are not sent to either card", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g3: record("g3", 300) };
+        const text = (copyId: string) =>
+            [
+                "#flashcards/S",
+                "",
+                "hola::hello",
+                "<!--SR:!2026-12-10,4,250,id=aaa111-->",
+                "<!--anki:g1-->",
+                "",
+                "hola::hello copy",
+                `<!--SR:!2026-12-10,4,250,id=${copyId}-->`,
+                "<!--anki:g3-->",
+                "",
+            ].join("\n");
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const same = await cardsOf(text("aaa111"));
+        const first = await sendReviews(
+            client,
+            [entry(1000, "aaa111")],
+            (await linkSegments(client, same, links)).linked,
+            { lastSentReviewT: {}, refusedReviews: waiting, cards: same, links },
+        );
+        expect(first.sent).toBe(0);
+        expect(waiting).toHaveLength(1);
+
+        const fixed = await cardsOf(text("ccc333"));
+        const second = await sendReviews(
+            client,
+            [entry(1000, "aaa111")],
+            (await linkSegments(client, fixed, links)).linked,
+            { lastSentReviewT: first.lastT, refusedReviews: waiting, cards: fixed, links },
+        );
+        // The review log only has the id: which of the two cards was answered is not known
+        expect(second).toMatchObject({ sent: 0, ambiguous: 1 });
+        expect(waiting).toEqual([]);
+        expect(fake.answers).toEqual([]);
+    });
+
+    test.each([
+        [false, 0, 1],
+        [true, 1, 0],
+    ])(
+        "a 40-day-old waiting answer with no card, index ready %s: expired %s, kept %s",
+        async (indexReady, expired, kept) => {
+            const fake = ankiForBasic();
+            const client = new AnkiConnect("http://fake", fake.request);
+            const now = 100 * DAY;
+            const waiting = [
+                {
+                    device: "mac",
+                    entry: entry(now - 40 * DAY, "zzz999").entry,
+                    missingSince: now - 40 * DAY,
+                },
+            ];
+            const result = await sendReviews(client, [], [], {
+                lastSentReviewT: { mac: now },
+                refusedReviews: waiting,
+                cards: [],
+                links: {},
+                now,
+                indexReady,
+            });
+            expect(result.expired).toBe(expired);
+            expect(waiting).toHaveLength(kept);
+        },
+    );
+
+    test.each([
+        ["31 days old with no card in the vault is dropped and counted", 31, "zzz999", 1, 0],
+        ["29 days old with no card in the vault is kept", 29, "zzz999", 0, 1],
+        ["31 days old but its card is in the vault is kept", 31, "aaa111", 0, 1],
+    ])("a waiting answer: %s", async (_name, days, id, expired, kept) => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const now = 100 * DAY;
+        const waiting = [
+            {
+                device: "mac",
+                entry: entry(now - days * DAY, id).entry,
+                missingSince: now - days * DAY,
+            },
+        ];
+        const result = await sendReviews(client, [], [], {
+            lastSentReviewT: { mac: now },
+            refusedReviews: waiting,
+            cards,
+            links,
+            now,
+            indexReady: true,
+        });
+        expect(result.expired).toBe(expired);
+        expect(waiting).toHaveLength(kept);
+        expect(fake.answers).toEqual([]);
+    });
+
     test("a phone review that reaches the desktop after a later desktop sync is still sent", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);
@@ -371,6 +748,119 @@ describe("pullSchedules", () => {
         const updates = await pullSchedules(client, linked, { scheduler: SchedulerKind.SM2 });
         expect(updates.map((u) => [u.card.guid, u.srSegment])).toEqual([
             ["g1", "!2026-12-14,1,250"],
+        ]);
+    });
+});
+
+describe("pullSchedules: a card reset to new in Anki", () => {
+    async function resetCard() {
+        const fake = ankiForBasic();
+        Object.assign(fake.cards.get(1000), { type: 0, queue: 0, due: 7, interval: 0, reps: 0 });
+        return linkedBasic(fake);
+    }
+
+    test("pulled from Anki before, new in Anki now: its schedule is cleared to new", async () => {
+        const { client, linked } = await resetCard();
+        const updates = await pullSchedules(client, linked, {
+            scheduler: SchedulerKind.SM2,
+            previouslyPulled: new Set([1000]),
+        });
+        const cleared = updates.filter((u) => u.toNew === true);
+        expect(cleared.map((u) => [u.card.guid, u.segment, u.srSegment])).toEqual([
+            ["g1", 0, null],
+        ]);
+    });
+
+    test("never pulled (a card just linked, with Obsidian history): left alone", async () => {
+        const { client, linked } = await resetCard();
+        const updates = await pullSchedules(client, linked, {
+            scheduler: SchedulerKind.SM2,
+            previouslyPulled: new Set([2000]),
+        });
+        expect(updates.map((u) => u.card.guid)).toEqual(["g2"]);
+        const none = await pullSchedules(client, linked, { scheduler: SchedulerKind.SM2 });
+        expect(none.map((u) => u.card.guid)).toEqual(["g2"]);
+    });
+
+    test("a cleared segment is written as a never-reviewed card is, keeping its id, suspend and flag", async () => {
+        for (const [algorithm, placeholder] of [
+            [SchedulerKind.SM2, "!2000-01-01,1,"],
+            [SchedulerKind.FSRS, "!fsrs,-,0,0,0,0,0,0,0,-,"],
+        ] as const) {
+            const cards = await cardsOf(BASIC);
+            const h = new FakeHost();
+            h.texts.set(PATH, BASIC);
+            const result = await applyScheduleUpdates(
+                h,
+                [{ card: cards[0], segment: 0, srSegment: null, toNew: true }],
+                { settings: { ...settings, algorithm } },
+            );
+            expect(result.failed).toEqual([]);
+            const comment = /<!--SR:(.*?)-->/.exec(h.texts.get(PATH) ?? "")?.[1] ?? "";
+            const first = comment.split("!").filter((piece) => piece !== "")[0];
+            expect(`!${first}`).toContain(placeholder.slice(0, -1));
+            expect(first).toMatch(/,id=aaa111,flag=2,extra7$/);
+            expect(first).not.toContain("2026-12-10");
+        }
+    });
+});
+
+describe("pullSchedules and syncStates: cards sharing an id= token", () => {
+    test("Anki's schedule and state are not written over the cards that share it", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const text =
+            BASIC + "hola::hello copy\n<!--SR:!2026-12-10,4,250,id=aaa111-->\n<!--anki:g3-->\n";
+        const cards = await cardsOf(text);
+        const { linked } = await linkSegments(client, cards, {
+            g1: record("g1", 100),
+            g2: record("g2", 200),
+            g3: record("g3", 300),
+        });
+        expect(linked).toHaveLength(3);
+        const pulled = await pullSchedules(client, linked, { scheduler: SchedulerKind.SM2 });
+        expect(pulled.map((u) => u.card.guid)).toEqual(["g2"]);
+        const states = await syncStates(client, linked, { cardStates: {} });
+        expect(states.updates.map((u) => u.card.guid)).not.toContain("g1");
+        expect(states.updates.map((u) => u.card.guid)).not.toContain("g3");
+    });
+});
+
+describe("describeHeld", () => {
+    test("one line per card with the count and the reason, and one summary for cards not found", async () => {
+        const cards = await cardsOf(BASIC);
+        const held = (
+            t: number,
+            c: string,
+            reason: "shared-guid" | "shared-id" | "card-missing",
+        ) => ({ device: "mac", entry: entry(t, c).entry, reason });
+        const lines = describeHeld(
+            [
+                held(1, "aaa111", "shared-guid"),
+                held(2, "aaa111", "shared-guid"),
+                held(3, "bbb222", "shared-id"),
+                held(4, "zzz999", "card-missing"),
+                held(5, "yyy888", "card-missing"),
+            ],
+            cards,
+        );
+        expect(lines).toEqual([
+            '2 answers waiting for Notes/a.md "hola": shares its Anki link with a copy',
+            '1 answer waiting for Notes/a.md "perro": has the same card id as another card',
+            "2 answers waiting for cards not found",
+        ]);
+    });
+
+    test("a known card that is only off this pass's list says so", async () => {
+        const cards = await cardsOf(BASIC);
+        const lines = describeHeld(
+            [{ device: "mac", entry: entry(1, "aaa111").entry, reason: "card-missing" }],
+            cards,
+        );
+        expect(lines).toEqual([
+            '1 answer waiting for Notes/a.md "hola": is not linked to an Anki card right now',
         ]);
     });
 });
@@ -652,5 +1142,152 @@ describe("getReviewsOfCards", () => {
             expect(ids.length).toBeGreaterThan(0);
             for (const id of ids) expect(typeof id).toBe("number");
         }
+    });
+});
+
+describe("sendReviews: ticked decks and the order of the answers", () => {
+    test("a temporarily unselected deck retains its fresh answers after a later answer advances the watermark", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const waiting: DeviceReviewEntry[] = [];
+        const entries = [entry(1000, "aaa111"), entry(2000, "bbb222")];
+        const first = await sendReviews(
+            client,
+            entries,
+            linked.filter((l) => l.card.guid === "g2"),
+            {
+                lastSentReviewT: {},
+                refusedReviews: waiting,
+                cards: cards.filter((c) => c.guid === "g2"),
+                links,
+                indexReady: true,
+            },
+        );
+        expect(first.sent).toBe(1);
+        const next = await sendReviews(client, entries, linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+            cards,
+            links,
+            indexReady: true,
+        });
+        expect(next.sent).toBe(1);
+        expect(fake.answers.map((a) => a.cardId)).toEqual([2000, 1000]);
+    });
+
+    test("a delayed phone answer is replayed before a newer desktop retry for the same card", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        const waiting = [entry(2000, "aaa111", 4, 4000, "mac")];
+        const result = await sendReviews(
+            client,
+            [entry(1000, "aaa111", 1, 4000, "phone")],
+            linked,
+            {
+                lastSentReviewT: { mac: 2000 },
+                refusedReviews: waiting,
+            },
+        );
+        expect(result.sent).toBe(2);
+        expect(fake.answers.map((a) => a.ease)).toEqual([1, 4]);
+    });
+});
+
+describe("sendReviews: answers of cards that are never sent, and of copies", () => {
+    test("skipIds: a card of a linked file that is not synced gets nothing queued", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const waiting: { device: string; entry: ReviewLogEntry }[] = [];
+        const result = await sendReviews(client, [entry(1000, "occ111")], [], {
+            lastSentReviewT: {},
+            refusedReviews: waiting,
+            cards: await cardsOf(BASIC),
+            links: { g1: record("g1", 100) },
+            cardIds: {},
+            skipIds: new Set(["occ111"]),
+            indexReady: true,
+        });
+        expect(waiting).toEqual([]);
+        expect(result).toMatchObject({ sent: 0, held: [] });
+    });
+
+    test("an entry that waited while its id was unique is sent to the original once a copy's id is fixed", async () => {
+        const fake = ankiForBasic();
+        fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
+        fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
+        const client = new AnkiConnect("http://fake", fake.request);
+        const links = { g1: record("g1", 100), g3: record("g3", 300) };
+        const text = (copyId: string | null) =>
+            [
+                "#flashcards/S",
+                "",
+                "hola::hello",
+                "<!--SR:!2026-12-10,4,250,id=aaa111-->",
+                "<!--anki:g1-->",
+                ...(copyId === null
+                    ? []
+                    : [
+                          "",
+                          "hola::hello copy",
+                          `<!--SR:!2026-12-10,4,250,id=${copyId}-->`,
+                          "<!--anki:g3-->",
+                      ]),
+                "",
+            ].join("\n");
+        const waiting = [{ device: "mac", entry: entry(1000, "aaa111").entry }];
+        const run = async (copyId: string | null, lastT: Record<string, number>) => {
+            const cards = await cardsOf(text(copyId));
+            return sendReviews(client, [], (await linkSegments(client, cards, links)).linked, {
+                lastSentReviewT: lastT,
+                refusedReviews: waiting,
+                cards,
+                links,
+            });
+        };
+        await run("aaa111", { mac: 1000 }); // the copy exists, the ids are the same
+        expect(waiting).toHaveLength(1);
+        const fixed = await run("ccc333", { mac: 1000 });
+        expect(fixed).toMatchObject({ sent: 1, ambiguous: 0 });
+        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+    });
+
+    test("waiting answers of a card whose link record is gone are dropped at once and counted", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const waiting = [{ device: "mac", entry: entry(1000, "aaa111").entry }];
+        const result = await sendReviews(client, [], [], {
+            lastSentReviewT: { mac: 1000 },
+            refusedReviews: waiting,
+            cards: [],
+            links: {},
+            cardIds: { aaa111: "g1" },
+            indexReady: true,
+        });
+        expect(result).toMatchObject({ unlinked: 1, expired: 0 });
+        expect(waiting).toEqual([]);
+    });
+
+    test("a new answer for a card whose link record is gone is counted once and the watermark moves", async () => {
+        const fake = ankiForBasic();
+        const client = new AnkiConnect("http://fake", fake.request);
+        const options = {
+            refusedReviews: [] as { device: string; entry: ReviewLogEntry }[],
+            cards: [] as LinkedCard[],
+            links: {},
+            cardIds: { aaa111: "g1" },
+            indexReady: true,
+        };
+        const first = await sendReviews(client, [entry(1000, "aaa111")], [], {
+            lastSentReviewT: {},
+            ...options,
+        });
+        expect(first).toMatchObject({ sent: 0, unlinked: 1, lastT: { mac: 1000 } });
+        const second = await sendReviews(client, [entry(1000, "aaa111")], [], {
+            lastSentReviewT: first.lastT,
+            ...options,
+        });
+        expect(second.unlinked).toBe(0);
     });
 });
