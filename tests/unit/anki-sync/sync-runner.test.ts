@@ -4,6 +4,7 @@ import { AnkiConnect } from "src/anki-sync/anki-connect";
 import * as cardTextModule from "src/anki-sync/card-text";
 import { cardHash } from "src/anki-sync/card-text";
 import * as planModule from "src/anki-sync/plan-sync";
+import { SyncAction } from "src/anki-sync/plan-sync";
 import { choicesFor, DeckNoteEntry } from "src/anki-sync/resolve";
 import { ankiDeckResolver, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
@@ -11,7 +12,12 @@ import { importNotes, NO_MEDIA } from "src/import-export/anki-importer";
 import { AnkiNote } from "src/import-export/anki-types";
 import * as deckMapModule from "src/import-export/deck-map";
 import { DeckMap, NoteOutcome, NoteResult } from "src/import-export/deck-map";
-import { decodeGuid, formatDeckLine, formatGuidComment } from "src/import-export/guid-comment";
+import {
+    decodeGuid,
+    findDeckLine,
+    formatDeckLine,
+    formatGuidComment,
+} from "src/import-export/guid-comment";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 
 import { FakeHost } from "../import-export/helpers/fake-host";
@@ -1843,6 +1849,93 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect((await runner.syncNow()).errors).toEqual([]);
         expect(notesInfo(from)).toBeGreaterThan(0);
         expect(vault.texts.get(path)?.split("\n")[1]).toBe(owner("Spanish"));
+    });
+
+    test("an unsettled older note's text is matched again only when its cards, Anki's notes or the links changed", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const older =
+            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n";
+        const { fake, runner } = setup(
+            { [path]: older },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+        const edited = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "adios", Back: "goodbye" },
+        });
+        const match = jest.spyOn(planModule, "matchAcrossDecks");
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(match).toHaveBeenCalledTimes(1);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(match).toHaveBeenCalledTimes(1);
+        edited.fields.Back = "still not bye";
+        edited.mod = 100_000;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(match).toHaveBeenCalledTimes(2);
+    });
+
+    test("Confirm all over several bulk notes reads the deck map once, and settles each", async () => {
+        const decks = ["Biology", "Chemistry", "Physics"];
+        const files: Record<string, string> = {};
+        for (const deck of decks)
+            files[`${IMPORTED}/${deck}/${deck}.md`] =
+                `#flashcards/${deck}\n\nq ${deck}::a\n<!--anki:${deck}1-->\n\nr ${deck}::b\n<!--anki:${deck}2-->\n`;
+        const { fake, vault, runner } = setup(files, { ankiLinkedDecks: ["flashcards/Other"] });
+        for (const deck of decks) {
+            fake.addFakeNote({ deck, fields: { Front: `q ${deck}`, Back: "a" } });
+            // Edited in Anki: the note falls short of every card matching, so it waits in the bulk entry
+            fake.addFakeNote({ deck, fields: { Front: `r ${deck}`, Back: "edited" } });
+        }
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.deckNotes.map((entry) => entry.kind === "deck-note" && entry.bulk)).toEqual([
+            true,
+            true,
+            true,
+        ]);
+        const resolve = jest.spyOn(deckMapModule, "resolveDeckMap");
+        const failed = await runner.resolveAll(report.deckNotes, "confirm-all");
+        expect(failed).toEqual([]);
+        expect(resolve).toHaveBeenCalledTimes(1);
+        for (const deck of decks)
+            expect(vault.texts.get(`${IMPORTED}/${deck}/${deck}.md`)?.split("\n")[1]).toBe(
+                formatDeckLine({ kind: "owner", deck }),
+            );
+        expect(runner.lastReport?.deckNotes).toEqual([]);
+    });
+
+    test("one choice for several entries that would make one deck's two owners: the second is refused, the first done", async () => {
+        const first = `${IMPORTED}/C-/C-.md`;
+        const second = "Elsewhere/C.md";
+        const { fake, vault, runner } = setup(
+            {
+                [first]: "#flashcards/C\n\nq::a\n<!--anki:Abc-->\n",
+                [second]: "#flashcards/C\n<!--anki-deck-mixed-->\n\nx::y\n<!--anki:Xyz-->\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        // Edited in Anki: the older note is not settled by its text, and waits
+        fake.addFakeNote({ deck: "C#", fields: { Front: "q", Back: "edited" } });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        const entry = (path: string): SyncAction => ({
+            kind: "deck-note",
+            path,
+            outcome: "unresolved",
+            line: findDeckLine(vault.texts.get(path) ?? ""),
+            tagLine: true,
+            cards: [],
+            decks: [{ deck: "C#", cards: 1, owned: false }],
+            hints: [],
+            others: [],
+        });
+        const failed = await runner.resolveAll([entry(first), entry(second)], "this-deck:C#");
+        expect(failed.map(({ action }) => "path" in action && action.path)).toEqual([second]);
+        expect(failed[0].error.message).toContain("C# has a note already");
+        expect(vault.texts.get(first)?.split("\n")[1]).toBe(
+            formatDeckLine({ kind: "owner", deck: "C#" }),
+        );
+        expect(vault.texts.get(second)?.split("\n")[1]).toBe("<!--anki-deck-mixed-->");
     });
 
     test("an older note's text matches are read again when a deck is renamed in its sorted place: they point at the new name", async () => {

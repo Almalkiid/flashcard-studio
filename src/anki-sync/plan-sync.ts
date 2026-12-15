@@ -30,17 +30,23 @@ export function matchAcrossDecks(
     notes: AnkiNoteView[],
     claimed: ReadonlySet<number>,
 ): Map<string, TextMatch[]> {
-    const free = notes.filter((note) => note.fsId === null && !claimed.has(note.noteId));
+    // Each free note hashed once, by front key and text, in the notes' order: one lookup per card
+    const decksOf = new Map<string, string[]>();
+    for (const note of notes) {
+        if (note.fsId !== null || claimed.has(note.noteId)) continue;
+        const { front, back } = note.fieldsMarkdown;
+        const key = `${frontKey(front)}\u0000${cardHash(front, back)}`;
+        const decks = decksOf.get(key);
+        if (decks === undefined) decksOf.set(key, [note.deck]);
+        else decks.push(note.deck);
+    }
     const byPath = new Map<string, TextMatch[]>();
     for (const card of cards) {
-        const front = frontKey(card.front);
-        const hash = cardHash(card.front, card.back);
-        const decks = free
-            .filter(
-                (note) => frontKey(note.fieldsMarkdown.front) === front && noteHash(note) === hash,
-            )
-            .map((note) => note.deck);
-        byPath.set(card.path, [...(byPath.get(card.path) ?? []), { guid: card.guid, decks }]);
+        const key = `${frontKey(card.front)}\u0000${cardHash(card.front, card.back)}`;
+        const decks = [...(decksOf.get(key) ?? [])];
+        const matches = byPath.get(card.path);
+        if (matches === undefined) byPath.set(card.path, [{ guid: card.guid, decks }]);
+        else matches.push({ guid: card.guid, decks });
     }
     return byPath;
 }

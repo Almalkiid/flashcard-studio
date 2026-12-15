@@ -457,6 +457,8 @@ export class SyncRunner {
     private filtered: { key: string; decks: Set<string> } | null = null;
     /** Anki's notes as read for the text matches of older notes, with the cards and Anki stamp they were read for. */
     private matchNotes: { key: string; notes: AnkiNoteView[] } | null = null;
+    /** The text matches made from `matchNotes`, with its key and the claimed note ids they were made for. */
+    private matches: { key: string; found: Map<string, TextMatch[]> } | null = null;
 
     /** The report of the last pass that ended, less the entries the user dealt with in the panel since. */
     lastReport: SyncReport | null = null;
@@ -534,7 +536,22 @@ export class SyncRunner {
      * reached, has another profile open, or a side changed since the entry was listed.
      */
     resolve(action: SyncAction, choice: Resolution): Promise<void> {
-        return this.exclusive(() => this.resolveNow(action, choice));
+        return this.exclusive(async () => {
+            const [failed] = await this.resolveNow([action], choice);
+            if (failed !== undefined) throw failed.error;
+        });
+    }
+
+    /**
+     * Carries out one choice for several entries (the panel's "Confirm all" and its selections), one after another as
+     * `resolve` does, with Anki's connection checked and the deck map read once for all of them. Each entry done is
+     * taken off the report; returns the entries that failed, with why. Never rejects for one entry's failure.
+     */
+    resolveAll(
+        actions: SyncAction[],
+        choice: Resolution,
+    ): Promise<{ action: SyncAction; error: Error }[]> {
+        return this.exclusive(() => this.resolveNow(actions, choice));
     }
 
     private exclusive<T>(job: () => Promise<T>): Promise<T> {
@@ -591,36 +608,69 @@ export class SyncRunner {
         }
     }
 
-    private async resolveNow(action: SyncAction, choice: Resolution): Promise<void> {
-        const { client, vault } = this.host;
+    private async resolveNow(
+        actions: SyncAction[],
+        choice: Resolution,
+    ): Promise<{ action: SyncAction; error: Error }[]> {
+        const { client, vault, store } = this.host;
         const settings = this.host.settings();
-        await this.withLinkedState(async (state) => {
-            const options = this.options(settings);
-            // A choice never makes a second owner: the deck must have no other note now, not only when it was listed
-            const owner = ownerChosen(action, choice);
-            if (owner !== null && "path" in action) {
-                const fresh = await this.readDeckMap(state, settings, options.ankiOptions);
-                if (otherOwner(fresh, owner, action.path) !== undefined)
-                    throw new Error(
-                        `${owner} has a note already. Make this one an extra note of it, or sync again.`,
-                    );
-            }
-            // A note brought in from Anki goes where the deck map puts its deck's cards, as in a pass
-            if (action.kind === "unlinked" && action.reason === "orphan-note")
-                options.notesOptions.deckMap = (
-                    await this.readDeckMap(state, settings, options.ankiOptions)
-                ).map;
-            // Previewed notes too, but with no deck lines: the choice writes the cards it adds and nothing else
-            if (action.kind === "pull-preview")
-                options.notesOptions.deckMap = {
-                    ...(await this.readDeckMap(state, settings, options.ankiOptions)).map,
-                    stamps: [],
-                };
-            await resolveAction({ client, vault, state, ...options }, action, choice);
-        });
+        const failed: { action: SyncAction; error: Error }[] = [];
+        const asError = (error: unknown): Error =>
+            error instanceof Error ? error : new Error(errorText(error));
+        const done = new Set<SyncAction>();
+        try {
+            await this.withLinkedState(async (state) => {
+                // Read once for the owner checks of the whole batch; the decks this batch makes owners are added to it
+                let owners: PassDeckMap | null = null;
+                const chosen = new Set<string>();
+                for (const action of actions) {
+                    try {
+                        const options = this.options(settings);
+                        // A choice never makes a second owner: the deck must have no other note now, not only when it
+                        // was listed
+                        const owner = ownerChosen(action, choice);
+                        if (owner !== null && "path" in action) {
+                            owners ??= await this.readDeckMap(state, settings, options.ankiOptions);
+                            if (
+                                chosen.has(deckKey(owner)) ||
+                                otherOwner(owners, owner, action.path) !== undefined
+                            )
+                                throw new Error(
+                                    `${owner} has a note already. Make this one an extra note of it, or sync again.`,
+                                );
+                        }
+                        // A note brought in from Anki goes where the deck map puts its deck's cards, as in a pass; read
+                        // for each, as the one before may have made the deck's note
+                        if (action.kind === "unlinked" && action.reason === "orphan-note")
+                            options.notesOptions.deckMap = (
+                                await this.readDeckMap(state, settings, options.ankiOptions)
+                            ).map;
+                        // Previewed notes too, but with no deck lines: the choice writes the cards it adds and nothing
+                        // else
+                        if (action.kind === "pull-preview")
+                            options.notesOptions.deckMap = {
+                                ...(await this.readDeckMap(state, settings, options.ankiOptions))
+                                    .map,
+                                stamps: [],
+                            };
+                        await resolveAction({ client, vault, state, ...options }, action, choice);
+                        if (owner !== null) chosen.add(deckKey(owner));
+                        done.add(action);
+                    } catch (error) {
+                        failed.push({ action, error: asError(error) });
+                    }
+                    // Saved after each entry, as when each was chosen on its own (the last as the state is let go)
+                    if (action !== actions[actions.length - 1]) await store.save(state);
+                }
+            });
+        } catch (error) {
+            for (const action of actions)
+                if (!done.has(action) && !failed.some((entry) => entry.action === action))
+                    failed.push({ action, error: asError(error) });
+        }
         const last = this.lastReport;
-        if (last !== null) {
-            const drop = (list: SyncAction[]) => list.filter((entry) => entry !== action);
+        if (last !== null && done.size > 0) {
+            const drop = (list: SyncAction[]) => list.filter((entry) => !done.has(entry));
             this.lastReport = {
                 ...last,
                 conflicts: drop(last.conflicts),
@@ -631,6 +681,7 @@ export class SyncRunner {
             };
             this.tellReport(this.lastReport);
         }
+        return failed;
     }
 
     /** The executors' options, as a pass and the panel's choices give them. */
@@ -765,8 +816,12 @@ export class SyncRunner {
             const { notes } = this.matchNotes;
             const claimed = new Set(Object.values(state.links).map((link) => link.noteId));
             const settled = new Set(untold.filter(releases).map((fact) => fact.path));
+            // Matched again only when the cards, Anki's notes or the links changed: the same inputs give the same matches
+            const matchKey = JSON.stringify([key, [...claimed].sort((a, b) => a - b)]);
+            if (this.matches?.key !== matchKey)
+                this.matches = { key: matchKey, found: matchAcrossDecks(cards, notes, claimed) };
             // A card sitting in a filtered deck tells nothing of where it lives
-            for (const [path, matches] of matchAcrossDecks(cards, notes, claimed)) {
+            for (const [path, matches] of this.matches.found) {
                 const told = matches.map(({ guid, decks }) => ({
                     guid,
                     decks: decks.filter((deck) => !filtered.has(deck)),

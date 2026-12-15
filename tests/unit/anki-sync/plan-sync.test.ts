@@ -543,6 +543,82 @@ describe("matchAcrossDecks", () => {
         );
         expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: [] }]);
     });
+
+    /** The matching as it was first written: every free note compared with every card. The indexed one must agree. */
+    function naive(
+        cards: { path: string; guid: string; front: string; back: string }[],
+        notes: AnkiNoteView[],
+        claimed: ReadonlySet<number>,
+    ) {
+        const frontKey = (front: string) => cardHash(front, "");
+        const free = notes.filter((n) => n.fsId === null && !claimed.has(n.noteId));
+        const byPath = new Map<string, { guid: string; decks: string[] }[]>();
+        for (const c of cards) {
+            const decks = free
+                .filter(
+                    (n) =>
+                        frontKey(n.fieldsMarkdown.front) === frontKey(c.front) &&
+                        cardHash(n.fieldsMarkdown.front, n.fieldsMarkdown.back) ===
+                            cardHash(c.front, c.back),
+                )
+                .map((n) => n.deck);
+            byPath.set(c.path, [...(byPath.get(c.path) ?? []), { guid: c.guid, decks }]);
+        }
+        return byPath;
+    }
+
+    test("gives exactly what comparing every note with every card gives (shuffled texts, decks, claims)", () => {
+        let seed = 7;
+        const rand = (n: number) => {
+            seed = (seed * 1103515245 + 12345) % 2147483648;
+            return seed % n;
+        };
+        const texts = ["a", "b", "c", "a ", "<b>a</b>", "d"];
+        const cards = Array.from({ length: 120 }, (_, i) => ({
+            path: `N${rand(6)}.md`,
+            guid: `g${i}`,
+            front: texts[rand(texts.length)],
+            back: texts[rand(texts.length)],
+        }));
+        const notes = Array.from({ length: 150 }, (_, i) =>
+            note({
+                noteId: i,
+                fsId: rand(5) === 0 ? `g${i}` : null,
+                deck: ["A", "A::Sub", "B", "C"][rand(4)],
+                fieldsMarkdown: {
+                    front: texts[rand(texts.length)],
+                    back: texts[rand(texts.length)],
+                },
+            }),
+        );
+        const claimed = new Set(Array.from({ length: 20 }, () => rand(150)));
+        expect(matchAcrossDecks(cards, notes, claimed)).toEqual(naive(cards, notes, claimed));
+    });
+
+    test("reads each Anki note's text a fixed number of times, however many cards there are", () => {
+        let reads = 0;
+        const notes = Array.from({ length: 200 }, (_, i) => {
+            const fields = { front: `q${i}`, back: `a${i}` };
+            const view = note({ noteId: i, fsId: null, deck: "D" });
+            Object.defineProperty(view, "fieldsMarkdown", {
+                get: () => {
+                    reads++;
+                    return fields;
+                },
+            });
+            return view;
+        });
+        const cards = Array.from({ length: 200 }, (_, i) => ({
+            path: "Big.md",
+            guid: `g${i}`,
+            front: `q${i}`,
+            back: `a${i}`,
+        }));
+        const found = matchAcrossDecks(cards, notes, new Set());
+        expect(found.get("Big.md")?.every((match) => match.decks.length === 1)).toBe(true);
+        // Indexed: a handful of reads per note; compared pairwise it is reads per note × cards (40,000+)
+        expect(reads).toBeLessThanOrEqual(notes.length * 4);
+    });
 });
 
 describe("planSync: which deck a card is in, and moves (deck notes)", () => {

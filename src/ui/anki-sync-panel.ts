@@ -742,14 +742,14 @@ export class AnkiSyncPanel extends Modal {
         this.render();
         const errors = new Set<string>();
         try {
-            for (const entry of entries) {
-                try {
-                    await this.runner.resolve(entry, choice);
+            // One batch: Anki's connection and the deck map are read once, not once per entry
+            const failed = await this.runner.resolveAll(entries, choice);
+            for (const entry of entries)
+                if (!failed.some((failure) => failure.action === entry))
                     this.selected.forEach((set) => set.delete(entry));
-                } catch (error) {
-                    errors.add(error instanceof Error ? error.message : String(error));
-                }
-            }
+            for (const { error } of failed) errors.add(error.message);
+        } catch (error) {
+            errors.add(error instanceof Error ? error.message : String(error));
         } finally {
             this.busy = false;
             this.render();

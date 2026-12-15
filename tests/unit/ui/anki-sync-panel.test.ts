@@ -119,6 +119,15 @@ function open(last: SyncReport) {
         syncNow: jest.fn(),
         syncAgain: jest.fn(),
         resolve,
+        // The runner's batch, as `resolve` once per entry: the tests see each entry's choice
+        resolveAll: async (entries: SyncAction[], choice: string) => {
+            const failed: { action: SyncAction; error: Error }[] = [];
+            for (const entry of entries)
+                await resolve(entry, choice).catch((error: Error) => {
+                    failed.push({ action: entry, error });
+                });
+            return failed;
+        },
     } as unknown as SyncRunner;
     const app = { workspace: { openLinkText } } as unknown as App;
     const panel = new AnkiSyncPanel(app, runner);
