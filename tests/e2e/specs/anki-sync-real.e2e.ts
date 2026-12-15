@@ -340,9 +340,6 @@ async function answerNext(): Promise<string> {
         expect(await anki<string[]>("getMediaFilesNames", { pattern: src })).toEqual([src]);
 
         // 2. An edit made in Anki comes into the card's line, and nothing else changes
-        // Anki stamps a note's mod in whole seconds, and a note edited in the same second as the sync that wrote it
-        // does not look newer to the next pass: wait past the second
-        await new Promise((resolve) => setTimeout(resolve, 1200));
         const water = await noteStarting("What is H2O?");
         await anki("updateNoteFields", {
             note: { id: water.noteId, fields: { Back: "Water (H2O)" } },
