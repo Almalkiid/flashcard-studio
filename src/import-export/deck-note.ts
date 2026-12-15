@@ -1,5 +1,10 @@
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
-import { formatDeckComment, formatGuidComment } from "src/import-export/guid-comment";
+import {
+    findDeckName,
+    findGuids,
+    formatDeckComment,
+    formatGuidComment,
+} from "src/import-export/guid-comment";
 
 /** Characters that cannot be in a file name on some platform, or that break a link to the file in Obsidian. */
 const UNSAFE_FILE_NAME_CHARS = /[\\/:*?"<>|#^[\]]/g;
@@ -45,6 +50,67 @@ export function deckNotePath(targetFolder: string, deck: string): string {
     return joinPath(targetFolder, ...levels, `${levels[levels.length - 1]}.md`);
 }
 
+/** What a deck note that is already in the vault says of itself. */
+export interface ExistingDeckNote {
+    /** The Anki deck its `<!--anki-deck:-->` comment names, or null for a note without one (an older import's). */
+    deck: string | null;
+    /** The deck tag on its first line, or null. */
+    tag: string | null;
+    /** The Anki guids recorded in it. */
+    guids: ReadonlySet<string>;
+}
+
+/** What decides whether an older deck note, one without the deck comment, is a deck's. */
+export interface DeckOwnership {
+    flashcardTag: string;
+    /** The Anki guids each deck brings, by deck name, whether or not they are new. */
+    guids: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+/** The vault operations that finding the notes of decks needs. */
+export interface DeckNoteVault {
+    listNotes(folder: string): Promise<string[]>;
+    readText(path: string): Promise<string>;
+}
+
+/** What a deck note's text says of itself (see {@link ExistingDeckNote}). */
+export function describeDeckNote(text: string, flashcardTag: string): ExistingDeckNote {
+    return {
+        deck: findDeckName(text),
+        tag: deckTagOfNote(text, flashcardTag),
+        guids: new Set(findGuids(text)),
+    };
+}
+
+/**
+ * {@link deckNotePaths} for a caller that does not have the notes in hand, such as the sync with Anki: reads the
+ * notes in `targetFolder` that a deck's path could be, and only those, so a vault of any size costs a few reads.
+ */
+export async function allocateDeckNotePaths(
+    vault: DeckNoteVault,
+    targetFolder: string,
+    decks: string[],
+    ownership: DeckOwnership,
+): Promise<Map<string, string>> {
+    const inFolder = new Map(
+        (await vault.listNotes(targetFolder)).map((path) => [path.toLowerCase(), path]),
+    );
+    const existing = new Map<string, ExistingDeckNote>();
+    for (;;) {
+        const paths = deckNotePaths(targetFolder, decks, existing, ownership);
+        const unread = Array.from(paths.values())
+            .map((path) => path.toLowerCase())
+            .filter((lower) => inFolder.has(lower) && !existing.has(lower));
+        if (unread.length === 0) return paths;
+        for (const lower of unread) {
+            existing.set(
+                lower,
+                describeDeckNote(await vault.readText(inFolder.get(lower)), ownership.flashcardTag),
+            );
+        }
+    }
+}
+
 /**
  * The note path of each deck of one import (see {@link deckNotePath}). Decks whose names make the same folder or note
  * name, as `C#` and `C?` do, or that differ only in case, get a number after the name (`C- 2`) so that each deck
@@ -54,7 +120,8 @@ export function deckNotePath(targetFolder: string, deck: string): string {
 export function deckNotePaths(
     targetFolder: string,
     decks: string[],
-    existing: ReadonlyMap<string, string | null> = new Map(),
+    existing: ReadonlyMap<string, ExistingDeckNote> = new Map(),
+    ownership?: DeckOwnership,
 ): Map<string, string> {
     const levelsOf = (deck: string): string[] => {
         const levels = deckLevels(deck);
@@ -102,13 +169,22 @@ export function deckNotePaths(
     }
 
     // A note an earlier import made, for another deck, is not written to: the deck gets a number after its name. The
-    // names are compared in lower case, as most disks do. A note that says nothing of its deck is one of the deck
-    // whose name is a file name as it is.
-    const belongsTo = (deck: string, recorded: string | null | undefined): boolean =>
-        recorded === undefined ||
-        (recorded === null
-            ? deckLevels(deck).every((level) => level === sanitizeFileName(level))
-            : recorded === deck);
+    // names are compared in lower case, as most disks do. A note that names its deck belongs to that deck. An older
+    // note, which does not, belongs to the deck if it holds a note the deck brings, or has the tag the deck would get
+    // on its own; with no `ownership` to go by, it belongs to a deck whose name is a file name as it is.
+    const legacyTags = ownership === undefined ? null : deckTags(ownership.flashcardTag, decks);
+    const belongsTo = (deck: string, note: ExistingDeckNote | undefined): boolean => {
+        if (note === undefined) return true;
+        if (note.deck !== null) return note.deck === deck;
+        if (ownership === undefined || legacyTags === null) {
+            return deckLevels(deck).every((level) => level === sanitizeFileName(level));
+        }
+        const brings = ownership.guids.get(deck);
+        return (
+            (brings !== undefined && Array.from(note.guids).some((guid) => brings.has(guid))) ||
+            (note.tag !== null && note.tag === legacyTags.get(deck))
+        );
+    };
     const usedPaths = new Set(Array.from(paths.values(), (path) => path.toLowerCase()));
     for (const [deck, path] of paths) {
         let current = path;
@@ -278,6 +354,7 @@ export function appendToDeckNote(
     cards: ImportedCard[],
     tags: string[],
     closing: string = "",
+    deck?: string,
 ): string {
     const lines = existing.trimEnd().split("\n");
     const isTagLine =
@@ -286,6 +363,10 @@ export function appendToDeckNote(
         const known = new Set(lines[0].split(/\s+/));
         const missing = tags.map((tag) => `#${tag}`).filter((tag) => !known.has(tag));
         if (missing.length > 0) lines[0] = `${lines[0]} ${missing.join(" ")}`;
+        // An older note is marked with its deck now, so that it is known from here on
+        if (deck !== undefined && findDeckName(existing) === null) {
+            lines.splice(1, 0, formatDeckComment(deck));
+        }
     }
     // `closing` is a line that ends the card the note ended with, such as the end marker
     const kept = closing === "" ? lines.join("\n") : `${lines.join("\n")}\n${closing}`;

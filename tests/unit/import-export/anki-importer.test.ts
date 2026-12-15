@@ -440,6 +440,57 @@ describe("importNotes edge cases", () => {
         );
     });
 
+    describe("a note an earlier version wrote, which does not name its deck", () => {
+        const legacy = (host: FakeHost, path: string, tag: string, guid: string) =>
+            host.texts.set(path, `${tag}\n\nQ\n?\nA\n<!--anki:${guid}-->\n`);
+
+        test("a deck imported again adds to its note, which then names the deck", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/C", "g-one");
+            const result = await importNotes(
+                [note(["one", "a"], { deck: "C#" }), note(["two", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C-/C-.md"]);
+            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
+            expect(text).toContain("two");
+            expect(text.split("\n")[1]).toBe("<!--anki-deck:C%23-->");
+        });
+
+        test("a deck with a new note and no guid in common is known by its tag", async () => {
+            const host = new FakeHost();
+            legacy(
+                host,
+                "Flashcards/Imported/Spanish- Verbs/Spanish- Verbs.md",
+                "#flashcards/Spanish-Verbs",
+                "old",
+            );
+            const result = await importNotes(
+                [note(["new", "b"], { deck: "Spanish: Verbs" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual([
+                "Flashcards/Imported/Spanish- Verbs/Spanish- Verbs.md",
+            ]);
+        });
+
+        test("a note with another tag and none of the deck's notes is someone else's", async () => {
+            const host = new FakeHost();
+            legacy(host, "Flashcards/Imported/C-/C-.md", "#flashcards/Other", "old");
+            const result = await importNotes(
+                [note(["new", "b"], { deck: "C#" })],
+                NO_MEDIA,
+                options,
+                context(host),
+            );
+            expect(result.notePaths).toEqual(["Flashcards/Imported/C- 2/C- 2.md"]);
+        });
+    });
+
     test("imports plain text as text when asked", async () => {
         const host = new FakeHost();
         await importNotes(

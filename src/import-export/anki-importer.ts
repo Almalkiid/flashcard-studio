@@ -15,8 +15,11 @@ import {
     ankiTagToObsidianTag,
     appendToDeckNote,
     deckNotePaths,
+    DeckOwnership,
     deckTagOfNote,
     deckTags,
+    describeDeckNote,
+    ExistingDeckNote,
     formatDeckNote,
     ImportedCard,
     joinPath,
@@ -28,7 +31,6 @@ import {
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
-import { findDeckName, findGuids } from "src/import-export/guid-comment";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
 export interface ImportHost {
@@ -198,16 +200,16 @@ export async function importNotes(
     const knownGuids = new Set<string>();
     // The deck tags on the notes there, by path
     const noteTags = new Map<string, string>();
-    // The deck each of them says it is for, by path in lower case; null for a note that does not say
-    const noteDecks = new Map<string, string | null>();
+    // What each of them says of itself, by path in lower case
+    const noteDecks = new Map<string, ExistingDeckNote>();
     const existingNotes = await host.listNotes(options.targetFolder);
     for (const [index, path] of existingNotes.entries()) {
         progress("scanning", index, existingNotes.length);
         const text = await host.readText(path);
-        for (const guid of findGuids(text)) knownGuids.add(guid);
-        const tag = deckTagOfNote(text, context.flashcardTag);
-        if (tag !== null) noteTags.set(path, tag);
-        noteDecks.set(path.toLowerCase(), findDeckName(text));
+        const described = describeDeckNote(text, context.flashcardTag);
+        for (const guid of described.guids) knownGuids.add(guid);
+        if (described.tag !== null) noteTags.set(path, described.tag);
+        noteDecks.set(path.toLowerCase(), described);
     }
     // The deck tags on notes anywhere else in the vault are in use too
     const targetPrefix = options.targetFolder === "" ? null : `${options.targetFolder}/`;
@@ -311,7 +313,16 @@ export async function importNotes(
     // numbers are given over every deck of the batch, not only those with new notes, so that a deck note made again
     // gets the tag it had. The tags on notes for decks that are not in the batch are kept back from it.
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
-    const notePaths = deckNotePaths(options.targetFolder, batchDecks, noteDecks);
+    const ownership: DeckOwnership = {
+        flashcardTag: context.flashcardTag,
+        guids: new Map(
+            batchDecks.map((deck) => [
+                deck,
+                new Set(notes.filter((note) => note.deck === deck).map((note) => note.guid)),
+            ]),
+        ),
+    };
+    const notePaths = deckNotePaths(options.targetFolder, batchDecks, noteDecks, ownership);
     const existingTags = new Map<string, string>();
     const batchPaths = new Set(notePaths.values());
     for (const deckName of batchDecks) {
@@ -342,10 +353,18 @@ export async function importNotes(
                 how === "new"
                     ? [formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards, deckName)]
                     : [
-                          appendToDeckNote(existing, deck.cards, tags),
+                          appendToDeckNote(existing, deck.cards, tags, "", deckName),
                           ...(markers.end === ""
                               ? []
-                              : [appendToDeckNote(existing, deck.cards, tags, markers.end)]),
+                              : [
+                                    appendToDeckNote(
+                                        existing,
+                                        deck.cards,
+                                        tags,
+                                        markers.end,
+                                        deckName,
+                                    ),
+                                ]),
                       ];
             return candidates.find((text) => readsBack(existing, text, deck.cards)) ?? null;
         };
