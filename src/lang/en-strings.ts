@@ -212,7 +212,7 @@ const en = {
     NOTHING_TO_UNDO: "Nothing to undo",
     UNDO_FAILED_NOTE_CHANGED: "Couldn't undo, because the note changed after the answer.",
     UNDO_GAVE_UP:
-        "Couldn't undo this answer after three tries, so it was skipped. Undo again for the one before it.",
+        "Couldn't undo this answer after three tries. It stays recorded; undo again for the one before it.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "Couldn't save this answer: the note changed. Review it again.",
     ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
     ANSWER_SAVED_THEN_FAILED:
