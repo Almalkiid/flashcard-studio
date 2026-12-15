@@ -93,13 +93,14 @@ function reasonText(entry: DeckNoteEntry): string {
             return t("ANKI_PANEL_REASON_NOT_IN_ANKI");
         case "other-deck":
             return t("ANKI_PANEL_REASON_OTHER_DECK");
-        case "owner-has-note":
+        case "owner-has-note": {
+            // The owned decks; else the note's decks, else the decks its text points to: a deck is always named
+            const owned = entry.decks.filter((deck) => deck.owned);
+            const named = [owned, entry.decks, entry.hints].find((decks) => decks.length > 0);
             return t("ANKI_PANEL_REASON_OWNER_HAS_NOTE", {
-                decks: entry.decks
-                    .filter(({ owned }) => owned)
-                    .map(({ deck }) => deck)
-                    .join(", "),
+                decks: (named ?? []).map(({ deck }) => deck).join(", "),
             });
+        }
         case "moved-cards":
             return t("ANKI_PANEL_REASON_MOVED");
         case "held-by-other":

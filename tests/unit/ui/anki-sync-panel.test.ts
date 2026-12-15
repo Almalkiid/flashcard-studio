@@ -403,4 +403,25 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
             expect(confirms[0].text).not.toMatch(/released/);
         }
     });
+
+    test("owner-has-note names the deck even when no deck of the entry carries the owned flag", () => {
+        const entry = deckNote({
+            outcome: "unresolved",
+            reason: "owner-has-note",
+            cards: [{ guid: "g1", decks: ["C#"] }],
+            decks: [{ deck: "C#", cards: 1, owned: false }],
+        });
+        const { el } = open(report({ deckNotes: [entry] }));
+        expect(el.textContent).toMatch(/C# has a note already/);
+        expect(el.textContent).not.toMatch(/(^|\.)\s*has a note already/);
+        const hinted = deckNote({
+            outcome: "unresolved",
+            reason: "owner-has-note",
+            decks: [],
+            hints: [{ deck: "C?", cards: 1 }],
+        });
+        expect(open(report({ deckNotes: [hinted] })).el.textContent).toMatch(
+            /C\? has a note already/,
+        );
+    });
 });
