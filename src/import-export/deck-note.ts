@@ -51,23 +51,18 @@ export function deckNotePath(targetFolder: string, deck: string): string {
 }
 
 /**
- * The decks whose Anki guids are needed to tell whose an older deck note is: the decks whose plain note path (see
- * {@link deckNotePath}) is that of an older note, one without a deck comment, that holds guids. Such a note belongs
- * only to a deck that shares a guid with it.
+ * The guids of the older notes (without a deck comment) whose path is the plain path of one of `decks`, one list per
+ * note: the guids whose Anki deck tells whose the note is (see {@link deckNotePaths}).
  */
-export function decksNeedingGuids(
+export function olderNoteGuids(
     targetFolder: string,
     decks: string[],
     existing: ReadonlyMap<string, ExistingDeckNote>,
-): string[] {
-    const older = new Set(
-        Array.from(existing)
-            .filter(([, note]) => note.deck === null && note.guids.size > 0)
-            .map(([lower]) => lower),
-    );
-    return Array.from(new Set(decks)).filter((deck) =>
-        older.has(deckNotePath(targetFolder, deck).toLowerCase()),
-    );
+): string[][] {
+    const plain = new Set(decks.map((deck) => deckNotePath(targetFolder, deck).toLowerCase()));
+    return Array.from(existing)
+        .filter(([lower, note]) => plain.has(lower) && note.deck === null && note.guids.size > 0)
+        .map(([, note]) => Array.from(note.guids));
 }
 
 /** The deck notes in `targetFolder`: the notes named like their folder, read, by path in lower case. */
@@ -253,18 +248,21 @@ export function deckNotePaths(
         );
         if (owner !== undefined && !pinned.has(owner)) pinned.set(owner, note.path ?? lower);
     }
+    const known = new Set(
+        Array.from(ownership?.guids.values() ?? []).flatMap((set) => Array.from(set)),
+    );
     for (const [lower, note] of existing) {
         if (note.deck !== null) continue;
         const candidates = Array.from(paths.keys()).filter(
             (deck) => !pinned.has(deck) && plainPath(deck) === lower,
         );
-        // A note that holds guids is the deck's that has one of them; with none, it is no deck's of this batch and
-        // its path and tag stay taken. A note with no guids is the plain path's.
-        const owner =
-            note.guids.size > 0
-                ? candidates.find((deck) => sharesGuid(note, ownership, deck))
-                : (candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
-                  candidates[0]);
+        // A note with a guid whose deck is known is the deck's that has it; with none sharing it, it is no deck's of
+        // this batch and its path and tag stay taken. A note none of whose guids is known (or that has none) is the
+        // plain path's.
+        const owner = Array.from(note.guids).some((guid) => known.has(guid))
+            ? candidates.find((deck) => sharesGuid(note, ownership, deck))
+            : (candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
+              candidates[0]);
         if (owner !== undefined) pinned.set(owner, note.path ?? lower);
     }
     for (const [deck, path] of pinned) paths.set(deck, path);

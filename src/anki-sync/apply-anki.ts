@@ -201,28 +201,63 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
     return found;
 }
 
+/** A guid as an Anki field search term: the FS id field, with quotes, backslashes and wildcards escaped. */
+function fsIdQuery(guid: string): string {
+    return `"${FS_ID}:${guid.replace(/[\\"*_:]/g, "\\$&")}"`;
+}
+
+/** The most guids of one older deck note whose deck is looked up, by link record and by FS id each. */
+const GUID_PROBES = 5;
+
 /**
- * The FS ids of the notes in each of the Anki decks (with their subdecks), by deck name: the guids that show which deck
- * an older deck note belongs to. Two requests however many decks.
+ * The guids of older deck notes whose Anki deck is known, by that deck: the proof of which deck such a note belongs to.
+ * A guid with a link record is the linked note's (its deck now, so a deck renamed in Anki is told apart); one without
+ * is looked for by FS id. Only the notes of those guids are read, a few guids per older note (`groups`, one list per
+ * note). A guid no note has is left out: nothing is known of it.
  */
-export async function deckGuidsOf(
+export async function guidDecksOf(
     client: AnkiConnect,
-    decks: string[],
+    groups: string[][],
+    links: Record<string, { noteId: number }>,
 ): Promise<Map<string, Set<string>>> {
     const guids = new Map<string, Set<string>>();
-    if (decks.length === 0) return guids;
-    const found = (await client.multi(
-        decks.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
-    )) as number[][];
-    const infos = await notesInfo(client, [...new Set(found.flat())]);
-    decks.forEach((deck, at) => {
-        const set = new Set<string>();
-        for (const id of found[at]) {
-            const guid = infos.get(id)?.fields[FS_ID]?.value.trim() ?? "";
-            if (guid !== "") set.add(guid);
-        }
-        guids.set(deck, set);
-    });
+    const noteOf = new Map<string, number>();
+    const search: string[] = [];
+    for (const group of groups) {
+        const linked = group.filter((guid) => links[guid] !== undefined);
+        for (const guid of linked.slice(0, GUID_PROBES)) noteOf.set(guid, links[guid].noteId);
+        search.push(...group.filter((guid) => links[guid] === undefined).slice(0, GUID_PROBES));
+    }
+    if (search.length > 0) {
+        const found = (await client.multi(
+            search.map((guid) => ({ action: "findNotes", params: { query: fsIdQuery(guid) } })),
+        )) as number[][];
+        search.forEach((guid, at) => {
+            if (found[at].length > 0) noteOf.set(guid, found[at][0]);
+        });
+    }
+    const infos = await notesInfo(client, [...new Set(noteOf.values())]);
+    const firstCards = new Map<number, number>();
+    for (const info of infos.values())
+        if (info.cards.length > 0) firstCards.set(info.noteId, info.cards[0]);
+    const cards = new Map<number, string>();
+    if (firstCards.size > 0) {
+        const read = await client.call<{ cardId?: number; deckName?: string }[]>("cardsInfo", {
+            cards: [...firstCards.values()],
+        });
+        for (const card of read)
+            if (card.cardId !== undefined && card.deckName !== undefined)
+                cards.set(card.cardId, card.deckName);
+    }
+    for (const [guid, noteId] of noteOf) {
+        const info = infos.get(noteId);
+        if (info === undefined) continue;
+        // A note found by FS id is the guid's only when the field says so
+        if (links[guid] === undefined && info.fields[FS_ID]?.value.trim() !== guid) continue;
+        const deck = cards.get(firstCards.get(noteId) ?? -1);
+        if (deck === undefined) continue;
+        guids.set(deck, (guids.get(deck) ?? new Set()).add(guid));
+    }
     return guids;
 }
 

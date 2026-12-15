@@ -386,6 +386,13 @@ export class FakeAnki {
             }),
         }));
         this.on("findNotes", (p) => {
+            const byFsId = /^"FS id:((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
+            if (byFsId !== null) {
+                const guid = byFsId[1].replace(/\\(.)/g, "$1");
+                return [...this.notes.values()]
+                    .filter((n) => n.fields["FS id"] === guid)
+                    .map((n) => n.noteId);
+            }
             const found = /^deck:"((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
             if (found === null)
                 throw new Error(`fake findNotes: unsupported query ${JSON.stringify(p.query)}`);

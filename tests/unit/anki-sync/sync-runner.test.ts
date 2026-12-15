@@ -547,6 +547,72 @@ describe("SyncRunner pass", () => {
         expect(vault.texts.get("Flashcards/Imported/C-/C-.md")).not.toContain("anki-deck");
     });
 
+    test("an older imported note (Anki's own guid, no FS id in Anki, no record) stays its deck's: no second note, no move, nothing gone", async () => {
+        const path = "Flashcards/Imported/Spanish Verbs/Spanish Verbs.md";
+        const older = "#flashcards/Spanish-Verbs\n\nhablar::to speak\n<!--anki:Abc123xyz-->\n";
+        const { fake, vault, runner } = setup(
+            { [path]: older },
+            { ankiLinkedDecks: ["flashcards/Spanish-Verbs"] },
+        );
+        const note = fake.addFakeNote({
+            deck: "Spanish Verbs",
+            fields: { Front: "hablar", Back: "to speak" },
+        });
+        // A card only Anki has is pulled into the deck's note
+        fake.addFakeNote({ deck: "Spanish Verbs", fields: { Front: "ir", Back: "to go" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(report.deletions).toEqual([]);
+        expect(note.deck).toBe("Spanish Verbs");
+        expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+        expect(fake.calls.filter((call) => call.action === "createDeck")).toEqual([]);
+        expect([...vault.texts.keys()]).toEqual([path]);
+        expect(vault.texts.get(path)?.split("\n")[0]).toBe("#flashcards/Spanish-Verbs");
+        expect(report.unlinked).toEqual([]);
+        expect(report.pulled).toBe(1);
+        expect(vault.texts.get(path)).toContain("ir");
+    });
+
+    test("a rename found by the link records: C#'s linked note is in Csharp, so the older note is not C?'s", async () => {
+        const path = "Flashcards/Imported/C-/C-.md";
+        const older = "#flashcards/C\n\nq::a\n<!--anki:Zz9-->\n";
+        const { fake, vault, runner, store } = setup(
+            { [path]: older },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        const note = fake.addFakeNote({ deck: "C#", fields: { Front: "q", Back: "a" } });
+        fake.addFakeNote({ deck: "C?", fields: { Front: "x", Back: "y" } });
+        // First sync links the imported card to its note: C# is the deck of the older note
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(Object.values((await store.load("User 1")).links).map((l) => l.noteId)).toContain(
+            note.noteId,
+        );
+        // C# is renamed Csharp in Anki
+        note.deck = "Csharp";
+        fake.decks.add("Csharp");
+        fake.calls.length = 0;
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(
+            fake.calls.filter((call) => call.action === "changeDeck" && call.params.deck === "C?"),
+        ).toEqual([]);
+        expect(vault.texts.get(path)).not.toContain("anki-deck:C%3F");
+        expect(vault.texts.get(path)).toBe(older);
+    });
+
+    test("a rename with no record and no FS id cannot be told: the older note is the plain path's deck (the known limit)", async () => {
+        const path = "Flashcards/Imported/C-/C-.md";
+        const { fake, vault, runner } = setup(
+            { [path]: "#flashcards/C\n\nq::a\n<!--anki:Zz9-->\n" },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        fake.addFakeNote({ deck: "Csharp", fields: { Front: "q", Back: "a" } });
+        fake.addFakeNote({ deck: "C?", fields: { Front: "x", Back: "y" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect([...vault.texts.keys()]).toEqual([path]);
+    });
+
     test("a pass reads the collection once: one notesInfo, one cardsInfo, no history of unchanged cards", async () => {
         const { fake, vault, runner, conversions } = setup(
             { [A]: "#flashcards/Spanish\n\nhola::hello\n\nadiós::bye\n" },
