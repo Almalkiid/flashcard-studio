@@ -472,9 +472,12 @@ describe("Rulings: moves with this-deck, and never a second owner", () => {
         expect(findDeckLine(vault.texts.get(PATH) ?? "")).toEqual({ kind: "owner", deck: "C#" });
         const written = vault.texts.get(PATH);
         handlers.set("changeDeck", changeDeck);
+        vault.log.length = 0;
         await resolveAction(ctx, listed, "this-deck:C#");
         expect(stray.deck).toBe("C#");
         expect(vault.texts.get(PATH)).toBe(written);
+        // At most the one write that reads the note (it writes the same text back)
+        expect(vault.log.length).toBeLessThanOrEqual(1);
     });
 
     const owned: SyncAction = {
