@@ -17,12 +17,13 @@ function splitFenced(text: string): string[] {
     let prose: string[] = [];
     const lines = text.split("\n");
     for (let at = 0; at < lines.length; at++) {
-        const open = /^[ \t]*(`{3,}|~{3,})/.exec(lines[at]);
+        // At most 3 spaces of indent; a backtick fence's rest of line has no backtick (``` x ``` is inline code)
+        const open = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/.exec(lines[at]);
         if (open === null) {
             prose.push(lines[at]);
             continue;
         }
-        const close = new RegExp(`^[ \\t]*\\${open[1][0]}{${open[1].length},}[ \\t]*$`);
+        const close = new RegExp(`^ {0,3}\\${open[1][0]}{${open[1].length},}[ \\t]*$`);
         const code: string[] = [];
         for (at++; at < lines.length && !close.test(lines[at]); at++) code.push(lines[at]);
         parts.push(prose.join("\n"), code.join("\n"));

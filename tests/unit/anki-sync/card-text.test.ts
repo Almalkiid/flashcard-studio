@@ -73,6 +73,16 @@ describe("the .apkg round trip keeps the back's hash (first pairing needs the sa
 });
 
 describe("cardHash: fenced code blocks", () => {
+    test("a line of inline code that starts with three backticks opens no block", () => {
+        expect(cardHash("```x```  a\nb   c", "y")).toBe(cardHash("```x``` a\nb c", "y"));
+    });
+
+    test("a line indented four spaces is not a fence", () => {
+        expect(cardHash("    ```\na   b\n    ```", "y")).toBe(
+            cardHash("    ```\na b\n    ```", "y"),
+        );
+    });
+
     test("a four-backtick fence is closed only by four or more backticks", () => {
         const text = (inner: string) => "````\n```\n" + inner + "\n```\n````\nafter   text";
         expect(cardHash(text("a  b"), "x")).not.toBe(cardHash(text("a b"), "x"));
