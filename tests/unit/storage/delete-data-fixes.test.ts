@@ -163,6 +163,22 @@ describe("F04: deleting scheduling data leaves code and other frontmatter values
         expect(files.texts.get("documentation.md")).toBe(example);
     });
 
+    test("a quoted fence written inside a code block is code text and does not close the block", async () => {
+        const example =
+            "```markdown\n> ```\n#flashcards/example\nQ::A\n<!--SR:!2026-10-20,12,260-->\n> ```\n```\n";
+        const files = new Files({ "documentation.md": example });
+        await files.modifier.deleteAllSchedulingDataInCards(true, ["#flashcards"]);
+        expect(files.texts.get("documentation.md")).toBe(example);
+    });
+
+    test("a fence inside a quote still closes on its own quoted closing line", async () => {
+        const files = new Files({
+            "cards.md": `#flashcards\n> \`\`\`\n> code\n> \`\`\`\nQ::A\n${comment}\n`,
+        });
+        await files.modifier.deleteAllSchedulingDataInCards(false, []);
+        expect(files.texts.get("cards.md")).toBe("#flashcards\n> ```\n> code\n> ```\nQ::A\n");
+    });
+
     test("a quoted fence ends with its quote, so a card after it still loses its comment", async () => {
         const files = new Files({
             "cards.md": `#flashcards\n> \`\`\`\n> code\n\nQ::A\n${comment}\n`,

@@ -103,7 +103,11 @@ function protectedRanges(text: string): [number, number][] {
                 ranges.push([fenceStart, lineStart]);
                 fence = null;
             } else {
-                if (closesFence(content, fence)) {
+                // Only the quote markers the block sits in are containers; any more are code text (`> ```` in code)
+                let inner = line;
+                for (let level = 0; level < fenceDepth; level++)
+                    inner = inner.replace(/^ {0,3}> ?/, "");
+                if (closesFence(inner, fence)) {
                     fence = null;
                     ranges.push([fenceStart, offset]);
                 }
