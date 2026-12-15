@@ -574,7 +574,12 @@ describe("applyToNotes", () => {
                 fieldsMarkdown: { front: "dos", back: "two" },
             }),
         };
-        const result = await applyToNotes(host, [action], { ...options, now: 4242 });
+        const result = await applyToNotes(host, [action], {
+            ...options,
+            now: 4242,
+            // The note holds a guid of the deck, so it is the deck's
+            deckGuids: new Map([["Spanish", new Set(["u"])]]),
+        });
         expect(result.done).toEqual([action]);
         const guid = result.records[0].guid;
         expect(guid).toBe("fs-pulled");
@@ -718,16 +723,22 @@ describe("applyToNotes", () => {
             );
         });
 
-        test("an older note is not marked when its deck is a guess", async () => {
+        test("an older note holding the guids of a deck that was renamed is nobody's: C? is numbered, nothing is marked", async () => {
             const host = new FakeHost();
-            host.texts.set(
-                "Flashcards/Imported/C-/C-.md",
-                "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n",
-            );
-            await applyToNotes(host, [pull("C#", "v1", 1)], { ...options, decks });
-            const text = host.texts.get("Flashcards/Imported/C-/C-.md");
-            expect(text).toContain("<!--anki:v1-->");
-            expect(text).not.toContain("anki-deck");
+            const older = "#flashcards/C\n\nq\n?\na\n<!--anki:g1-->\n";
+            host.texts.set("Flashcards/Imported/C-/C-.md", older);
+            // C# was renamed Csharp in Anki: its guid is there, not in C?
+            const deckGuids = new Map([["Csharp", new Set(["g1"])]]);
+            const result = await applyToNotes(host, [pull("C?", "v1", 1)], {
+                ...options,
+                decks: ["C?", "Csharp"],
+                deckGuids,
+            });
+            expect(result.failed).toEqual([]);
+            expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toBe(older);
+            const made = host.texts.get("Flashcards/Imported/C- 2/C- 2.md");
+            expect(made).toContain("<!--anki:v1-->");
+            expect(made.split("\n")[0]).toBe("#flashcards/C-2");
         });
 
         test("a new deck takes no tag that a hand-made deck of the vault has", async () => {
@@ -772,6 +783,7 @@ describe("applyToNotes", () => {
                 {
                     ...options,
                     decks: ["Spanish", "French"],
+                    deckGuids: new Map([["Spanish", new Set(["old1"])]]),
                 },
             );
             expect(result.failed).toEqual([]);
@@ -783,12 +795,9 @@ describe("applyToNotes", () => {
             );
         });
 
-        test("an older note without a deck comment at the plain path is still the deck's", async () => {
+        test("an older note without a deck comment and without guids is still the deck's at the plain path", async () => {
             const host = new FakeHost();
-            host.texts.set(
-                "Flashcards/Imported/C-/C-.md",
-                "#flashcards/C\n\nold\n?\ncard\n<!--anki:old1-->\n",
-            );
+            host.texts.set("Flashcards/Imported/C-/C-.md", "#flashcards/C\n\nNotes of mine\n");
             const result = await applyToNotes(host, [pull("C#", "v1", 1)], { ...options, decks });
             expect(result.failed).toEqual([]);
             expect(host.texts.get("Flashcards/Imported/C-/C-.md")).toContain("<!--anki:v1-->");

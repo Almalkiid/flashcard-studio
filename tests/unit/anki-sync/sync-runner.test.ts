@@ -527,6 +527,26 @@ describe("SyncRunner pass", () => {
         expect(cards).toHaveLength(2);
     });
 
+    test("an older note holding C#'s guids stays out of C? when C# is renamed Csharp in Anki: nothing moves into C?, nothing is marked", async () => {
+        const older = "#flashcards/C\n\nq::a\n<!--anki:g1-->\n";
+        const { fake, vault, runner } = setup(
+            { "Flashcards/Imported/C-/C-.md": older },
+            { ankiLinkedDecks: ["flashcards/C"] },
+        );
+        const renamed = fake.addFakeNote({
+            deck: "Csharp",
+            fields: { Front: "q", Back: "a", "FS id": "g1" },
+        });
+        fake.addFakeNote({ deck: "C?", fields: { Front: "x", Back: "y" } });
+        const report = await runner.syncNow();
+        expect(report.errors).toEqual([]);
+        expect(renamed.deck).not.toBe("C?");
+        expect(
+            fake.calls.filter((call) => call.action === "changeDeck" && call.params.deck === "C?"),
+        ).toEqual([]);
+        expect(vault.texts.get("Flashcards/Imported/C-/C-.md")).not.toContain("anki-deck");
+    });
+
     test("a pass reads the collection once: one notesInfo, one cardsInfo, no history of unchanged cards", async () => {
         const { fake, vault, runner, conversions } = setup(
             { [A]: "#flashcards/Spanish\n\nhola::hello\n\nadiós::bye\n" },

@@ -296,7 +296,13 @@ describe("allocateDeckNotePaths", () => {
             "T/C++/C++.md": "#flashcards/C-2\n\nQ\n?\nA\n<!--anki:p1-->\n",
         };
         const decks = ["C", "C++", "Spanish", "A::B"];
-        const paths = await allocateDeckNotePaths(vault(files), "T", decks, ownership);
+        const paths = await allocateDeckNotePaths(vault(files), "T", decks, {
+            ...ownership,
+            guids: new Map([
+                ["C", new Set(["c1"])],
+                ["C++", new Set(["p1"])],
+            ]),
+        });
         for (const deck of decks) expect(paths.get(deck)).toBe(deckNotePath("T", deck));
     });
 
@@ -307,8 +313,23 @@ describe("allocateDeckNotePaths", () => {
         };
         const paths = await allocateDeckNotePaths(vault(files), "T", ["C++"], {
             flashcardTag: "#flashcards",
-            guids: new Map([["C++", new Set(["p2"])]]),
+            guids: new Map([["C++", new Set(["p1", "p2"])]]),
         });
         expect(paths.get("C++")).toBe("T/C++/C++.md");
+    });
+
+    test("an older note that holds guids is no deck's when no candidate shares one: C? is numbered around it", async () => {
+        const files = { "T/C-/C-.md": "#flashcards/C\n\nq::a\n<!--anki:g1-->\n" };
+        const paths = await allocateDeckNotePaths(vault(files), "T", ["C?", "Csharp"], {
+            flashcardTag: "#flashcards",
+            guids: new Map([["Csharp", new Set(["g1"])]]),
+        });
+        expect(paths.get("C?")).toBe("T/C- 2/C- 2.md");
+    });
+
+    test("an older note without any guid is still the plain path's deck", async () => {
+        const files = { "T/C-/C-.md": "#flashcards/C\n\nmy notes\n" };
+        const paths = await allocateDeckNotePaths(vault(files), "T", ["C?"], ownership);
+        expect(paths.get("C?")).toBe("T/C-/C-.md");
     });
 });

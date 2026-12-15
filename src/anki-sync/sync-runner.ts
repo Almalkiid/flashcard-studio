@@ -50,7 +50,7 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost, vaultFlashcardTags } from "src/import-export/anki-importer";
-import { collidingDecks, deckTags } from "src/import-export/deck-note";
+import { decksNeedingGuids, deckTags, readDeckNotes } from "src/import-export/deck-note";
 import {
     ankiDeckName,
     collectLinkedCards,
@@ -460,9 +460,16 @@ export class SyncRunner {
         // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
         const ankiDecks = await client.call<string[]>("deckNames");
         // Which deck an older deck note is the note of is told by the guids in it: read from Anki only for the decks
-        // whose plain note paths are the same (`C#`, `C?`)
-        const ankiGuids = await deckGuidsOf(client, collidingDecks(PULL_TARGET_FOLDER, ankiDecks));
+        // whose plain note path is that of an older note that holds guids
         const flashcardTag = settings.flashcardTags[0] ?? "#flashcards";
+        const ankiGuids = await deckGuidsOf(
+            client,
+            decksNeedingGuids(
+                PULL_TARGET_FOLDER,
+                ankiDecks,
+                await readDeckNotes(vault, PULL_TARGET_FOLDER, flashcardTag),
+            ),
+        );
         const vaultTags = await vaultFlashcardTags(vault, PULL_TARGET_FOLDER, flashcardTag);
         const deckNotes = await deckNoteLayout(
             vault,

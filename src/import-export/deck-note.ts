@@ -50,16 +50,41 @@ export function deckNotePath(targetFolder: string, deck: string): string {
     return joinPath(targetFolder, ...levels, `${levels[levels.length - 1]}.md`);
 }
 
-/** The decks whose plain note path (see {@link deckNotePath}) another of `decks` has too: where an older note could be any of theirs. */
-export function collidingDecks(targetFolder: string, decks: string[]): string[] {
-    const byPath = new Map<string, string[]>();
-    for (const deck of new Set(decks)) {
-        const at = deckNotePath(targetFolder, deck).toLowerCase();
-        byPath.set(at, [...(byPath.get(at) ?? []), deck]);
+/**
+ * The decks whose Anki guids are needed to tell whose an older deck note is: the decks whose plain note path (see
+ * {@link deckNotePath}) is that of an older note, one without a deck comment, that holds guids. Such a note belongs
+ * only to a deck that shares a guid with it.
+ */
+export function decksNeedingGuids(
+    targetFolder: string,
+    decks: string[],
+    existing: ReadonlyMap<string, ExistingDeckNote>,
+): string[] {
+    const older = new Set(
+        Array.from(existing)
+            .filter(([, note]) => note.deck === null && note.guids.size > 0)
+            .map(([lower]) => lower),
+    );
+    return Array.from(new Set(decks)).filter((deck) =>
+        older.has(deckNotePath(targetFolder, deck).toLowerCase()),
+    );
+}
+
+/** The deck notes in `targetFolder`: the notes named like their folder, read, by path in lower case. */
+export async function readDeckNotes(
+    vault: DeckNoteVault,
+    targetFolder: string,
+    flashcardTag: string,
+): Promise<Map<string, ExistingDeckNote>> {
+    const existing = new Map<string, ExistingDeckNote>();
+    for (const path of await vault.listNotes(targetFolder)) {
+        if (!isDeckNotePath(path)) continue;
+        existing.set(path.toLowerCase(), {
+            ...describeDeckNote(await vault.readText(path), flashcardTag),
+            path,
+        });
     }
-    return Array.from(byPath.values())
-        .filter((group) => group.length > 1)
-        .flat();
+    return existing;
 }
 
 /** What a deck note that is already in the vault says of itself. */
@@ -123,14 +148,7 @@ export async function allocateDeckNotePaths(
     decks: string[],
     ownership: DeckOwnership,
 ): Promise<Map<string, string>> {
-    const existing = new Map<string, ExistingDeckNote>();
-    for (const path of await vault.listNotes(targetFolder)) {
-        if (!isDeckNotePath(path)) continue;
-        existing.set(path.toLowerCase(), {
-            ...describeDeckNote(await vault.readText(path), ownership.flashcardTag),
-            path,
-        });
-    }
+    const existing = await readDeckNotes(vault, targetFolder, ownership.flashcardTag);
     return deckNotePaths(targetFolder, decks, existing, ownership);
 }
 
@@ -240,10 +258,13 @@ export function deckNotePaths(
         const candidates = Array.from(paths.keys()).filter(
             (deck) => !pinned.has(deck) && plainPath(deck) === lower,
         );
+        // A note that holds guids is the deck's that has one of them; with none, it is no deck's of this batch and
+        // its path and tag stay taken. A note with no guids is the plain path's.
         const owner =
-            candidates.find((deck) => sharesGuid(note, ownership, deck)) ??
-            candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
-            candidates[0];
+            note.guids.size > 0
+                ? candidates.find((deck) => sharesGuid(note, ownership, deck))
+                : (candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
+                  candidates[0]);
         if (owner !== undefined) pinned.set(owner, note.path ?? lower);
     }
     for (const [deck, path] of pinned) paths.set(deck, path);

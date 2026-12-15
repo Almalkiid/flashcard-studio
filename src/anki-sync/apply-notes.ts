@@ -38,14 +38,13 @@ import {
     ancestorTags,
     appendToDeckNote,
     deckLevels,
-    deckNotePath,
     deckNotePaths,
     deckTags,
     describeDeckNote,
-    ExistingDeckNote,
     formatDeckNote,
     ImportedCard,
     joinPath,
+    readDeckNotes,
     sharesGuid,
     tagLevel,
     tagLine,
@@ -437,15 +436,7 @@ export async function deckNoteLayout(
     own?: ReadonlyMap<string, unknown>,
 ): Promise<DeckNoteLayout> {
     // One index of the deck notes there are, read before anything new is allocated
-    const existing = new Map<string, ExistingDeckNote>();
-    for (const notePath of await vault.listNotes(targetFolder)) {
-        const parts = notePath.split("/");
-        if (parts[parts.length - 1] !== `${parts[parts.length - 2]}.md`) continue;
-        existing.set(notePath.toLowerCase(), {
-            ...describeDeckNote(await vault.readText(notePath), flashcardTag),
-            path: notePath,
-        });
-    }
+    const existing = await readDeckNotes(vault, targetFolder, flashcardTag);
     const paths = deckNotePaths(targetFolder, decks, existing, { flashcardTag, guids });
     const owned = new Map(Array.from(paths, ([deck, path]) => [path.toLowerCase(), deck]));
     for (const [deck, path] of paths)
@@ -612,15 +603,7 @@ export async function applyToNotes(
                 // comment, is marked with its deck when that is certain: a guid it holds is the deck's, or no other
                 // deck has its path
                 const older = describeDeckNote(await vault.readText(path), options.flashcardTag);
-                const rivals = decks.filter(
-                    (other) =>
-                        deckNotePath(options.targetFolder, other).toLowerCase() ===
-                        path.toLowerCase(),
-                );
-                const proven =
-                    older.deck === null &&
-                    (sharesGuid(older, { guids }, deck) ||
-                        (rivals.length === 1 && rivals[0] === deck));
+                const proven = older.deck === null && sharesGuid(older, { guids }, deck);
                 await vault.processText(path, (text) =>
                     appendToDeckNote(text, cards, [], "", proven ? deck : undefined),
                 );
