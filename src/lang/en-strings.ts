@@ -554,7 +554,7 @@ const en = {
     ANKI_IMPORT_HELD_SEVERAL: "${deck}: ${note} holds cards of several decks.",
     ANKI_IMPORT_HELD_OWNER_HAS_NOTE:
         "${deck}: this deck has a note already. ${note} can only be an extra note of it.",
-    ANKI_IMPORT_HELD_BY_OTHER: "${deck}: it waits for ${note}, which may be for the same deck.",
+    ANKI_IMPORT_HELD_BY_OTHER: "${deck}: it waits until ${note} is settled.",
     ANKI_IMPORT_HELD_NO_NOTE: "${deck}: it waits for a note of the same deck to be settled.",
     ANKI_IMPORT_HELD_COLLISION:
         "${deck}: a different note already sits where this deck's note would go (${note}).",

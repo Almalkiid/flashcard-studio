@@ -161,10 +161,15 @@ export function heldOf(
         const other = decks.get(deckKey(candidate));
         return other?.status === "owned" && other.path !== entry.heldBy;
     });
+    // A deck the holder is not for (a subdeck held with its parent) waits for that note: the holder's own reason is
+    // about another deck
+    const forDeck = [...(holder?.candidates ?? []), ...evidenceDecks].some(
+        (deck) => deckKey(deck) === deckKey(entry.deck),
+    );
     return {
         deck: entry.deck,
         notePath: entry.heldBy ?? "",
-        reason: holder?.reason ?? "held-by-other",
+        reason: (forDeck ? holder?.reason : undefined) ?? "held-by-other",
         candidates: holder?.candidates ?? [entry.deck],
         ...(evidenceDecks.length === 0 ? {} : { evidenceDecks }),
         ...(owned.length === 0 ? {} : { owned }),

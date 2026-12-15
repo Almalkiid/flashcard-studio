@@ -17,6 +17,7 @@ import {
 } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
 import { AnkiNote } from "src/import-export/anki-types";
+import { heldSentence } from "src/import-export/format-result";
 import { findGuids } from "src/import-export/guid-comment";
 import { loadSql } from "src/import-export/sql-loader";
 
@@ -972,5 +973,38 @@ describe("importNotes through the shared deck map", () => {
         expect(
             heldOf("D", { deck: "D", path: "a.md", tag: "#t", status: "owned" }, new Map()),
         ).toBeNull();
+    });
+});
+
+describe("the sentence for a held deck that waits for a note of another deck", () => {
+    test("a subdeck held because its parent's note waits names that note, and does not call it the subdeck's", async () => {
+        const host = new FakeHost();
+        const spanish = "Flashcards/Imported/Spanish/Spanish.md";
+        // An older note of Spanish that shares no card with the package: the package cannot show whose it is
+        host.texts.set(spanish, "#flashcards/Spanish\n\nhola\n?\nhello\n<!--anki:old-->\n");
+        const note = (guid: string, deck: string): AnkiNote => ({
+            guid,
+            deck,
+            kind: "basic",
+            noteTypeName: "Basic",
+            fieldNames: ["Front", "Back"],
+            fields: [`front ${guid}`, "back"],
+            tags: [],
+        });
+        const result = await importNotes(
+            [note("s1", "Spanish"), note("v1", "Spanish::Verbs")],
+            NO_MEDIA,
+            options,
+            { host, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+        );
+        const verbs = result.held.find((held) => held.deck === "Spanish::Verbs");
+        const parent = result.held.find((held) => held.deck === "Spanish");
+        if (verbs === undefined || parent === undefined) throw new Error("both decks are held");
+        const sentence = heldSentence(verbs);
+        expect(sentence).toContain(spanish);
+        expect(sentence).toMatch(/waits/);
+        expect(sentence).not.toMatch(/may be this deck's/);
+        // The parent's own sentence is unchanged
+        expect(heldSentence(parent)).toMatch(/may be this deck's/);
     });
 });
