@@ -181,4 +181,13 @@ describe("F04: deleting scheduling data leaves code and other frontmatter values
             '---\ndescription: "Use #flashcards for cards"\n---\n\nQ::A\n',
         );
     });
+
+    test.each([
+        ["a --- line with no closing one", `---\nQ::A ${comment}\n`],
+        ["a ---- first line", `----\nQ::A ${comment}\n`],
+    ])("%s is not frontmatter, so the schedules in the note are removed", async (_label, text) => {
+        const files = new Files({ "n.md": text });
+        await files.modifier.deleteAllSchedulingDataInCards(false, []);
+        expect(files.texts.get("n.md")).toBe(text.replace(` ${comment}`, ""));
+    });
 });

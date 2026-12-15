@@ -60,18 +60,15 @@ function protectedRanges(text: string): [number, number][] {
     let offset = 0;
     let fence: string | null = null;
     let fenceStart = 0;
-    let inFrontmatter = text.startsWith("---");
+    // Frontmatter is a first line of exactly `---` and a later line of `---` that closes it; a lone `---` is a rule
+    const frontmatter = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
+    const frontmatterEnd = frontmatter?.[0].length ?? 0;
+    if (frontmatterEnd > 0) ranges.push([0, frontmatterEnd]);
     for (let i = 0; i < parts.length; i += 2) {
         const line = parts[i];
         const lineStart = offset;
         offset += line.length + (parts[i + 1]?.length ?? 0);
-        if (inFrontmatter) {
-            if (i > 0 && line.trimEnd() === "---") {
-                inFrontmatter = false;
-                ranges.push([0, offset]);
-            }
-            continue;
-        }
+        if (lineStart < frontmatterEnd) continue;
         const opens = FENCE.exec(line)?.[1];
         if (fence !== null) {
             if (
@@ -105,8 +102,7 @@ function protectedRanges(text: string): [number, number][] {
             }
         }
     }
-    // A frontmatter or a fence that never closes runs to the end of the note
-    if (inFrontmatter) ranges.push([0, text.length]);
+    // A fence that never closes runs to the end of the note
     if (fence !== null) ranges.push([fenceStart, text.length]);
     return ranges;
 }
