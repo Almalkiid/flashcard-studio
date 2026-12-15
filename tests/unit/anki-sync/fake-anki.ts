@@ -349,6 +349,17 @@ export class FakeAnki {
         });
         this.on("findCards", (p) => {
             if (p.query === "deck:filtered") return [...this.filteredCards];
+            // Like Anki: the cards in a deck or its subdecks, each card in its own deck
+            const inDeck = /^deck:"((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
+            if (inDeck !== null) {
+                const deck = inDeck[1].replace(/\\(.)/g, "$1");
+                return [...this.notes.values()].flatMap((note) =>
+                    note.cards.filter((id) => {
+                        const at = this.cardDecks.get(id) ?? note.deck;
+                        return at === deck || at.startsWith(deck + "::");
+                    }),
+                );
+            }
             const filtered = /^cid:([\d,]+) deck:filtered$/.exec(p.query as string);
             if (filtered !== null)
                 return filtered[1]

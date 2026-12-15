@@ -192,9 +192,11 @@ function deckQuery(deck: string): string {
 }
 
 /**
- * What changes when a note of the decks is added, deleted, edited or moved, read without reading the notes: the
- * notes' ids per deck (`findNotes`) and each note's `mod` (`notesModTime`, which AnkiConnect answers from
- * `note.mod`). Returns the ids too, so a full read needs no second search.
+ * What changes when a note of the decks is added, deleted, edited or moved, or a deck renamed, read without reading
+ * the notes: the deck names, the notes' ids and the cards' ids per deck (`findNotes` and `findCards`, in one `multi`;
+ * a card moved changes its card's mod, not its note's, and a view takes its deck from its first card), and each note's
+ * `mod` (`notesModTime`, which AnkiConnect answers from `note.mod`). Returns the note ids too, so a full read needs no
+ * second search.
  */
 export async function ankiNotesStamp(
     client: AnkiConnect,
@@ -202,16 +204,19 @@ export async function ankiNotesStamp(
 ): Promise<{ ids: number[]; stamp: string }> {
     if (ankiDecks.length === 0) return { ids: [], stamp: "" };
     const found = (await client.multi(
-        ankiDecks.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
+        ankiDecks.flatMap((deck) => [
+            { action: "findNotes", params: { query: deckQuery(deck) } },
+            { action: "findCards", params: { query: deckQuery(deck) } },
+        ]),
     )) as number[][];
-    const ids = [...new Set(found.flat())];
+    const ids = [...new Set(found.filter((_, at) => at % 2 === 0).flat())];
     const mods =
         ids.length === 0
             ? []
             : await client.call<{ noteId?: number; mod?: number }[]>("notesModTime", {
                   notes: ids,
               });
-    return { ids, stamp: JSON.stringify([found, mods.map((note) => note.mod ?? null)]) };
+    return { ids, stamp: JSON.stringify([ankiDecks, found, mods.map((note) => note.mod ?? null)]) };
 }
 
 async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number, NoteInfo>> {

@@ -11,6 +11,7 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import { DEFAULT_SETTINGS, SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
+import * as deckMapModule from "src/import-export/deck-map";
 import { importNotes, NO_MEDIA } from "src/import-export/anki-importer";
 import { AnkiNote } from "src/import-export/anki-types";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
@@ -1892,6 +1893,71 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect((await runner.syncNow()).errors).toEqual([]);
         expect(notesInfo(from)).toBeGreaterThan(0);
         expect(vault.texts.get(path)?.split("\n")[1]).toBe(owner("Spanish"));
+    });
+
+    test("an older note's text matches are read again when a deck is renamed in its sorted place: they point at the new name", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const older =
+            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n";
+        const { fake, runner } = setup(
+            { [path]: older },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "hola", Back: "hello" } });
+        // Answer edited in Anki: the note waits, hinted at the deck of hola
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "goodbye" } });
+        const resolve = jest.spyOn(deckMapModule, "resolveDeckMap");
+        const hints = (): string[] | undefined =>
+            resolve.mock.calls[resolve.mock.calls.length - 1]?.[0].textMatches
+                .get(path)
+                ?.flatMap((match): string[] => match.decks);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(hints()).toEqual(["Spanish"]);
+
+        // Renamed in Anki: same note ids in the same place of the deck list, no note's mod changed
+        const order = [...fake.decks];
+        fake.decks.clear();
+        for (const deck of order) fake.decks.add(deck === "Spanish" ? "Spanish 2" : deck);
+        for (const note of fake.notes.values())
+            if (note.deck === "Spanish") note.deck = "Spanish 2";
+        const from = fake.calls.length;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(fake.calls.slice(from).some((call) => call.action === "notesInfo")).toBe(true);
+        expect(hints()).toEqual(["Spanish 2"]);
+    });
+
+    test("an older note's text matches are read again when the first card of a two-card note moves to a deck the note is already in", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const older =
+            "#flashcards/Spanish\n\nhola::hello\n<!--anki:a1-->\n\nadios::bye\n<!--anki:a2-->\n";
+        const { fake, runner } = setup(
+            { [path]: older },
+            { ankiLinkedDecks: ["flashcards/Other"] },
+        );
+        const hola = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello" },
+            cards: [9001, 9002],
+        });
+        fake.decks.add("Spanish::Verbs");
+        fake.cardDecks.set(9002, "Spanish::Verbs");
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "adios", Back: "goodbye" } });
+        const resolve = jest.spyOn(deckMapModule, "resolveDeckMap");
+        const hints = (): string[] | undefined =>
+            resolve.mock.calls[resolve.mock.calls.length - 1]?.[0].textMatches
+                .get(path)
+                ?.flatMap((match): string[] => match.decks);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(hints()).toEqual(["Spanish"]);
+
+        // changeDeck moves a card: the card's mod changes, the note's does not; the note is in both decks before and after
+        fake.cardDecks.set(hola.cards[0], "Spanish::Verbs");
+        const from = fake.calls.length;
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(fake.calls.slice(from).some((call) => call.action === "notesInfo")).toBe(true);
+        expect(hints()).toEqual(["Spanish::Verbs"]);
     });
 
     test("a filtered deck empty at first and rebuilt later is still left out: no note is made for it", async () => {
