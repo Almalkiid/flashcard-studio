@@ -784,7 +784,14 @@ export class ReviewSession implements IReviewSession {
         const card = this.currentCard;
         const previous = cloneCardMeta(card.meta);
         mutate(card.meta);
-        if (!(await DataStore.getInstance().writeSchedule(card.question))) {
+        let written: boolean;
+        try {
+            written = await DataStore.getInstance().writeSchedule(card.question);
+        } catch (error) {
+            card.meta = previous;
+            throw error;
+        }
+        if (!written) {
             card.meta = previous;
             new Notice(t("CHANGE_NOT_SAVED_NOTE_CHANGED"));
             return;
