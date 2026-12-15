@@ -82,6 +82,26 @@ describe("deck lines", () => {
         );
     });
 
+    test("a deck line with spaces or a tab around it is read", () => {
+        for (const raw of [
+            " <!--anki-deck:Spanish-->",
+            "<!--anki-deck:Spanish--> ",
+            "\t<!--anki-deck:Spanish-->  \r",
+        ])
+            expect(findDeckLine(`${tag}\n${raw}\n\nq::a\n`)).toEqual({
+                kind: "owner",
+                deck: "Spanish",
+            });
+        expect(findDeckLine(`${tag}\n  <!--anki-deck-mixed-->\n`)).toEqual({ kind: "mixed" });
+    });
+
+    test("setDeckLine replaces a deck line with spaces around it, never adds a second", () => {
+        const text = `${tag}\n <!--anki-deck:Spanish--> \n\nq::a\n`;
+        const after = setDeckLine(text, { kind: "extra", deck: "Spanish" });
+        expect(after).toBe(`${tag}\n<!--anki-deck-extra:Spanish-->\n\nq::a\n`);
+        expect(after.match(/anki-deck/g)).toHaveLength(1);
+    });
+
     test("setDeckLine inserts after the tag line when there is none", () => {
         expect(setDeckLine(`${tag}\n\nq::a\n`, { kind: "none" })).toBe(
             `${tag}\n<!--anki-deck-none-->\n\nq::a\n`,

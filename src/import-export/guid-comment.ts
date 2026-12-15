@@ -67,7 +67,8 @@ export function formatDeckLine(line: DeckLine): string {
 }
 
 function readDeckLine(raw: string | undefined): DeckLine | null {
-    const found = DECK_LINE_READER.exec((raw ?? "").replace(/\r$/, ""));
+    // Spaces around the comment (and a CRLF's \r) are not part of it: a line edited by hand is still read
+    const found = DECK_LINE_READER.exec((raw ?? "").trim());
     if (found === null) return null;
     const suffix = (found[1] ?? "").toLowerCase();
     const name = found[2];
