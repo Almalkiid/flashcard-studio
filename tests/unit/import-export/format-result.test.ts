@@ -10,6 +10,7 @@ const result: ImportResult = {
     hasClozes: false,
     missingMedia: [],
     notePaths: [],
+    refusedDecks: [],
 };
 
 describe("countOf", () => {

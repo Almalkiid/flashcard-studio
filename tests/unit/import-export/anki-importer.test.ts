@@ -414,6 +414,32 @@ describe("importNotes edge cases", () => {
         expect(host.texts.get(result.notePaths[0]).split("\n")[0]).toBe("#flashcards/C-2");
     });
 
+    test("cards added to a note whose last card an end marker would extend are closed off from it", async () => {
+        const host = new FakeHost();
+        await importNotes([note(["one", "a"])], NO_MEDIA, options, context(host));
+        const markers = { start: "", end: "+++" };
+        const result = await importNotes(
+            [note(["two", "b"]), note(["three", "c"])],
+            NO_MEDIA,
+            options,
+            { ...context(host), markers },
+        );
+        expect(result).toMatchObject({ cards: 2, refusedDecks: [] });
+        const settings = { ...DEFAULT_SETTINGS, multilineCardEndMarker: "+++" };
+        const text = host.texts.get("Flashcards/Imported/D/D.md");
+        expect(parse(text, parserOptionsFromSettings(settings))).toHaveLength(3);
+    });
+
+    test("a deck whose cards would not read back in its note is left out and said so", async () => {
+        const host = new FakeHost();
+        host.texts.set("Flashcards/Imported/D/D.md", "#flashcards/D\n\n```\nunclosed code\n");
+        const result = await importNotes([note(["one", "a"])], NO_MEDIA, options, context(host));
+        expect(result).toMatchObject({ cards: 0, decks: 0, refusedDecks: ["D"] });
+        expect(host.texts.get("Flashcards/Imported/D/D.md")).toBe(
+            "#flashcards/D\n\n```\nunclosed code\n",
+        );
+    });
+
     test("imports plain text as text when asked", async () => {
         const host = new FakeHost();
         await importNotes(

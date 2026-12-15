@@ -1,3 +1,6 @@
+import { parse, ParserOptions, parserOptionsFromSettings } from "src/cards/parse";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import { AnkiNote } from "src/import-export/anki-types";
 import {
     BasicStyle,
@@ -70,6 +73,8 @@ export interface ImportContext {
     separators?: CardSeparators;
     /** The multi-line card markers from the settings. Cards that need them are written with them. */
     markers?: CardMarkers;
+    /** How the notes are read, to check that the cards written read back as the same cards. */
+    parserOptions?: ParserOptions;
     onProgress?: (phase: ImportPhase, done: number, total: number) => void;
 }
 
@@ -89,9 +94,25 @@ export interface ImportResult {
     missingMedia: string[];
     /** The deck notes written to. */
     notePaths: string[];
+    /** Decks left out because their cards would not have read back as the same cards in the note. */
+    refusedDecks: string[];
 }
 
 export const MEDIA_FOLDER = "attachments";
+
+/** The parser's options for a note written with these separators and markers, when the settings are not at hand. */
+function defaultParserOptions(separators: CardSeparators, markers: CardMarkers): ParserOptions {
+    return parserOptionsFromSettings({
+        ...DEFAULT_SETTINGS,
+        clozePatterns: [...DEFAULT_SETTINGS.clozePatterns, CURLY_CLOZE_PATTERN],
+        singleLineCardSeparator: separators.singleLine,
+        singleLineReversedCardSeparator: separators.singleLineReversed,
+        multilineCardSeparator: separators.multiLine,
+        multilineReversedCardSeparator: separators.multiLineReversed,
+        multilineCardStartMarker: markers.start,
+        multilineCardEndMarker: markers.end,
+    });
+}
 
 /** Gives the browser a turn, so the progress display can update while a long import runs. */
 const yieldToUi = (): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -170,6 +191,7 @@ export async function importNotes(
         hasClozes: false,
         missingMedia: [],
         notePaths: [],
+        refusedDecks: [],
     };
 
     // Notes that came in before, and notes repeated in this batch, are left out
@@ -247,6 +269,16 @@ export async function importNotes(
         const name = findMediaName(reference, packageNames);
         return (name !== null ? vaultNames.get(name) : undefined) ?? sanitizeMediaName(reference);
     };
+    const syntax = context.parserOptions ?? defaultParserOptions(separators, markers);
+    const readsBack = (before: string, after: string, added: ImportedCard[]): boolean => {
+        const earlier = parse(before, syntax).map((card) => card.text);
+        const now = parse(after, syntax).map((card) => card.text);
+        return (
+            now.length === earlier.length + added.length &&
+            earlier.every((text, at) => now[at] === text) &&
+            added.every((card, at) => now[earlier.length + at] === card.markdown)
+        );
+    };
     const conversion = { htmlToMarkdown: context.htmlToMarkdown, resolveMedia };
 
     const decks = new Map<string, { cards: ImportedCard[]; tags: Set<string> }>();
@@ -299,14 +331,37 @@ export async function importNotes(
         progress("writing", written++, decks.size);
         const path = notePaths.get(deckName);
         const tags = Array.from(deck.tags).sort();
-        if (await host.exists(path)) {
-            await host.processText(path, (text) => appendToDeckNote(text, deck.cards, tags));
+        const exists = await host.exists(path);
+        let proposed: string | null = null;
+        const propose = (text: string): string => {
+            proposed = proposeNote(text, exists ? "append" : "new");
+            return proposed ?? text;
+        };
+        const proposeNote = (existing: string, how: "append" | "new"): string | null => {
+            const candidates =
+                how === "new"
+                    ? [formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards, deckName)]
+                    : [
+                          appendToDeckNote(existing, deck.cards, tags),
+                          ...(markers.end === ""
+                              ? []
+                              : [appendToDeckNote(existing, deck.cards, tags, markers.end)]),
+                      ];
+            return candidates.find((text) => readsBack(existing, text, deck.cards)) ?? null;
+        };
+        if (exists) {
+            await host.processText(path, propose);
         } else {
-            await host.ensureFolder(path.slice(0, path.lastIndexOf("/")));
-            await host.createText(
-                path,
-                formatDeckNote(tagLine(tagOfDeck.get(deckName), tags), deck.cards, deckName),
-            );
+            const text = propose("");
+            if (text !== "" && proposed !== null) {
+                await host.ensureFolder(path.slice(0, path.lastIndexOf("/")));
+                await host.createText(path, text);
+            }
+        }
+        if (proposed === null) {
+            result.refusedDecks.push(deckName);
+            result.cards -= deck.cards.length;
+            continue;
         }
         result.notePaths.push(path);
         result.decks++;

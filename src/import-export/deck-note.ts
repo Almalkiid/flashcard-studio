@@ -272,8 +272,13 @@ export function formatDeckNote(tagLine: string, cards: ImportedCard[], deck?: st
     return `${head}\n\n${cards.map(formatCard).join("\n\n")}\n`;
 }
 
-/** Adds cards to the end of an existing deck note, and the Anki tags it does not have yet to its tag line. */
-export function appendToDeckNote(existing: string, cards: ImportedCard[], tags: string[]): string {
+/** Adds cards to the end of an existing deck note, after the `closing` line when there is one, and the Anki tags it does not have yet to its tag line. */
+export function appendToDeckNote(
+    existing: string,
+    cards: ImportedCard[],
+    tags: string[],
+    closing: string = "",
+): string {
     const lines = existing.trimEnd().split("\n");
     const isTagLine =
         lines[0].length > 0 && lines[0].split(/\s+/).every((word) => word.startsWith("#"));
@@ -282,7 +287,9 @@ export function appendToDeckNote(existing: string, cards: ImportedCard[], tags: 
         const missing = tags.map((tag) => `#${tag}`).filter((tag) => !known.has(tag));
         if (missing.length > 0) lines[0] = `${lines[0]} ${missing.join(" ")}`;
     }
-    return `${lines.join("\n")}\n\n${cards.map(formatCard).join("\n\n")}\n`;
+    // `closing` is a line that ends the card the note ended with, such as the end marker
+    const kept = closing === "" ? lines.join("\n") : `${lines.join("\n")}\n${closing}`;
+    return `${kept}\n\n${cards.map(formatCard).join("\n\n")}\n`;
 }
 
 /** The tag line of a new deck note: the deck's tag (see `deckTags`), then the Anki tags of its notes. */

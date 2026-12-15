@@ -535,6 +535,8 @@ const en = {
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} skipped because they have no front, no back or a broken cloze.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Not in the package, so left out: ${names}",
+    ANKI_IMPORT_RESULT_REFUSED:
+        "Not added, because the cards would not read back as the same cards in the note: ${names}",
     ANKI_IMPORT_RESULT_CLOZE: "Cloze notes were written as {{1;;answer;;hint}}.",
     ANKI_IMPORT_CLOZE_PATTERN_ADDED:
         "Turned on the cloze pattern {{[123;;]answer[;;hint]}} in the settings, which imported cloze cards need.",
