@@ -545,7 +545,7 @@ describe("sendReviews", () => {
         }
     });
 
-    test("after one card's id= is changed, the held answers go to the card that keeps it, once", async () => {
+    test("after one card's id= is changed, answers given while the ids were the same are not sent to either card", async () => {
         const fake = ankiForBasic();
         fake.addFakeNote({ noteId: 300, fields: { "FS id": "g3" }, cards: [3000] });
         fake.addFakeCard({ cardId: 3000, note: 300, type: 2, queue: 2, due: 1003, interval: 4 });
@@ -582,9 +582,10 @@ describe("sendReviews", () => {
             (await linkSegments(client, fixed, links)).linked,
             { lastSentReviewT: first.lastT, refusedReviews: waiting, cards: fixed, links },
         );
-        expect(second.sent).toBe(1);
+        // The review log only has the id: which of the two cards was answered is not known
+        expect(second).toMatchObject({ sent: 0, ambiguous: 1 });
         expect(waiting).toEqual([]);
-        expect(fake.answers.map((a) => a.cardId)).toEqual([1000]);
+        expect(fake.answers).toEqual([]);
     });
 
     test.each([
@@ -596,7 +597,13 @@ describe("sendReviews", () => {
             const fake = ankiForBasic();
             const client = new AnkiConnect("http://fake", fake.request);
             const now = 100 * DAY;
-            const waiting = [{ device: "mac", entry: entry(now - 40 * DAY, "zzz999").entry }];
+            const waiting = [
+                {
+                    device: "mac",
+                    entry: entry(now - 40 * DAY, "zzz999").entry,
+                    missingSince: now - 40 * DAY,
+                },
+            ];
             const result = await sendReviews(client, [], [], {
                 lastSentReviewT: { mac: now },
                 refusedReviews: waiting,
@@ -620,7 +627,13 @@ describe("sendReviews", () => {
         const cards = await cardsOf(BASIC);
         const links = { g1: record("g1", 100), g2: record("g2", 200) };
         const now = 100 * DAY;
-        const waiting = [{ device: "mac", entry: entry(now - days * DAY, id).entry }];
+        const waiting = [
+            {
+                device: "mac",
+                entry: entry(now - days * DAY, id).entry,
+                missingSince: now - days * DAY,
+            },
+        ];
         const result = await sendReviews(client, [], [], {
             lastSentReviewT: { mac: now },
             refusedReviews: waiting,
@@ -1129,5 +1142,55 @@ describe("getReviewsOfCards", () => {
             expect(ids.length).toBeGreaterThan(0);
             for (const id of ids) expect(typeof id).toBe("number");
         }
+    });
+});
+
+describe("sendReviews: ticked decks and the order of the answers", () => {
+    test("a temporarily unselected deck retains its fresh answers after a later answer advances the watermark", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        const cards = await cardsOf(BASIC);
+        const links = { g1: record("g1", 100), g2: record("g2", 200) };
+        const waiting: DeviceReviewEntry[] = [];
+        const entries = [entry(1000, "aaa111"), entry(2000, "bbb222")];
+        const first = await sendReviews(
+            client,
+            entries,
+            linked.filter((l) => l.card.guid === "g2"),
+            {
+                lastSentReviewT: {},
+                refusedReviews: waiting,
+                cards: cards.filter((c) => c.guid === "g2"),
+                links,
+                indexReady: true,
+            },
+        );
+        expect(first.sent).toBe(1);
+        const next = await sendReviews(client, entries, linked, {
+            lastSentReviewT: first.lastT,
+            refusedReviews: waiting,
+            cards,
+            links,
+            indexReady: true,
+        });
+        expect(next.sent).toBe(1);
+        expect(fake.answers.map((a) => a.cardId)).toEqual([2000, 1000]);
+    });
+
+    test("a delayed phone answer is replayed before a newer desktop retry for the same card", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        const waiting = [entry(2000, "aaa111", 4, 4000, "mac")];
+        const result = await sendReviews(
+            client,
+            [entry(1000, "aaa111", 1, 4000, "phone")],
+            linked,
+            {
+                lastSentReviewT: { mac: 2000 },
+                refusedReviews: waiting,
+            },
+        );
+        expect(result.sent).toBe(2);
+        expect(fake.answers.map((a) => a.ease)).toEqual([1, 4]);
     });
 });

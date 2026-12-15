@@ -1,7 +1,7 @@
 import type { Moment } from "moment";
 
 import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
-import type { CardState, LinkRecord } from "src/anki-sync/sync-state";
+import type { CardState, LinkRecord, WaitingReview } from "src/anki-sync/sync-state";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import type { DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import type { LinkedCard } from "src/import-export/export-collector";
@@ -305,7 +305,9 @@ export interface SendOptions {
      * changed in place, before `onSent` is called for the entry, so the saved state always holds what is still waiting:
      * an entry Anki takes, or that is dropped, leaves it; a new one Anki refuses joins it.
      */
-    refusedReviews?: { device: string; entry: ReviewLogEntry }[];
+    refusedReviews?: WaitingReview[];
+    /** The persisted `id=` token to guid map (`SyncState.cardIds`): tells a card of an unticked deck from an unknown id. */
+    cardIds?: Record<string, string>;
     /** The cards collected this pass, to tell a card that is only missing from `linked` from one that is gone. */
     cards?: LinkedCard[];
     /** The sync state's link records, by guid. */
@@ -325,6 +327,8 @@ export interface SendResult {
     refused: { device: string; entry: ReviewLogEntry; error: string }[];
     /** Waiting entries given up because no card of theirs was in the vault for `WAITING_DAYS` days. */
     expired: number;
+    /** Waiting entries not sent: given while two cards had the same `id=` token, so the card they were for is unknown. */
+    ambiguous: number;
     /** Entries kept waiting because their card is not on `linked` this pass, for the panel. */
     held: {
         device: string;
@@ -376,9 +380,9 @@ export async function sendReviews(
         if (id && !segmentOfId.has(id)) segmentOfId.set(id, segment);
     }
     for (const id of sharedIds) segmentOfId.delete(id);
-    type Waiting = { device: string; entry: ReviewLogEntry };
-    type Queued = Waiting & { retry: Waiting | null };
+    type Queued = WaitingReview & { retry: WaitingReview | null };
     const waiting = options.refusedReviews ?? [];
+    const now = options.now ?? Date.now();
     const result: SendResult = {
         sent: 0,
         dropped: 0,
@@ -386,17 +390,37 @@ export async function sendReviews(
         refused: [],
         held: [],
         expired: 0,
+        ambiguous: 0,
         cardIds: [],
     };
-    // The collected cards by segment id, to tell a card that is only missing from `linked` this pass (the index not
-    // ready, a deck unticked, a shared guid) from one whose link record is gone
+    // The collected cards by segment id, and how many cards have each id, to tell a card that is only missing from
+    // `linked` this pass (a deck unticked, the index not ready, a shared guid) from one whose link record is gone
     const cardOfId = new Map<string, LinkedCard>();
+    const cardsWithId = new Map<string, number>();
     for (const card of options.cards ?? [])
-        for (const { cardId } of card.segments) if (cardId) cardOfId.set(cardId, card);
+        for (const id of new Set(card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])))) {
+            cardOfId.set(id, card);
+            cardsWithId.set(id, (cardsWithId.get(id) ?? 0) + 1);
+        }
+    /** The guid of the card an id belongs to: from this pass's cards, else from the ids kept in the sync state. */
+    const guidOfId = (id: string): string | null | undefined =>
+        cardOfId.has(id) ? cardOfId.get(id)?.guid : options.cardIds?.[id];
     const recordOfId = (id: string): LinkRecord | undefined => {
-        const guid = cardOfId.get(id)?.guid;
+        const guid = guidOfId(id);
         return guid === null || guid === undefined ? undefined : options.links?.[guid];
     };
+    /** The card is known (this pass or an earlier one) but has no link record any more: its entries are given up. */
+    const isGone = (id: string): boolean => {
+        const guid = guidOfId(id);
+        return guid !== undefined && recordOfId(id) === undefined;
+    };
+    /** An id no card of this pass or of the sync state has: an answer for it can only wait for a card to come back. */
+    const isUnknown = (id: string): boolean => guidOfId(id) === undefined;
+    /** Some live link record is of the file the answer was given in: its deck is probably only unticked. */
+    const inLinkedFile = (entry: ReviewLogEntry): boolean =>
+        Object.values(options.links ?? {}).some((link) => link.path === entry.f);
+    const isAmbiguous = (id: string): boolean =>
+        sharedIds.has(id) || (cardsWithId.get(id) ?? 0) > 1;
     /** Fills `result.held`: every entry still waiting whose card is not on `linked`, and why. */
     const listHeld = (): void => {
         const guidCount = new Map<string, number>();
@@ -414,51 +438,61 @@ export async function sendReviews(
             result.held.push({ device, entry, reason });
         }
     };
-    /** The card is in the vault with a link record but not on `linked`: its entries wait. */
-    const isHeld = (id: string): boolean => recordOfId(id) !== undefined;
-    /** The card is in the vault but has no link record any more: its entries are given up. */
-    const isGone = (id: string): boolean => cardOfId.has(id) && recordOfId(id) === undefined;
 
-    // Refused earlier: retried first, under the rules of new entries. One given up (card gone, or answered before the
-    // card was linked) leaves the list; one whose card is only missing from this pass stays in it.
-    const retries: Waiting[] = [];
+    // Waiting earlier: retried, under the rules of new entries. One given up (its card has no link record any more,
+    // or the answer was given before the card was linked) leaves the list. One whose card is only missing from this
+    // pass stays while its link exists. One for an id no card has is counted from `missingSince`, and goes after 30 days.
+    const retries: WaitingReview[] = [];
     for (const item of [...waiting]) {
-        const segment = segmentOfId.get(item.entry.c);
-        // An answer whose id is on no card in the vault, for 30 days: its card is gone, there is nothing to fix
-        const orphaned =
-            segment === undefined &&
-            options.cards !== undefined &&
-            options.indexReady === true &&
-            !cardOfId.has(item.entry.c) &&
-            item.entry.t < (options.now ?? Date.now()) - WAITING_DAYS * 24 * 60 * 60 * 1000;
-        if (orphaned) {
+        const id = item.entry.c;
+        const segment = segmentOfId.get(id);
+        const leave = (counter: "dropped" | "expired" | "ambiguous"): void => {
             waiting.splice(waiting.indexOf(item), 1);
-            result.expired++;
-            continue;
+            result[counter]++;
+        };
+        if (segment === undefined && isAmbiguous(id)) item.ambiguous = true;
+        if (segment !== undefined) {
+            // Answered while two cards had the same id: which card it was for is not known, so it is not sent
+            if (item.ambiguous === true) leave("ambiguous");
+            else if (item.entry.t <= segment.linkedAt) leave("dropped");
+            else retries.push(item);
+        } else if (isGone(id)) {
+            leave("dropped");
+        } else if (isUnknown(id)) {
+            item.missingSince ??= now;
+            if (
+                options.cards !== undefined &&
+                options.indexReady === true &&
+                now - item.missingSince > WAITING_DAYS * 24 * 60 * 60 * 1000
+            )
+                leave("expired");
+        } else if (item.entry.t <= (recordOfId(id)?.linkedAt ?? 0)) {
+            leave("dropped");
         }
-        const dropIt = segment
-            ? item.entry.t <= segment.linkedAt
-            : isGone(item.entry.c) || item.entry.t <= (recordOfId(item.entry.c)?.linkedAt ?? 0);
-        if (dropIt) {
-            waiting.splice(waiting.indexOf(item), 1);
-            result.dropped++;
-        } else if (segment) retries.push(item);
     }
-    retries.sort((a, b) => a.entry.t - b.entry.t);
     // New entries; those of a card that is not on `linked` but has a link record (a shared guid, a card missing for
-    // this pass) are queued to wait instead of being passed over with the watermark
-    const fresh = entries
-        .filter(({ device, entry }) => {
-            if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) return false;
-            const segment = segmentOfId.get(entry.c);
-            if (segment !== undefined) return entry.t > segment.linkedAt;
-            return isHeld(entry.c) && entry.t > (recordOfId(entry.c)?.linkedAt ?? 0);
-        })
-        .sort((a, b) => a.entry.t - b.entry.t);
+    // this pass, a deck unticked) are queued to wait instead of being passed over with the watermark
+    const fresh: Queued[] = [];
+    for (const { device, entry } of entries) {
+        if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) continue;
+        const segment = segmentOfId.get(entry.c);
+        if (segment !== undefined) {
+            if (entry.t > segment.linkedAt) fresh.push({ device, entry, retry: null });
+        } else if (!isGone(entry.c)) {
+            const known = !isUnknown(entry.c);
+            if (known ? entry.t <= (recordOfId(entry.c)?.linkedAt ?? 0) : !inLinkedFile(entry))
+                continue;
+            const item: Queued = { device, entry, retry: null };
+            if (!known) item.missingSince = now;
+            if (isAmbiguous(entry.c)) item.ambiguous = true;
+            fresh.push(item);
+        }
+    }
+    // Everything in the order it was answered, whichever device or list it came from
     const queue: Queued[] = [
         ...retries.map((item): Queued => ({ ...item, retry: item })),
-        ...fresh.map((item): Queued => ({ ...item, retry: null })),
-    ];
+        ...fresh,
+    ].sort((a, b) => a.entry.t - b.entry.t);
     if (queue.length === 0) {
         listHeld();
         return result;
@@ -480,10 +514,14 @@ export async function sendReviews(
             reviews.reduce((latest, review) => Math.max(latest, review.id), 0),
         );
 
-    for (const { device, entry, retry } of queue) {
+    for (const queued of queue) {
+        const { device, entry, retry } = queued;
         if (!segmentOfId.has(entry.c)) {
             // Not on `linked` (a shared guid, a card missing this pass): kept to be sent when the card is back
-            waiting.push({ device, entry });
+            const item: WaitingReview = { device, entry };
+            if (queued.missingSince !== undefined) item.missingSince = queued.missingSince;
+            if (queued.ambiguous === true) item.ambiguous = true;
+            waiting.push(item);
             result.lastT[device] = Math.max(result.lastT[device] ?? 0, entry.t);
             await options.onSent?.(device, result.lastT[device]);
             continue;

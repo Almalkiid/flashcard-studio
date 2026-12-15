@@ -27,6 +27,19 @@ export interface LinkRecord {
     recheck?: true;
 }
 
+/**
+ * An answer waiting to be sent to Anki (see `sendReviews`): refused by Anki, or held because its card is not on a
+ * linked segment this pass. `missingSince`: when it was first seen with no card of its own (epoch ms), from which
+ * the 30 days it may wait are counted. `ambiguous`: it was given while two cards had the same `id=` token, so which
+ * card it was for is unknown.
+ */
+export interface WaitingReview {
+    device: string;
+    entry: ReviewLogEntry;
+    missingSince?: number;
+    ambiguous?: true;
+}
+
 /** A card's suspend and flag as last synced. */
 export interface CardState {
     susp: boolean;
@@ -59,7 +72,13 @@ export interface SyncState {
      * first. The watermark has moved past them, so they are kept here and retried on each sync (see `sendReviews`).
      * Files from before have none.
      */
-    refusedReviews?: { device: string; entry: ReviewLogEntry }[];
+    refusedReviews?: WaitingReview[];
+    /**
+     * The `id=` token of each linked card's segments (the review log's `c`) to the card's guid, as of the last pass
+     * that collected the card. An answer is judged against the card's link record through it, whichever decks are
+     * ticked now. An entry goes when its guid's link record does. Files from before have none.
+     */
+    cardIds?: Record<string, string>;
     /**
      * What the user unlinked or ignored in the panel, so it is not listed again: cards by guid (left out of the sync)
      * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
@@ -92,6 +111,7 @@ function emptyState(profile: string): SyncState {
         lastSentReviewT: {},
         lastSyncAt: 0,
         refusedReviews: [],
+        cardIds: {},
     };
 }
 
@@ -165,6 +185,9 @@ export class SyncStateStore {
                 lastSyncAt,
                 // Files from before refused reviews have none
                 refusedReviews: Array.isArray(data.refusedReviews) ? data.refusedReviews : [],
+                // Files from before card ids have none
+                cardIds:
+                    typeof data.cardIds === "object" && data.cardIds !== null ? data.cardIds : {},
                 ...(typeof data.ignored === "object" &&
                 data.ignored !== null &&
                 Array.isArray(data.ignored.guids) &&

@@ -1133,3 +1133,82 @@ describe("SyncRunner resolve (the panel's choices)", () => {
         expect(report.notSyncedCards.length).toBe(report.notSynced);
     });
 });
+
+describe("SyncRunner: a deck unticked for a while keeps the links of its cards", () => {
+    test("an Anki reset remains recognized after the deck is unselected for one completed pass", async () => {
+        const { fake, vault, runner, store, over } = setup(
+            {
+                [A]: "#flashcards/Spanish\n\nhola::hello\n",
+                "Notes/b.md": "#flashcards/Other\n\nperro::dog\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/Other"] },
+        );
+        await runner.syncNow();
+        const hola = noteWithGuid(fake, guidIn(vault.texts.get(A), "hola::hello"));
+        const ankiCard = fake.addFakeCard({
+            cardId: hola.cards[0],
+            note: hola.noteId,
+            type: 2,
+            queue: 2,
+            due: fake.todayIndex + 5,
+            interval: 5,
+            factor: 2500,
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(vault.texts.get(A)).toMatch(/,5,250/);
+        const prior = await store.load("User 1");
+        expect(prior.pulledCardMods.fromAnki[String(ankiCard.cardId)]).toBe(true);
+        over.ankiLinkedDecks = ["flashcards/Other"];
+        await runner.syncNow();
+        Object.assign(ankiCard, { type: 0, queue: 0, due: 3, interval: 0, reps: 0, mod: 99_999 });
+        over.ankiLinkedDecks = ["flashcards/Spanish", "flashcards/Other"];
+        await runner.syncNow();
+        expect(vault.texts.get(A)).not.toMatch(/,5,250/);
+        expect(vault.texts.get(A)).toContain("!2000-01-01,");
+    });
+
+    test("unselecting a still-existing deck does not expire its pending answer merely because the answer is old", async () => {
+        const { vault, runner, store, over } = setup(
+            {
+                [A]: "#flashcards/Spanish\n\nhola::hello\n",
+                "Notes/b.md": "#flashcards/Other\n\nperro::dog\n",
+            },
+            { ankiLinkedDecks: ["flashcards/Spanish", "flashcards/Other"] },
+        );
+        await runner.syncNow();
+        const guid = guidIn(vault.texts.get(A), "hola::hello");
+        vault.texts.set(
+            A,
+            vault.texts
+                .get(A)
+                .replace("hola::hello\n", "hola::hello\n<!--SR:!2026-10-01,5,250,id=aaa111-->\n"),
+        );
+        const state = await store.load("User 1");
+        state.links[guid].linkedAt = Date.now() - 50 * 86400000;
+        const t = Date.now() - 40 * 86400000;
+        state.refusedReviews = [
+            {
+                device: "mac",
+                entry: {
+                    t,
+                    c: "aaa111",
+                    r: 3,
+                    k: 1,
+                    ivl: 5,
+                    li: 2,
+                    ms: 4000,
+                    dk: "flashcards/Spanish",
+                    f: A,
+                },
+            },
+        ];
+        state.lastSentReviewT = { mac: t };
+        await store.save(state);
+        over.ankiLinkedDecks = ["flashcards/Other"];
+        await runner.syncNow();
+        expect(vault.texts.get(A)).toContain("id=aaa111");
+        const after = await store.load("User 1");
+        expect(after.links[guid]).toBeDefined();
+        expect(after.refusedReviews).toHaveLength(1);
+    });
+});

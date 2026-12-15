@@ -594,6 +594,25 @@ export class SyncRunner {
 
         // Answers to Anki, then Anki's schedules, suspends and flags into the notes
         const { linked: allLinked } = await linkSegments(client, cards, state.links, cache);
+        // Which card each answer's `id=` token belongs to, kept whichever decks are ticked; an entry goes with its record
+        const cardIds = (state.cardIds ??= {});
+        for (const [id, guid] of Object.entries(cardIds))
+            if (!state.links[guid]) delete cardIds[id];
+        const guidCount = new Map<string, number>();
+        for (const card of cards)
+            if (card.guid !== null) guidCount.set(card.guid, (guidCount.get(card.guid) ?? 0) + 1);
+        const refreshed = new Set(
+            cards.flatMap((card) =>
+                card.guid !== null && state.links[card.guid] && guidCount.get(card.guid) === 1
+                    ? [card.guid]
+                    : [],
+            ),
+        );
+        for (const [id, guid] of Object.entries(cardIds))
+            if (refreshed.has(guid)) delete cardIds[id];
+        for (const card of cards)
+            if (card.guid !== null && refreshed.has(card.guid))
+                for (const { cardId } of card.segments) if (cardId) cardIds[cardId] = card.guid;
         // Anki's schedule, suspend and flag are pulled for the cards whose `id=` token is their own
         const linked = withoutSharedIds(allLinked);
         const sent = await sendReviews(
@@ -603,6 +622,7 @@ export class SyncRunner {
             {
                 lastSentReviewT: state.lastSentReviewT,
                 refusedReviews: (state.refusedReviews ??= []),
+                cardIds,
                 cards,
                 links: state.links,
                 indexReady: this.host.indexReady(),
@@ -618,6 +638,10 @@ export class SyncRunner {
         if (sent.expired > 0)
             report.errors.push(
                 `${sent.expired} answer${sent.expired === 1 ? "" : "s"} dropped: their cards were not found for 30 days`,
+            );
+        if (sent.ambiguous > 0)
+            report.errors.push(
+                `${sent.ambiguous} answer${sent.ambiguous === 1 ? "" : "s"} given while two cards had the same card id ${sent.ambiguous === 1 ? "was" : "were"} not sent to Anki: it isn't known which card they were for`,
             );
         for (const line of describeHeld(sent.held, cards)) report.errors.push(line);
 
@@ -644,7 +668,9 @@ export class SyncRunner {
             cardInfos: cache.cards,
             seenMods: seen.mods,
             force,
-            previouslyPulled: new Set(Object.keys(seen.fromAnki ?? {}).map(Number)),
+            previouslyPulled: new Set(
+                Object.keys(state.pulledCardMods?.fromAnki ?? {}).map(Number),
+            ),
         });
         const states = await syncStates(client, linked, {
             cardStates: state.cardStates,
@@ -693,15 +719,23 @@ export class SyncRunner {
         // The cards whose schedule is pulled from Anki while it is not new: if one is new in Anki later, it was reset
         // there. A card now new in Anki is forgotten once its note is cleared (or kept, when that failed).
         const fromAnki: Record<string, true> = {};
+        // Whichever scheduler, and whichever decks are ticked now: a card is forgotten only when its link record is gone
+        const liveCards = new Set(
+            Object.values(state.links).flatMap((link) => cache.noteCards.get(link.noteId) ?? []),
+        );
+        for (const key of Object.keys(state.pulledCardMods?.fromAnki ?? {}))
+            if (liveCards.has(Number(key))) fromAnki[key] = true;
         for (const segment of linked) {
             const key = String(segment.ankiCardId);
             const type = cache.cards.get(segment.ankiCardId)?.type;
             const failed = notPulled.has(segment.ankiCardId);
             if (
                 (typeof type === "number" && type !== 0 && !failed) ||
-                ((typeof type !== "number" || failed) && seen.fromAnki?.[key] === true)
+                ((typeof type !== "number" || failed) &&
+                    state.pulledCardMods?.fromAnki?.[key] === true)
             )
                 fromAnki[key] = true;
+            else if (typeof type === "number" && type === 0 && !failed) delete fromAnki[key];
         }
         state.pulledCardMods = {
             scheduler: settings.algorithm,

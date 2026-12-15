@@ -89,9 +89,9 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
 - **Anki's memory values may be an estimate.** When Anki doesn't give its FSRS memory values (AnkiConnect without
   `/api/v1`), Flashcard Studio stores an estimate worked out from Anki's ease and interval. It only matters if you turn
   the sync off later.
-- **Answers on a copied card go to the original until you change the copy's id.** The review log records only the
-  card's `id=` token, so while a copy and its original share it, answers wait, and they are then sent to the card
-  that keeps the id. Delete the `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its
-  answers go to the original for the same reason.
+- **Answers given while a copy and its original share an id are not sent to Anki.** The review log records only the
+  card's `id=` token, so while two cards share it, it isn't known which one was answered. Those answers wait, and once
+  the ids differ they are dropped with one line in the sync result; the review log in Obsidian keeps them. Delete the
+  `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its later answers go to the original.
 - **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
   stays in Anki.
