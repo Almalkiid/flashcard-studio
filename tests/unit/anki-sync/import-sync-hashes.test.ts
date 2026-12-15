@@ -9,7 +9,7 @@
 import { AnkiConnect } from "src/anki-sync/anki-connect";
 import { ankiMediaLookup, readAnkiNotes } from "src/anki-sync/apply-anki";
 import { guidCardsOf } from "src/anki-sync/apply-notes";
-import { cardHash, matchFrontKey, matchHash } from "src/anki-sync/card-text";
+import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import { importNotes, MediaSource, NO_MEDIA } from "src/import-export/anki-importer";
@@ -84,10 +84,10 @@ async function bothSides(
         same:
             cardHash(card.front, "") === cardHash(synced.front, "") &&
             cardHash(card.front, card.back) === cardHash(synced.front, synced.back),
-        // What the sync compares when it matches a vault card to an Anki note by text (the stored hashes are `same`'s)
+        // The loose key (R22 tier 2): text evidence and a listing, never a link (the stored hashes are `same`'s)
         matches:
-            matchFrontKey(card.front) === matchFrontKey(synced.front) &&
-            matchHash(card.front, card.back) === matchHash(synced.front, synced.back),
+            looseFrontKey(card.front) === looseFrontKey(synced.front) &&
+            looseHash(card.front, card.back) === looseHash(synced.front, synced.back),
     };
 }
 
@@ -129,9 +129,10 @@ describe("a 0.26-imported card and the same Anki note read by the sync", () => {
     });
 
     // Where the texts differ: the importer's own adjustments to the file name or the card text. The stored hashes
-    // (`cardHash`, each side its own) still differ; the text match the sync makes is through them, and agrees
+    // (`cardHash`, each side its own) still differ and decide links; the loose key (R22 tier 2) agrees, so the note is
+    // owned by its text and the card is listed for the user to link
 
-    test("an image whose name a different vault file has: the importer writes it under another name; the texts match", async () => {
+    test("an image whose name a different vault file has: the importer writes it under another name; the loose key matches (listed to link, never linked)", async () => {
         const found = await bothSides(
             "basic",
             ['Flag? <img src="flag.png">', "France"],
@@ -144,7 +145,7 @@ describe("a 0.26-imported card and the same Anki note read by the sync", () => {
         expect(found.matches).toBe(true);
     });
 
-    test("an image referred to percent-encoded: the importer names the package's file, the sync the reference; the texts match", async () => {
+    test("an image referred to percent-encoded: the importer names the package's file, the sync the reference; the loose key matches (listed to link, never linked)", async () => {
         const found = await bothSides("basic", ['Flag? <img src="my%20flag.png">', "France"], {
             mediaNames: ["my flag.png"],
             readMedia: () => PNG,
@@ -154,7 +155,7 @@ describe("a 0.26-imported card and the same Anki note read by the sync", () => {
         expect(found.matches).toBe(true);
     });
 
-    test("a card text with the card separator in it: the importer protects it; the texts match", async () => {
+    test("a card text with the card separator in it: the importer protects it; the loose key matches (listed to link, never linked)", async () => {
         const found = await bothSides("basic", ["a::b", "c"]);
         expect(found.imported.front).not.toBe(found.synced.front);
         expect(found.same).toBe(false);

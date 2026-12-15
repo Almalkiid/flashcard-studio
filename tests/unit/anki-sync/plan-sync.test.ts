@@ -859,3 +859,77 @@ describe("planSync: which deck a card is in, and moves (deck notes)", () => {
         ]);
     });
 });
+
+describe("R22: an exact text match links; a loose one (the importer's adjusted text) is only listed", () => {
+    const reasons = (actions: SyncAction[]) =>
+        actions.map((a) => (a.kind === "unlinked" ? `${a.kind}:${a.reason}` : a.kind));
+
+    test("a picture renamed by the import (diagram 2.png) with its one counterpart: listed to link, never linked", () => {
+        const imported = card({
+            guid: "imp1",
+            front: "Which organ? ![[diagram 2.png]]",
+            back: "liver",
+        });
+        const actions = plan({
+            cards: [imported],
+            notes: [
+                note({
+                    fsId: null,
+                    noteId: 7,
+                    fieldsMarkdown: { front: "Which organ? ![[diagram.png]]", back: "liver" },
+                }),
+            ],
+        });
+        expect(reasons(actions)).toEqual(["unlinked:already-in-vault"]);
+        expect(actions[0]).toMatchObject({
+            note: { noteId: 7 },
+            path: imported.sourcePath,
+            card: imported,
+            differs: true,
+        });
+    });
+
+    test("two pasted-image cards, each with an exact twin in Anki: two links", () => {
+        const fronts = [
+            "Which? ![[Pasted image 20231105142311.png]]",
+            "Which? ![[Pasted image 20240101093000.png]]",
+        ];
+        const actions = plan({
+            cards: fronts.map((front, at) => card({ guid: `i${at}`, front, back: "x" })),
+            notes: fronts.map((front, at) =>
+                note({ fsId: null, noteId: 7 + at, fieldsMarkdown: { front, back: "x" } }),
+            ),
+        });
+        expect(actions).toEqual([
+            expect.objectContaining({ kind: "match-imported", noteId: 7 }),
+            expect.objectContaining({ kind: "match-imported", noteId: 8 }),
+        ]);
+    });
+
+    test("Figure 1 and Figure 2 are never paired, linked or listed as one card", () => {
+        for (const guid of ["imp1", null]) {
+            const actions = plan({
+                cards: [card({ guid, front: "Which organ? ![[Figure 2.png]]", back: "liver" })],
+                notes: [
+                    note({
+                        fsId: null,
+                        noteId: 7,
+                        fieldsMarkdown: { front: "Which organ? ![[Figure 1.png]]", back: "liver" },
+                    }),
+                ],
+            });
+            expect(reasons(actions)).toEqual([
+                guid === null ? "push-add" : "unlinked:needs-linking",
+                "pull-add",
+            ]);
+        }
+    });
+
+    test("a card with no guid is matched exactly only: a loose counterpart does not stop its add", () => {
+        const actions = plan({
+            cards: [card({ guid: null, front: "a:&#58;b", back: "c" })],
+            notes: [note({ fsId: null, noteId: 7, fieldsMarkdown: { front: "a::b", back: "c" } })],
+        });
+        expect(reasons(actions)).toEqual(["push-add", "pull-add"]);
+    });
+});

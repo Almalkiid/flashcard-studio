@@ -1,4 +1,4 @@
-import { cardHash, matchFrontKey, matchHash } from "src/anki-sync/card-text";
+import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { isUnder, NoteResult, TextMatch } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
@@ -23,27 +23,37 @@ export interface AnkiNoteView {
  * The exact text matches of vault cards against Anki notes in ANY deck: the evidence of which Anki deck a deck note
  * belongs to. A match means what it means for imported cards in `planSync` (same front, same text) without the deck
  * having to be the card's. Only notes with no FS id that no card claimed. Keyed by the card's note path; per card,
- * `decks` has one entry per matching Anki note (empty when none match).
+ * `decks` has one entry per matching Anki note (empty when none match). A card with no exact match takes its loose
+ * matches (the importer's adjusted text, see `looseHash`; R22): evidence only, a loose pair is never linked.
  */
 export function matchAcrossDecks(
     cards: { path: string; guid: string; front: string; back: string }[],
     notes: AnkiNoteView[],
     claimed: ReadonlySet<number>,
 ): Map<string, TextMatch[]> {
-    // Each free note hashed once, by front key and text, in the notes' order: one lookup per card
+    // Each free note hashed once, by front key and text (exact and loose), in the notes' order: one lookup per card
     const decksOf = new Map<string, string[]>();
+    const looseDecksOf = new Map<string, string[]>();
+    const push = (map: Map<string, string[]>, key: string, deck: string): void => {
+        const decks = map.get(key);
+        if (decks === undefined) map.set(key, [deck]);
+        else decks.push(deck);
+    };
     for (const note of notes) {
         if (note.fsId !== null || claimed.has(note.noteId)) continue;
         const { front, back } = note.fieldsMarkdown;
-        const key = `${frontKey(front)}\u0000${matchHash(front, back)}`;
-        const decks = decksOf.get(key);
-        if (decks === undefined) decksOf.set(key, [note.deck]);
-        else decks.push(note.deck);
+        push(decksOf, `${frontKey(front)}\u0000${cardHash(front, back)}`, note.deck);
+        push(looseDecksOf, `${looseFrontKey(front)}\u0000${looseHash(front, back)}`, note.deck);
     }
     const byPath = new Map<string, TextMatch[]>();
     for (const card of cards) {
-        const key = `${frontKey(card.front)}\u0000${matchHash(card.front, card.back)}`;
-        const decks = [...(decksOf.get(key) ?? [])];
+        const exact = decksOf.get(
+            `${frontKey(card.front)}\u0000${cardHash(card.front, card.back)}`,
+        );
+        const loose = looseDecksOf.get(
+            `${looseFrontKey(card.front)}\u0000${looseHash(card.front, card.back)}`,
+        );
+        const decks = [...(exact ?? loose ?? [])];
         const matches = byPath.get(card.path);
         if (matches === undefined) byPath.set(card.path, [{ guid: card.guid, decks }]);
         else matches.push({ guid: card.guid, decks });
@@ -83,7 +93,7 @@ export function matchAcrossDecks(
  *   - `orphan-note`: a note with an FS id that no card and no record has (carries the note);
  *   - `already-in-vault`: a note new in Anki whose text is exactly that of one card in the vault that is not linked
  *     yet (`path` is that card's note; `card`, the card, when it is in a linked deck): never pulled, so the card is
- *     not written twice; the user links it.
+ *     not written twice; the user links it. With `differs`, the texts are the same only by the loose key (R22).
  *   - `whole-note-move`: more than 3 of an owned or extra note's linked cards, or more than half of them, are in Anki
  *     outside the owner's deck tree (moved in Anki, or the deck line edited to another deck): none is moved until the
  *     user confirms (`cards`: each stray card's guid and Anki deck). The note's other actions carry on;
@@ -126,6 +136,8 @@ export type SyncAction =
           note: AnkiNoteView;
           path: string;
           card?: LinkedCard;
+          /** The texts are the same only by the loose key (the importer adjusted the card's text; R22): check, then link. */
+          differs?: true;
       }
     | {
           kind: "unlinked";
@@ -190,8 +202,7 @@ export interface PlanInput {
 
 const noteHash = (note: AnkiNoteView): string =>
     cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
-/** A question as matched by text: an imported card's adjusted text matches its Anki note (see `matchFrontKey`). */
-const frontKey = matchFrontKey;
+const frontKey = (front: string): string => cardHash(front, "");
 
 /** A key that orders the actions the same way every time: card actions by guid, then new notes by note id. */
 function cardKey(card: LinkedCard): string {
@@ -404,7 +415,7 @@ export function planSync(input: PlanInput): SyncAction[] {
         const { front, back } = note.fieldsMarkdown;
         const key = frontKey(front);
         const bucket = byFront.get(key);
-        const entry = { note, hash: matchHash(front, back) };
+        const entry = { note, hash: cardHash(front, back) };
         if (bucket === undefined) byFront.set(key, [entry]);
         else bucket.push(entry);
     }
@@ -416,7 +427,7 @@ export function planSync(input: PlanInput): SyncAction[] {
                   inCardDeck(note, card),
               );
         const sameFrontNotes = sameFrontEntries.map(({ note }) => note);
-        const hash = matchHash(card.front, card.back);
+        const hash = cardHash(card.front, card.back);
         const found = sameFrontEntries
             .filter((entry) => entry.hash === hash)
             .map(({ note }) => note);
@@ -424,10 +435,53 @@ export function planSync(input: PlanInput): SyncAction[] {
         candidates.set(card, found);
         for (const note of found) suitors.set(note.noteId, (suitors.get(note.noteId) ?? 0) + 1);
     }
+    // R22 tier 2: an imported card with no exact or same-front note may meet a free note by the loose key (the
+    // importer's adjusted text: a renamed or percent-encoded picture, a protected separator). That pair is never
+    // linked: when it is one card and one note, the note is listed for the user to link (`already-in-vault`), not
+    // pulled; otherwise the card is listed as needing a link, as before
+    const exactlyTaken = new Set<number>();
+    for (const card of [...importedCards, ...newCards])
+        for (const note of [...(candidates.get(card) ?? []), ...(sameFront.get(card) ?? [])])
+            exactlyTaken.add(note.noteId);
+    const byLoose = new Map<string, AnkiNoteView[]>();
+    for (const entries of byFront.values())
+        for (const { note } of entries) {
+            if (exactlyTaken.has(note.noteId)) continue;
+            const { front, back } = note.fieldsMarkdown;
+            const key = `${looseFrontKey(front)}\u0000${looseHash(front, back)}`;
+            byLoose.set(key, [...(byLoose.get(key) ?? []), note]);
+        }
+    const looseOf = new Map<LinkedCard, AnkiNoteView[]>();
+    const looseSuitors = new Map<number, number>();
+    for (const card of importedCards) {
+        if (noSingleDeck(card) || (candidates.get(card) ?? []).length > 0) continue;
+        if ((sameFront.get(card) ?? []).length > 0) continue;
+        const key = `${looseFrontKey(card.front)}\u0000${looseHash(card.front, card.back)}`;
+        const found = (byLoose.get(key) ?? []).filter((note) => inCardDeck(note, card));
+        looseOf.set(card, found);
+        for (const note of found)
+            looseSuitors.set(note.noteId, (looseSuitors.get(note.noteId) ?? 0) + 1);
+    }
+
     for (const card of [...importedCards, ...newCards]) {
         const found = candidates.get(card) ?? [];
         const guid = cardKey(card);
         const other = sameFront.get(card) ?? [];
+        const loose = looseOf.get(card) ?? [];
+        if (found.length === 0 && other.length === 0 && loose.length === 1) {
+            if (looseSuitors.get(loose[0].noteId) === 1) {
+                claimed.add(loose[0].noteId);
+                add(guid, {
+                    kind: "unlinked",
+                    reason: "already-in-vault",
+                    note: loose[0],
+                    path: card.sourcePath,
+                    card,
+                    differs: true,
+                });
+                continue;
+            }
+        }
         if (found.length === 0 && other.length === 1) {
             // Linked to another card only when that card is the note's one suitor and fits no other note
             const taken = [...candidates.values()].some(

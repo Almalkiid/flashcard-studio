@@ -1665,7 +1665,7 @@ describe("the adversarial review's cases, as sequences", () => {
     });
 });
 
-describe("a 0.26 import whose card text the importer adjusted settles on its first sync", () => {
+describe("a 0.26 import whose card text the importer adjusted: its note settles on its first sync, the card waits to be linked (R22)", () => {
     const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
     const cases: {
         what: string;
@@ -1691,7 +1691,7 @@ describe("a 0.26 import whose card text the importer adjusted settles on its fir
         },
     ];
     for (const { what, note, media, files } of cases) {
-        test(`${what}: no bulk entry, nothing pulled or pushed; the note is stamped and the card linked`, async () => {
+        test(`${what}: the note is owned, the card is listed once to link (never linked by itself); nothing pulled, pushed or written twice`, async () => {
             const path = `${IMPORTED}/Geo/Geo.md`;
             const env = setup({});
             for (const [file, data] of Object.entries(files ?? {}))
@@ -1710,16 +1710,26 @@ describe("a 0.26 import whose card text the importer adjusted settles on its fir
             ankiHas(env.fake, [note]);
             const ready = await snapshot(env);
             const report = await pass(env);
-            expect(listed(report)).toEqual(NOTHING_LISTED);
+            expect(listed(report)).toEqual({ ...NOTHING_LISTED, unlinked: ["already-in-vault"] });
+            expect(report.unlinked[0]).toMatchObject({ path, differs: true });
             expect(report).toMatchObject({ pulled: 0, pushed: 0 });
             expect(changes(ready, await snapshot(env))).toEqual([
-                `link + ${JSON.stringify(note.fields[0])}`,
                 `vault ~ ${path} line none -> owner Geo`,
+            ]);
+            // Listed again, once, until the user links it; nothing else is written meanwhile
+            const settled = await snapshot(env);
+            const again = await pass(env);
+            expect(listed(again)).toEqual({ ...NOTHING_LISTED, unlinked: ["already-in-vault"] });
+            expect(changes(settled, await snapshot(env))).toEqual([]);
+            await env.runner.resolve(again.unlinked[0], "link-existing");
+            // A package's note type has no FS id field: the link is the sync state's record alone
+            expect(changes(settled, await snapshot(env))).toEqual([
+                `link + ${JSON.stringify(note.fields[0])}`,
             ]);
             env.vault.log.length = 0;
             env.fake.calls.length = 0;
-            const again = await pass(env);
-            expect(listed(again)).toEqual(NOTHING_LISTED);
+            const linked = await pass(env);
+            expect(listed(linked)).toEqual(NOTHING_LISTED);
             expect(env.vault.log).toEqual([]);
             expect(ankiWrites(env.fake)).toEqual([]);
         });

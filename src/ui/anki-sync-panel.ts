@@ -579,7 +579,11 @@ export class AnkiSyncPanel extends Modal {
                               deck: entry.ownerDeck,
                           })
                         : entry.kind === "unlinked" && entry.reason === "already-in-vault"
-                          ? t("ANKI_PANEL_ALREADY_IN_VAULT")
+                          ? t(
+                                entry.differs === true
+                                    ? "ANKI_PANEL_ALREADY_IN_VAULT_DIFFERS"
+                                    : "ANKI_PANEL_ALREADY_IN_VAULT",
+                            )
                           : entry.kind === "unlinked" && entry.reason === "ambiguous-match"
                             ? t("ANKI_PANEL_AMBIGUOUS", {
                                   count: entry.noteIds.length,

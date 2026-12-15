@@ -459,4 +459,16 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         section?.querySelector("a")?.dispatchEvent(new MouseEvent("click"));
         expect(openLinkText).toHaveBeenCalledWith(path, "", "tab");
     });
+
+    test("an Anki card that matches a vault card only loosely says why before it is linked", () => {
+        const entry: SyncAction = {
+            kind: "unlinked",
+            reason: "already-in-vault",
+            note: ankiNote(7, "Flag? ![[flag.png]]"),
+            path: PATH,
+            differs: true,
+        };
+        const { el } = open(report({ unlinked: [entry] }));
+        expect(el.textContent).toMatch(/picture's name or a `::` was written differently/);
+    });
 });

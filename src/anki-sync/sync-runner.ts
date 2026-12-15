@@ -24,7 +24,7 @@ import {
     guidCardsOf,
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
-import { matchFrontKey, matchHash } from "src/anki-sync/card-text";
+import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
 import {
     AnkiNoteView,
@@ -282,7 +282,7 @@ interface PassDeckMap {
     released: Set<string>;
     /**
      * The decks the text of a note waiting in Fix by hand points to, by deck key, with the question keys
-     * (`matchFrontKey(front)`) of that note's cards: a new card of the deck with one of those questions is listed.
+     * (`cardHash(front, "")`) of that note's cards: a new card of the deck with one of those questions is listed.
      */
     hinted: Map<string, Set<string>>;
     /** The tag of each deck's cards and the tags no deck takes, for {@link tagDeckResolver}. */
@@ -874,7 +874,7 @@ export class SyncRunner {
                     cards.push({ path: fact.path, ...card });
             for (const card of cards) {
                 const questions = questionsOf.get(card.path) ?? new Set<string>();
-                questions.add(matchFrontKey(card.front));
+                questions.add(cardHash(card.front, ""));
                 questionsOf.set(card.path, questions);
             }
             // Read in full only when the older notes' cards or Anki's notes changed: an older note can wait for weeks
@@ -1073,18 +1073,22 @@ export class SyncRunner {
             ),
         );
         // Each vault card hashed once: its question for `sameQuestion`, its text for the twin of a new note
+        // An exact twin first; else a loose one (R22 tier 2: the importer's adjusted text), listed all the same
         const fronts = new Set<string>();
         const twins = new Map<string, { path: string; card?: LinkedCard }>();
+        const looseTwins = new Map<string, { path: string; card?: LinkedCard }>();
         for (const card of [...vaultCards].sort((a, b) => byText(a.path, b.path))) {
-            const front = matchFrontKey(card.front);
+            const front = cardHash(card.front, "");
             fronts.add(front);
             if (
                 card.guid === null ||
                 (state.links[card.guid] !== undefined && !gone.has(card.guid))
             )
                 continue;
-            const key = `${front}\u0000${matchHash(card.front, card.back)}`;
+            const key = `${front}\u0000${cardHash(card.front, card.back)}`;
             if (!twins.has(key)) twins.set(key, { path: card.path, card: card.card });
+            const loose = `${looseFrontKey(card.front)}\u0000${looseHash(card.front, card.back)}`;
+            if (!looseTwins.has(loose)) looseTwins.set(loose, { path: card.path, card: card.card });
         }
 
         const out = new Map<SyncAction, SyncAction | null>();
@@ -1092,10 +1096,15 @@ export class SyncRunner {
         const frontOf = new Map<AnkiNoteView, string>();
         for (const action of placed) {
             const { note } = action;
-            const front = matchFrontKey(note.fieldsMarkdown.front);
+            const { front: noteFront, back: noteBack } = note.fieldsMarkdown;
+            const front = cardHash(noteFront, "");
             frontOf.set(note, front);
-            const text = matchHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back);
-            const twin = twins.get(`${front}\u0000${text}`);
+            const exact = twins.get(`${front}\u0000${cardHash(noteFront, noteBack)}`);
+            const twin =
+                exact ??
+                looseTwins.get(
+                    `${looseFrontKey(noteFront)}\u0000${looseHash(noteFront, noteBack)}`,
+                );
             if (twin !== undefined) {
                 out.set(action, {
                     kind: "unlinked",
@@ -1103,6 +1112,7 @@ export class SyncRunner {
                     note,
                     path: twin.path,
                     ...(twin.card === undefined ? {} : { card: twin.card }),
+                    ...(exact === undefined ? { differs: true as const } : {}),
                 });
                 continue;
             }

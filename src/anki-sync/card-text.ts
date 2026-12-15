@@ -86,16 +86,21 @@ function mediaKey(name: string): string {
     } catch {
         // A stray % is not an encoding: the name as written
     }
-    return sanitizeMediaName(decoded.normalize("NFC")).replace(/ [0-9]+((?:\.[^.]*)?)$/, "$1");
+    // Only the importer's own numbering (`writeMediaFile`: " 2", " 3", …): never " 1", never a long run of digits
+    return sanitizeMediaName(decoded.normalize("NFC")).replace(
+        / (?:[2-9]|[1-9][0-9])((?:\.[^.]*)?)$/,
+        "$1",
+    );
 }
 
 /**
- * A card side as compared when a vault card is matched to an Anki note by its text (never for what a link record
- * stores): character references read as the character they show, embeds by {@link mediaKey}. An imported card then
- * matches its Anki note where the importer had to adjust the text: a separator in the text, a percent-encoded
- * picture, a picture whose name another vault file had.
+ * A card side as compared by the loose key (R22 tier 2; never for what a link record stores): character references
+ * read as the character they show, embeds by {@link mediaKey}. An imported card then meets its Anki note where the
+ * importer had to adjust the text: a separator in the text, a percent-encoded picture, a picture whose name another
+ * vault file had. The loose key never links a card: only the exact one (`cardHash`) does. A loose pair counts as text
+ * evidence for the deck map, and is listed for the user to link.
  */
-function matchText(text: string): string {
+function looseText(text: string): string {
     return text
         .replace(CHARACTER_REFERENCE, (reference, decimal?: string, hex?: string) => {
             const code = decimal !== undefined ? Number(decimal) : parseInt(hex ?? "", 16);
@@ -104,9 +109,9 @@ function matchText(text: string): string {
         .replace(EMBED_NAME, (_embed, open: string, name: string) => open + mediaKey(name));
 }
 
-/** The question of a card or note, as compared when matching by text (see {@link matchText}). */
-export const matchFrontKey = (front: string): string => cardHash(matchText(front), "");
+/** The question of a card or note by the loose key (see {@link looseText}). */
+export const looseFrontKey = (front: string): string => cardHash(looseText(front), "");
 
-/** The text of a card or note, as compared when matching by text (see {@link matchText}). */
-export const matchHash = (front: string, back: string): string =>
-    cardHash(matchText(front), matchText(back));
+/** The text of a card or note by the loose key (see {@link looseText}). */
+export const looseHash = (front: string, back: string): string =>
+    cardHash(looseText(front), looseText(back));
