@@ -634,7 +634,7 @@ export class GenerateCardsModal extends Modal {
             if (this.destination === "append") {
                 watch = this.watchIndex(this.file.path, body);
                 await this.app.vault.process(this.file, (data) =>
-                    insertFlashcardsSection(data, body, tag),
+                    insertFlashcardsSection(data, body, tag, settings),
                 );
             } else {
                 const parent = this.file.parent;

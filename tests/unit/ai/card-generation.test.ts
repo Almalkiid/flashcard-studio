@@ -389,6 +389,39 @@ describe("writing cards into a note", () => {
         );
     });
 
+    test("a heading inside a fenced example in a longer fence does not end the section", () => {
+        const note = [
+            "## Flashcards",
+            "",
+            "Old::card",
+            "",
+            "````markdown",
+            "```",
+            "## Example heading",
+            "```",
+            "````",
+            "",
+            "## Notes",
+            "Other material",
+        ].join("\n");
+        const added = insertFlashcardsSection(note, cards, null, DEFAULT_SETTINGS);
+        const parsed = parse(added, parserOptionsFromSettings(DEFAULT_SETTINGS));
+        expect(parsed.map((card) => card.text)).toEqual(["Old::card", "Q::A", "Q2::A2"]);
+        expect(added.indexOf("Q::A")).toBeGreaterThan(added.indexOf("````\n\n"));
+        expect(added.indexOf("Q::A")).toBeLessThan(added.indexOf("## Notes"));
+    });
+
+    test("with an end marker set, new cards do not extend a multiline card that ends the note", () => {
+        const settings = { ...DEFAULT_SETTINGS, multilineCardEndMarker: "%%end%%" };
+        const note = "## Flashcards\n\nOld question\n?\nOld answer";
+        const added = insertFlashcardsSection(note, cards, null, settings);
+        expect(parse(added, parserOptionsFromSettings(settings)).map((card) => card.text)).toEqual([
+            "Old question\n?\nOld answer",
+            "Q::A",
+            "Q2::A2",
+        ]);
+    });
+
     test("a new note starts with the tag", () => {
         expect(newFlashcardsNoteText(cards, "#flashcards")).toBe("#flashcards\n\nQ::A\n\nQ2::A2\n");
         expect(newFlashcardsNoteText(cards, null)).toBe("Q::A\n\nQ2::A2\n");
