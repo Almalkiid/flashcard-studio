@@ -1,5 +1,3 @@
-import { default_w as DEFAULT_WEIGHTS } from "ts-fsrs";
-
 import { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import {
     ActivitySummary,
@@ -49,8 +47,8 @@ export interface ReportOptions {
     /** The deck scope: a deck path covering its subdecks, or "" for every deck. */
     deck: string;
     range: TimeRange;
-    /** FSRS parameters for retrievability; the defaults are used when omitted. */
-    weights?: readonly number[];
+    /** FSRS parameters for retrievability, from the settings (`fsrsWeightsOf`). */
+    weights: readonly number[];
 }
 
 /**
@@ -117,7 +115,7 @@ export function buildStatsReport(
     }
     const spanDays = RANGE_DAYS[range] ?? diffDays(startKey, todayKey) + 1;
     const dailyGranularity = granularityFor(spanDays);
-    const weights = options.weights ?? DEFAULT_WEIGHTS;
+    const weights = options.weights;
 
     return {
         todayKey,

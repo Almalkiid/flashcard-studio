@@ -4,6 +4,7 @@ import * as path from "path";
 import { cloneDefaultSettings, StudioSettings, upgradeSettings } from "src/data/settings-model";
 import { CardDueDateHistogram } from "src/scheduling/due-histogram";
 import { FsrsCardScheduler } from "src/scheduling/fsrs/fsrs-card-scheduler";
+import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { retrievability } from "src/stats/cards";
@@ -96,6 +97,7 @@ run("real data: every schedule answered with every button", () => {
                                     lastReviewMs: schedule.lastReview.valueOf(),
                                 } as Parameters<typeof retrievability>[0],
                                 Date.parse(now),
+                                fsrsWeightsOf(settings),
                             );
                             appendFileSync(
                                 out,

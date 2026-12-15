@@ -102,13 +102,13 @@ export interface CardInfoData {
 /**
  * The card info of the side panel, from the same pieces the card info window uses: the card's statistics
  * (`toStatsCard`), its retrievability and its answers in the review log. `weights` are the FSRS weights of the
- * settings (`fsrsWeightsOf`); the defaults when omitted.
+ * settings (`fsrsWeightsOf`).
  */
 export function buildCardInfoData(
     stats: StatsCard,
     entries: readonly ReviewLogEntry[],
     nowMs: number,
-    weights?: readonly number[],
+    weights: readonly number[],
 ): CardInfoData {
     const answers =
         stats.id === null || stats.id === ""
