@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- Sync with Anki no longer pulls a card out of a filtered deck (such as a custom study session) when another card of the same note is moved; the other card still goes back.
+
 ## [0.27.0]
 
 ### Added

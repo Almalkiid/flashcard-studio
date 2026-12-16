@@ -341,6 +341,8 @@ export async function guidDecksOf(
  *        steps (see `AnkiReadCache`).
  * @param options.converted - Notes converted on an earlier pass: one whose `mod` is the same is not converted again.
  * @param options.fresh - Notes converted again whatever their `mod` (records flagged `recheck`).
+ * @param options.filteredDecks - Anki's filtered decks: a card in one is on loan there, so the note's deck is its first
+ *        card's that is not (needs `cache`, which has every card read).
  */
 export async function readAnkiNotes(
     client: AnkiConnect,
@@ -350,6 +352,7 @@ export async function readAnkiNotes(
         cache?: AnkiReadCache;
         converted?: MarkdownCache;
         fresh?: Set<number>;
+        filteredDecks?: ReadonlySet<string>;
     } = {},
 ): Promise<AnkiNoteView[]> {
     const extra = options.noteIds ?? [];
@@ -375,10 +378,17 @@ export async function readAnkiNotes(
         options.cache?.cards,
     );
     const conversion = conversionContext(options);
+    // The deck of a note is its first card's that is not on loan in a filtered deck (the note's own place); only when
+    // every card is on loan is it the filtered deck's. Needs every card read, so only with a cache.
+    const deckOf = (info: NoteInfo): string => {
+        const decks = info.cards.map((id) => cards.get(id)?.deckName ?? "");
+        if (options.cache === undefined) return decks[0] ?? "";
+        return decks.find((deck) => !options.filteredDecks?.has(deck)) ?? decks[0] ?? "";
+    };
     return infos.map((info) =>
         toView(
             info,
-            cards.get(info.cards[0])?.deckName ?? "",
+            deckOf(info),
             conversion,
             options.converted,
             options.fresh?.has(info.noteId) === true,
@@ -664,7 +674,15 @@ export async function applyToAnki(
                     const info = infos.get(action.noteId);
                     if (info === undefined)
                         throw new Error(`note ${action.noteId} not found in Anki`);
-                    await client.call("changeDeck", { cards: info.cards, deck: action.deck });
+                    // A card in a filtered deck (a study session) is never moved: `changeDeck` would pull it out
+                    const onLoan = new Set(
+                        await client.call<number[]>("findCards", {
+                            query: `cid:${info.cards.join(",")} deck:filtered`,
+                        }),
+                    );
+                    const cards = info.cards.filter((id) => !onLoan.has(id));
+                    if (cards.length > 0)
+                        await client.call("changeDeck", { cards, deck: action.deck });
                     result.done.push(action);
                     break;
                 }

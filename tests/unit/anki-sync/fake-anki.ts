@@ -444,9 +444,18 @@ export class FakeAnki {
         });
         this.on("changeDeck", (p) => {
             this.decks.add(p.deck as string);
-            for (const id of p.cards as number[]) {
+            // Per card, as Anki: a card not listed stays where it is; a filtered card listed is pulled out of its
+            // filtered deck (it goes to the deck asked for)
+            const moved = new Set(p.cards as number[]);
+            for (const id of moved) {
                 const note = this.noteOfCard(id);
-                if (note !== undefined) note.deck = p.deck as string;
+                if (note === undefined) continue;
+                for (const sibling of note.cards)
+                    if (!moved.has(sibling) && !this.cardDecks.has(sibling))
+                        this.cardDecks.set(sibling, note.deck);
+                note.deck = p.deck as string;
+                this.cardDecks.delete(id);
+                this.filteredCards.delete(id);
             }
             return null;
         });
