@@ -664,7 +664,15 @@ export async function applyToAnki(
                     const info = infos.get(action.noteId);
                     if (info === undefined)
                         throw new Error(`note ${action.noteId} not found in Anki`);
-                    await client.call("changeDeck", { cards: info.cards, deck: action.deck });
+                    // A card in a filtered deck (a study session) is never moved: `changeDeck` would pull it out
+                    const onLoan = new Set(
+                        await client.call<number[]>("findCards", {
+                            query: `cid:${info.cards.join(",")} deck:filtered`,
+                        }),
+                    );
+                    const cards = info.cards.filter((id) => !onLoan.has(id));
+                    if (cards.length > 0)
+                        await client.call("changeDeck", { cards, deck: action.deck });
                     result.done.push(action);
                     break;
                 }
