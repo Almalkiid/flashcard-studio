@@ -25,6 +25,13 @@ export interface LinkRecord {
      * write keeps `ankiMod`. The next pass compares the note by hash whatever its `mod`, then clears this (see `planSync`).
      */
     recheck?: true;
+    /**
+     * An Anki deck outside its note's owner deck tree that the user chose to leave the card in ("leave these cards
+     * where they are"): while the card's Anki deck is this one, it counts as in place and is never moved. Cleared when
+     * the card is back in the owner's tree or moved in Anki to another deck (see `clearAcceptedDecks`); `storeRecords`
+     * keeps the stored one.
+     */
+    acceptedDeck?: string;
 }
 
 /**
@@ -231,10 +238,13 @@ export class SyncStateStore {
         await this.adapter.write(this.profilePath(), JSON.stringify({ profile }));
     }
 
+    /** Writes the state, unless the file already holds it (a pass that changed nothing writes nothing). */
     async save(state: SyncState): Promise<void> {
         const path = this.path(state.profile);
         const temp = `${path}.tmp`;
-        await this.adapter.write(temp, JSON.stringify(state));
+        const text = JSON.stringify(state);
+        if ((await this.adapter.exists(path)) && (await this.adapter.read(path)) === text) return;
+        await this.adapter.write(temp, text);
         if (await this.adapter.exists(path)) await this.adapter.remove(path);
         await this.adapter.rename(temp, path);
     }
@@ -254,12 +264,16 @@ export function recordPendingAdds(state: SyncState, actions: SyncAction[]): void
 
 /**
  * Stores the executors' records in the state, by guid. A card already linked keeps its stored `linkedAt` (an update
- * record has none, a relink of a known card must not move it); a new link takes the record's.
+ * record has none, a relink of a known card must not move it); a new link takes the record's. The stored
+ * `acceptedDeck` is kept too (the executors never set it; `clearAcceptedDecks` clears it).
  */
 export function storeRecords(state: SyncState, records: LinkRecord[]): void {
     for (const record of records) {
-        const stored = state.links[record.guid]?.linkedAt;
-        state.links[record.guid] = stored === undefined ? record : { ...record, linkedAt: stored };
+        const old = state.links[record.guid];
+        const stored = old?.linkedAt;
+        const kept = stored === undefined ? record : { ...record, linkedAt: stored };
+        state.links[record.guid] =
+            old?.acceptedDeck === undefined ? kept : { ...kept, acceptedDeck: old.acceptedDeck };
     }
 }
 

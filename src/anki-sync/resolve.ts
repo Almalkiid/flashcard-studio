@@ -1,5 +1,12 @@
 import { AnkiConnect } from "src/anki-sync/anki-connect";
-import { AnkiApplyOptions, ApplyResult, applyToAnki, errorText } from "src/anki-sync/apply-anki";
+import {
+    AnkiApplyOptions,
+    ApplyResult,
+    applyToAnki,
+    assignGuids,
+    errorText,
+    fsIdQuery,
+} from "src/anki-sync/apply-anki";
 import {
     applyToNotes,
     CHANGED_SINCE_PLANNING,
@@ -14,7 +21,10 @@ import {
     SyncState,
 } from "src/anki-sync/sync-state";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
-import { ImportHost } from "src/import-export/anki-importer";
+import { ImportHost, startsWithTagLine } from "src/import-export/anki-importer";
+import { isUnder } from "src/import-export/deck-map";
+import { deckKey } from "src/import-export/deck-map-paths";
+import { DeckLine, findDeckLine, setDeckLine } from "src/import-export/guid-comment";
 
 /**
  * What the user can choose for one entry of the sync panel:
@@ -22,7 +32,10 @@ import { ImportHost } from "src/import-export/anki-importer";
  * - deleted in Obsidian: `delete-in-anki` or `unlink`;
  * - deleted in Anki: `delete-in-obsidian`, `unlink` or `send-to-anki` (added again);
  * - a card with a guid that fits no note: `send-to-anki` or `unlink`; a file no longer in a linked deck: `unlink`;
- * - a note only in Anki: `bring-into-obsidian` or `ignore`.
+ * - a note only in Anki: `bring-into-obsidian` or `ignore`;
+ * - a deck note the deck map does not settle (see {@link DeckNoteChoice});
+ * - a whole-note move: `move-to-owner`, `make-note-deck:<deck>` or `leave-cards`;
+ * - a pull preview: `add-preview`; a note new in Anki that is already in the vault: `link-existing`.
  */
 export type Resolution =
     | "keep-obsidian"
@@ -32,11 +45,87 @@ export type Resolution =
     | "unlink"
     | "send-to-anki"
     | "bring-into-obsidian"
-    | "ignore";
+    | "ignore"
+    | DeckNoteChoice
+    | "move-to-owner"
+    | `make-note-deck:${string}`
+    | "leave-cards"
+    | "add-preview"
+    | "link-existing";
+
+/**
+ * The choices for a deck note, each written on its line 2: `this-deck:<deck>` (the owner line), `extra:<deck>` (an
+ * extra note of a deck that has a note), `mixed`, `none`; for a conflict, `open-both` (writes nothing) and `make-extra`
+ * (the extra line of the deck it claims); for a note of the bulk entry, `confirm-all` (the owner line of its one
+ * candidate).
+ */
+export type DeckNoteChoice =
+    | `this-deck:${string}`
+    | `extra:${string}`
+    | "mixed"
+    | "none"
+    | "open-both"
+    | "make-extra"
+    | "confirm-all";
+
+export type DeckNoteEntry = Extract<SyncAction, { kind: "deck-note" }>;
+
+/** The choices that write a deck line: none of them is possible in a note whose line 1 is not a tag line. */
+export function writesDeckLine(choice: Resolution): boolean {
+    return (
+        choice.startsWith("this-deck:") ||
+        choice.startsWith("extra:") ||
+        choice.startsWith("make-note-deck:") ||
+        choice === "mixed" ||
+        choice === "none" ||
+        choice === "make-extra" ||
+        choice === "confirm-all"
+    );
+}
+
+/** The decks a card would move from if its note were `deck`'s: outside `deck`'s tree, and not where the user left it. */
+const movedFrom = (card: DeckNoteEntry["cards"][number], deck: string): string[] =>
+    card.decks.filter(
+        (from) =>
+            !isUnder(from, deck) &&
+            (card.acceptedDeck === undefined || deckKey(card.acceptedDeck) !== deckKey(from)),
+    );
+
+/** How many of a note's cards would move in Anki if it were `deck`'s (a card in two outside decks counts once). */
+export function movedCards(entry: DeckNoteEntry, deck: string): number {
+    return entry.cards.filter((card) => movedFrom(card, deck).length > 0).length;
+}
+
+/**
+ * The cards that would move in Anki if the note were `deck`'s: per Anki deck outside `deck`'s tree, its cards (a card
+ * whose Anki note is in two such decks is in each; see {@link movedCards} for the total).
+ */
+export function movesTo(entry: DeckNoteEntry, deck: string): { deck: string; cards: number }[] {
+    const moves = new Map<string, { deck: string; cards: number }>();
+    for (const card of entry.cards)
+        for (const from of movedFrom(card, deck)) {
+            const move = moves.get(deckKey(from)) ?? { deck: from, cards: 0 };
+            move.cards++;
+            moves.set(deckKey(from), move);
+        }
+    return [...moves.values()].sort((a, b) => b.cards - a.cards || (a.deck < b.deck ? -1 : 1));
+}
 
 /** The choices an entry offers, in the panel's order; none for the entries only the user can fix by hand. */
 export function choicesFor(action: SyncAction): Resolution[] {
     switch (action.kind) {
+        case "deck-note":
+            if (action.outcome === "conflict") return ["open-both", "make-extra"];
+            return [
+                ...(action.bulk === true ? ["confirm-all" as const] : []),
+                ...action.decks.map(({ deck, owned }) =>
+                    owned ? (`extra:${deck}` as const) : (`this-deck:${deck}` as const),
+                ),
+                "mixed",
+                "none",
+            ];
+        case "pull-preview":
+            return ["add-preview"];
         case "conflict":
             return ["keep-obsidian", "keep-anki"];
         case "gone-in-obsidian":
@@ -51,6 +140,26 @@ export function choicesFor(action: SyncAction): Resolution[] {
                     return ["unlink"];
                 case "orphan-note":
                     return ["bring-into-obsidian", "ignore"];
+                case "whole-note-move": {
+                    const decks = new Map<string, string>();
+                    for (const { deck } of action.cards)
+                        if (!decks.has(deckKey(deck))) decks.set(deckKey(deck), deck);
+                    // A deck another note owns can only take this note as an extra: making it the owner is shown, disabled
+                    const owned = new Set((action.owned ?? []).map(deckKey));
+                    return [
+                        "move-to-owner",
+                        ...[...decks.values()]
+                            .sort()
+                            .flatMap((deck) =>
+                                owned.has(deckKey(deck))
+                                    ? [`make-note-deck:${deck}` as const, `extra:${deck}` as const]
+                                    : [`make-note-deck:${deck}` as const],
+                            ),
+                        "leave-cards",
+                    ];
+                }
+                case "already-in-vault":
+                    return ["link-existing"];
                 default:
                     return [];
             }
@@ -67,6 +176,24 @@ export const ASKS_FIRST: ReadonlySet<Resolution> = new Set<Resolution>([
     "delete-in-obsidian",
 ]);
 
+/**
+ * Whether the panel asks before a choice: one that deletes or overwrites, one that may move cards in Anki
+ * (`this-deck`, `confirm-all`, `move-to-owner`, `make-note-deck`), one that releases decks (`mixed`, `none`), and
+ * `add-preview`, which brings cards in.
+ */
+export function asksFirst(choice: Resolution): boolean {
+    return (
+        ASKS_FIRST.has(choice) ||
+        choice.startsWith("this-deck:") ||
+        choice.startsWith("make-note-deck:") ||
+        choice === "confirm-all" ||
+        choice === "mixed" ||
+        choice === "none" ||
+        choice === "move-to-owner" ||
+        choice === "add-preview"
+    );
+}
+
 export interface ResolveContext {
     client: AnkiConnect;
     vault: ImportHost & ExportMediaHost;
@@ -77,6 +204,11 @@ export interface ResolveContext {
     /** As the pass gives `applyToNotes`. */
     notesOptions: NotesApplyOptions;
     now?: number;
+    /**
+     * Saves the state; called when cards are sent to Anki, once their adds are recorded as pending and before Anki is
+     * written, as a pass does (if the plugin stops mid-send, the next pass links the notes that reached Anki).
+     */
+    savePending?: () => Promise<void>;
 }
 
 /** An executor's error, in words the panel can show. */
@@ -228,12 +360,188 @@ export async function resolveAction(
                     throwIfFailed(result);
                     store(state, result, now);
                 }
+            } else if (action.reason === "whole-note-move") {
+                await settleWholeNote(ctx, action, choice);
+            } else if (action.reason === "already-in-vault") {
+                // Linked as a pass links an imported card to its note: the guid into the note's FS id, and a record
+                const { card, note } = action;
+                if (card === undefined)
+                    throw new Error(
+                        "The card's note is not in a linked deck. Link its deck, then sync.",
+                    );
+                const result = await applyToAnki(
+                    client,
+                    [{ kind: "match-imported", card, noteId: note.noteId }],
+                    vault,
+                    ctx.ankiOptions,
+                );
+                throwIfFailed(result);
+                store(state, result, now);
             }
+            return;
+        }
+        case "deck-note": {
+            if (choice === "open-both") return;
+            const line = deckLineOf(action, choice);
+            // The note is the deck's: the cards the confirmation listed are moved to it now, not asked for again. Their
+            // Anki notes are found first, so a card that can't be moved leaves the note unwritten
+            const moves = line.kind === "owner" ? await movesFor(ctx, action, line.deck) : [];
+            // Tried again after the moves failed: the line is there already, only the moves are left to make
+            await writeDeckLine(
+                vault,
+                action.path,
+                (now) => sameLine(now, action.line) || sameLine(now, line),
+                line,
+            );
+            if (moves.length > 0)
+                throwIfFailed(await applyToAnki(client, moves, vault, ctx.ankiOptions));
+            return;
+        }
+        case "pull-preview": {
+            await addPreviewed(ctx, action.notes, now);
             return;
         }
         default:
             refuse(action, choice);
     }
+}
+
+/** The line a deck-note choice writes. */
+function deckLineOf(entry: DeckNoteEntry, choice: Resolution): DeckLine {
+    if (choice === "mixed") return { kind: "mixed" };
+    if (choice === "none") return { kind: "none" };
+    if (choice.startsWith("this-deck:"))
+        return { kind: "owner", deck: choice.slice("this-deck:".length) };
+    if (choice.startsWith("extra:")) return { kind: "extra", deck: choice.slice("extra:".length) };
+    // `make-extra`: the deck the conflicting note claims; `confirm-all`: the one candidate of a bulk note
+    const deck = choice === "make-extra" ? namedDeck(entry.line) : entry.decks[0]?.deck;
+    if (deck === undefined) throw new Error("This note names no deck. Sync again, then choose.");
+    return choice === "make-extra" ? { kind: "extra", deck } : { kind: "owner", deck };
+}
+
+const namedDeck = (line: DeckLine | null): string | undefined =>
+    line !== null && (line.kind === "owner" || line.kind === "extra") ? line.deck : undefined;
+
+const sameLine = (a: DeckLine | null, b: DeckLine | null): boolean =>
+    a === null || b === null
+        ? a === b
+        : a.kind === b.kind && deckKey(namedDeck(a) ?? "") === deckKey(namedDeck(b) ?? "");
+
+/**
+ * Puts `line` on line 2 of the note (see `setDeckLine`); every other byte stays. Rejects, writing nothing, when line 1
+ * is not a tag line, or when line 2 is not `expected` (the note changed since it was listed); `expected` is a test,
+ * given as a function for a whole-note move, whose line is not known exactly.
+ */
+export async function writeDeckLine(
+    vault: ImportHost,
+    path: string,
+    expected: DeckLine | null | ((line: DeckLine | null) => boolean),
+    line: DeckLine,
+): Promise<void> {
+    const check = (text: string): void => {
+        if (!startsWithTagLine(text))
+            throw new Error(
+                "Line 1 of this note is not a tag line, so no deck line can be written there.",
+            );
+        const now = findDeckLine(text);
+        const same = typeof expected === "function" ? expected(now) : sameLine(now, expected);
+        if (!same) throw inWords(CHANGED_SINCE_PLANNING);
+    };
+    // Read once, in the write: a check that fails rejects before anything is written
+    await vault.processText(path, (text) => {
+        check(text);
+        return setDeckLine(text, line);
+    });
+}
+
+/** Adds the previewed notes from Anki as a pass adds new notes: the cards into the deck's note, then the FS ids. */
+async function addPreviewed(
+    ctx: ResolveContext,
+    notes: Extract<SyncAction, { kind: "pull-preview" }>["notes"],
+    now: number,
+): Promise<void> {
+    const adds = assignGuids(notes.map((note): SyncAction => ({ kind: "pull-add", note })));
+    const onNotes = await applyToNotes(ctx.vault, adds, ctx.notesOptions);
+    store(ctx.state, onNotes, now);
+    throwIfFailed(onNotes);
+    const onAnki = await applyToAnki(ctx.client, onNotes.done, ctx.vault, ctx.ankiOptions);
+    store(ctx.state, onAnki, now);
+    throwIfFailed(onAnki);
+}
+
+/**
+ * A note whose cards are out of its owner's deck tree: `move-to-owner` moves the listed cards back (as `move-back` does
+ * in a pass), `make-note-deck:<deck>` makes the note that deck's (line 2; nothing moves now), `leave-cards` keeps each
+ * listed card where it is (its accepted deck on its link record; nothing moves, now or later).
+ */
+async function settleWholeNote(
+    ctx: ResolveContext,
+    action: Extract<SyncAction, { kind: "unlinked"; reason: "whole-note-move" }>,
+    choice: Resolution,
+): Promise<void> {
+    const { state } = ctx;
+    if (choice === "leave-cards") {
+        for (const { guid, deck } of action.cards) {
+            const record = state.links[guid];
+            if (record !== undefined) record.acceptedDeck = deck;
+        }
+        return;
+    }
+    // The note is still the owner's (or an extra of it), as when it was listed
+    const stillOwner = (line: DeckLine | null): boolean =>
+        line !== null &&
+        (line.kind === "owner" || line.kind === "extra") &&
+        deckKey(line.deck) === deckKey(action.ownerDeck);
+    if (choice === "move-to-owner") {
+        if (!stillOwner(findDeckLine(await ctx.vault.readText(action.path))))
+            throw inWords(CHANGED_SINCE_PLANNING);
+        const moves = action.cards.map(({ guid }): SyncAction => {
+            const record = state.links[guid];
+            if (record === undefined) throw inWords(CHANGED_SINCE_PLANNING);
+            return { kind: "move-back", noteId: record.noteId, deck: action.ownerDeck };
+        });
+        throwIfFailed(await applyToAnki(ctx.client, moves, ctx.vault, ctx.ankiOptions));
+        return;
+    }
+    // A deck another note owns takes the note only as an extra: two owners would be a conflict
+    const extra = choice.startsWith("extra:");
+    const deck = choice.slice(extra ? "extra:".length : "make-note-deck:".length);
+    if (!extra && (action.owned ?? []).some((owned) => deckKey(owned) === deckKey(deck)))
+        throw new Error(`${deck} has a note already. Make this one an extra note of it.`);
+    await writeDeckLine(ctx.vault, action.path, stillOwner, {
+        kind: extra ? "extra" : "owner",
+        deck,
+    });
+}
+
+/**
+ * The `move-back`s that bring a deck note's cards that are outside `deck`'s tree (and not where the user left them) to
+ * `deck`: the moves the confirmation listed. A card's Anki note is its link's, else the one note with its guid as FS
+ * id; several such notes are not guessed between.
+ */
+async function movesFor(
+    ctx: ResolveContext,
+    entry: DeckNoteEntry,
+    deck: string,
+): Promise<SyncAction[]> {
+    const moves: SyncAction[] = [];
+    for (const card of entry.cards) {
+        if (movedFrom(card, deck).length === 0) continue;
+        let noteId = ctx.state.links[card.guid]?.noteId;
+        if (noteId === undefined) {
+            const found = await ctx.client.call<number[]>("findNotes", {
+                query: fsIdQuery(card.guid),
+            });
+            if (found.length > 1)
+                throw new Error(
+                    "Several Anki notes have the id of a card in this note. Delete the copies in Anki, then sync.",
+                );
+            noteId = found[0];
+        }
+        if (noteId === undefined) throw inWords(CHANGED_SINCE_PLANNING);
+        moves.push({ kind: "move-back", noteId, deck });
+    }
+    return moves;
 }
 
 /** Adds a card that has a guid to Anki as a new note, as the pass adds one (pending first, then both executors). */
@@ -242,29 +550,112 @@ async function sendToAnki(
     card: Extract<SyncAction, { kind: "push-add" }>["card"],
     now: number,
 ): Promise<void> {
+    const [error] = await sendAllToAnki(ctx, [card], now);
+    if (error !== null) throw error;
+}
+
+/**
+ * Adds cards that have guids to Anki as new notes, each as {@link sendToAnki} adds one, with the executors called once
+ * for all of them (so the notes go to Anki in batches). Returns, per card in order, null when it was added, else why
+ * not; a card not added leaves the state as it was.
+ */
+async function sendAllToAnki(
+    ctx: ResolveContext,
+    cards: Extract<SyncAction, { kind: "push-add" }>["card"][],
+    now: number,
+): Promise<(Error | null)[]> {
     const { state } = ctx;
-    const guid = card.guid;
-    if (guid === null) throw new Error("card has no guid");
-    const add: SyncAction = { kind: "push-add", card };
-    recordPendingAdds(state, [add]);
-    let onAnki: ApplyResult;
+    const errors: (Error | null)[] = cards.map((card) =>
+        card.guid === null ? new Error("card has no guid") : null,
+    );
+    const adds = new Map<SyncAction, number>();
+    cards.forEach((card, at) => {
+        if (errors[at] === null) adds.set({ kind: "push-add", card }, at);
+    });
+    const failAll = (actions: Iterable<SyncAction>, error: unknown): void => {
+        for (const action of actions) {
+            const at = adds.get(action);
+            if (at === undefined) continue;
+            errors[at] = error instanceof Error ? error : new Error(errorText(error));
+            adds.delete(action);
+        }
+    };
+    recordPendingAdds(state, [...adds.keys()]);
+    // Cards whose add Anki may have made although the reply never came (Anki could not be reached)
+    const maybeAdded = new Set<number>();
+    let onAnki: ApplyResult | null = null;
     try {
-        // The card has its comment already, so the note side has nothing to write; it checks that, as in a pass
-        throwIfFailed(await applyToNotes(ctx.vault, [add], ctx.notesOptions));
-        onAnki = await applyToAnki(ctx.client, [add], ctx.vault, ctx.ankiOptions);
-        throwIfFailed(onAnki);
+        await ctx.savePending?.();
+        // The cards have their comment already, so the note side has nothing to write; it checks that, as in a pass
+        const onNotes = await applyToNotes(ctx.vault, [...adds.keys()], ctx.notesOptions);
+        for (const { action, error } of onNotes.failed) failAll([action], inWords(error));
+        if (adds.size > 0) {
+            onAnki = await applyToAnki(ctx.client, [...adds.keys()], ctx.vault, ctx.ankiOptions);
+            for (const { action, error, unreachable } of onAnki.failed) {
+                const at = adds.get(action);
+                if (unreachable === true && at !== undefined) maybeAdded.add(at);
+                failAll([action], inWords(error));
+            }
+        }
     } catch (error) {
-        // Nothing was added: the state stays as it was, so the next sync does not add the card on its own
-        delete state.pendingAdds[guid];
-        throw error;
+        failAll([...adds.keys()], error);
     }
-    // Added: the old link and its card states go, then the new link is stored (with a pending add kept until then)
-    const pending = state.pendingAdds[guid];
-    forget(state, guid);
-    if (pending !== undefined) state.pendingAdds[guid] = pending;
-    if (state.ignored !== undefined)
-        state.ignored.guids = state.ignored.guids.filter((ignored) => ignored !== guid);
-    store(state, onAnki, now);
+    for (const [at, error] of errors.entries()) {
+        const guid = cards[at].guid;
+        // Not added: the state stays as it was, so the next sync does not add the card on its own. When Anki could
+        // not be reached the note may be there all the same: the pending add stays, so the next pass links that note
+        // quietly (or, when Anki has none, adds the card the user chose to send)
+        if (error !== null) {
+            if (guid !== null && !maybeAdded.has(at)) delete state.pendingAdds[guid];
+            continue;
+        }
+        if (guid === null) continue;
+        // Added: the old link and its card states go, then the new link is stored (with a pending add kept until then)
+        const pending = state.pendingAdds[guid];
+        forget(state, guid);
+        if (pending !== undefined) state.pendingAdds[guid] = pending;
+        if (state.ignored !== undefined)
+            state.ignored.guids = state.ignored.guids.filter((ignored) => ignored !== guid);
+    }
+    if (onAnki !== null) store(state, onAnki, now);
+    return errors;
+}
+
+/**
+ * Carries out `send-to-anki` for several entries (cards with a guid that fit no note, cards deleted in Anki), each as
+ * {@link resolveAction} does, with the cards sent to Anki together. Returns, per entry in order, null when it was done,
+ * else why not.
+ */
+export async function resolveSendAll(
+    ctx: ResolveContext,
+    actions: SyncAction[],
+): Promise<(Error | null)[]> {
+    const now = ctx.now ?? Date.now();
+    const errors: (Error | null)[] = [];
+    const cards: Extract<SyncAction, { kind: "push-add" }>["card"][] = [];
+    const sent: number[] = [];
+    for (const [at, action] of actions.entries()) {
+        try {
+            const card =
+                action.kind === "gone-in-anki" ||
+                (action.kind === "unlinked" && action.reason === "needs-linking")
+                    ? action.card
+                    : null;
+            if (card === null || !choicesFor(action).includes("send-to-anki"))
+                refuse(action, "send-to-anki");
+            if (card === null || card.guid === null) throw new Error("card has no guid");
+            cards.push(card);
+            sent.push(at);
+            errors.push(null);
+        } catch (error) {
+            errors.push(error instanceof Error ? error : new Error(errorText(error)));
+        }
+    }
+    const results = await sendAllToAnki(ctx, cards, now);
+    results.forEach((error, at) => {
+        errors[sent[at]] = error;
+    });
+    return errors;
 }
 
 /** Rejects, in words for the panel, when Anki's note is gone or its `mod` is not `mod` any more. */

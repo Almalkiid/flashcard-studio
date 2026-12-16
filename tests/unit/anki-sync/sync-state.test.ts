@@ -96,6 +96,19 @@ describe("SyncStateStore", () => {
         );
     });
 
+    test("saving a state the file already holds writes nothing; a changed state is written", async () => {
+        const { store, adapter } = make();
+        await store.save(state);
+        const write = jest.spyOn(adapter, "write");
+        const remove = jest.spyOn(adapter, "remove");
+        await store.save(JSON.parse(JSON.stringify(state)) as SyncState);
+        expect(write).not.toHaveBeenCalled();
+        expect(remove).not.toHaveBeenCalled();
+        await store.save({ ...state, lastSyncAt: 789 });
+        expect(write).toHaveBeenCalledTimes(1);
+        expect((await store.load("User 1/Work")).lastSyncAt).toBe(789);
+    });
+
     test("a stop between removing the file and the rename keeps the links: load reads the .tmp file", async () => {
         const { store, adapter } = make();
         await store.save(state);

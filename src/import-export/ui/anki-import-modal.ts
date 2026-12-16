@@ -23,6 +23,7 @@ import { BasicStyle } from "src/import-export/card-builder";
 import { joinPath } from "src/import-export/deck-note";
 import { summariseImport } from "src/import-export/format-result";
 import { IMPORTABLE_EXTENSIONS, ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
+import { heldLabel, HeldNote, heldNotes, settleHeld } from "src/import-export/settle-held";
 import { loadSql } from "src/import-export/sql-loader";
 import { parseTextFile, textFileToNotes } from "src/import-export/text-file-parser";
 import { showResultView } from "src/import-export/ui/result-view";
@@ -221,6 +222,49 @@ export class AnkiImportModal extends Modal {
         throw new AnkiImportError(t("ANKI_IMPORT_ERR_NO_FILE"), "empty");
     }
 
+    /** The choices for the held notes of an import: each writes line 2 of its note, and nothing is moved. */
+    private showHeld(parent: HTMLElement, notes: HeldNote[]): void {
+        if (notes.length === 0) return;
+        parent.createEl("h4", { text: t("ANKI_IMPORT_HELD_TITLE") });
+        parent.createEl("p", { text: t("ANKI_IMPORT_HELD_DESC"), cls: "fs-anki-intro" });
+        for (const note of notes) {
+            const box = parent.createDiv({ cls: "fs-anki-held" });
+            box.createEl("p", { text: `${note.path}: ${note.decks.join(", ")}` });
+            const message = box.createDiv({ attr: { "aria-live": "polite" } });
+            const row = box.createDiv({ cls: "fs-anki-buttons" });
+            const buttons: ButtonComponent[] = [];
+            for (const option of note.options) {
+                const button = new ButtonComponent(row)
+                    .setButtonText(heldLabel(option.choice))
+                    .setDisabled(option.disabled !== undefined)
+                    .onClick(() => {
+                        for (const each of buttons) each.setDisabled(true);
+                        settleHeld(this.host, note, option.choice).then(
+                            () => message.setText(t("ANKI_IMPORT_HELD_DONE")),
+                            (error: unknown) => {
+                                for (const each of buttons)
+                                    each.setDisabled(
+                                        note.options.some((o) => o.disabled !== undefined),
+                                    );
+                                message.setText(
+                                    t("ANKI_IMPORT_HELD_FAILED", {
+                                        error:
+                                            error instanceof Error
+                                                ? error.message
+                                                : JSON.stringify(error),
+                                    }),
+                                );
+                                message.addClass("fs-anki-error");
+                            },
+                        );
+                    });
+                buttons.push(button);
+            }
+            if (note.options.some((option) => option.disabled !== undefined))
+                message.setText(t("ANKI_PANEL_NO_TAG_LINE"));
+        }
+    }
+
     private async run(): Promise<void> {
         if (this.running) return;
         this.running = true;
@@ -285,7 +329,12 @@ export class AnkiImportModal extends Modal {
 
             const summary = summariseImport(result, options.targetFolder, clozePatternAdded);
             this.tell([summary.headline, ...summary.details.slice(0, 1)].join(" "));
-            showResultView(this, summary);
+            const toSettle = await heldNotes(
+                this.host,
+                result.held,
+                settings.flashcardTags[0] ?? "#flashcards",
+            );
+            showResultView(this, summary, (parent) => this.showHeld(parent, toSettle));
         } catch (error) {
             const message =
                 error instanceof AnkiImportError

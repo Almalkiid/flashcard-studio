@@ -71,8 +71,55 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
   choose **Sync again**.
 - **Moved back to their deck:** notes moved to another deck in Anki. Decks follow your notes, so the sync moved them
   back; nothing to do.
+- **Waiting for a place:** cards new in Anki for a deck whose note can't be made, because a different note already
+  sits where it would go. Rename or move that note; the cards come in on the next sync.
 - **Not synced:** cards that can't go to Anki (see below), and where they are.
 - **Errors:** what went wrong, in plain words, and what to do.
+
+## Deck notes that need a choice
+
+Each deck has one note that owns it. Line 2 of that note says which deck it is. The import and the sync both read that
+line, so they agree on which note is a deck's. Nothing is guessed: when a note can't be placed with certainty, it waits
+under **Fix by hand** in the sync panel, or in the import result, and nothing is added to it.
+
+A note can wait for one of these reasons:
+
+- **Two notes say they are the same deck's.** Keep one as the owner and make the other an extra note.
+- **Its deck line names a deck Anki doesn't have.** The deck was renamed, deleted, or mistyped.
+- **Its cards are in a deck with another name.** The deck may have been renamed or merged in Anki.
+- **Its cards are in several decks.** Choose the deck it is for, or keep it mixed.
+- **Its deck already has a note.** This one can only be an extra note of it.
+- **Nothing shows which deck it is for.** An older note, or one with few matching cards.
+- **A different note sits where the deck's note would go.** Rename or move that note, then import again.
+
+Choose one of these. Each one only writes line 2 of the note. The rest of the note stays as it is.
+
+- **This note is `<deck>`'s.** The note owns the deck. Its cards belong to that deck.
+- **Extra note of `<deck>`.** The deck has a note already, and this one adds to it.
+- **Keep as mixed.** The note keeps cards of different decks; no deck owns it.
+- **Not an Anki deck's note.** The note is not synced as a deck.
+
+In the sync panel, if choosing a deck would move cards in Anki, you see which cards first. Choose **Leave these cards
+where they are** to keep them where they are. In the import dialog nothing is moved, because import does not talk to
+Anki. Any moves are offered on the next sync. After you choose in the import dialog, import the same file again to add
+that deck's cards.
+
+### Change a choice later
+
+Edit line 2 of the note, the line right after the tag line. It is one of these four lines:
+
+```
+<!--anki-deck:Biology-->
+<!--anki-deck-extra:Biology-->
+<!--anki-deck-mixed-->
+<!--anki-deck-none-->
+```
+
+The first says the note owns the deck `Biology`. The second says it is an extra note of that deck. Spaces and special
+characters in a deck name are written as `%20` and so on; copy the line from another note if unsure.
+
+Changing a note's line does not move cards in Anki. Cards stay in the Anki deck they are in. The next sync shows the
+moves it would make and asks first.
 
 ## Limits
 

@@ -92,6 +92,10 @@ export class FakeAnki {
     readonly media = new Map<string, string>();
     /** Card scheduling state by card id (cards made with `addFakeCard`). */
     readonly cards = new Map<number, FakeCard>();
+    /** The deck of a card that is not in its note's deck (a note with cards in two decks, or a filtered deck). */
+    readonly cardDecks = new Map<number, string>();
+    /** Cards that sit in a filtered deck: `cardsInfo` reports that deck, `deck:filtered` finds them. */
+    readonly filteredCards = new Set<number>();
     /** Review history by card id. */
     readonly revlog = new Map<number, FakeReview[]>();
     /** Answers recorded by `answerCards` and `scheduling.answer`, in order. */
@@ -103,6 +107,13 @@ export class FakeAnki {
     }[] = [];
     /** True to act as Anki closed: every request is refused, as the connection is. */
     closed = false;
+    /**
+     * True to act as Anki killed while answering: a request during which `closed` turns true gets no reply (it fails as
+     * the connection does), and a `multi` runs none of its actions after that point.
+     */
+    killMidRequest = false;
+    /** The action of every request that reached Anki, in order (a `multi` once, not per sub-action). */
+    readonly requests: string[] = [];
     /** Whether `/api/v1` exists (false: the port answers 404 there, as an older AnkiConnect). */
     rpc = true;
     readonly rpcHandlers = new Map<string, RpcHandler>();
@@ -269,6 +280,13 @@ export class FakeAnki {
             }
             return null;
         });
+        // Like real AnkiConnect: {} for a note id it does not have
+        this.on("notesModTime", (p) =>
+            (p.notes as number[]).map((id) => {
+                const note = this.notes.get(id);
+                return note === undefined ? {} : { noteId: note.noteId, mod: note.mod };
+            }),
+        );
         this.on("notesInfo", (p) =>
             (p.notes as number[]).map((id) => {
                 const note = this.notes.get(id);
@@ -294,7 +312,12 @@ export class FakeAnki {
                 const card = this.cards.get(id);
                 const fields: Partial<FakeCard> = card === undefined ? {} : { ...card };
                 delete fields.fsrsMemory;
-                return { ...fields, cardId: id, note: note.noteId, deckName: note.deck };
+                return {
+                    ...fields,
+                    cardId: id,
+                    note: note.noteId,
+                    deckName: this.cardDecks.get(id) ?? note.deck,
+                };
             }),
         );
         this.on("getReviewsOfCards", (p) => {
@@ -332,6 +355,24 @@ export class FakeAnki {
             return keys.map(() => true);
         });
         this.on("findCards", (p) => {
+            if (p.query === "deck:filtered") return [...this.filteredCards];
+            // Like Anki: the cards in a deck or its subdecks, each card in its own deck
+            const inDeck = /^deck:"((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
+            if (inDeck !== null) {
+                const deck = inDeck[1].replace(/\\(.)/g, "$1");
+                return [...this.notes.values()].flatMap((note) =>
+                    note.cards.filter((id) => {
+                        const at = this.cardDecks.get(id) ?? note.deck;
+                        return at === deck || at.startsWith(deck + "::");
+                    }),
+                );
+            }
+            const filtered = /^cid:([\d,]+) deck:filtered$/.exec(p.query as string);
+            if (filtered !== null)
+                return filtered[1]
+                    .split(",")
+                    .map(Number)
+                    .filter((id) => this.filteredCards.has(id));
             const found = /^cid:(\d+) prop:due<=(-?\d+)$/.exec(p.query as string);
             if (found === null)
                 throw new Error(`fake findCards: unsupported query ${JSON.stringify(p.query)}`);
@@ -386,6 +427,13 @@ export class FakeAnki {
             }),
         }));
         this.on("findNotes", (p) => {
+            const byFsId = /^"FS id:((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
+            if (byFsId !== null) {
+                const guid = byFsId[1].replace(/\\(.)/g, "$1");
+                return [...this.notes.values()]
+                    .filter((n) => n.fields["FS id"] === guid)
+                    .map((n) => n.noteId);
+            }
             const found = /^deck:"((?:[^"\\]|\\.)*)"$/.exec(p.query as string);
             if (found === null)
                 throw new Error(`fake findNotes: unsupported query ${JSON.stringify(p.query)}`);
@@ -412,6 +460,9 @@ export class FakeAnki {
         this.on("multi", (p) =>
             (p.actions as { action: string; params?: Record<string, unknown> }[]).map(
                 (a): { result: unknown; error: string | null } => {
+                    // Killed mid-request: nothing after that point runs (the reply is lost, see `request`)
+                    if (this.killMidRequest && this.closed)
+                        return { result: null, error: "Anki was killed" };
                     try {
                         if (!this.handlers.has(a.action))
                             throw new Error(`unsupported action: ${a.action}`);
@@ -476,6 +527,16 @@ export class FakeAnki {
         if (this.closed) throw new Error("net::ERR_CONNECTION_REFUSED");
         if (p.url.endsWith("/api/v1")) return this.rpcReply(p.body);
         const body = JSON.parse(p.body) as { action: string; params?: Record<string, unknown> };
+        this.requests.push(body.action);
+        const reply = this.reply(body);
+        if (this.killMidRequest && this.closed) throw new Error("net::ERR_CONNECTION_RESET");
+        return reply;
+    };
+
+    private reply(body: { action: string; params?: Record<string, unknown> }): {
+        status: number;
+        text: string;
+    } {
         if (!this.handlers.has(body.action)) {
             return {
                 status: 200,
@@ -494,5 +555,5 @@ export class FakeAnki {
                 }),
             };
         }
-    };
+    }
 }

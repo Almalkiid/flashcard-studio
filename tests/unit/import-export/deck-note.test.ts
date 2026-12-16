@@ -1,5 +1,4 @@
 import {
-    allocateDeckNotePaths,
     ankiTagToObsidianTag,
     appendToDeckNote,
     deckLevels,
@@ -225,61 +224,26 @@ describe("deck notes", () => {
         );
     });
 
+    test("appendToDeckNote keeps the deck line a note has, whatever kind, and adds one only to a note with none", () => {
+        for (const line of [
+            "<!--anki-deck-extra:C%23-->",
+            "<!--anki-deck-mixed-->",
+            "<!--anki-deck-none-->",
+            "<!--anki-deck:Other-->",
+        ]) {
+            const existing = `#flashcards/C\n${line}\n\nOld::card\n<!--anki:old-->\n`;
+            expect(appendToDeckNote(existing, [cards[0]], [], "", "C#")).toBe(
+                `#flashcards/C\n${line}\n\nOld::card\n<!--anki:old-->\n\nQ\n?\nA\n<!--anki:g1-->\n`,
+            );
+        }
+        expect(appendToDeckNote("#flashcards/C\n\nOld\n", [cards[0]], [], "", "C#")).toContain(
+            "#flashcards/C\n<!--anki-deck:C%23-->\n",
+        );
+    });
+
     test("appendToDeckNote leaves a first line that is not a tag line alone", () => {
         expect(appendToDeckNote("My own notes\n", [cards[1]], ["x"])).toBe(
             "My own notes\n\nB::C\n<!--anki:g%2D2-->\n",
         );
-    });
-});
-
-describe("allocateDeckNotePaths", () => {
-    const vault = (files: Record<string, string>) => ({
-        listNotes: (folder: string) =>
-            Promise.resolve(Object.keys(files).filter((path) => path.startsWith(`${folder}/`))),
-        readText: (path: string) => Promise.resolve(files[path]),
-    });
-    const ownership = { flashcardTag: "#flashcards", guids: new Map<string, Set<string>>() };
-
-    test("gives a deck whose file name is taken by another deck a numbered note", async () => {
-        const files = { "T/C-/C-.md": "#flashcards/C\n<!--anki-deck:C%23-->\n\nQ\n?\nA\n" };
-        const paths = await allocateDeckNotePaths(vault(files), "T", ["C#", "C?"], ownership);
-        expect(Object.fromEntries(paths)).toEqual({
-            "C#": "T/C-/C-.md",
-            "C?": "T/C- 2/C- 2.md",
-        });
-    });
-
-    test("reads only the notes a deck's path could be", async () => {
-        const read = jest.fn((path: string) => Promise.resolve(`#flashcards/X\n${path}`));
-        const files = { "T/A/A.md": "", "T/B/B.md": "", "T/Z/Z.md": "" };
-        await allocateDeckNotePaths(
-            { listNotes: () => Promise.resolve(Object.keys(files)), readText: read },
-            "T",
-            ["A"],
-            ownership,
-        );
-        expect(read.mock.calls).toEqual([["T/A/A.md"]]);
-    });
-
-    test("gives exactly deckNotePath to a deck that collides with nothing, whatever the numbers in the tags", async () => {
-        const files = {
-            "T/C/C.md": "#flashcards/C\n\nQ\n?\nA\n<!--anki:c1-->\n",
-            "T/C++/C++.md": "#flashcards/C-2\n\nQ\n?\nA\n<!--anki:p1-->\n",
-        };
-        const decks = ["C", "C++", "Spanish", "A::B"];
-        const paths = await allocateDeckNotePaths(vault(files), "T", decks, ownership);
-        for (const deck of decks) expect(paths.get(deck)).toBe(deckNotePath("T", deck));
-    });
-
-    test("a sync-like call, one deck with only new guids and an older numbered-tag note, finds that note", async () => {
-        const files = {
-            "T/C/C.md": "#flashcards/C\n\nQ\n?\nA\n<!--anki:c1-->\n",
-            "T/C++/C++.md": "#flashcards/C-2\n\nQ\n?\nA\n<!--anki:p1-->\n",
-        };
-        const paths = await allocateDeckNotePaths(vault(files), "T", ["C++"], {
-            flashcardTag: "#flashcards",
-            guids: new Map([["C++", new Set(["p2"])]]),
-        });
-        expect(paths.get("C++")).toBe("T/C++/C++.md");
     });
 });

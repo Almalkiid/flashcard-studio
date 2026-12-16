@@ -10,6 +10,7 @@ import {
 } from "src/data/data-structures/card/questions/callout-card";
 import { CARD_METADATA_CALLOUT } from "src/data/formats";
 import { StudioSettings } from "src/data/settings-model";
+import { readDeckLine } from "src/import-export/guid-comment";
 import { containsMathCloze, createClozeNote } from "src/math/math-cloze";
 import { splitMath } from "src/math/math-spans";
 import { FenceSpan, scanImageClozeFences } from "src/occlusion/image-cloze-block";
@@ -291,7 +292,10 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
             firstLine = index + 1;
             continue;
         }
-        if (current.startsWith("<!--") && !current.startsWith("<!--SR:")) {
+        // A deck line with spaces before it is read as the note's deck line (line 2), so it is skipped as one too
+        const indentedDeckLine =
+            index === 1 && current !== current.trimStart() && readDeckLine(current) !== null;
+        if ((current.startsWith("<!--") && !current.startsWith("<!--SR:")) || indentedDeckLine) {
             const hadText = cardText.length > 0;
             while (index < lines.length && !read[index].includes("-->")) index++;
             if (!hadText) firstLine = index + 1;

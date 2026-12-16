@@ -1,10 +1,5 @@
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
-import {
-    findDeckName,
-    findGuids,
-    formatDeckComment,
-    formatGuidComment,
-} from "src/import-export/guid-comment";
+import { findDeckLine, formatDeckComment, formatGuidComment } from "src/import-export/guid-comment";
 
 /** Characters that cannot be in a file name on some platform, or that break a link to the file in Obsidian. */
 const UNSAFE_FILE_NAME_CHARS = /[\\/:*?"<>|#^[\]]/g;
@@ -50,177 +45,16 @@ export function deckNotePath(targetFolder: string, deck: string): string {
     return joinPath(targetFolder, ...levels, `${levels[levels.length - 1]}.md`);
 }
 
-/** What a deck note that is already in the vault says of itself. */
-export interface ExistingDeckNote {
-    /** The Anki deck its `<!--anki-deck:-->` comment names, or null for a note without one (an older import's). */
-    deck: string | null;
-    /** The deck tag on its first line, or null. */
-    tag: string | null;
-    /** The Anki guids recorded in it. */
-    guids: ReadonlySet<string>;
-}
-
-/** What shows that an older deck note, one without the deck comment, is a deck's. */
-export interface DeckOwnership {
-    flashcardTag: string;
-    /** The Anki guids each deck brings, by deck name, whether or not they are new. */
-    guids: ReadonlyMap<string, ReadonlySet<string>>;
-}
-
-/** Whether an older deck note holds a guid that `deck` brings: the one proof of ownership that is kept. */
-export function sharesGuid(
-    note: ExistingDeckNote,
-    ownership: Pick<DeckOwnership, "guids"> | undefined,
-    deck: string,
-): boolean {
-    const brings = ownership?.guids.get(deck);
-    return brings !== undefined && Array.from(note.guids).some((guid) => brings.has(guid));
-}
-
 /** The vault operations that finding the notes of decks needs. */
 export interface DeckNoteVault {
     listNotes(folder: string): Promise<string[]>;
     readText(path: string): Promise<string>;
 }
 
-/** What a deck note's text says of itself (see {@link ExistingDeckNote}). */
-export function describeDeckNote(text: string, flashcardTag: string): ExistingDeckNote {
-    return {
-        deck: findDeckName(text),
-        tag: deckTagOfNote(text, flashcardTag),
-        guids: new Set(findGuids(text)),
-    };
-}
-
-/**
- * {@link deckNotePaths} for a caller that does not have the notes in hand, such as the sync with Anki: reads the
- * notes in `targetFolder` that a deck's path could be, and only those, so a vault of any size costs a few reads.
- */
-export async function allocateDeckNotePaths(
-    vault: DeckNoteVault,
-    targetFolder: string,
-    decks: string[],
-    ownership: DeckOwnership,
-): Promise<Map<string, string>> {
-    const inFolder = new Map(
-        (await vault.listNotes(targetFolder)).map((path) => [path.toLowerCase(), path]),
-    );
-    const existing = new Map<string, ExistingDeckNote>();
-    for (;;) {
-        const paths = deckNotePaths(targetFolder, decks, existing, ownership);
-        const unread = Array.from(paths.values())
-            .map((path) => path.toLowerCase())
-            .filter((lower) => inFolder.has(lower) && !existing.has(lower));
-        if (unread.length === 0) return paths;
-        for (const lower of unread) {
-            existing.set(
-                lower,
-                describeDeckNote(await vault.readText(inFolder.get(lower)), ownership.flashcardTag),
-            );
-        }
-    }
-}
-
-/**
- * The note path of each deck of one import (see {@link deckNotePath}). Decks whose names make the same folder or note
- * name, as `C#` and `C?` do, or that differ only in case, get a number after the name (`C- 2`) so that each deck
- * has a note of its own. The deck whose name is already a file name keeps it, then the others in order of name, so
- * the same decks always get the same paths.
- */
-export function deckNotePaths(
-    targetFolder: string,
-    decks: string[],
-    existing: ReadonlyMap<string, ExistingDeckNote> = new Map(),
-    ownership?: DeckOwnership,
-): Map<string, string> {
-    const levelsOf = (deck: string): string[] => {
-        const levels = deckLevels(deck);
-        return levels.length === 0 ? [""] : levels;
-    };
-    // The levels of every deck from the top to each of its own levels, by the deck name up to that level
-    const prefixes = new Map<string, { parent: string; level: string; depth: number }>();
-    for (const deck of decks) {
-        const levels = levelsOf(deck);
-        levels.forEach((level, index) => {
-            const key = levels.slice(0, index + 1).join(ANKI_DECK_SEPARATOR);
-            prefixes.set(key, {
-                parent: levels.slice(0, index).join(ANKI_DECK_SEPARATOR),
-                level,
-                depth: index,
-            });
-        });
-    }
-    const folderNames = new Map<string, string>();
-    const ordered = Array.from(prefixes).sort(
-        ([, a], [, b]) =>
-            a.depth - b.depth ||
-            Number(a.level !== sanitizeFileName(a.level)) -
-                Number(b.level !== sanitizeFileName(b.level)) ||
-            (a.level < b.level ? -1 : a.level > b.level ? 1 : 0),
-    );
-    // The names taken in each folder, in lower case, as the file systems of most vaults do not tell cases apart
-    const taken = new Map<string, Set<string>>();
-    for (const [key, { parent, level }] of ordered) {
-        const used = taken.get(parent) ?? new Set<string>();
-        taken.set(parent, used);
-        const base = level === "" ? "Default" : sanitizeFileName(level);
-        let name = base;
-        for (let number = 2; used.has(name.toLowerCase()); number++) name = `${base} ${number}`;
-        used.add(name.toLowerCase());
-        folderNames.set(key, name);
-    }
-    const paths = new Map<string, string>();
-    for (const deck of new Set(decks)) {
-        const levels = levelsOf(deck);
-        const names = levels.map((_, index) =>
-            folderNames.get(levels.slice(0, index + 1).join(ANKI_DECK_SEPARATOR)),
-        );
-        paths.set(deck, joinPath(targetFolder, ...names, `${names[names.length - 1]}.md`));
-    }
-
-    // A note that is already there, for another deck, is not written to: the deck gets a number after its name. The
-    // names are compared in lower case, as most disks do. A note that names its deck (`<!--anki-deck:-->`) belongs to
-    // that deck only. An older note, which does not, belongs to the deck whose plain path (see `deckNotePath`) it is
-    // at, as the first version of the import had it; when several decks of this import have that path, to the one
-    // that brings a guid the note has, else to the first of them that has the path.
-    const plainPath = (deck: string): string => deckNotePath(targetFolder, deck).toLowerCase();
-    const olderOwner = new Map<string, string>();
-    for (const [lower, note] of existing) {
-        if (note.deck !== null) continue;
-        const candidates = Array.from(paths.keys()).filter((deck) => plainPath(deck) === lower);
-        const proven = candidates.find((deck) => sharesGuid(note, ownership, deck));
-        const owner =
-            proven ??
-            candidates.find((deck) => paths.get(deck)?.toLowerCase() === lower) ??
-            candidates[0];
-        if (owner !== undefined) olderOwner.set(lower, owner);
-    }
-    const belongsTo = (deck: string, at: string): boolean => {
-        const note = existing.get(at.toLowerCase());
-        if (note === undefined) return true;
-        return note.deck !== null
-            ? note.deck.toLowerCase() === deck.toLowerCase()
-            : olderOwner.get(at.toLowerCase()) === deck;
-    };
-    // The deck that owns an older note takes its path, wherever the numbering of the batch put it
-    for (const owner of new Set(olderOwner.values()))
-        paths.set(owner, deckNotePath(targetFolder, owner));
-    const usedPaths = new Set(Array.from(paths.values(), (path) => path.toLowerCase()));
-    for (const [deck, path] of paths) {
-        let current = path;
-        for (let number = 2; !belongsTo(deck, current); number++) {
-            const parts = path.split("/");
-            const name = parts[parts.length - 2];
-            const numbered = `${name} ${number}`;
-            const candidate = [...parts.slice(0, -2), numbered, `${numbered}.md`].join("/");
-            if (!usedPaths.has(candidate.toLowerCase())) {
-                usedPaths.add(candidate.toLowerCase());
-                current = candidate;
-            }
-        }
-        paths.set(deck, current);
-    }
-    return paths;
+/** Whether a path is where a deck note is: a note named like the folder it is in (`A/B/B.md`, `A/B 2/B 2.md`). */
+export function isDeckNotePath(path: string): boolean {
+    const parts = path.split("/");
+    return parts.length >= 2 && parts[parts.length - 1] === `${parts[parts.length - 2]}.md`;
 }
 
 /**
@@ -244,7 +78,7 @@ export function ankiTagToObsidianTag(tag: string): string | null {
 }
 
 /** A deck level as a tag level: characters a tag cannot have become `-`, and a level with nothing else is `_`. */
-function tagLevel(level: string): string {
+export function tagLevel(level: string): string {
     const cleaned = level
         .replace(/[^\p{L}\p{N}_-]+/gu, "-")
         .replace(/-{2,}/g, "-")
@@ -384,7 +218,7 @@ export function appendToDeckNote(
         const missing = tags.map((tag) => `#${tag}`).filter((tag) => !known.has(tag));
         if (missing.length > 0) lines[0] = `${lines[0]} ${missing.join(" ")}`;
         // An older note is marked with its deck now, so that it is known from here on
-        if (deck !== undefined && findDeckName(existing) === null) {
+        if (deck !== undefined && findDeckLine(existing) === null) {
             lines.splice(1, 0, formatDeckComment(deck));
         }
     }

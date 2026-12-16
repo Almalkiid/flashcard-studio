@@ -135,20 +135,38 @@ export class AnkiConnect {
      * makes the whole call reject with AnkiConnectError (Anki's message).
      */
     async multi(actions: { action: string; params?: object }[]): Promise<unknown[]> {
+        return (await this.multiEach(actions)).map((reply) => {
+            if ("error" in reply) throw reply.error;
+            return reply.result;
+        });
+    }
+
+    /**
+     * Runs several actions in one request, as `multi` does, and returns each action's own outcome: its result, or the
+     * AnkiConnectError a call of that action alone would reject with (AnkiConnect answers every sub-action, a failed
+     * one with its error, and goes on with the next). Rejects as `call` does when the request itself fails.
+     */
+    async multiEach(
+        actions: { action: string; params?: object }[],
+    ): Promise<({ result: unknown } | { error: AnkiConnectError })[]> {
         const replies = await this.call<unknown[]>("multi", {
             actions: actions.map((a) => ({ ...a, version: 6 })),
         });
+        if (!Array.isArray(replies) || replies.length !== actions.length)
+            throw new AnkiConnectError("not an AnkiConnect multi reply", "protocol");
         return replies.map((r) => {
             if (r === null || typeof r !== "object" || !("error" in r) || !("result" in r)) {
                 throw new AnkiConnectError("not an AnkiConnect multi reply", "protocol");
             }
             const { result, error } = r;
             if (error !== null && error !== undefined) {
-                throw new AnkiConnectError(
-                    typeof error === "string" ? error : JSON.stringify(error),
-                );
+                return {
+                    error: new AnkiConnectError(
+                        typeof error === "string" ? error : JSON.stringify(error),
+                    ),
+                };
             }
-            return result;
+            return { result };
         });
     }
 }

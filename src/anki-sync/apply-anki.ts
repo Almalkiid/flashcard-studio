@@ -1,6 +1,6 @@
 import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 
-import { AnkiConnect, AnkiUnreachableError } from "src/anki-sync/anki-connect";
+import { AnkiConnect, AnkiConnectError, AnkiUnreachableError } from "src/anki-sync/anki-connect";
 import { cardHash, newGuid } from "src/anki-sync/card-text";
 import { ensureNoteTypes, fieldsFor, modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
@@ -8,6 +8,7 @@ import { AnkiReadCache, cardInfos } from "src/anki-sync/review-sync";
 import { LinkRecord } from "src/anki-sync/sync-state";
 import { ankiMediaName, ExportMediaHost } from "src/import-export/anki-exporter";
 import { sanitizeMediaName } from "src/import-export/anki-importer";
+import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
 import { ExportKind, LinkedCard } from "src/import-export/export-collector";
 import {
     FieldConversionContext,
@@ -191,6 +192,52 @@ function deckQuery(deck: string): string {
     return `deck:"${deck.replace(/[\\"*_]/g, "\\$&")}"`;
 }
 
+/**
+ * What changes when a note of the decks is added, deleted, edited or moved, or a deck renamed, read without reading
+ * the notes: the deck names, the notes' ids and the cards' ids per deck (`findNotes` and `findCards`, in one `multi`;
+ * a card moved changes its card's mod, not its note's, and a view takes its deck from its first card), and each note's
+ * `mod` (`notesModTime`, which AnkiConnect answers from `note.mod`). Returns the note ids too, so a full read needs no
+ * second search.
+ */
+export async function ankiNotesStamp(
+    client: AnkiConnect,
+    ankiDecks: string[],
+): Promise<{ ids: number[]; stamp: string }> {
+    if (ankiDecks.length === 0) return { ids: [], stamp: "" };
+    // A deck's search finds its subdecks' notes too: the notes are found from the decks no other deck holds, and the
+    // cards of every deck (a card moved between a deck and its subdeck changes only that deck's cards)
+    const names = new Set(ankiDecks);
+    const roots = ankiDecks.filter((deck) => {
+        const levels = deck.split(ANKI_DECK_SEPARATOR);
+        for (let at = 1; at < levels.length; at++)
+            if (names.has(levels.slice(0, at).join(ANKI_DECK_SEPARATOR))) return false;
+        return true;
+    });
+    const found = (await client.multi([
+        ...roots.map((deck) => ({ action: "findNotes", params: { query: deckQuery(deck) } })),
+        ...ankiDecks.map((deck) => ({ action: "findCards", params: { query: deckQuery(deck) } })),
+    ])) as number[][];
+    const ids = [...new Set(found.slice(0, roots.length).flat())];
+    let mods: { noteId?: number; mod?: number }[] = [];
+    if (ids.length > 0) {
+        try {
+            mods = await client.call<{ noteId?: number; mod?: number }[]>("notesModTime", {
+                notes: ids,
+            });
+        } catch (error) {
+            // An older add-on has no `notesModTime`: a stamp with no edit times could miss an edit, so this one never
+            // equals another and the pass reads in full. Any other Anki error stops the pass, as before.
+            if (!(error instanceof AnkiConnectError) || !/unsupported action/i.test(error.message))
+                throw error;
+            return { ids, stamp: `unversioned ${++unversionedStamps}` };
+        }
+    }
+    return { ids, stamp: JSON.stringify([ankiDecks, found, mods.map((note) => note.mod ?? null)]) };
+}
+
+/** Counts the stamps made without edit times, so no two are equal. */
+let unversionedStamps = 0;
+
 async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number, NoteInfo>> {
     if (ids.length === 0) return new Map();
     const infos = await client.call<(NoteInfo | Record<string, never>)[]>("notesInfo", {
@@ -199,6 +246,89 @@ async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number
     const found = new Map<number, NoteInfo>();
     for (const info of infos) if ("noteId" in info) found.set(info.noteId, info as NoteInfo);
     return found;
+}
+
+/** A guid as an Anki field search term: the FS id field, with quotes, backslashes and wildcards escaped. */
+export function fsIdQuery(guid: string): string {
+    return `"${FS_ID}:${guid.replace(/[\\"*_:]/g, "\\$&")}"`;
+}
+
+/** The most guids looked up in one round-trip. */
+const GUID_BATCH = 50;
+
+/** The most new notes sent in one round-trip (`multi` of `addNote`). */
+const ADD_BATCH = 50;
+
+/**
+ * The Anki decks of the notes of the given guids: for each guid, the sorted unique decks of ALL cards of its note (a
+ * note with cards in two decks gives both). A guid with a link record is the linked note's; one without is looked
+ * for by FS id (AnkiConnect cannot search by guid). A guid no note has gives nothing. A card in a filtered deck
+ * contributes nothing (the filtered deck is not where the card lives). Every guid is looked up, in batches; a failed
+ * call throws.
+ *
+ * @param gone - Filled with the guids that have a link record whose note Anki no longer has (deleted there).
+ */
+export async function guidDecksOf(
+    client: AnkiConnect,
+    guids: string[],
+    links: Record<string, { noteId: number }>,
+    gone?: Set<string>,
+): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const unique = [...new Set(guids)];
+    for (let from = 0; from < unique.length; from += GUID_BATCH) {
+        const batch = unique.slice(from, from + GUID_BATCH);
+        const noteOf = new Map<string, number>();
+        const search: string[] = [];
+        for (const guid of batch) {
+            if (links[guid] !== undefined) noteOf.set(guid, links[guid].noteId);
+            else search.push(guid);
+        }
+        if (search.length > 0) {
+            const found = (await client.multi(
+                search.map((guid) => ({ action: "findNotes", params: { query: fsIdQuery(guid) } })),
+            )) as number[][];
+            search.forEach((guid, at) => {
+                if (found[at].length > 0) noteOf.set(guid, found[at][0]);
+            });
+        }
+        const infos = await notesInfo(client, [...new Set(noteOf.values())]);
+        const cardIds = new Set<number>();
+        for (const info of infos.values()) for (const id of info.cards) cardIds.add(id);
+        const deckOf = new Map<number, string>();
+        if (cardIds.size > 0) {
+            const ids = [...cardIds];
+            const read = await client.call<{ cardId?: number; deckName?: string }[]>("cardsInfo", {
+                cards: ids,
+            });
+            // A card in a filtered deck reports that deck as its own; `cardsInfo` has no way to tell, so the cards
+            // Anki's search puts in a filtered deck (`deck:filtered`, via `findCards`) are left out
+            const filtered = new Set(
+                await client.call<number[]>("findCards", {
+                    query: `cid:${ids.join(",")} deck:filtered`,
+                }),
+            );
+            for (const card of read)
+                if (card.cardId !== undefined && card.deckName !== undefined)
+                    if (!filtered.has(card.cardId)) deckOf.set(card.cardId, card.deckName);
+        }
+        for (const [guid, noteId] of noteOf) {
+            const info = infos.get(noteId);
+            if (info === undefined) {
+                if (links[guid] !== undefined) gone?.add(guid);
+                continue;
+            }
+            // A note found by FS id is the guid's only when the field says so
+            if (links[guid] === undefined && info.fields[FS_ID]?.value.trim() !== guid) continue;
+            const decks = new Set<string>();
+            for (const id of info.cards) {
+                const deck = deckOf.get(id);
+                if (deck !== undefined) decks.add(deck);
+            }
+            if (decks.size > 0) result.set(guid, [...decks].sort());
+        }
+    }
+    return result;
 }
 
 /**
@@ -401,6 +531,67 @@ export async function applyToAnki(
         return html;
     };
 
+    // New notes, rendered (their media uploaded) and waiting to be sent: ADD_BATCH at a time, in one request, each
+    // note answered on its own (a note Anki refuses fails only its card, with Anki's words)
+    type Waiting = {
+        action: SyncAction;
+        card: LinkedCard;
+        note: { deckName: string } & Record<string, unknown>;
+    };
+    let waiting: Waiting[] = [];
+    const sendWaiting = async (): Promise<void> => {
+        const batch = waiting;
+        waiting = [];
+        if (batch.length === 0) return;
+        // A deck deleted or renamed in Anki since it was made: made once more, and its cards sent once more (no loop)
+        const retry = await send(batch, true);
+        if (retry.length === 0) return;
+        const failedDecks = new Map<string, unknown>();
+        for (const deck of new Set(retry.map(({ note }) => note.deckName))) {
+            try {
+                await client.call("createDeck", { deck });
+            } catch (error) {
+                failedDecks.set(deck, error);
+            }
+        }
+        for (const { action, note } of retry)
+            if (failedDecks.has(note.deckName)) fail(action, failedDecks.get(note.deckName));
+        await send(
+            retry.filter(({ note }) => !failedDecks.has(note.deckName)),
+            false,
+        );
+    };
+    /** Sends notes in one request; returns those that failed only because their deck is gone, when `deckGone`. */
+    const send = async (batch: Waiting[], deckGone: boolean): Promise<Waiting[]> => {
+        if (batch.length === 0) return [];
+        let replies: Awaited<ReturnType<AnkiConnect["multiEach"]>>;
+        try {
+            replies = await client.multiEach(
+                batch.map(({ note }) => ({ action: "addNote", params: { note } })),
+            );
+        } catch (error) {
+            for (const { action } of batch) fail(action, error);
+            return [];
+        }
+        const gone: Waiting[] = [];
+        batch.forEach((entry, at) => {
+            const reply = replies[at];
+            if (!("error" in reply))
+                pending.push({
+                    action: entry.action,
+                    card: entry.card,
+                    noteId: reply.result as number,
+                });
+            else if (
+                deckGone &&
+                reply.error.message === `deck was not found: ${entry.note.deckName}`
+            )
+                gone.push(entry);
+            else fail(entry.action, reply.error);
+        });
+        return gone;
+    };
+
     const linkedAt = options.now ?? Date.now();
     for (const action of todo) {
         try {
@@ -410,7 +601,9 @@ export async function applyToAnki(
                     if (card.guid === null)
                         throw new Error("card has no guid: call assignGuids first");
                     const html = await render(card);
-                    const noteId = await client.call<number>("addNote", {
+                    waiting.push({
+                        action,
+                        card,
                         note: {
                             deckName: card.deck,
                             modelName: modelFor(card.kind),
@@ -420,7 +613,7 @@ export async function applyToAnki(
                             options: { allowDuplicate: true },
                         },
                     });
-                    pending.push({ action, card, noteId });
+                    if (waiting.length >= ADD_BATCH) await sendWaiting();
                     break;
                 }
                 case "push-update": {
@@ -529,6 +722,7 @@ export async function applyToAnki(
             fail(action, error);
         }
     }
+    await sendWaiting();
 
     // The written notes as Anki now has them, for the records. If this read fails the actions are still done; the
     // next sync re-links them by FS id.

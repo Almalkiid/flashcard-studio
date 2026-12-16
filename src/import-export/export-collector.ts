@@ -296,6 +296,8 @@ export interface NotSynced {
     guid?: string;
     /** The `id=` tokens of the card's schedule segments: answers to them are not meant for Anki. */
     cardIds?: string[];
+    /** Why it is not synced, when it is not a kind Anki cannot show: `no-single-deck`, a card with no link in a note with no single deck (see `planSync`). */
+    reason?: "no-single-deck";
 }
 
 /** The cloze numbers (`{{c1::`) in an Anki cloze text, sorted and without repeats. */
