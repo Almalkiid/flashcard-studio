@@ -54,78 +54,86 @@ real("a card in a real filtered deck stays there while its sibling goes back", (
         unitTestSetupStandardDataStoreAlgorithm(settings);
     });
 
-    test.each([["the stray card first", 1 as 0 | 1, "B"]])("%s", async (_, protectedAt, letter) => {
-        // Fresh names each run: the throwaway Anki keeps what earlier runs made
-        const tag = `${letter}${Date.now().toString(36)}`;
-        const study = `FS-CMP-Study${tag}`;
-        const stray = `FS-CMP-Stray${tag}`;
-        const session = `FS-CMP-Session${tag}`;
-        const client = new AnkiConnect(URL_ ?? "", request);
-        const over = { ...settings, ankiLinkedDecks: [`flashcards/${study}`] };
-        const vault = new MemoryVault();
-        vault.texts.set("Notes/a.md", `#flashcards/${study}\n\nhola${tag}:::hello${tag}\n`);
-        const runner = new SyncRunner({
-            client,
-            settings: () => over,
-            store: new SyncStateStore(
-                new MemoryAdapter() as unknown as ConstructorParameters<typeof SyncStateStore>[0],
-                ".obsidian/plugins/fs",
-                "mac",
-            ),
-            vault,
-            deckRoot: () => deckOf(vault, over),
-            indexReady: () => true,
-            vaultPaths: () => [...vault.texts.keys(), ...vault.binaries.keys()],
-            linkedNotePaths: () => linkedNotesOf(vault, over),
-            reviewLog: () => ({
-                readAllWithDevice: () => Promise.resolve([] as DeviceReviewEntry[]),
-            }),
-            notesWritten: () => Promise.resolve(),
-            htmlToMarkdown: simpleHtmlToMarkdown,
-        });
-        expect((await runner.syncNow()).errors).toEqual([]);
-
-        const noteIds = await client.call<number[]>("findNotes", { query: `deck:"${study}"` });
-        expect(noteIds).toHaveLength(1);
-        const [info] = await client.call<{ cards: number[]; fields: unknown }[]>("notesInfo", {
-            notes: noteIds,
-        });
-        expect(info.cards).toHaveLength(2);
-        // Review history on both cards
-        await client.call("answerCards", {
-            answers: info.cards.map((cardId) => ({ cardId, ease: 3 })),
-        });
-        const [protectedId, strayId] =
-            protectedAt === 0 ? [info.cards[0], info.cards[1]] : [info.cards[1], info.cards[0]];
-        await client.call("createDeck", { deck: stray });
-        await client.call("changeDeck", { cards: [strayId], deck: stray });
-        await makeFilteredDeck(session, [protectedId]);
-
-        const deckNames = async () => {
-            const cards = await client.call<{ cardId: number; deckName: string }[]>("cardsInfo", {
-                cards: info.cards,
+    test.each<[string, 0 | 1, string]>([["the stray card first", 1, "B"]])(
+        "%s",
+        async (_, protectedAt, letter) => {
+            // Fresh names each run: the throwaway Anki keeps what earlier runs made
+            const tag = `${letter}${Date.now().toString(36)}`;
+            const study = `FS-CMP-Study${tag}`;
+            const stray = `FS-CMP-Stray${tag}`;
+            const session = `FS-CMP-Session${tag}`;
+            const client = new AnkiConnect(URL_ ?? "", request);
+            const over = { ...settings, ankiLinkedDecks: [`flashcards/${study}`] };
+            const vault = new MemoryVault();
+            vault.texts.set("Notes/a.md", `#flashcards/${study}\n\nhola${tag}:::hello${tag}\n`);
+            const runner = new SyncRunner({
+                client,
+                settings: () => over,
+                store: new SyncStateStore(
+                    new MemoryAdapter() as unknown as ConstructorParameters<
+                        typeof SyncStateStore
+                    >[0],
+                    ".obsidian/plugins/fs",
+                    "mac",
+                ),
+                vault,
+                deckRoot: () => deckOf(vault, over),
+                indexReady: () => true,
+                vaultPaths: () => [...vault.texts.keys(), ...vault.binaries.keys()],
+                linkedNotePaths: () => linkedNotesOf(vault, over),
+                reviewLog: () => ({
+                    readAllWithDevice: () => Promise.resolve([] as DeviceReviewEntry[]),
+                }),
+                notesWritten: () => Promise.resolve(),
+                htmlToMarkdown: simpleHtmlToMarkdown,
             });
-            return Object.fromEntries(cards.map((card) => [card.cardId, card.deckName]));
-        };
-        const history = () => client.call("getReviewsOfCards", { cards: info.cards });
-        expect(await deckNames()).toEqual({ [protectedId]: session, [strayId]: stray });
-        const reviews = await history();
-        const fields = (
-            await client.call<{ fields: unknown }[]>("notesInfo", { notes: noteIds })
-        )[0].fields;
+            expect((await runner.syncNow()).errors).toEqual([]);
 
-        expect((await runner.syncNow()).errors).toEqual([]);
-        expect((await runner.syncNow()).errors).toEqual([]);
+            const noteIds = await client.call<number[]>("findNotes", { query: `deck:"${study}"` });
+            expect(noteIds).toHaveLength(1);
+            const [info] = await client.call<{ cards: number[]; fields: unknown }[]>("notesInfo", {
+                notes: noteIds,
+            });
+            expect(info.cards).toHaveLength(2);
+            // Review history on both cards
+            await client.call("answerCards", {
+                answers: info.cards.map((cardId) => ({ cardId, ease: 3 })),
+            });
+            const [protectedId, strayId] =
+                protectedAt === 0 ? [info.cards[0], info.cards[1]] : [info.cards[1], info.cards[0]];
+            await client.call("createDeck", { deck: stray });
+            await client.call("changeDeck", { cards: [strayId], deck: stray });
+            await makeFilteredDeck(session, [protectedId]);
 
-        expect(await deckNames()).toEqual({ [protectedId]: session, [strayId]: study });
-        expect(
-            await client.call("findCards", { query: `cid:${protectedId} deck:filtered` }),
-        ).toEqual([protectedId]);
-        const after = await client.call<{ cards: number[]; fields: unknown }[]>("notesInfo", {
-            notes: noteIds,
-        });
-        expect(after[0].cards).toEqual(info.cards);
-        expect(after[0].fields).toEqual(fields);
-        expect(await history()).toEqual(reviews);
-    });
+            const deckNames = async () => {
+                const cards = await client.call<{ cardId: number; deckName: string }[]>(
+                    "cardsInfo",
+                    {
+                        cards: info.cards,
+                    },
+                );
+                return Object.fromEntries(cards.map((card) => [card.cardId, card.deckName]));
+            };
+            const history = () => client.call("getReviewsOfCards", { cards: info.cards });
+            expect(await deckNames()).toEqual({ [protectedId]: session, [strayId]: stray });
+            const reviews = await history();
+            const fields = (
+                await client.call<{ fields: unknown }[]>("notesInfo", { notes: noteIds })
+            )[0].fields;
+
+            expect((await runner.syncNow()).errors).toEqual([]);
+            expect((await runner.syncNow()).errors).toEqual([]);
+
+            expect(await deckNames()).toEqual({ [protectedId]: session, [strayId]: study });
+            expect(
+                await client.call("findCards", { query: `cid:${protectedId} deck:filtered` }),
+            ).toEqual([protectedId]);
+            const after = await client.call<{ cards: number[]; fields: unknown }[]>("notesInfo", {
+                notes: noteIds,
+            });
+            expect(after[0].cards).toEqual(info.cards);
+            expect(after[0].fields).toEqual(fields);
+            expect(await history()).toEqual(reviews);
+        },
+    );
 });
