@@ -833,6 +833,25 @@ describe("planSync: which deck a card is in, and moves (deck notes)", () => {
             expect(actions).toEqual([]);
         });
 
+        it("an imported card matches its Anki note while that note's card is in a filtered deck", () => {
+            const c = card({ guid: "anki-orig" });
+            const n = note({
+                noteId: 300,
+                fsId: null,
+                deck: FILTERED,
+                fieldsMarkdown: { front: " hola", back: "hello " },
+            });
+            const actions = planSync({
+                cards: [c],
+                notes: [n],
+                state: state(),
+                indexReady: true,
+                knownPaths: new Set(["Spanish.md"]),
+                filteredDecks,
+            });
+            expect(actions).toEqual([{ kind: "match-imported", card: c, noteId: 300 }]);
+        });
+
         it("control: 2 cards in a normal other deck still move back", () => {
             const input = owned(6, { 0: "Archive", 1: "Archive" });
             expect(planFiltered(input)).toEqual([

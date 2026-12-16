@@ -411,9 +411,10 @@ export function planSync(input: PlanInput): SyncAction[] {
     // owns (a deck note's card: in its owner's deck or a subdeck of it, which count as in place). `sameFront` also
     // holds the notes whose back differs: they are never linked.
     const inCardDeck = (note: AnkiNoteView, card: LinkedCard): boolean =>
-        filtered.has(note.deck) || typeof noteDecks.get(card.sourcePath) === "string"
+        filtered.has(note.deck) ||
+        (typeof noteDecks.get(card.sourcePath) === "string"
             ? isUnder(note.deck, card.deck)
-            : note.deck === card.deck;
+            : note.deck === card.deck);
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
     const sameFront = new Map<LinkedCard, AnkiNoteView[]>();
     const suitors = new Map<number, number>();
