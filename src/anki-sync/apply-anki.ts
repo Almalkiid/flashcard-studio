@@ -1,6 +1,6 @@
 import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 
-import { AnkiConnect, AnkiUnreachableError } from "src/anki-sync/anki-connect";
+import { AnkiConnect, AnkiConnectError, AnkiUnreachableError } from "src/anki-sync/anki-connect";
 import { cardHash, newGuid } from "src/anki-sync/card-text";
 import { ensureNoteTypes, fieldsFor, modelFor } from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
@@ -218,14 +218,25 @@ export async function ankiNotesStamp(
         ...ankiDecks.map((deck) => ({ action: "findCards", params: { query: deckQuery(deck) } })),
     ])) as number[][];
     const ids = [...new Set(found.slice(0, roots.length).flat())];
-    const mods =
-        ids.length === 0
-            ? []
-            : await client.call<{ noteId?: number; mod?: number }[]>("notesModTime", {
-                  notes: ids,
-              });
+    let mods: { noteId?: number; mod?: number }[] = [];
+    if (ids.length > 0) {
+        try {
+            mods = await client.call<{ noteId?: number; mod?: number }[]>("notesModTime", {
+                notes: ids,
+            });
+        } catch (error) {
+            // An older add-on has no `notesModTime`: a stamp with no edit times could miss an edit, so this one never
+            // equals another and the pass reads in full. Any other Anki error stops the pass, as before.
+            if (!(error instanceof AnkiConnectError) || !/unsupported action/i.test(error.message))
+                throw error;
+            return { ids, stamp: `unversioned ${++unversionedStamps}` };
+        }
+    }
     return { ids, stamp: JSON.stringify([ankiDecks, found, mods.map((note) => note.mod ?? null)]) };
 }
+
+/** Counts the stamps made without edit times, so no two are equal. */
+let unversionedStamps = 0;
 
 async function notesInfo(client: AnkiConnect, ids: number[]): Promise<Map<number, NoteInfo>> {
     if (ids.length === 0) return new Map();

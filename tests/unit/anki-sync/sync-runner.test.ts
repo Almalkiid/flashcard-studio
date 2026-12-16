@@ -1771,6 +1771,66 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         expect(fake.cardDecks.get(note.cards[0])).toBe("Custom Study Session");
     });
 
+    describe("an AnkiConnect add-on without notesModTime", () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        // A deck line naming a deck Anki lacks: its guid's deck is asked of Anki, with the notes' stamp, every pass
+        const text = `#flashcards/Spanish\n${owner("Español")}\n\nhola::hello\n<!--anki:g1-->\n`;
+        // The decks of the guids' cards asked of Anki since call `from` (a `findCards` of their card ids)
+        const askedOfGuid = (fake: FakeAnki, from: number): number =>
+            fake.calls
+                .slice(from)
+                .filter(
+                    (call) =>
+                        call.action === "findCards" &&
+                        (call.params.query as string).startsWith("cid:"),
+                ).length;
+
+        test("the pass still finishes and syncs an edit", async () => {
+            const { fake, vault, runner } = setup({ [path]: text });
+            fake.handlers.delete("notesModTime");
+            const note = fake.addFakeNote({
+                deck: "Spanish",
+                fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+            });
+            const first = await runner.syncNow();
+            expect(first.errors).toEqual([]);
+            note.fields.Back = "hi";
+            note.mod += 100;
+            const second = await runner.syncNow();
+            expect(second.errors).toEqual([]);
+            expect(vault.texts.get(path)).toContain("hola::hi");
+        });
+
+        test("no stale answer: the deck of a guid is asked of Anki again on every pass", async () => {
+            const { fake, runner } = setup({ [path]: text });
+            fake.handlers.delete("notesModTime");
+            fake.addFakeNote({
+                deck: "Spanish",
+                fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+            });
+            // The first pass links the card (its guid is asked again once its link changes): from the next, nothing
+            // else changes, and a stamp that could tell would let the answer be reused
+            expect((await runner.syncNow()).errors).toEqual([]);
+            expect((await runner.syncNow()).errors).toEqual([]);
+            const from = fake.calls.length;
+            expect((await runner.syncNow()).errors).toEqual([]);
+            expect(askedOfGuid(fake, from)).toBeGreaterThan(0);
+        });
+
+        test("another Anki error still stops the pass", async () => {
+            const { fake, runner } = setup({ [path]: text });
+            fake.handlers.set("notesModTime", () => {
+                throw new Error("collection is not available");
+            });
+            fake.addFakeNote({
+                deck: "Spanish",
+                fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+            });
+            const report = await runner.syncNow();
+            expect(report.errors.join(" ")).toContain("collection is not available");
+        });
+    });
+
     test("a deck line naming a deck not in Anki holds the decks of its cards", async () => {
         const path = `${IMPORTED}/Spanish/Spanish.md`;
         const text = `#flashcards/Spanish\n${owner("Español")}\n\nhola::hello\n<!--anki:g1-->\n`;
