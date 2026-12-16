@@ -788,6 +788,73 @@ describe("planSync: which deck a card is in, and moves (deck notes)", () => {
         expect(planDecks(input)).toEqual([{ kind: "move-back", noteId: 1004, deck: "Medicine" }]);
     });
 
+    describe("a card sitting in a filtered deck is in place", () => {
+        const FILTERED = "Custom Study Session";
+        const filteredDecks = new Set([FILTERED]);
+        const planFiltered = (
+            input: { cards: LinkedCard[]; notes: AnkiNoteView[]; records: LinkRecord[] },
+            noteDecks: Record<string, string | null> = { [MED]: "Medicine" },
+        ): SyncAction[] =>
+            planSync({
+                cards: input.cards,
+                notes: input.notes,
+                state: state(...input.records),
+                indexReady: true,
+                knownPaths: new Set([MED, ...Object.keys(noteDecks)]),
+                noteDecks: new Map(Object.entries(noteDecks)),
+                filteredDecks,
+            });
+
+        it("2 of 6 cards of an owned note in a filtered deck: no move-back, nothing listed", () => {
+            const input = owned(6, { 0: FILTERED, 1: FILTERED });
+            expect(planFiltered(input)).toEqual([]);
+        });
+
+        it("4 of 6 in a filtered deck: no whole-note-move, no choice of the filtered deck", () => {
+            const input = owned(6, { 0: FILTERED, 1: FILTERED, 2: FILTERED, 3: FILTERED });
+            const actions = planFiltered(input);
+            expect(wholeNote(actions)).toEqual([]);
+            expect(JSON.stringify(actions)).not.toContain(FILTERED);
+            expect(actions).toEqual([]);
+        });
+
+        it("a study note's card in a filtered deck is not moved back", () => {
+            const c = card();
+            const n = note({ deck: FILTERED });
+            const records = [record()];
+            const actions = planSync({
+                cards: [c],
+                notes: [n],
+                state: state(...records),
+                indexReady: true,
+                knownPaths: new Set(["Spanish.md"]),
+                filteredDecks,
+            });
+            expect(actions).toEqual([]);
+        });
+
+        it("control: 2 cards in a normal other deck still move back", () => {
+            const input = owned(6, { 0: "Archive", 1: "Archive" });
+            expect(planFiltered(input)).toEqual([
+                { kind: "move-back", noteId: 1000, deck: "Medicine" },
+                { kind: "move-back", noteId: 1001, deck: "Medicine" },
+            ]);
+        });
+
+        it("a filtered deck is no reason to clear an accepted deck", () => {
+            const input = owned(1, { 0: FILTERED }, { acceptedDeck: "Archive" });
+            const syncState = state(...input.records);
+            clearAcceptedDecks(
+                syncState,
+                input.cards,
+                input.notes,
+                new Map([[MED, "Medicine"]]),
+                filteredDecks,
+            );
+            expect(syncState.links.m0.acceptedDeck).toBe("Archive");
+        });
+    });
+
     it("acceptedDeck clears when the card returns to the owner's tree", () => {
         const input = owned(
             3,

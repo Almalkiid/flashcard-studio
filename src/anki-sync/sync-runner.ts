@@ -281,6 +281,8 @@ interface PassDeckMap {
     textMatches: ReadonlyMap<string, readonly TextMatch[]>;
     /** Every deck Anki has (filtered decks too). */
     ankiDecks: string[];
+    /** Anki's filtered decks (read once for the pass). */
+    filtered: Set<string>;
     /** The decks a mixed or none deck line releases, by deck key: their first new cards are listed, not pulled. */
     released: Set<string>;
     /**
@@ -1003,6 +1005,7 @@ export class SyncRunner {
             evidence,
             textMatches,
             ankiDecks,
+            filtered,
             released,
             hinted,
             tags,
@@ -1313,6 +1316,7 @@ export class SyncRunner {
                     ),
                 ),
                 noteDecks,
+                filteredDecks: deckNotes.filtered,
             }).filter(
                 (action) =>
                     !(
@@ -1321,7 +1325,7 @@ export class SyncRunner {
                     ) || pullable(action.note.deck),
             ),
         );
-        clearAcceptedDecks(state, cards, notes, noteDecks);
+        clearAcceptedDecks(state, cards, notes, noteDecks, deckNotes.filtered);
         // New notes from Anki only where the deck map puts them; a note already in the vault, and the first new
         // notes of a released or hinted deck, are listed instead
         const actions = await this.placePullAdds(

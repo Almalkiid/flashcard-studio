@@ -198,6 +198,11 @@ export interface PlanInput {
      * not here is a study note: its cards' deck is their tag's (`card.deck`).
      */
     noteDecks?: ReadonlyMap<string, string | null>;
+    /**
+     * Anki's filtered decks. A card sitting in one reports it as its deck (`cardsInfo` reads the card's current deck),
+     * which says nothing of where the card lives: such a card is in place (never moved back, never a stray).
+     */
+    filteredDecks?: ReadonlySet<string>;
 }
 
 const noteHash = (note: AnkiNoteView): string =>
@@ -230,6 +235,7 @@ export function planSync(input: PlanInput): SyncAction[] {
     const add = (key: string, action: SyncAction, group = 0) => keyed.push({ key, group, action });
 
     const noteDecks = input.noteDecks ?? new Map<string, string | null>();
+    const filtered = input.filteredDecks ?? new Set<string>();
     const notesById = new Map(notes.map((note) => [note.noteId, note]));
 
     // Moves: a study note's card goes back to its tag's deck; a deck note's cards are weighed per note (whole-note rule)
@@ -238,8 +244,10 @@ export function planSync(input: PlanInput): SyncAction[] {
         { owner: string; linked: number; cards: { guid: string; noteId: number; deck: string }[] }
     >();
     const placeCard = (card: LinkedCard, guid: string, note: AnkiNoteView): void => {
+        // A card in a filtered deck is on loan there (its deck is the filtered deck's while it is): in place
+        const onLoan = filtered.has(note.deck);
         if (!noteDecks.has(card.sourcePath)) {
-            if (note.deck !== card.deck)
+            if (!onLoan && note.deck !== card.deck)
                 add(guid, { kind: "move-back", noteId: note.noteId, deck: card.deck });
             return;
         }
@@ -250,6 +258,7 @@ export function planSync(input: PlanInput): SyncAction[] {
         group.linked++;
         const accepted = state.links[guid]?.acceptedDeck;
         if (
+            onLoan ||
             isUnder(note.deck, owner) ||
             (accepted !== undefined && deckKey(accepted) === deckKey(note.deck))
         )
@@ -402,7 +411,7 @@ export function planSync(input: PlanInput): SyncAction[] {
     // owns (a deck note's card: in its owner's deck or a subdeck of it, which count as in place). `sameFront` also
     // holds the notes whose back differs: they are never linked.
     const inCardDeck = (note: AnkiNoteView, card: LinkedCard): boolean =>
-        typeof noteDecks.get(card.sourcePath) === "string"
+        filtered.has(note.deck) || typeof noteDecks.get(card.sourcePath) === "string"
             ? isUnder(note.deck, card.deck)
             : note.deck === card.deck;
     const candidates = new Map<LinkedCard, AnkiNoteView[]>();
@@ -575,6 +584,7 @@ export function clearAcceptedDecks(
     cards: LinkedCard[],
     notes: AnkiNoteView[],
     noteDecks: ReadonlyMap<string, string | null>,
+    filteredDecks: ReadonlySet<string> = new Set(),
 ): void {
     const notesById = new Map(notes.map((note) => [note.noteId, note]));
     for (const card of cards) {
@@ -583,6 +593,8 @@ export function clearAcceptedDecks(
         if (record?.acceptedDeck === undefined || owner === null || owner === undefined) continue;
         const note = notesById.get(record.noteId);
         if (note === undefined) continue;
+        // A card on loan in a filtered deck tells nothing of where it lives: its accepted deck stays
+        if (filteredDecks.has(note.deck)) continue;
         if (isUnder(note.deck, owner) || deckKey(note.deck) !== deckKey(record.acceptedDeck))
             delete record.acceptedDeck;
     }

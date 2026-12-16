@@ -1749,6 +1749,28 @@ describe("SyncRunner: deck notes through the shared deck map", () => {
         );
     });
 
+    test("a linked card sitting in a filtered deck is not moved back out of the study session", async () => {
+        const path = `${IMPORTED}/Spanish/Spanish.md`;
+        const text = "#flashcards/Spanish\n\nhola::hello\n<!--anki:g1-->\n";
+        const { fake, runner } = setup({ [path]: text });
+        fake.decks.add("Custom Study Session");
+        const note = fake.addFakeNote({
+            deck: "Spanish",
+            fields: { Front: "hola", Back: "hello", "FS id": "g1" },
+        });
+        expect((await runner.syncNow()).errors).toEqual([]);
+        // The card is now in a study session: a filtered deck, with its own name
+        fake.cardDecks.set(note.cards[0], "Custom Study Session");
+        fake.filteredCards.add(note.cards[0]);
+        const spy = jest.spyOn(planModule, "planSync");
+        const report = await runner.syncNow();
+        // Nothing listed for the user (a lone card on loan is not a "whole note moved")
+        expect(spy.mock.results[0].value).toEqual([]);
+        expect(report.errors).toEqual([]);
+        expect(fake.calls.filter((call) => call.action === "changeDeck")).toEqual([]);
+        expect(fake.cardDecks.get(note.cards[0])).toBe("Custom Study Session");
+    });
+
     test("a deck line naming a deck not in Anki holds the decks of its cards", async () => {
         const path = `${IMPORTED}/Spanish/Spanish.md`;
         const text = `#flashcards/Spanish\n${owner("Español")}\n\nhola::hello\n<!--anki:g1-->\n`;
