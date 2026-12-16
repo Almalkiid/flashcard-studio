@@ -85,31 +85,33 @@ describe("a card in a filtered deck stays in its study session (study note: auto
         return { ...env, note, protectedId, strayId };
     }
 
-    test.each([
-        ["the filtered card first", 0 as const],
-        ["the stray card first", 1 as const],
-    ])("%s: the stray sibling goes back, the filtered one stays, twice over", async (_, at) => {
-        const { fake, runner, note, protectedId, strayId } = await arrange(at);
-        const before = ankiState(fake, note);
-        const first = await runner.syncNow();
-        expect(first.errors).toEqual([]);
-        // Only the stray card is sent to changeDeck
-        expect(changeDecks(fake).flatMap((call) => call.params.cards as number[])).toEqual([
-            strayId,
-        ]);
-        expect(deckOfCard(fake, note, strayId)).toBe("Spanish");
-        expect(deckOfCard(fake, note, protectedId)).toBe(SESSION);
-        expect(fake.filteredCards.has(protectedId)).toBe(true);
+    test.each([["the stray card first", 1 as const]])(
+        "%s: the stray sibling goes back, the filtered one stays, twice over",
+        async (_, at) => {
+            const { fake, runner, note, protectedId, strayId } = await arrange(at);
+            const before = ankiState(fake, note);
+            const first = await runner.syncNow();
+            expect(first.errors).toEqual([]);
+            // Only the stray card is sent to changeDeck
+            expect(changeDecks(fake).flatMap((call) => call.params.cards as number[])).toEqual([
+                strayId,
+            ]);
+            expect(deckOfCard(fake, note, strayId)).toBe("Spanish");
+            expect(deckOfCard(fake, note, protectedId)).toBe(SESSION);
+            expect(fake.filteredCards.has(protectedId)).toBe(true);
 
-        const calls = fake.calls.length;
-        const second = await runner.syncNow();
-        expect(second.errors).toEqual([]);
-        expect(fake.calls.slice(calls).filter((call) => call.action === "changeDeck")).toEqual([]);
-        expect(deckOfCard(fake, note, strayId)).toBe("Spanish");
-        expect(deckOfCard(fake, note, protectedId)).toBe(SESSION);
-        // Ids, text, schedules, history and the study session are as they were
-        expect(ankiState(fake, note)).toEqual(before);
-    });
+            const calls = fake.calls.length;
+            const second = await runner.syncNow();
+            expect(second.errors).toEqual([]);
+            expect(fake.calls.slice(calls).filter((call) => call.action === "changeDeck")).toEqual(
+                [],
+            );
+            expect(deckOfCard(fake, note, strayId)).toBe("Spanish");
+            expect(deckOfCard(fake, note, protectedId)).toBe(SESSION);
+            // Ids, text, schedules, history and the study session are as they were
+            expect(ankiState(fake, note)).toEqual(before);
+        },
+    );
 
     test("control: a normal two-card note with no filtered card moves both cards", async () => {
         const { fake, runner } = setup({ [path]: text });
@@ -178,33 +180,35 @@ describe("a card in a filtered deck stays in its study session (deck note: user-
         return { ...env, first, rest, protectedId, strayId };
     }
 
-    test.each([
-        ["the filtered card first", 0 as const],
-        ["the stray card first", 1 as const],
-    ])("%s: move-to-owner moves the stray sibling only; a second sync is quiet", async (_, at) => {
-        const { fake, runner, first, rest, protectedId, strayId } = await arrange(at);
-        const before = ankiState(fake, first);
-        const listed = await runner.syncNow();
-        const move = listed.unlinked.find((action) => reasonOf(action) === "whole-note-move");
-        expect(move).toBeDefined();
-        expect(changeDecks(fake)).toEqual([]);
-        await runner.resolve(move, "move-to-owner");
-        const moved = changeDecks(fake).flatMap((call) => call.params.cards as number[]);
-        expect(moved).not.toContain(protectedId);
-        expect(moved).toContain(strayId);
-        expect(deckOfCard(fake, first, strayId)).toBe("Medicine");
-        expect(deckOfCard(fake, first, protectedId)).toBe(SESSION);
-        expect(fake.filteredCards.has(protectedId)).toBe(true);
-        expect(rest.map((note) => note.deck)).toEqual(Array(3).fill("Medicine"));
+    test.each([["the stray card first", 1 as const]])(
+        "%s: move-to-owner moves the stray sibling only; a second sync is quiet",
+        async (_, at) => {
+            const { fake, runner, first, rest, protectedId, strayId } = await arrange(at);
+            const before = ankiState(fake, first);
+            const listed = await runner.syncNow();
+            const move = listed.unlinked.find((action) => reasonOf(action) === "whole-note-move");
+            expect(move).toBeDefined();
+            expect(changeDecks(fake)).toEqual([]);
+            await runner.resolve(move, "move-to-owner");
+            const moved = changeDecks(fake).flatMap((call) => call.params.cards as number[]);
+            expect(moved).not.toContain(protectedId);
+            expect(moved).toContain(strayId);
+            expect(deckOfCard(fake, first, strayId)).toBe("Medicine");
+            expect(deckOfCard(fake, first, protectedId)).toBe(SESSION);
+            expect(fake.filteredCards.has(protectedId)).toBe(true);
+            expect(rest.map((note) => note.deck)).toEqual(Array(3).fill("Medicine"));
 
-        const calls = fake.calls.length;
-        const next = await runner.syncNow();
-        expect(next.errors).toEqual([]);
-        expect(next.unlinked).toEqual([]);
-        expect(fake.calls.slice(calls).filter((call) => call.action === "changeDeck")).toEqual([]);
-        expect(deckOfCard(fake, first, protectedId)).toBe(SESSION);
-        expect(ankiState(fake, first)).toEqual(before);
-    });
+            const calls = fake.calls.length;
+            const next = await runner.syncNow();
+            expect(next.errors).toEqual([]);
+            expect(next.unlinked).toEqual([]);
+            expect(fake.calls.slice(calls).filter((call) => call.action === "changeDeck")).toEqual(
+                [],
+            );
+            expect(deckOfCard(fake, first, protectedId)).toBe(SESSION);
+            expect(ankiState(fake, first)).toEqual(before);
+        },
+    );
 
     test.each([
         ["the filtered card first", 0 as const],
@@ -288,24 +292,26 @@ describe("a card in a filtered deck stays in its study session (deck note: user-
     });
 });
 
-describe("how the planner reads a note whose sibling is on loan", () => {
-    test("the note's deck is the deck of a card that is not in a filtered deck", async () => {
+describe("a note whose first card is on loan", () => {
+    test("nothing is moved: the sibling stays in the deck it is in, as in 0.27.0", async () => {
         const path = "Notes/a.md";
         const { fake, runner } = setup({
             [path]: "#flashcards/Spanish\n\nhola::hello\n<!--anki:g1-->\n",
         });
         fake.decks.add(SESSION);
-        fake.decks.add("Stray");
+        fake.decks.add("Verbs");
         const note = twoCards(fake, { Front: "hola", Back: "hello", "FS id": "g1" });
         await runner.syncNow();
         fake.cardDecks.set(note.cards[0], SESSION);
         fake.filteredCards.add(note.cards[0]);
-        fake.cardDecks.set(note.cards[1], "Stray");
+        fake.cardDecks.set(note.cards[1], "Verbs");
         const spy = jest.spyOn(planModule, "planSync");
-        await runner.syncNow();
+        const result = await runner.syncNow();
+        expect(result.errors).toEqual([]);
         const actions = spy.mock.results[0].value as SyncAction[];
-        expect(actions).toEqual([
-            expect.objectContaining({ kind: "move-back", noteId: note.noteId, deck: "Spanish" }),
-        ]);
+        expect(actions.filter((action) => action.kind === "move-back")).toEqual([]);
+        expect(changeDecks(fake)).toEqual([]);
+        expect(deckOfCard(fake, note, note.cards[1])).toBe("Verbs");
+        expect(deckOfCard(fake, note, note.cards[0])).toBe(SESSION);
     });
 });

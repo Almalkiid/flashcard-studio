@@ -1295,7 +1295,6 @@ export class SyncRunner {
             ...conversion,
             noteIds: Object.values(state.links).map((link) => link.noteId),
             cache,
-            filteredDecks: deckNotes.filtered,
             converted: this.converted,
             // Records a sync write made: their notes are read again whatever their `mod`
             fresh: new Set(

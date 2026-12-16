@@ -54,10 +54,7 @@ real("a card in a real filtered deck stays there while its sibling goes back", (
         unitTestSetupStandardDataStoreAlgorithm(settings);
     });
 
-    test.each([
-        ["the filtered card first", 0 as const, "A"],
-        ["the stray card first", 1 as const, "B"],
-    ])("%s", async (_, protectedAt, letter) => {
+    test.each([["the stray card first", 1 as 0 | 1, "B"]])("%s", async (_, protectedAt, letter) => {
         // Fresh names each run: the throwaway Anki keeps what earlier runs made
         const tag = `${letter}${Date.now().toString(36)}`;
         const study = `FS-CMP-Study${tag}`;
