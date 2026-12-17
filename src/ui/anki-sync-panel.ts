@@ -1,6 +1,7 @@
 import "src/ui/anki-sync-panel.css";
 import { App, Modal, Notice } from "obsidian";
 
+import { modelFor } from "src/anki-sync/note-types";
 import { SyncAction } from "src/anki-sync/plan-sync";
 import {
     asksFirst,
@@ -30,6 +31,7 @@ type CardChoice = Extract<
     | "send-to-anki"
     | "bring-into-obsidian"
     | "ignore"
+    | "change-type"
 >;
 
 /** The text of a choice's button. */
@@ -221,6 +223,8 @@ function labelOf(choice: CardChoice, entry: SyncAction): keyof IBaseLocale {
             return "ANKI_BRING_IN";
         case "ignore":
             return "ANKI_IGNORE";
+        case "change-type":
+            return "ANKI_CHANGE_TYPE";
     }
 }
 
@@ -230,6 +234,7 @@ const CONFIRM_TEXT: Partial<Record<Resolution, keyof IBaseLocale>> = {
     "keep-anki": "ANKI_CONFIRM_KEEP_ANKI",
     "delete-in-anki": "ANKI_CONFIRM_DELETE_IN_ANKI",
     "delete-in-obsidian": "ANKI_CONFIRM_DELETE_IN_OBSIDIAN",
+    "change-type": "ANKI_CONFIRM_CHANGE_TYPE",
 };
 
 /** Where an entry is: a note and line, or an Anki note. */
@@ -364,6 +369,7 @@ export class AnkiSyncPanel extends Modal {
         const byHand = [
             ...deckNotes.filter((entry) => entry.bulk !== true),
             ...unlinked("whole-note-move"),
+            ...unlinked("type-changed"),
             ...report.previews,
             ...unlinked("already-in-vault"),
             ...unlinked("duplicate-guid"),
@@ -600,7 +606,13 @@ export class AnkiSyncPanel extends Modal {
                                 )
                               : entry.kind === "unlinked" && entry.reason === "shared-id"
                                 ? t("ANKI_PANEL_SHARED_ID")
-                                : t("ANKI_PANEL_DUPLICATE");
+                                : entry.kind === "unlinked" && entry.reason === "type-changed"
+                                  ? entry.byHand === true
+                                      ? t("ANKI_PANEL_TYPE_BY_HAND", {
+                                            type: modelFor(entry.card.kind),
+                                        })
+                                      : t("ANKI_PANEL_TYPE_CHANGED")
+                                  : t("ANKI_PANEL_DUPLICATE");
             body.createDiv({ cls: "fs-anki-sync-desc", text: hint });
             this.renderChoices(row, body, entry);
         }
@@ -748,6 +760,8 @@ export class AnkiSyncPanel extends Modal {
             });
             if (reason === "no-single-deck")
                 row.createDiv({ cls: "fs-anki-sync-desc", text: t("ANKI_PANEL_NO_SINGLE_DECK") });
+            if (reason === "unreadable")
+                row.createDiv({ cls: "fs-anki-sync-desc", text: t("ANKI_PANEL_UNREADABLE") });
         }
     }
 

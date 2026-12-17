@@ -1067,6 +1067,12 @@ const it: IBaseLocale = {
         "Un'altra carta è già collegata a questa nota Anki. Cambia la domanda o la risposta di questa carta perché diventi una carta a sé, poi sincronizza.",
     ANKI_PANEL_SHARED_ID:
         "Queste carte hanno lo stesso id di carta. Elimina la parte id=… nella copia (o in una delle due), poi sincronizza. Le risposte date in Obsidian vengono conservate fino ad allora.",
+    ANKI_PANEL_TYPE_CHANGED:
+        "Hai cambiato il tipo di questa carta (base, inversa o cloze) e Anki ha ancora quello vecchio. Nessuno dei due lati viene modificato finché il tipo non viene cambiato in Anki o non annulli la modifica.",
+    ANKI_PANEL_TYPE_BY_HAND:
+        "Hai cambiato il tipo di questa carta e Anki ha ancora quello vecchio. Cambiarlo da qui farebbe perdere una carta o un campo in Anki. Nel browser delle carte di Anki, cambia il tipo di nota in ${type}, poi sincronizza.",
+    ANKI_PANEL_UNREADABLE:
+        "Collegata a una carta Anki, ma ora non viene letta come carta di un mazzo sincronizzato. Ripristinala com'era oppure, se volevi eliminarla, elimina anche la sua riga <!--anki:...-->.",
     ANKI_PANEL_NOT_SYNCED: "Non sincronizzate",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Le occlusioni di immagine, i cloze su immagine e i cloze non leggibili restano fuori da Anki.",
@@ -1131,6 +1137,7 @@ const it: IBaseLocale = {
     ANKI_MAKE_NOTE_DECK: "Assegna la nota a ${deck}",
     ANKI_LEAVE_CARDS: "Lascia queste carte dove sono",
     ANKI_ADD_PREVIEW: "Aggiungile",
+    ANKI_CHANGE_TYPE: "Cambia tipo in Anki",
     ANKI_LINK_EXISTING: "Collegala",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
     ANKI_CONFIRM_THIS_DECK: "La riga 2 della nota indicherà che appartiene a ${deck}.",
@@ -1148,6 +1155,8 @@ const it: IBaseLocale = {
         "La riga 2 della nota indicherà che appartiene a ${deck}. Per ora non viene spostato nulla; le sue carte ancora in ${old} saranno quindi fuori posto, e la prossima sincronizzazione le sposterà in ${deck}, oppure te le elencherà se sono molte.",
     ANKI_CONFIRM_ADD_PREVIEW:
         "Aggiunge ${cards} alla nota di ${deck}. Di queste, ${same} con la stessa domanda di una carta già presente nel tuo vault: controllale dopo.",
+    ANKI_CONFIRM_CHANGE_TYPE:
+        "In Anki la carta riceve il nuovo tipo e il tuo testo. Il testo di Anki viene sostituito; la carta mantiene la cronologia dei ripassi e le etichette.",
     ANKI_CONFIRM_KEEP_OBSIDIAN:
         "Il testo Anki di ${count} carta/e viene sostituito dal testo delle tue note.",
     ANKI_CONFIRM_KEEP_ANKI:

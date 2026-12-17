@@ -656,6 +656,10 @@ export interface PullOptions {
      * Obsidian history is never wiped.
      */
     previouslyPulled?: Set<number>;
+    /** The names of Anki's filtered decks as the pass read them, for a card that has left one since it was read. */
+    filteredDecks?: ReadonlySet<string>;
+    /** Filled with the cards left alone, to be pulled later: in a filtered deck, or with a date that can't be read yet. */
+    notPulled?: Set<number>;
 }
 
 /**
@@ -668,7 +672,8 @@ export interface PullOptions {
  * - FSRS stability and difficulty come from `/api/v1` `cards.getMany` when Anki has them; otherwise the note's old
  *   values are kept (`keepFields`). The last review is the newest answer in Anki's history (kept when it has none).
  *   The learning step is kept for a learning card and 0 otherwise.
- * - A card in a filtered deck reports its filtered position, not its due: such a card is not supported.
+ * - A card in a filtered deck reports its place there, not its due: it gets no update (see `PullOptions.notPulled`), and
+ *   Anki's day number is never worked out from it.
  */
 export async function pullSchedules(
     client: AnkiConnect,
@@ -692,13 +697,27 @@ export async function pullSchedules(
                 seen[String(id)] !== info.mod,
         ),
     );
+    const onLoan = new Set<number>();
+    if (infos.size > 0) {
+        // By the deck each card was read in and by where it is now: a study session can start or end in between
+        const filtered = new Set(
+            await client.call<number[]>("findCards", { query: "deck:filtered" }),
+        );
+        for (const [id, info] of all)
+            if (filtered.has(id) || options.filteredDecks?.has(info.deckName ?? "") === true) {
+                onLoan.add(id);
+                if (infos.delete(id)) options.notPulled?.add(id);
+            }
+    }
     const ids = [...infos.keys()];
-    const dayCard = [...infos.values()].find(
-        (info) =>
+    // Any linked card in review tells Anki's day, changed or not
+    const dayCard = [...(ids.length > 0 ? all : [])].find(
+        ([id, info]) =>
+            !onLoan.has(id) &&
             (info.queue === 2 || info.queue === 3) &&
             typeof info.due === "number" &&
             info.due < EPOCH_SECONDS,
-    );
+    )?.[1];
     const todayIndex = dayCard === undefined ? null : await ankiTodayIndex(client, dayCard);
     const fsrs = options.scheduler === SchedulerKind.FSRS;
     const memory = fsrs
@@ -717,7 +736,11 @@ export async function pullSchedules(
             continue;
         }
         const due = dueDay(info, today, todayIndex);
-        if (due === null) continue;
+        if (due === null) {
+            // Anki's day is not known (no linked card is in review): tried again next time
+            options.notPulled?.add(ankiCardId);
+            continue;
+        }
         const keepFields: number[] = [];
         const interval = Math.max(0, info.interval ?? 0);
         const ease = info.factor !== undefined && info.factor > 0 ? info.factor / 10 : null;

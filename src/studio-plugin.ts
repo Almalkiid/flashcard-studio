@@ -279,6 +279,10 @@ export default class FlashcardStudioPlugin extends Plugin {
             },
             reviewLog: () => data.reviewLog,
             notesWritten: (paths) => vault.waitForIndexing(paths),
+            clozesTurnedOn: async () => {
+                await data.settingsManager.save();
+                new Notice(t("ANKI_IMPORT_CLOZE_PATTERN_ADDED"));
+            },
             registerInterval: (id) => this.registerInterval(id),
         });
         this.ankiSync = runner;

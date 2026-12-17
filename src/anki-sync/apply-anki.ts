@@ -2,14 +2,20 @@ import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 
 import { AnkiConnect, AnkiConnectError, AnkiUnreachableError } from "src/anki-sync/anki-connect";
 import { cardHash, newGuid } from "src/anki-sync/card-text";
-import { ensureNoteTypes, fieldsFor, modelFor } from "src/anki-sync/note-types";
+import {
+    ensureNoteTypes,
+    fieldsFor,
+    isOwnModel,
+    kindFits,
+    modelFor,
+} from "src/anki-sync/note-types";
 import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
-import { AnkiReadCache, cardInfos } from "src/anki-sync/review-sync";
+import { AnkiReadCache, cardInfos, cardOrd } from "src/anki-sync/review-sync";
 import { LinkRecord } from "src/anki-sync/sync-state";
 import { ankiMediaName, ExportMediaHost } from "src/import-export/anki-exporter";
 import { sanitizeMediaName } from "src/import-export/anki-importer";
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
-import { ExportKind, LinkedCard } from "src/import-export/export-collector";
+import { LinkedCard } from "src/import-export/export-collector";
 import {
     FieldConversionContext,
     fieldToMarkdown,
@@ -38,7 +44,6 @@ export interface AnkiApplyOptions {
 }
 
 const FS_ID = "FS id";
-const OWN_TYPES = new Set((["basic", "reversed", "cloze"] as ExportKind[]).map(modelFor));
 
 /** What AnkiConnect's `notesInfo` gives for one note (an empty object for a note that does not exist). */
 interface NoteInfo {
@@ -150,7 +155,7 @@ function sidesOf(
 
 function htmlOf(info: NoteInfo): { front: string; back: string } {
     const fields = info.fields;
-    if (OWN_TYPES.has(info.modelName) && ("Front" in fields || "Text" in fields)) {
+    if (isOwnModel(info.modelName) && ("Front" in fields || "Text" in fields)) {
         return {
             front: (fields.Front ?? fields.Text)?.value ?? "",
             back: (fields.Back ?? fields["Back Extra"])?.value ?? "",
@@ -395,13 +400,49 @@ function toBase64(data: Uint8Array): string {
     return btoa(binary);
 }
 
+/**
+ * Of cards whose Anki notes could be given the plugin's type for the card's kind, the notes that would lose something by
+ * it. Anki keeps the cards whose place the new type has, with their history; one with no place (the second card of a
+ * reversed note made basic) is left broken and deleted by Anki's "Check Database". A field other than the first two has
+ * no place either.
+ */
+export async function typeChangesLosing(
+    client: AnkiConnect,
+    entries: { card: LinkedCard; noteId: number }[],
+): Promise<Set<number>> {
+    const losing = new Set<number>();
+    if (entries.length === 0) return losing;
+    const infos = await notesInfo(client, [...new Set(entries.map(({ noteId }) => noteId))]);
+    const cards = await cardInfos(
+        client,
+        [...infos.values()].flatMap((info) => info.cards),
+    );
+    for (const { card, noteId } of entries) {
+        const info = infos.get(noteId);
+        if (info === undefined) continue;
+        const otherText = Object.entries(info.fields)
+            .sort(([, a], [, b]) => a.order - b.order)
+            .slice(2)
+            .some(([name, { value }]) => name !== FS_ID && value.trim() !== "");
+        const places = new Set(
+            Array.from({ length: card.srSegments }, (_segment, at) => cardOrd(card, at)),
+        );
+        const noPlace = info.cards.some((id) => {
+            const ord = cards.get(id)?.ord;
+            return ord !== undefined && !places.has(ord);
+        });
+        if (otherText || noPlace) losing.add(noteId);
+    }
+    return losing;
+}
+
 /** The fields to write for a card into an existing note: the plugin's own fields, or the note's first two. */
 function updateFields(
     card: LinkedCard & { guid: string },
     html: { front: string; back: string },
     info: NoteInfo,
 ): Record<string, string> {
-    if (OWN_TYPES.has(info.modelName)) {
+    if (isOwnModel(info.modelName)) {
         const own = fieldsFor(card, html);
         // Only fields the note has: a note's type may have been changed in Anki
         return Object.fromEntries(Object.entries(own).filter(([name]) => name in info.fields));
@@ -629,6 +670,13 @@ export async function applyToAnki(
                             htmlOf(note).back === action.noteHtml.back);
                     if (info.mod !== action.noteMod || !sameHtml(info))
                         throw new Error("changed in Anki during the sync; checked again next pass");
+                    // Its fields are not the card's: what does not fit would be dropped without a word
+                    if (
+                        action.changeType !== true &&
+                        isOwnModel(info.modelName) &&
+                        !kindFits(card.kind, { modelName: info.modelName, front: "" })
+                    )
+                        throw new Error("the card's type is not its Anki note's; sync again");
                     const html = await render(card);
                     // The render reads and uploads media, which takes time: read the note once more right before the
                     // write, and leave it alone when its `mod` or any field is not what the plan was made from
@@ -646,12 +694,27 @@ export async function applyToAnki(
                         fieldsOf(latest) !== fieldsOf(info)
                     )
                         throw new Error("changed in Anki during the sync; checked again next pass");
-                    await client.call("updateNoteFields", {
-                        note: {
-                            id: noteId,
-                            fields: updateFields({ ...card, guid: card.guid }, html, info),
-                        },
-                    });
+                    if (action.changeType === true) {
+                        if ((await typeChangesLosing(client, [{ card, noteId }])).size > 0)
+                            throw new Error(
+                                "Changing the type would lose a card or a field in Anki. Change it in Anki, then sync.",
+                            );
+                        // Replaces every field and the tags, so all of them are given
+                        await client.call("updateNoteModel", {
+                            note: {
+                                id: noteId,
+                                modelName: modelFor(card.kind),
+                                fields: fieldsFor(card, html),
+                                tags: latest.tags,
+                            },
+                        });
+                    } else
+                        await client.call("updateNoteFields", {
+                            note: {
+                                id: noteId,
+                                fields: updateFields({ ...card, guid: card.guid }, html, info),
+                            },
+                        });
                     if (card.tags.length > 0)
                         await client.call("addTags", {
                             notes: [noteId],
@@ -754,6 +817,7 @@ export async function applyToAnki(
             ankiMarkdownHash: cardHash(sides.front, sides.back),
             recheck: true,
             path: card.sourcePath,
+            kind: card.kind,
             // A record that links the card; an update keeps the stored time (see storeRecords)
             ...(action.kind === "push-update" ? {} : { linkedAt }),
         });

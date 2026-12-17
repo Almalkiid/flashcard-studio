@@ -460,6 +460,42 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
         expect(openLinkText).toHaveBeenCalledWith(path, "", "tab");
     });
 
+    test("a card whose type changed has one button, asked first; with a loss in Anki it has none", async () => {
+        const card = {
+            guid: "g1",
+            sourcePath: "Notes/b.md",
+            firstLine: 2,
+            kind: "basic",
+            front: "cell",
+        } as LinkedCard;
+        const entry: SyncAction = {
+            kind: "unlinked",
+            reason: "type-changed",
+            card,
+            note: ankiNote(3, "cell"),
+        };
+        const { el, button, resolve } = open(report({ unlinked: [entry] }));
+        expect(el.textContent).toMatch(/Anki still has the old one/);
+        button("change-type")?.click();
+        expect(resolve).not.toHaveBeenCalled();
+        const asked = confirms[confirms.length - 1];
+        expect(asked.text).toMatch(/keeps its review history and tags/);
+        await asked.confirm();
+        expect(resolve).toHaveBeenCalledWith(entry, "change-type");
+
+        const byHand = open(report({ unlinked: [{ ...entry, byHand: true }] }));
+        expect(byHand.button("change-type")).toBeUndefined();
+        expect(byHand.el.textContent).toContain("Flashcard Studio Basic");
+    });
+
+    test("a card no longer read as one says it is still linked, and what to do", () => {
+        const { el } = open(
+            report({ notSyncedCards: [{ path: PATH, line: 4, guid: "g1", reason: "unreadable" }] }),
+        );
+        expect(el.textContent).toContain(`${PATH}:5`);
+        expect(el.textContent).toMatch(/not read as a card of a synced deck/);
+    });
+
     test("an Anki card that matches a vault card only loosely says why before it is linked", () => {
         const entry: SyncAction = {
             kind: "unlinked",

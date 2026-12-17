@@ -5,8 +5,8 @@ import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 import { AnkiUnreachableError } from "src/anki-sync/anki-connect";
 import { ApplyResult, errorText, failure, vaultFileName } from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
-import { modelFor } from "src/anki-sync/note-types";
-import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
+import { kindOfNote } from "src/anki-sync/note-types";
+import { AnkiNoteView, shapeOf, SyncAction } from "src/anki-sync/plan-sync";
 import type { ScheduleUpdate } from "src/anki-sync/review-sync";
 import { parse, parserOptionsFromSettings } from "src/cards/parse";
 import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
@@ -25,11 +25,12 @@ import {
     stampedText,
     writeMediaFile,
 } from "src/import-export/anki-importer";
-import { NoteKind } from "src/import-export/anki-types";
 import {
     BasicStyle,
     BLANK_LINE_IN_CARD,
     buildCard,
+    cardFrame,
+    CardMarkers,
     CardSeparators,
     protectLeadingTag,
     protectSeparators,
@@ -91,6 +92,8 @@ export interface NotesApplyOptions {
 
 /** The card was edited (or moved) between planning and writing. */
 export const CHANGED_SINCE_PLANNING = "changed since planning";
+/** A card from Anki that would not read as one card of its kind in a note: it is not written. */
+export const NOT_READ_BACK = "the note cannot be read as one card in Obsidian";
 /** The card is what was planned, but its lines cannot take the new text and still read back as the same card. */
 export const FORMAT_NOT_SUPPORTED = "card format not supported for sync";
 
@@ -101,6 +104,11 @@ const separatorsOf = (settings: StudioSettings): CardSeparators => ({
     singleLineReversed: settings.singleLineReversedCardSeparator,
     multiLine: settings.multilineCardSeparator,
     multiLineReversed: settings.multilineReversedCardSeparator,
+});
+
+const markersOf = (settings: StudioSettings): CardMarkers => ({
+    start: settings.multilineCardStartMarker ?? "",
+    end: settings.multilineCardEndMarker,
 });
 
 interface ReadCard extends Sides {
@@ -136,17 +144,28 @@ export interface NotesApplyResult extends ApplyResult {
 
 const GUID_COMMENT = /^\s*<!--anki:(.*?)-->\s*$/;
 
+/** A card of a note with a guid comment, as the collector reads it. */
+export interface GuidCard extends Sides {
+    guid: string;
+    kind: ExportKind;
+}
+
+/** The line of a card's guid comment in a note's text, or -1 when the note does not have it. */
+export function guidLineOf(text: string, guid: string): number {
+    return text.split("\n").findIndex((line) => {
+        const found = GUID_COMMENT.exec(line);
+        return found !== null && decodeGuid(found[1]) === guid;
+    });
+}
+
 /**
  * The cards of a note's text that have a guid comment (on a card's lines or the line after them), with their front and
  * back read exactly as the collector reads them (see `readCardAt`): what an Anki note's text is compared with.
  */
-export function guidCardsOf(
-    text: string,
-    settings: StudioSettings,
-): { guid: string; front: string; back: string }[] {
+export function guidCardsOf(text: string, settings: StudioSettings): GuidCard[] {
     const [, content] = splitNoteIntoFrontmatterAndContent(text);
     const lines = content.split("\n");
-    const cards: { guid: string; front: string; back: string }[] = [];
+    const cards: GuidCard[] = [];
     for (const info of parse(content, parserOptionsFromSettings(settings))) {
         const actual = QuestionText.create(info.text, TextDirection.Ltr, settings).actualQuestion;
         const sides = questionSides(info.cardType, actual, settings, "skip");
@@ -158,11 +177,40 @@ export function guidCardsOf(
         ) {
             const found = GUID_COMMENT.exec(lines[line]);
             if (found === null) continue;
-            cards.push({ guid: decodeGuid(found[1]), front: sides[0].front, back: sides[0].back });
+            const { kind, front, back } = sides[0];
+            cards.push({ guid: decodeGuid(found[1]), kind, front, back });
             break;
         }
     }
     return cards;
+}
+
+/** The text of each card of a note, as the parser cuts them. */
+function cardTextsOf(text: string, settings: StudioSettings): string[] {
+    const [, content] = splitNoteIntoFrontmatterAndContent(text);
+    return parse(content, parserOptionsFromSettings(settings)).map((card) => card.text);
+}
+
+/**
+ * A card written into a note as it reads there, or null when it does not read as one card of its kind or does not leave
+ * the card after it whole (a code fence that is never closed takes in all that follows).
+ */
+function readAsOneCard(
+    card: ImportedCard,
+    kind: ExportKind,
+    settings: StudioSettings,
+): GuidCard | null {
+    const markdown = `a\n${settings.multilineCardSeparator}\nb`;
+    const frame = cardFrame({ markdown, clozeNeedsCurlyPattern: false }, markersOf(settings));
+    const next = { markdown, guid: "next", frame: frame ?? undefined };
+    const read = guidCardsOf(formatDeckNote("#tag", [card, next]), settings);
+    const whole =
+        read.length === 2 &&
+        read[0].guid === card.guid &&
+        read[0].kind === kind &&
+        read[1].front === "a" &&
+        read[1].back === "b";
+    return whole ? read[0] : null;
 }
 
 const normalise = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -382,14 +430,6 @@ function editLines(
     return out;
 }
 
-/** The kind of card a pulled note makes: by the plugin's own type, else by the name of the note's type. */
-function kindOf(note: AnkiNoteView): NoteKind {
-    if (note.modelName === modelFor("cloze") || /cloze/i.test(note.modelName)) return "cloze";
-    if (note.modelName === modelFor("reversed") || /revers/i.test(note.modelName))
-        return "reversed";
-    return "basic";
-}
-
 /**
  * A pulled note's front and back as Markdown, with the media its fields name saved into the vault first. A file the
  * sync pushed (known by its Anki name, see `ankiMediaLookup`) is the vault's own file: the card keeps embedding it,
@@ -458,7 +498,8 @@ async function pullMarkdown(
  * - `pull-add`: the note becomes a card at the end of the note the deck map gives its deck, as the importer adds
  *   cards: the deck's owned note (its tag line and deck line kept), or a new note with the deck's tag and deck line.
  *   A deck the map holds, or one with no entry, gets nothing (the action fails); so does a new note's path where a
- *   file is already. The card's comment holds the action's guid (see `assignGuids`), which the Anki side writes into
+ *   file is already. A card that would not read back as one card of its kind is left out and fails; the record of each
+ *   other one holds the card as it reads in the note, so only an edit is sent to Anki. The card's comment holds the action's guid (see `assignGuids`), which the Anki side writes into
  *   the note's FS id.
  * - The deck map's stamps: the deck line goes into the same write as the cards pulled into that note, or into a
  *   write of its own (only when it changes the note; never in a note whose first line is not a tag line).
@@ -541,14 +582,14 @@ export async function applyToNotes(
     const stampOf = new Map((options.deckMap?.stamps ?? []).map(({ path, line }) => [path, line]));
     const byDeck = new Map<
         string,
-        { action: SyncAction; note: AnkiNoteView; sides: Sides; card: ImportedCard }[]
+        { action: SyncAction; note: AnkiNoteView; card: ImportedCard; read: GuidCard }[]
     >();
     for (const action of ready) {
         if (action.kind !== "pull-add" || action.guid === undefined) continue;
         const { note } = action;
         const sides = pulled.get(action) ?? note.fieldsMarkdown;
         const built = buildCard(
-            kindOf(note),
+            kindOfNote(shapeOf(note)),
             [sides.front, sides.back],
             options.basicStyle ?? "multi",
             separatorsOf(options.settings),
@@ -557,8 +598,15 @@ export async function applyToNotes(
             result.failed.push({ action, error: `the note cannot be a card (${built.skipped})` });
             continue;
         }
+        const frame = cardFrame(built, markersOf(options.settings)) ?? undefined;
+        const card = { markdown: built.markdown, guid: action.guid, frame };
+        const read = readAsOneCard(card, kindOfNote(shapeOf(note)), options.settings);
+        if (read === null) {
+            result.failed.push({ action, error: NOT_READ_BACK });
+            continue;
+        }
         const list = byDeck.get(deckKey(note.deck)) ?? [];
-        list.push({ action, note, sides, card: { markdown: built.markdown, guid: action.guid } });
+        list.push({ action, note, card, read });
         byDeck.set(deckKey(note.deck), list);
     }
     for (const [key, list] of byDeck) {
@@ -575,13 +623,54 @@ export async function applyToNotes(
             continue;
         }
         const path = entry.path;
-        const cards = list.map(({ card }) => card);
         const stamp = stampOf.get(path);
+        // A card that does not read in the note as it does alone is left out of the write, and so is every card when the
+        // note's own cards would read differently
+        let kept = list;
+        // As the importer: after a closing marker when the card the note ends with is still open
+        const closings = [...new Set(["", markersOf(options.settings).end])];
+        const withCards = (
+            write: (cards: ImportedCard[], closing: string) => string,
+            unchanged: string,
+        ): string => {
+            kept = list;
+            // Adding cards trims the end of the note
+            const own = cardTextsOf(unchanged.trimEnd(), options.settings);
+            while (kept.length > 0) {
+                let best: typeof list = [];
+                for (const closing of closings) {
+                    const text = write(
+                        kept.map(({ card }) => card),
+                        closing,
+                    );
+                    const now = cardTextsOf(text, options.settings);
+                    if (own.some((one, at) => now[at] !== one)) continue;
+                    const written = new Map(
+                        guidCardsOf(text, options.settings).map((card) => [card.guid, card]),
+                    );
+                    const readable = kept.filter(({ read }) => {
+                        const found = written.get(read.guid);
+                        return (
+                            found?.kind === read.kind &&
+                            found.front === read.front &&
+                            found.back === read.back
+                        );
+                    });
+                    if (readable.length === kept.length) return text;
+                    if (readable.length > best.length) best = readable;
+                }
+                kept = best;
+            }
+            return unchanged;
+        };
         try {
             if (entry.status === "owned") {
                 // No tags: the tag line of an existing note is never rewritten, and its deck line is kept
                 await vault.processText(path, (text) => {
-                    const added = appendToDeckNote(text, cards, [], "");
+                    const added = withCards(
+                        (cards, closing) => appendToDeckNote(text, cards, [], closing),
+                        text,
+                    );
                     return stamp === undefined ? added : stampedText(added, stamp);
                 });
                 if (stamp !== undefined) result.stamped.push(path);
@@ -591,27 +680,27 @@ export async function applyToNotes(
                     fail(`a file is where the note of deck ${entry.deck} would go: ${path}`);
                     continue;
                 }
-                await vault.ensureFolder(path.slice(0, path.lastIndexOf("/")));
-                await vault.createText(
-                    path,
-                    formatDeckNote(
-                        tagLine(entry.tag ?? options.flashcardTag, []),
-                        cards,
-                        entry.deck,
-                    ),
-                );
+                const tags = tagLine(entry.tag ?? options.flashcardTag, []);
+                const text = withCards((cards) => formatDeckNote(tags, cards, entry.deck), "");
+                if (text !== "") {
+                    await vault.ensureFolder(path.slice(0, path.lastIndexOf("/")));
+                    await vault.createText(path, text);
+                }
             }
         } catch (error) {
             fail(errorText(error));
             continue;
         }
-        for (const { action, note, sides, card } of list) {
+        for (const entryOfList of list)
+            if (!kept.includes(entryOfList))
+                result.failed.push({ action: entryOfList.action, error: NOT_READ_BACK });
+        for (const { action, note, card, read } of kept) {
             result.done.push(action);
             result.records.push({
                 guid: card.guid,
                 noteId: note.noteId,
                 ankiMod: note.mod,
-                obsidianHash: cardHash(sides.front, sides.back),
+                obsidianHash: cardHash(read.front, read.back),
                 ankiMarkdownHash: cardHash(note.fieldsMarkdown.front, note.fieldsMarkdown.back),
                 path,
                 linkedAt: options.now ?? Date.now(),

@@ -1,4 +1,5 @@
 import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
+import { kindFits, NoteShape, tellsKind } from "src/anki-sync/note-types";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { isUnder, NoteResult, TextMatch } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
@@ -61,6 +62,21 @@ export function matchAcrossDecks(
     return byPath;
 }
 
+/** A note's shape (see `kindOfNote`). */
+export const shapeOf = (note: AnkiNoteView): NoteShape => ({
+    modelName: note.modelName,
+    front: note.fieldsMarkdown.front,
+});
+
+/** A linked card whose kind is no longer its Anki note's (see `SyncAction`, `type-changed`). */
+export interface TypeChanged {
+    kind: "unlinked";
+    reason: "type-changed";
+    card: LinkedCard;
+    note: AnkiNoteView;
+    byHand?: true;
+}
+
 /**
  * What one sync should do. The planner only decides; nothing is changed here. Deleting is never an action: the
  * `gone-*` and `unlinked` kinds only put a card or note on a list for the user.
@@ -97,6 +113,9 @@ export function matchAcrossDecks(
  *   - `whole-note-move`: more than 3 of an owned or extra note's linked cards, or more than half of them, are in Anki
  *     outside the owner's deck tree (moved in Anki, or the deck line edited to another deck): none is moved until the
  *     user confirms (`cards`: each stray card's guid and Anki deck). The note's other actions carry on;
+ *   - `type-changed`: the card's kind is no longer its Anki note's (a basic card made a cloze; see `kindFits`): neither
+ *     text is written and its answers wait until the note's type is changed. `byHand`: the sync can't change it, as an
+ *     Anki card or a field would be lost (see `typeChangesLosing`; set by the sync, never by the planner);
  *   - `no-single-deck`: a card with no link in a note with no single deck (unresolved, mixed, conflict, none): never
  *     sent to Anki, so no card is added to a deck the note may not be (the sync lists it under Not synced).
  * - `pull-preview`: the new notes of a deck released by a mixed or none deck line, or pointed to by the text of a note
@@ -115,6 +134,8 @@ export type SyncAction =
           noteMod: number;
           /** The note's front and back as the planner read them: an edit in the same second as `noteMod` shows here. */
           noteHtml?: { front: string; back: string };
+          /** Gives the note the plugin's type for the card's kind too: the user's choice for a `type-changed` card. */
+          changeType?: true;
       }
     | { kind: "pull-update"; card: LinkedCard; note: AnkiNoteView }
     | { kind: "pull-add"; note: AnkiNoteView; guid?: string }
@@ -128,6 +149,7 @@ export type SyncAction =
     | { kind: "unlinked"; reason: "needs-linking"; card: LinkedCard }
     | { kind: "unlinked"; reason: "back-differs"; card: LinkedCard; noteId: number; taken?: true }
     | { kind: "unlinked"; reason: "duplicate-guid"; card: LinkedCard }
+    | TypeChanged
     | { kind: "unlinked"; reason: "shared-id"; card: LinkedCard }
     | { kind: "unlinked"; reason: "orphan-note"; note: AnkiNoteView }
     | {
@@ -342,7 +364,14 @@ export function planSync(input: PlanInput): SyncAction[] {
             if (byFsId !== undefined) {
                 // Re-link after lost state: the note is still in Anki with this card's FS id. A pending add's note
                 // was made from this card, so a difference is only the conversion, not an edit.
-                if (isPending || cardHash(card.front, card.back) === noteHash(byFsId)) {
+                if (!kindFits(card.kind, shapeOf(byFsId))) {
+                    add(card.guid, {
+                        kind: "unlinked",
+                        reason: "type-changed",
+                        card,
+                        note: byFsId,
+                    });
+                } else if (isPending || cardHash(card.front, card.back) === noteHash(byFsId)) {
                     add(card.guid, { kind: "relink", card, note: byFsId });
                 } else {
                     add(card.guid, { kind: "conflict", card, note: byFsId });
@@ -365,6 +394,17 @@ export function planSync(input: PlanInput): SyncAction[] {
             continue;
         }
         claimed.add(note.noteId);
+        // A link from before kinds were recorded: an unedited card has the kind it was linked with
+        const linkedKind =
+            record.kind ??
+            (!tellsKind(note.modelName) && cardHash(card.front, card.back) === record.obsidianHash
+                ? card.kind
+                : undefined);
+        if (!kindFits(card.kind, shapeOf(note), linkedKind)) {
+            add(card.guid, { kind: "unlinked", reason: "type-changed", card, note });
+            placeCard(card, card.guid, note);
+            continue;
+        }
         const obsidianChanged = cardHash(card.front, card.back) !== record.obsidianHash;
         // A record a sync write made is compared whatever the note's `mod`: an Anki edit in the same second as that write
         // keeps it (see `LinkRecord.recheck`)

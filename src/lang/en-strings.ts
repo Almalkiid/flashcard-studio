@@ -1027,6 +1027,12 @@ const en = {
         "Another card is already linked to this Anki note. Change this card's question or answer so it is its own card, then sync.",
     ANKI_PANEL_SHARED_ID:
         "These cards have the same card id. Delete the id=… part on the copy (or on one of them), then sync. Answers given in Obsidian are kept until then.",
+    ANKI_PANEL_TYPE_CHANGED:
+        "You changed this card's type (basic, reversed or cloze), and Anki still has the old one. Neither side is changed until the type is changed in Anki, or you undo your edit.",
+    ANKI_PANEL_TYPE_BY_HAND:
+        "You changed this card's type, and Anki still has the old one. Changing it from here would lose a card or a field in Anki. In Anki's card browser, use Change Note Type to make it ${type}, then sync.",
+    ANKI_PANEL_UNREADABLE:
+        "Linked to an Anki card, but not read as a card of a synced deck now. Put it back as it was, or delete its <!--anki:...--> line too if you meant to delete it.",
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",
@@ -1088,6 +1094,7 @@ const en = {
     ANKI_MAKE_NOTE_DECK: "Make the note ${deck}'s",
     ANKI_LEAVE_CARDS: "Leave these cards where they are",
     ANKI_ADD_PREVIEW: "Add them",
+    ANKI_CHANGE_TYPE: "Change type in Anki",
     ANKI_LINK_EXISTING: "Link it",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
     ANKI_CONFIRM_THIS_DECK: "Line 2 of the note says it is ${deck}'s.",
@@ -1105,6 +1112,8 @@ const en = {
         "Line 2 of the note says it is ${deck}'s. Nothing moves now; its cards still in ${old} are then out of place, and the next sync moves them to ${deck}, or lists them for you when there are many.",
     ANKI_CONFIRM_ADD_PREVIEW:
         "Adds ${cards} to the note for ${deck}. ${same} of them have the same question as a card already in your vault: check them after.",
+    ANKI_CONFIRM_CHANGE_TYPE:
+        "In Anki the card gets its new type and your text. Anki's text is replaced; the card keeps its review history and tags.",
     ANKI_CONFIRM_KEEP_OBSIDIAN:
         "The Anki text of ${count} card(s) is replaced by the text in your notes.",
     ANKI_CONFIRM_KEEP_ANKI:
