@@ -7,6 +7,7 @@ import { formatScheduleInterval } from "src/scheduling/display";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { ScheduleState } from "src/scheduling/schedule/schedule-state";
+import { answerLabel } from "src/ui/answer-label";
 import GradeButton from "src/ui/obsidian-ui-components/content-container/card-container/response-section/rating-button";
 
 const HIDDEN = "fs-is-hidden";
@@ -61,10 +62,26 @@ export default class ResponseSectionComponent {
             tile.setLeadingIcon(look.icon);
             return tile;
         };
-        this.againButton = build(LOOKS.again, ReviewResponse.Again, settings.flashcardAgainText);
-        this.hardButton = build(LOOKS.hard, ReviewResponse.Hard, settings.flashcardHardText);
-        this.goodButton = build(LOOKS.good, ReviewResponse.Good, settings.flashcardGoodText);
-        this.easyButton = build(LOOKS.easy, ReviewResponse.Easy, settings.flashcardEasyText);
+        this.againButton = build(
+            LOOKS.again,
+            ReviewResponse.Again,
+            answerLabel(settings, "flashcardAgainText"),
+        );
+        this.hardButton = build(
+            LOOKS.hard,
+            ReviewResponse.Hard,
+            answerLabel(settings, "flashcardHardText"),
+        );
+        this.goodButton = build(
+            LOOKS.good,
+            ReviewResponse.Good,
+            answerLabel(settings, "flashcardGoodText"),
+        );
+        this.easyButton = build(
+            LOOKS.easy,
+            ReviewResponse.Easy,
+            answerLabel(settings, "flashcardEasyText"),
+        );
         this.ratingButtons = [this.againButton, this.hardButton, this.goodButton, this.easyButton];
     }
 

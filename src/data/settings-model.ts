@@ -112,7 +112,7 @@ export interface StudioSettings {
     openViewInNewTab: boolean;
     openViewInNewTabMobile: boolean;
     preferredDateFormatForNoteReviewQueue: string;
-    /** English only ships; kept so older data loads unchanged. */
+    /** The language follows Obsidian's; kept so older data loads unchanged. */
     preferredLocale: string;
     /** Legacy: converted to the two order keys on load. */
     randomizeCardOrder: boolean | undefined;

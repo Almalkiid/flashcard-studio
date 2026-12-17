@@ -9,7 +9,7 @@ export const NOT_ON_SCREEN: Record<string, string> = {
     showRibbonIcon: "Legacy, nothing reads it.",
     dataStore: "Only one storage type exists.",
     scheduleDataVaultLocation: "For a storage type that does not exist.",
-    preferredLocale: "English only ships; kept so older data loads unchanged.",
+    preferredLocale: "The language follows Obsidian's; kept so older data loads unchanged.",
     convertHighlightsToClozes: "Mirrors the cloze pattern list; the list is edited instead.",
     convertBoldTextToClozes: "Same.",
     convertCurlyBracketsToClozes: "Same.",

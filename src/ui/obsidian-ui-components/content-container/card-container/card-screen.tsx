@@ -27,6 +27,7 @@ import {
 } from "src/scheduling/typed-answer";
 import { SessionSummary } from "src/stats/session";
 import FlashcardStudioPlugin from "src/studio-plugin";
+import { answerLabel } from "src/ui/answer-label";
 import { CardActions, FLAG_COUNT } from "src/ui/card-actions";
 import { readableDeckName } from "src/ui/design/deck-identity";
 import {
@@ -398,10 +399,10 @@ export default class CardContainer {
     private ratingName(logged: number): string {
         const names = [
             t("RATING_RESET"),
-            this.settings.flashcardAgainText,
-            this.settings.flashcardHardText,
-            this.settings.flashcardGoodText,
-            this.settings.flashcardEasyText,
+            answerLabel(this.settings, "flashcardAgainText"),
+            answerLabel(this.settings, "flashcardHardText"),
+            answerLabel(this.settings, "flashcardGoodText"),
+            answerLabel(this.settings, "flashcardEasyText"),
         ];
         return names[logged] ?? "";
     }
@@ -980,16 +981,12 @@ export default class CardContainer {
         const defaultResponse =
             reviewMode === FlashcardReviewMode.Cram ? ReviewResponse.Easy : ReviewResponse.Good;
         let defaultSchedule: ScheduleState | null = null;
-        const { flashcardAgainText, flashcardHardText, flashcardGoodText, flashcardEasyText } =
-            settings;
         this.response.showRatingButtons(
             reviewMode,
-            ...([flashcardAgainText, flashcardHardText, flashcardGoodText, flashcardEasyText] as [
-                string,
-                string,
-                string,
-                string,
-            ]),
+            answerLabel(settings, "flashcardAgainText"),
+            answerLabel(settings, "flashcardHardText"),
+            answerLabel(settings, "flashcardGoodText"),
+            answerLabel(settings, "flashcardEasyText"),
             settings.showIntervalInReviewButtons,
             (response) => {
                 const schedule = scheduleFor(response);
@@ -1015,8 +1012,8 @@ export default class CardContainer {
         }
         const name =
             defaultResponse === ReviewResponse.Easy
-                ? this.settings.flashcardEasyText
-                : this.settings.flashcardGoodText;
+                ? answerLabel(this.settings, "flashcardEasyText")
+                : answerLabel(this.settings, "flashcardGoodText");
         return t("A11Y_ANSWER_SHOWN_NEXT", {
             rating: name,
             interval: formatScheduleInterval(schedule, false),

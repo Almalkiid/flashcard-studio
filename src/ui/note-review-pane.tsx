@@ -10,6 +10,7 @@ import { NextNoteReviewHandler } from "src/note-review/next-note-review-handler"
 import { NoteReviewDeck } from "src/note-review/note-review-deck";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import FlashcardStudioPlugin from "src/studio-plugin";
+import { answerLabel } from "src/ui/answer-label";
 import { ConfirmationModal } from "src/ui/obsidian-ui-components/modals/confirm-modal";
 import { formatDateWithMoment, globalDateProvider } from "src/utils/clock";
 import { moment } from "src/utils/moment-en";
@@ -195,9 +196,9 @@ export class ReviewQueueListView extends ItemView {
         const { settings } = this;
         const menu = new Menu();
         const answers: [string, ReviewResponse][] = [
-            [settings.flashcardEasyText, ReviewResponse.Easy],
-            [settings.flashcardGoodText, ReviewResponse.Good],
-            [settings.flashcardHardText, ReviewResponse.Hard],
+            [answerLabel(settings, "flashcardEasyText"), ReviewResponse.Easy],
+            [answerLabel(settings, "flashcardGoodText"), ReviewResponse.Good],
+            [answerLabel(settings, "flashcardHardText"), ReviewResponse.Hard],
         ];
         for (const [difficulty, response] of answers) {
             const save = (): void =>
