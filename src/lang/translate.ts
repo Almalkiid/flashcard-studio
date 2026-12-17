@@ -1,8 +1,11 @@
+import de from "src/lang/de-strings";
 import en, { IBaseLocale } from "src/lang/en-strings";
+import es from "src/lang/es-strings";
+import fr from "src/lang/fr-strings";
 import it from "src/lang/it-strings";
 
 /** The message tables by language code. Missing keys fall back to English. */
-const tables: Record<string, IBaseLocale> = { en, it };
+const tables: Record<string, IBaseLocale> = { de, en, es, fr, it };
 
 let active = "en";
 let warnedAbout: string | null = null;

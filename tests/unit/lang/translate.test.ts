@@ -1,4 +1,7 @@
+import de from "src/lang/de-strings";
 import en from "src/lang/en-strings";
+import es from "src/lang/es-strings";
+import fr from "src/lang/fr-strings";
 import it from "src/lang/it-strings";
 import { currentLocale, fillParameters, pickLocale, setLocale, t } from "src/lang/translate";
 
@@ -64,24 +67,29 @@ describe("pickLocale", () => {
     });
 });
 
-describe("Italian", () => {
+describe.each([
+    { name: "German", code: "de", region: "de-AT", table: de, cancel: "Abbrechen" },
+    { name: "Spanish", code: "es", region: "es-MX", table: es, cancel: "Cancelar" },
+    { name: "French", code: "fr", region: "fr-CA", table: fr, cancel: "Annuler" },
+    { name: "Italian", code: "it", region: "it-IT", table: it, cancel: "Annulla" },
+])("$name", ({ code, region, table, cancel }) => {
     afterEach(() => setLocale("en"));
 
-    test("t() reads Italian for its code and its regional form", () => {
-        for (const code of ["it", "it-IT"]) {
-            setLocale(code);
-            expect(currentLocale()).toBe("it");
-            expect(t("CANCEL")).toBe("Annulla");
+    test("t() reads it for its code and its regional form", () => {
+        for (const given of [code, region]) {
+            setLocale(given);
+            expect(currentLocale()).toBe(code);
+            expect(t("CANCEL")).toBe(cancel);
         }
     });
 
     const parts = (text: string) => (text.match(/\$\{\w+\}|\||<[^>]+>|\{\{|\}\}|::/g) ?? []).sort();
 
     test("has every message, with the same parameters, plural forms and markup as English", () => {
-        expect(Object.keys(it).sort()).toEqual(Object.keys(en).sort());
+        expect(Object.keys(table).sort()).toEqual(Object.keys(en).sort());
         for (const key of Object.keys(en) as (keyof typeof en)[]) {
-            expect([key, parts(it[key])]).toEqual([key, parts(en[key])]);
-            expect([key, it[key].trim()]).not.toEqual([key, ""]);
+            expect([key, parts(table[key])]).toEqual([key, parts(en[key])]);
+            expect([key, table[key].trim()]).not.toEqual([key, ""]);
         }
     });
 });
