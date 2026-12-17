@@ -67,13 +67,19 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
   you choose **Keep Obsidian** or **Keep Anki**; the other side then gets that text.
 - **Deleted in Obsidian / Deleted in Anki:** a card removed on one side. Nothing is deleted on the other side until you
   choose **Delete in Anki**, **Delete in Obsidian** or **Unlink**, and confirm.
+- **Type changed** (under **Fix by hand**): a card you turned into another type, such as a basic card made a cloze, while
+  Anki still has the old type. Neither side is changed until you choose **Change type in Anki** or undo your edit. The
+  card keeps its review history and tags. When the change would lose a card or a field in Anki (a reversed card made
+  basic loses its second card), there is no button: change the type in Anki's card browser with **Change Note Type**,
+  then sync.
 - **Unlinked cards:** cards you chose to leave out. They stay in your notes and Anki, and are not synced until you
   choose **Sync again**.
 - **Moved back to their deck:** notes moved to another deck in Anki. Decks follow your notes, so the sync moved them
   back; nothing to do.
 - **Waiting for a place:** cards new in Anki for a deck whose note can't be made, because a different note already
   sits where it would go. Rename or move that note; the cards come in on the next sync.
-- **Not synced:** cards that can't go to Anki (see below), and where they are.
+- **Not synced:** cards that can't go to Anki (see below), and where they are. A card that is no longer read as a card but
+  still has its `<!--anki:...-->` line is listed here, never as deleted. To delete a card, delete that line too.
 - **Errors:** what went wrong, in plain words, and what to do.
 
 ## Deck notes that need a choice
@@ -128,6 +134,10 @@ moves it would make and asks first.
   kept, and are sent to Anki the next time the desktop syncs. Reviews you do in the Anki phone app reach Obsidian
   after Anki desktop has synced with AnkiWeb.
 - **Image occlusion and image cloze cards are not synced.** They stay in Obsidian and are listed under **Not synced**.
+- **Cards in an Anki filtered deck keep their due date.** While a card is in a custom study session, its date in Obsidian
+  stays as it is. It is updated once the card is back in its own deck.
+- **A cloze card from Anki turns on the curly cloze style.** It is written as `{{1;;answer}}`, so the sync turns that cloze
+  pattern on in the settings, as the import does, and tells you.
 - **Answers count at the time they are sent.** An answer you gave while Anki was closed is recorded in Anki when the
   sync sends it, not at the time you answered.
 - **Anki keeps the schedule for linked decks.** After a sync, Anki's due dates replace Flashcard Studio's. An answer

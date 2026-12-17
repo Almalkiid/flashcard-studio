@@ -83,6 +83,25 @@ export function kindOfModel(modelName: string): ExportKind {
     return "basic";
 }
 
+const OWN_KINDS: ExportKind[] = ["basic", "reversed", "cloze"];
+
+/** Whether a note type is one of the plugin's own (see {@link ensureNoteTypes}). */
+export const isOwnModel = (modelName: string): boolean =>
+    OWN_KINDS.some((kind) => modelFor(kind) === modelName);
+
+/**
+ * Whether a card of a kind can be written into a note of a type. The plugin's own types are for one kind each. Any other
+ * type fits when its name says the kind, or when the card had this kind at the last sync (`linkedKind`: a name like
+ * "Vocabulary" does not tell); for a link from before that was recorded, only a cloze is told from the rest.
+ */
+export function kindFits(kind: ExportKind, modelName: string, linkedKind?: ExportKind): boolean {
+    const named = kindOfModel(modelName);
+    if (isOwnModel(modelName)) return named === kind;
+    if (named === kind && /basic|revers|cloze/i.test(modelName)) return true;
+    if (linkedKind !== undefined) return linkedKind === kind;
+    return (named === "cloze") === (kind === "cloze");
+}
+
 /** The Anki note fields for a card. The card must already have a guid. */
 export function fieldsFor(
     card: LinkedCard,

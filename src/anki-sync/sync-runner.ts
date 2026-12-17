@@ -17,6 +17,7 @@ import {
     guidDecksOf,
     MarkdownCache,
     readAnkiNotes,
+    typeChangeLoses,
 } from "src/anki-sync/apply-anki";
 import {
     applyScheduleUpdates,
@@ -1379,6 +1380,17 @@ export class SyncRunner {
         };
         let actions = await plan();
         let stillThere = await this.stillInNote(actions);
+        // Whether each changed type can be changed from here, or only in Anki
+        const waitingForType = new Set<string | null>();
+        const markByHand = async (): Promise<void> => {
+            waitingForType.clear();
+            for (const action of actions) {
+                if (action.kind !== "unlinked" || action.reason !== "type-changed") continue;
+                waitingForType.add(action.card.guid);
+                if (await typeChangeLoses(client, action.card, action.note.noteId))
+                    action.byHand = true;
+            }
+        };
         // A cloze from Anki is written as `{{1;;answer}}`: the settings must read it before it is in a note, as after an
         // import. One that an earlier version left unreadable is read again the same way
         const clozeNotes = new Set(
@@ -1398,6 +1410,12 @@ export class SyncRunner {
             cards = await collect();
             actions = await plan();
             stillThere = await this.stillInNote(actions);
+        }
+        await markByHand();
+        // The kind each card has while it fits its note, for a type whose name does not tell (see `kindFits`)
+        for (const card of cards) {
+            const record = card.guid === null ? undefined : state.links[card.guid];
+            if (record !== undefined && !waitingForType.has(card.guid)) record.kind = card.kind;
         }
         unreadable = [...stillThere].map(([{ record }, line]) => ({
             path: record.path,
@@ -1506,7 +1524,13 @@ export class SyncRunner {
         }
 
         // Answers to Anki, then Anki's schedules, suspends and flags into the notes
-        const { linked: allLinked } = await linkSegments(client, cards, state.links, cache);
+        // (not for a card whose type waits: its Anki cards are another kind's, so its answers wait too)
+        const { linked: allLinked } = await linkSegments(
+            client,
+            cards.filter((card) => !waitingForType.has(card.guid) || card.guid === null),
+            state.links,
+            cache,
+        );
         // Which card each answer's `id=` token belongs to, kept whichever decks are ticked; an entry goes with its record
         // (an id whose link record is gone stays until after `sendReviews`, which drops its waiting answers)
         const cardIds = (state.cardIds ??= {});

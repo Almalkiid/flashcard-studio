@@ -11,6 +11,10 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 ### Fixed
 
 - The empty note review queue names your review tags instead of showing `${tags}`.
+- Sync with Anki no longer writes wrong due dates while a custom study session is open in Anki. Dates it got wrong before are corrected on the next sync.
+- A card you turn into another type (such as basic to cloze) no longer counts as synced while Anki keeps the old card. It waits in the sync panel with **Change type in Anki**, and nothing is overwritten meanwhile.
+- Cards made in Anki are no longer rewritten there by the next sync when nobody edited them.
+- Cloze cards made in Anki can be read in Obsidian with the default settings, and a card whose hidden line is still in its note is never listed as deleted.
 
 ## [0.27.1]
 

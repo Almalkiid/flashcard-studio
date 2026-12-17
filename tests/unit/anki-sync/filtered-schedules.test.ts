@@ -142,6 +142,6 @@ test("a wrong date an earlier version wrote is put right once, and later passes 
     expect(vault.texts.get(A)).toBe(after);
     expect(written.length).toBeLessThanOrEqual(1);
     expect(
-        fake.calls.slice(asked).some((call) => String(call.params.query).includes("prop:due")),
+        fake.calls.slice(asked).some((call) => JSON.stringify(call.params).includes("prop:due")),
     ).toBe(false);
 });

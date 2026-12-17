@@ -262,6 +262,39 @@ export class FakeAnki {
             note.mod = this.clock++;
             return null;
         });
+        // Like AnkiConnect 25 with Anki 25.09: every field and the tags are replaced by those given; a card whose place
+        // the new type has keeps its id and history, a new place gets a new card, and a card with no place stays
+        this.on("updateNoteModel", (p) => {
+            const n = p.note as {
+                id: number;
+                modelName: string;
+                fields: Record<string, string>;
+                tags?: string[];
+            };
+            const note = this.notes.get(n.id);
+            const model = this.models.get(n.modelName);
+            if (note === undefined) throw new Error("Note was not found");
+            if (model === undefined) throw new Error(`Model '${n.modelName}' not found`);
+            note.modelName = n.modelName;
+            note.fields = Object.fromEntries(
+                model.inOrderFields.map((name) => [name, n.fields[name] ?? ""]),
+            );
+            note.tags = [...(n.tags ?? [])];
+            note.mod = this.clock++;
+            const places = model.isCloze
+                ? [...note.fields.Text.matchAll(/\{\{c(\d+)::/g)].map(
+                      (found) => Number(found[1]) - 1,
+                  )
+                : model.cardTemplates.map((_template, at) => at);
+            const taken = new Set(note.cards.map((id) => this.cards.get(id)?.ord ?? 0));
+            for (const ord of new Set(places)) {
+                if (taken.has(ord)) continue;
+                const cardId = note.noteId * 10 + ord;
+                note.cards.push(cardId);
+                this.addFakeCard({ cardId, note: note.noteId, ord });
+            }
+            return null;
+        });
         this.on("deleteNotes", (p) => {
             for (const id of p.notes as number[]) {
                 const note = this.notes.get(id);

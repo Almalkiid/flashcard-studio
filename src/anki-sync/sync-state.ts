@@ -3,6 +3,7 @@ import type { DataAdapter } from "obsidian";
 import type { SyncAction } from "src/anki-sync/plan-sync";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { sanitizeFileName } from "src/import-export/deck-note";
+import type { ExportKind } from "src/import-export/export-collector";
 import { cyrb53 } from "src/utils/hash";
 
 /** What is known about one card that is linked to an Anki note. */
@@ -32,6 +33,8 @@ export interface LinkRecord {
      * keeps the stored one.
      */
     acceptedDeck?: string;
+    /** The card's kind when it last fitted its Anki note's type (see `kindFits`). Records from before have none. */
+    kind?: ExportKind;
 }
 
 /**
@@ -280,8 +283,11 @@ export function storeRecords(state: SyncState, records: LinkRecord[]): void {
         const old = state.links[record.guid];
         const stored = old?.linkedAt;
         const kept = stored === undefined ? record : { ...record, linkedAt: stored };
-        state.links[record.guid] =
-            old?.acceptedDeck === undefined ? kept : { ...kept, acceptedDeck: old.acceptedDeck };
+        state.links[record.guid] = {
+            ...kept,
+            ...(old?.acceptedDeck === undefined ? {} : { acceptedDeck: old.acceptedDeck }),
+            ...(record.kind !== undefined || old?.kind === undefined ? {} : { kind: old.kind }),
+        };
     }
 }
 

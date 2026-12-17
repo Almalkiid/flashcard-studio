@@ -33,6 +33,7 @@ import { DeckLine, findDeckLine, setDeckLine } from "src/import-export/guid-comm
  * - deleted in Anki: `delete-in-obsidian`, `unlink` or `send-to-anki` (added again);
  * - a card with a guid that fits no note: `send-to-anki` or `unlink`; a file no longer in a linked deck: `unlink`;
  * - a note only in Anki: `bring-into-obsidian` or `ignore`;
+ * - a card whose kind is no longer its note's: `change-type` (the note gets the card's type and text);
  * - a deck note the deck map does not settle (see {@link DeckNoteChoice});
  * - a whole-note move: `move-to-owner`, `make-note-deck:<deck>` or `leave-cards`;
  * - a pull preview: `add-preview`; a note new in Anki that is already in the vault: `link-existing`.
@@ -46,6 +47,7 @@ export type Resolution =
     | "send-to-anki"
     | "bring-into-obsidian"
     | "ignore"
+    | "change-type"
     | DeckNoteChoice
     | "move-to-owner"
     | `make-note-deck:${string}`
@@ -160,6 +162,8 @@ export function choicesFor(action: SyncAction): Resolution[] {
                 }
                 case "already-in-vault":
                     return ["link-existing"];
+                case "type-changed":
+                    return action.byHand === true ? [] : ["change-type"];
                 default:
                     return [];
             }
@@ -174,6 +178,7 @@ export const ASKS_FIRST: ReadonlySet<Resolution> = new Set<Resolution>([
     "keep-anki",
     "delete-in-anki",
     "delete-in-obsidian",
+    "change-type",
 ]);
 
 /**
@@ -362,6 +367,30 @@ export async function resolveAction(
                 }
             } else if (action.reason === "whole-note-move") {
                 await settleWholeNote(ctx, action, choice);
+            } else if (action.reason === "type-changed") {
+                const { card, note } = action;
+                await expectUnchanged(client, note.noteId, note.mod);
+                const result = await applyToAnki(
+                    client,
+                    [
+                        {
+                            kind: "push-update",
+                            card,
+                            noteId: note.noteId,
+                            noteMod: note.mod,
+                            ...(note.fieldsHtml === undefined ? {} : { noteHtml: note.fieldsHtml }),
+                            changeType: true,
+                        },
+                    ],
+                    vault,
+                    ctx.ankiOptions,
+                );
+                if (/unsupported action/i.test(result.failed[0]?.error ?? ""))
+                    throw new Error(
+                        "This AnkiConnect can't change a note's type. Update AnkiConnect, or change the type in Anki, then sync.",
+                    );
+                throwIfFailed(result);
+                store(state, result, now);
             } else if (action.reason === "already-in-vault") {
                 // Linked as a pass links an imported card to its note: the guid into the note's FS id, and a record
                 const { card, note } = action;

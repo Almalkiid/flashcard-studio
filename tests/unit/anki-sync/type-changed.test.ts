@@ -1,0 +1,196 @@
+/**
+ * A card whose kind (basic, reversed, cloze) is no longer its Anki note's: neither side's text is written until the
+ * user changes the note's type, with the panel's button when no Anki card or field is lost by it, else in Anki.
+ */
+import { modelFor } from "src/anki-sync/note-types";
+import { SyncAction } from "src/anki-sync/plan-sync";
+import { choicesFor } from "src/anki-sync/resolve";
+
+import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
+import { FakeNote } from "./fake-anki";
+import { settings, setup } from "./sync-setup";
+
+beforeAll(() => unitTestSetupStandardDataStoreAlgorithm(settings));
+
+const A = "Notes/a.md";
+const CONTROL = "plain::card";
+const TEXT = {
+    basic: "hola::hello",
+    reversed: "hola:::hello",
+    cloze: "The capital is ==Madrid==",
+};
+type Kind = keyof typeof TEXT;
+
+/** A linked card of a kind with its Anki cards (one per place, in review), and a control card. */
+async function linked(kind: Kind) {
+    const made = setup({ [A]: `#flashcards/Spanish\n\n${TEXT[kind]}\n\n${CONTROL}\n` });
+    const { fake, vault, runner } = made;
+    await runner.syncNow();
+    const note = [...fake.notes.values()].find((one) => one.fields.Front !== "plain");
+    const control = [...fake.notes.values()].find((one) => one.fields.Front === "plain");
+    const ords = kind === "reversed" ? [0, 1] : [0];
+    note.cards = ords.map((ord) => note.noteId * 10 + ord);
+    for (const ord of ords)
+        fake.addFakeCard({
+            cardId: note.cards[ord],
+            note: note.noteId,
+            ord,
+            type: 2,
+            queue: 2,
+            due: fake.todayIndex + 5,
+            interval: 5,
+            factor: 2500,
+            reps: 7,
+        });
+    await runner.syncNow();
+    const edit = (from: string, to: string) => {
+        const before = vault.texts.get(A);
+        vault.texts.set(A, before.replace(from, to));
+        expect(vault.texts.get(A)).not.toBe(before);
+    };
+    return { ...made, note, control, edit };
+}
+
+const waiting = (actions: SyncAction[]) =>
+    actions.filter((one) => one.kind === "unlinked" && one.reason === "type-changed");
+const fieldsOf = (note: FakeNote) => JSON.stringify([note.modelName, note.fields, note.tags]);
+
+const pairs: [Kind, Kind, boolean][] = [
+    ["basic", "reversed", true],
+    ["basic", "cloze", true],
+    ["cloze", "basic", true],
+    ["cloze", "reversed", true],
+    ["reversed", "basic", false],
+    ["reversed", "cloze", false],
+];
+
+test.each(pairs)("%s to %s: waits, and is never reported as sent", async (from, to, offered) => {
+    const { fake, vault, runner, note, control, edit } = await linked(from);
+    const before = fieldsOf(note);
+    edit(TEXT[from], TEXT[to]);
+    const text = vault.texts.get(A);
+    for (let pass = 0; pass < 2; pass++) {
+        const report = await runner.syncNow();
+        expect([report.pushed, report.pulled, report.errors]).toEqual([0, 0, []]);
+        const [entry] = waiting(report.unlinked);
+        expect(choicesFor(entry)).toEqual(offered ? ["change-type"] : []);
+        expect(fieldsOf(note)).toBe(before);
+        expect(vault.texts.get(A)).toBe(text);
+    }
+    // The other card goes on as before
+    edit(CONTROL, "plain::new card");
+    expect((await runner.syncNow()).pushed).toBe(1);
+    expect(control.fields.Back).toBe("new card");
+    expect(fake.calls.some((call) => call.action === "updateNoteModel")).toBe(false);
+});
+
+test.each(pairs.filter(([, , offered]) => offered))(
+    "%s to %s: the button changes the type, and keeps the tags and the card's history",
+    async (from, to) => {
+        const { fake, runner, note, edit } = await linked(from);
+        note.tags.push("made-in-anki");
+        const [card] = note.cards;
+        edit(TEXT[from], TEXT[to]);
+        const [entry] = waiting((await runner.syncNow()).unlinked);
+        await runner.resolve(entry, "change-type");
+        expect(note.modelName).toBe(modelFor(to));
+        expect(Object.values(note.fields).join()).toContain(to === "cloze" ? "Madrid" : "hola");
+        expect(note.fields["FS id"]).toMatch(/^fs-/);
+        expect(note.tags).toContain("made-in-anki");
+        expect(note.cards).toHaveLength(to === "reversed" ? 2 : 1);
+        expect(fake.cards.get(card)).toMatchObject({ reps: 7, interval: 5 });
+        const after = await runner.syncNow();
+        expect([after.pushed, after.pulled, after.errors]).toEqual([0, 0, []]);
+        expect(after.unlinked).toEqual([]);
+    },
+);
+
+test("an Anki edit made while the card waits does not overwrite the note", async () => {
+    const { fake, vault, runner, note, edit } = await linked("cloze");
+    edit(TEXT.cloze, "What is blue?::the sky");
+    await runner.syncNow();
+    const text = vault.texts.get(A);
+    note.fields.Text = "The capital of Spain is {{c1::Madrid}}";
+    note.mod += 1000;
+    const report = await runner.syncNow();
+    expect(vault.texts.get(A)).toBe(text);
+    expect(report.conflicts).toEqual([]);
+    expect(waiting(report.unlinked)).toHaveLength(1);
+    expect(fake.notes.size).toBe(2);
+});
+
+test("the button writes nothing when Anki's note changed since it was listed", async () => {
+    const { runner, note, edit } = await linked("basic");
+    edit(TEXT.basic, TEXT.cloze);
+    const [entry] = waiting((await runner.syncNow()).unlinked);
+    note.fields.Back = "edited in Anki";
+    note.mod += 1000;
+    const before = fieldsOf(note);
+    await expect(runner.resolve(entry, "change-type")).rejects.toThrow(/changed/);
+    expect(fieldsOf(note)).toBe(before);
+});
+
+test("undoing the edit ends the wait, with nothing written to Anki", async () => {
+    const { runner, note, edit } = await linked("basic");
+    const before = fieldsOf(note);
+    edit(TEXT.basic, TEXT.cloze);
+    await runner.syncNow();
+    edit(TEXT.cloze, TEXT.basic);
+    const report = await runner.syncNow();
+    expect(report.unlinked).toEqual([]);
+    expect(report.pushed).toBe(0);
+    expect(fieldsOf(note)).toBe(before);
+});
+
+test("once the type is changed by hand in Anki, the text goes there", async () => {
+    const { fake, runner, note, edit } = await linked("reversed");
+    edit(TEXT.reversed, "hola::good morning");
+    await runner.syncNow();
+    // Anki's own "Change Note Type": the second card is gone
+    note.modelName = modelFor("basic");
+    fake.cards.delete(note.cards.pop());
+    note.mod += 1000;
+    const report = await runner.syncNow();
+    expect([report.pushed, report.unlinked, report.errors]).toEqual([1, [], []]);
+    expect(note.fields.Back).toBe("good morning");
+});
+
+test("a note of the user's own type is not changed when another field of it has text", async () => {
+    const { runner, note, edit } = await linked("basic");
+    // As a card paired with a note made in Anki
+    note.modelName = "Vocabulary";
+    note.fields = {
+        Word: "hola",
+        Meaning: "hello",
+        Example: "Hola, Ana",
+        "FS id": note.fields["FS id"],
+    };
+    note.mod += 1000;
+    await runner.syncNow();
+    edit(TEXT.basic, TEXT.cloze);
+    const [entry] = waiting((await runner.syncNow()).unlinked);
+    expect(choicesFor(entry)).toEqual([]);
+    expect(note.fields.Example).toBe("Hola, Ana");
+});
+
+test("a reversed card paired with a type of the user's own, whatever its name, is not listed", async () => {
+    const { runner, note, edit } = await linked("reversed");
+    note.modelName = "Vocabulary";
+    note.mod += 1000;
+    expect(waiting((await runner.syncNow()).unlinked)).toEqual([]);
+    edit("hola:::hello", "hola:::hi");
+    expect((await runner.syncNow()).pushed).toBe(1);
+    expect(note.fields.Back).toBe("hi");
+    edit("hola:::hi", "hola::hi");
+    expect(waiting((await runner.syncNow()).unlinked)).toHaveLength(1);
+});
+
+test("an AnkiConnect that cannot change types says so, and nothing is written", async () => {
+    const { fake, runner, note, edit } = await linked("basic");
+    fake.handlers.delete("updateNoteModel");
+    edit(TEXT.basic, TEXT.cloze);
+    const [entry] = waiting((await runner.syncNow()).unlinked);
+    const before = fieldsOf(note);
+    await expect(runner.resolve(entry, "change-type")).rejects.toThrow(/Update AnkiConnect/);
+    expect(fieldsOf(note)).toBe(before);
+});
