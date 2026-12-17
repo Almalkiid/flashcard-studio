@@ -584,7 +584,7 @@ const es: IBaseLocale = {
     ANKI_IMPORT_HELD_FAILED: "No se guardó: ${error}",
     ANKI_IMPORT_RESULT_CLOZE: "Las notas con huecos se escribieron como {{1;;respuesta;;pista}}.",
     ANKI_IMPORT_CLOZE_PATTERN_ADDED:
-        "Se activó en los ajustes el patrón de huecos {{[123;;]respuesta[;;pista]}}, que necesitan las tarjetas con huecos importadas.",
+        "Se activó en los ajustes el patrón de huecos {{[123;;]answer[;;hint]}}, que necesitan las tarjetas con huecos importadas.",
     ANKI_IMPORT_RESULT_FOLDER: "Las notas están en ${folder}.",
     ANKI_IMPORT_ERR_NO_FILE: "Primero elige un archivo.",
     ANKI_IMPORT_ERR_NOT_A_PACKAGE:

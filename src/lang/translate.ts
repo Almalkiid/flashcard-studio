@@ -1,11 +1,40 @@
+import ar from "src/lang/ar-strings";
 import de from "src/lang/de-strings";
 import en, { IBaseLocale } from "src/lang/en-strings";
 import es from "src/lang/es-strings";
 import fr from "src/lang/fr-strings";
+import id from "src/lang/id-strings";
 import it from "src/lang/it-strings";
+import ja from "src/lang/ja-strings";
+import ko from "src/lang/ko-strings";
+import pt from "src/lang/pt-strings";
+import ru from "src/lang/ru-strings";
+import tr from "src/lang/tr-strings";
+import vi from "src/lang/vi-strings";
+import zh from "src/lang/zh-strings";
+import zhTw from "src/lang/zh-tw-strings";
 
-/** The message tables by language code. Missing keys fall back to English. */
-const tables: Record<string, IBaseLocale> = { de, en, es, fr, it };
+/**
+ * The message tables by language code. Missing keys fall back to English. `zh` is Simplified Chinese, and `zh-tw` is
+ * Traditional Chinese.
+ */
+const tables: Record<string, IBaseLocale> = {
+    ar,
+    de,
+    en,
+    es,
+    fr,
+    id,
+    it,
+    ja,
+    ko,
+    pt,
+    ru,
+    tr,
+    vi,
+    zh,
+    "zh-tw": zhTw,
+};
 
 let active = "en";
 let warnedAbout: string | null = null;
