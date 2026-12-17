@@ -26,7 +26,7 @@ export const NEW_WORDING = new Map<string, string>([
     ["Review a note", "Open the next note to review"],
     [
         "There are no notes to review. To add some notes, add the tag 'review' in one of your notes.",
-        "No notes are waiting. Give a note one of these tags to add it to the queue: ${tags}",
+        "No notes are waiting. Give a note one of these tags to add it to the queue: #review",
     ],
     [
         "Click on any note to open it for review. To rate a review click on the 3 dots next to the note.",
