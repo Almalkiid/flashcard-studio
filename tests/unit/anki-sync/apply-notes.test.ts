@@ -724,8 +724,8 @@ describe("applyToNotes", () => {
 
     test("guidCardsOf reads a note's guid cards as the collector reads them", () => {
         expect(guidCardsOf(FILE, settings)).toEqual([
-            { guid: "g1", front: "hola", back: "hello" },
-            { guid: "g2", front: "perro", back: "dog" },
+            { guid: "g1", kind: "basic", front: "hola", back: "hello" },
+            { guid: "g2", kind: "basic", front: "perro", back: "dog" },
         ]);
     });
 

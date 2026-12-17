@@ -151,6 +151,11 @@ export function setup(
             written.push(paths);
             return Promise.resolve();
         },
+        clozesTurnedOn: (changed) => {
+            over.clozePatterns = changed.clozePatterns;
+            over.convertCurlyBracketsToClozes = changed.convertCurlyBracketsToClozes;
+            return Promise.resolve();
+        },
         htmlToMarkdown: (html) => {
             conversions++;
             return simpleHtmlToMarkdown(html);

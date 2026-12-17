@@ -76,6 +76,13 @@ export function modelFor(kind: ExportKind): string {
     return PREFIX + STOCK_NOTETYPE_NAMES[kind];
 }
 
+/** The kind of card a note of a type makes: by the plugin's own types, else by the type's name. */
+export function kindOfModel(modelName: string): ExportKind {
+    if (modelName === modelFor("cloze") || /cloze/i.test(modelName)) return "cloze";
+    if (modelName === modelFor("reversed") || /revers/i.test(modelName)) return "reversed";
+    return "basic";
+}
+
 /** The Anki note fields for a card. The card must already have a guid. */
 export function fieldsFor(
     card: LinkedCard,
