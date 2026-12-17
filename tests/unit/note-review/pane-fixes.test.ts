@@ -301,4 +301,14 @@ describe("the view", () => {
         expect(dumpView(t).subtitle).toContain("No notes are waiting");
         expect(dumpView(t).decks).toEqual([]);
     });
+
+    test("an empty queue names the user's own review tags", () => {
+        const t = makeView(new NoteReviewQueue(), {
+            settings: { tagsToReview: ["#review", "#cia/part1"] },
+        });
+        void t.view.onOpen();
+        expect(dumpView(t).subtitle).toBe(
+            "No notes are waiting. Give a note one of these tags to add it to the queue: #review, #cia/part1",
+        );
+    });
 });

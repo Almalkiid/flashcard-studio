@@ -8,6 +8,10 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 - Italian translation: the plugin follows Obsidian's language when it is set to Italian. The settings tab is still mostly in English.
 
+### Fixed
+
+- The empty note review queue names your review tags instead of showing `${tags}`.
+
 ## [0.27.1]
 
 ### Fixed

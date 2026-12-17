@@ -78,7 +78,7 @@ export class ReviewQueueListView extends ItemView {
         });
         const hint = decks.size > 0 ? "NOTE_REVIEW_QUEUE_HINT" : "NOTE_REVIEW_QUEUE_EMPTY_HINT";
         div(header, "fs-note-review-header-subtitle-wrapper").createDiv({
-            text: t(hint),
+            text: t(hint, { tags: this.settings.tagsToReview.join(", ") }),
             cls: "fs-note-review-header-subtitle",
         });
 
