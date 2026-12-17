@@ -137,7 +137,7 @@ const es: IBaseLocale = {
     WELCOME_HISTORY_DESC:
         "Cada respuesta se guarda en tu bóveda, así que deshacer, los límites y las estadísticas funcionan en todos tus dispositivos.",
     WELCOME_EXAMPLE:
-        "#flashcards\n\n¿Qué significa FSRS::Free Spaced Repetition Scheduler\n\nLa ==curva del olvido== muestra cómo se desvanece la memoria.",
+        "#flashcards\n\n¿Qué significa FSRS?::Free Spaced Repetition Scheduler\n\nLa ==curva del olvido== muestra cómo se desvanece la memoria.",
     WELCOME_MIGRATE:
         "¿Vienes de Spaced Repetition? Tus tarjetas y programaciones ya funcionan. También puedes traer sus ajustes.",
     WELCOME_CREATE_SAMPLE: "Crear un mazo de ejemplo",
@@ -590,7 +590,7 @@ const es: IBaseLocale = {
     ANKI_IMPORT_ERR_NOT_A_PACKAGE:
         "Este archivo no es un paquete de Anki. Elige un archivo .apkg o .colpkg exportado desde Anki.",
     ANKI_IMPORT_ERR_UNSUPPORTED:
-        "Este paquete lo creó una versión de Anki que este complemento aún no puede leer. En Anki, vuelve a exportarlo con la opción «Compatible con versiones antiguas de Anki» activada.",
+        "Este paquete lo creó una versión de Anki que este complemento aún no puede leer. En Anki, vuelve a exportarlo con la opción «Compatibilidad con versiones anteriores de Anki» activada.",
     ANKI_IMPORT_ERR_UNREADABLE: "El paquete está dañado o incompleto (${detail}).",
     ANKI_IMPORT_ERR_EMPTY: "El archivo no tiene notas que importar.",
     ANKI_IMPORT_ERR_FAILED: "Falló la importación: ${detail}",

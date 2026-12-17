@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Spanish, German and French translations: the plugin follows Obsidian's language when it is set to one of them. The settings tab is still mostly in English. The translations have not been checked by native speakers yet, so corrections are welcome.
+
 ## [0.28.0]
 
 ### Added

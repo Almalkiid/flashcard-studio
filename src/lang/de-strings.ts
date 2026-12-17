@@ -161,7 +161,7 @@ const de: IBaseLocale = {
     HOME_LEFT_TODAY: "${count} heute übrig, etwa ${minutes} Min.",
     HOME_DAY_STREAK: "Tage in Folge",
     HOME_CARDS_LEARNED: "Karten gelernt",
-    HOME_RETENTION: "Behaltensquote",
+    HOME_RETENTION: "Erinnerungsquote",
     HOME_CONTINUE_STUDYING: "Weiterlernen",
     HOME_DUE_AND_NEW: "${due} fällig, ${newCount} neu",
     HOME_DUE_TODAY: "${count} heute fällig",
@@ -401,9 +401,9 @@ const de: IBaseLocale = {
     STATS_REVIEW_NOW: "Jetzt wiederholen",
     STATS_TODAY: "Heute",
     STATS_TIME: "Zeit",
-    STATS_RETENTION: "Behaltensquote",
+    STATS_RETENTION: "Erinnerungsquote",
     STATS_NEW_CARDS: "Neue Karten",
-    STATS_DAYS_STUDIED: "Gelernte Tage",
+    STATS_DAYS_STUDIED: "Lerntage",
     STATS_DAY_ONE: "1 Tag",
     STATS_DAY_MANY: "${count} Tage",
     STATS_REVIEWS_ONE: "1 Wiederholung",
@@ -467,7 +467,7 @@ const de: IBaseLocale = {
     STATS_HOURLY_SUMMARY: "Aktivste Stunde ist ${hour}",
     STATS_MODE_REVIEWS: "Wiederholungen",
     STATS_MODE_SUCCESS: "Erfolgsquote",
-    STATS_TRUE_RETENTION_TITLE: "Tatsächliche Behaltensquote",
+    STATS_TRUE_RETENTION_TITLE: "Tatsächliche Erinnerungsquote",
     STATS_TRUE_RETENTION_NOTE:
         "Nur Wiederholungskarten. Es zählt nur die erste Antwort auf eine Karte pro Tag, und „Nochmal“ gilt als nicht behalten.",
     STATS_WEAK_AREAS_TITLE: "Schwache Bereiche",
@@ -520,7 +520,7 @@ const de: IBaseLocale = {
     SESSION_CARDS: "Karten",
     SESSION_TIME: "Zeit",
     SESSION_AGAIN: "Nochmal",
-    SESSION_RETENTION: "Behaltensquote",
+    SESSION_RETENTION: "Erinnerungsquote",
     SESSION_STREAK: "Tage in Folge",
     SESSION_BACK_TO_DECKS: "Zurück zu den Stapeln",
     SESSION_REVIEW_MISTAKES: "Fehler wiederholen (${count})",
@@ -600,7 +600,7 @@ const de: IBaseLocale = {
     ANKI_IMPORT_ERR_NOT_A_PACKAGE:
         "Diese Datei ist kein Anki-Paket. Wähle eine aus Anki exportierte .apkg- oder .colpkg-Datei.",
     ANKI_IMPORT_ERR_UNSUPPORTED:
-        "Dieses Paket wurde mit einer Anki-Version erstellt, die dieses Plugin noch nicht lesen kann. Exportiere es in Anki erneut mit eingeschalteter Option „Unterstützung für ältere Anki-Versionen“.",
+        "Dieses Paket wurde mit einer Anki-Version erstellt, die dieses Plugin noch nicht lesen kann. Exportiere es in Anki erneut mit eingeschalteter Option „Unterstütze ältere Anki-Versionen“.",
     ANKI_IMPORT_ERR_UNREADABLE: "Das Paket ist beschädigt oder unvollständig (${detail}).",
     ANKI_IMPORT_ERR_EMPTY: "Die Datei enthält keine Notizen zum Importieren.",
     ANKI_IMPORT_ERR_FAILED: "Import fehlgeschlagen: ${detail}",
@@ -819,7 +819,7 @@ const de: IBaseLocale = {
     DESKTOP_STUDY_ALL: "Alle lernen · ${count}",
     DESKTOP_TABLE_DECK: "Stapel",
     DESKTOP_TABLE_LEARN: "Lernen",
-    DESKTOP_TABLE_RETENTION: "Behaltensquote",
+    DESKTOP_TABLE_RETENTION: "Erinnerungsquote",
     DESKTOP_ACTIVITY: "Aktivität",
     DESKTOP_ACTIVITY_SUMMARY: "${reviews}, letzte 6 Monate",
     DESKTOP_COMING_UP: "Demnächst",
@@ -1021,7 +1021,7 @@ const de: IBaseLocale = {
     ANKI_STATUS_NOT_ANKICONNECT:
         "Unter dieser Adresse läuft etwas anderes. Installiere AnkiConnect in Anki, oder prüfe die Adresse.",
     ANKI_STATUS_TOO_OLD:
-        "AnkiConnect ist zu alt. Aktualisiere es in Anki unter Werkzeuge, Add-ons.",
+        "AnkiConnect ist zu alt. Aktualisiere es in Anki unter Extras, Erweiterungen.",
     ANKI_STATUS_NO_PROFILE: "In Anki ist kein Profil geöffnet. Öffne dein Profil in Anki.",
     ANKI_STATUS_PAUSED_PROFILE:
         "Pausiert: In Anki ist ein anderes Profil geöffnet. Öffne das verknüpfte Profil, oder verknüpfe dieses in den Einstellungen.",

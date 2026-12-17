@@ -56,8 +56,8 @@ const fr: IBaseLocale = {
     OPEN_NOTE_FOR_REVIEW: "Ouvrir la prochaine note à réviser",
     REVIEW_CARDS: "Étudier les cartes mémoire",
     REVIEW_DIFFICULTY_FILE_MENU: "Évaluer la note\u00a0: ${difficulty}",
-    REVIEW_NOTE_DIFFICULTY_CMD: "Évaluer la note actuelle comme \u00a0«\u00a0${difficulty}\u00a0»",
-    REVIEW_CARD_DIFFICULTY_CMD: "Évaluer la carte actuelle comme \u00a0«\u00a0${difficulty}\u00a0»",
+    REVIEW_NOTE_DIFFICULTY_CMD: "Évaluer la note actuelle comme «\u00a0${difficulty}\u00a0»",
+    REVIEW_CARD_DIFFICULTY_CMD: "Évaluer la carte actuelle comme «\u00a0${difficulty}\u00a0»",
     CRAM_ALL_CARDS: "Bachoter toutes les cartes mémoire",
     REVIEW_ALL_CARDS: "Réviser les cartes mémoire à réviser",
     REVIEW_CARDS_IN_NOTE: "Réviser les cartes mémoire de la note actuelle",
@@ -69,7 +69,7 @@ const fr: IBaseLocale = {
     NOTE_HAS_IGNORED_TAG:
         "La note porte une étiquette exclue de la révision (voir les paramètres).",
     NOTE_IN_IGNORED_FOLDER:
-        "Cette note se trouve dans un dossier ignoré. Vérifiez les \u00a0«\u00a0Skipped folders\u00a0» dans les paramètres.",
+        "Cette note se trouve dans un dossier ignoré. Vérifiez les «\u00a0Skipped folders\u00a0» dans les paramètres.",
     PLEASE_TAG_NOTE:
         "Donnez d'abord à cette note l'une de vos étiquettes de révision. Elles sont listées dans les paramètres.",
     RESPONSE_RECEIVED: "Évaluation enregistrée.",
@@ -89,7 +89,7 @@ const fr: IBaseLocale = {
     // Mots courants
     CONFIRM: "Continuer",
     CLOSE: "Fermer",
-    NEW: "Nouveau",
+    NEW: "Nouvelles",
     YESTERDAY: "Hier",
     TODAY: "Aujourd'hui",
     TOMORROW: "Demain",
@@ -209,7 +209,7 @@ const fr: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Les vérifications du sens ne sont pas toutes d'accord.",
     AI_PRIVACY_LABEL: "Confidentialité",
     AI_PRIVACY_DESC:
-        "Le texte de la note est envoyé lorsque vous générez des cartes. Si \u00a0«\u00a0Vérifier le sens avec l'IA\u00a0» est activé, la question, la réponse attendue et la réponse saisie sont aussi envoyées à l'affichage de la réponse. Dans un examen où \u00a0«\u00a0Vérification des réponses saisies par l'IA\u00a0» est activée, ces trois éléments sont envoyés pour chaque réponse saisie qui ne correspond pas, lors de la soumission.",
+        "Le texte de la note est envoyé lorsque vous générez des cartes. Si «\u00a0Vérifier le sens avec l'IA\u00a0» est activé, la question, la réponse attendue et la réponse saisie sont aussi envoyées à l'affichage de la réponse. Dans un examen où «\u00a0Vérification des réponses saisies par l'IA\u00a0» est activée, ces trois éléments sont envoyés pour chaque réponse saisie qui ne correspond pas, lors de la soumission.",
     // Lecture à voix haute
     READ_ALOUD: "Lire à voix haute",
     // Fin de la lecture à voix haute
@@ -259,9 +259,9 @@ const fr: IBaseLocale = {
         "Sangsue\u00a0: cette carte compte ${lapses} oublis, elle a donc été suspendue. Pensez à la reformuler.",
     LEECH_TAGGED: "Sangsue\u00a0: cette carte compte ${lapses} oublis. Pensez à la reformuler.",
     UNSUSPEND_NOTE_CARDS: "Réactiver les cartes de la note actuelle",
-    UNBURY_NOTE_CARDS: "Désenfouir les cartes de la note actuelle",
+    UNBURY_NOTE_CARDS: "Déterrer les cartes de la note actuelle",
     CARDS_UNSUSPENDED: "Les cartes de cette note ont été réactivées.",
-    CARDS_UNBURIED: "Les cartes de cette note ont été désenfouies.",
+    CARDS_UNBURIED: "Les cartes de cette note ont été déterrées.",
     SHOW_SUSPENDED_CARDS: "Afficher les cartes suspendues",
     SUSPENDED_CARDS_TITLE: "Cartes suspendues",
     SUSPENDED_SEARCH: "Rechercher des cartes et des notes",
@@ -283,7 +283,7 @@ const fr: IBaseLocale = {
     KEPT_HISTORY_COUNT: "${count} cartes retirées avec historique",
     KEPT_HISTORY_COUNT_ONE: "1 carte retirée avec historique",
     KEPT_HISTORY_NONE: "Aucune carte retirée ne garde d'historique.",
-    KEPT_HISTORY_CARDS: "Carte ${numbers} de \u00a0«\u00a0${question}\u00a0»",
+    KEPT_HISTORY_CARDS: "Carte ${numbers} de «\u00a0${question}\u00a0»",
     KEPT_HISTORY_REMOVE: "Supprimer",
     KEPT_HISTORY_REMOVE_ALL: "Tout supprimer (${count})",
     KEPT_HISTORY_CONFIRM_TITLE: "Supprimer ${count} historiques\u00a0?",
@@ -378,8 +378,8 @@ const fr: IBaseLocale = {
     STATS_ERROR: "Impossible de charger les statistiques. Réessayez avec le bouton Actualiser.",
     STATS_DECK_LABEL: "Paquet",
     STATS_ALL_DECKS: "Tous les paquets",
-    STATS_ALL_OF: "Tout \u00a0«\u00a0${deck}\u00a0»",
-    STATS_DECK_LEVEL_LABEL: "Sous-paquet de \u00a0«\u00a0${deck}\u00a0»",
+    STATS_ALL_OF: "Tout «\u00a0${deck}\u00a0»",
+    STATS_DECK_LEVEL_LABEL: "Sous-paquet de «\u00a0${deck}\u00a0»",
     STATS_PROGRESS_TITLE: "Progression",
     STATS_PROGRESS_SUMMARY: "${deck}\u00a0: ${mastered} maîtrisées, ${seen} vues, ${count} cartes",
     STATS_PROGRESS_EMPTY: "Ces paquets ne contiennent encore aucune carte.",
@@ -446,7 +446,7 @@ const fr: IBaseLocale = {
         "Moyenne ${average}, médiane ${median}. Nombre de jours avant que le rappel tombe à 90 %.",
     STATS_DIFFICULTY_TITLE: "Difficulté",
     STATS_DIFFICULTY_SUMMARY: "Moyenne ${average} sur 10. Plus c'est bas, plus c'est facile.",
-    STATS_RETRIEVABILITY_TITLE: "Rappelabilité",
+    STATS_RETRIEVABILITY_TITLE: "Retrouvabilité",
     STATS_RETRIEVABILITY_SUMMARY:
         "Moyenne ${average}. Environ ${known} cartes sur ${total} sont mémorisées en ce moment.",
     STATS_SM2_NOTE: "${count} cartes utilisent la planification SM-2 et ne sont pas incluses.",
@@ -493,7 +493,7 @@ const fr: IBaseLocale = {
     CARD_INFO_INTERVAL: "Intervalle",
     CARD_INFO_STABILITY: "Stabilité",
     CARD_INFO_DIFFICULTY: "Difficulté",
-    CARD_INFO_RETRIEVABILITY: "Rappelabilité",
+    CARD_INFO_RETRIEVABILITY: "Retrouvabilité",
     CARD_INFO_EASE: "Facilité",
     CARD_INFO_REVIEWS: "Révisions",
     CARD_INFO_LAPSES: "Oublis",
@@ -597,7 +597,7 @@ const fr: IBaseLocale = {
     ANKI_IMPORT_ERR_NOT_A_PACKAGE:
         "Ce fichier n'est pas une archive Anki. Choisissez un fichier .apkg ou .colpkg exporté depuis Anki.",
     ANKI_IMPORT_ERR_UNSUPPORTED:
-        "Cette archive a été créée par une version d'Anki que ce plugin ne sait pas encore lire. Dans Anki, exportez-la à nouveau avec l'option \u00a0«\u00a0Prise en charge des anciennes versions d'Anki\u00a0» activée.",
+        "Cette archive a été créée par une version d'Anki que ce plugin ne sait pas encore lire. Dans Anki, exportez-la à nouveau avec l'option «\u00a0Gérer la compatibilité avec les versions antérieures d'Anki\u00a0» activée.",
     ANKI_IMPORT_ERR_UNREADABLE: "L'archive est endommagée ou incomplète (${detail}).",
     ANKI_IMPORT_ERR_EMPTY: "Le fichier ne contient aucune note à importer.",
     ANKI_IMPORT_ERR_FAILED: "Échec de l'import\u00a0: ${detail}",
@@ -710,13 +710,13 @@ const fr: IBaseLocale = {
     AI_ERR_BLOCK:
         "Rien n'a été ajouté, car la carte ${number} ne serait pas relue telle quelle une fois écrite. ${reason}",
     AI_WRITE_SEPARATOR:
-        "Contient \u00a0«\u00a0${separator}\u00a0», ce qui couperait la carte. Modifiez-la avant d'ajouter.",
+        "Contient «\u00a0${separator}\u00a0», ce qui couperait la carte. Modifiez-la avant d'ajouter.",
     AI_WRITE_LONE_SEPARATOR:
-        "A une ligne contenant uniquement \u00a0«\u00a0${separator}\u00a0», ce qui couperait la carte. Modifiez-la avant d'ajouter.",
+        "A une ligne contenant uniquement «\u00a0${separator}\u00a0», ce qui couperait la carte. Modifiez-la avant d'ajouter.",
     AI_WRITE_FENCE:
         "Contient un bloc de code jamais fermé, qui avalerait les cartes suivantes. Modifiez-le avant d'ajouter.",
     AI_WRITE_COMMENT:
-        "A une ligne qui commence par \u00a0«\u00a0<!--\u00a0», ce qui masquerait une partie de la note. Modifiez-la avant d'ajouter.",
+        "A une ligne qui commence par «\u00a0<!--\u00a0», ce qui masquerait une partie de la note. Modifiez-la avant d'ajouter.",
     AI_WRITE_REGION:
         "Vos paramètres utilisent des zones de cartes (\u00a0«\u00a0${marker}\u00a0»), et les cartes multilignes ne sont pas encore écrites dans une zone.",
     AI_WRITE_OTHER:
@@ -877,8 +877,8 @@ const fr: IBaseLocale = {
     EXAM_KIND_ONE: "Choisissez-en une",
     EXAM_KIND_TYPE: "Saisissez votre réponse",
     EXAM_KIND_SELF: "Rappelez-vous, puis vérifiez",
-    EXAM_FLAG: "Drapeau",
-    EXAM_FLAG_LABEL: "Mettre un drapeau sur cette question pour y revenir",
+    EXAM_FLAG: "Marquer",
+    EXAM_FLAG_LABEL: "Marquer cette question pour y revenir",
     EXAM_CLEAR: "Effacer la réponse",
     EXAM_SUBMIT: "Soumettre",
     EXAM_SHOW_ANSWER: "Afficher la réponse",
@@ -888,16 +888,16 @@ const fr: IBaseLocale = {
     EXAM_TIME_ELAPSED: "Temps écoulé jusqu'ici",
     EXAM_MAP: "Questions",
     EXAM_MAP_ANSWERED: "Répondue",
-    EXAM_MAP_FLAGGED: "Avec drapeau",
+    EXAM_MAP_FLAGGED: "Marquée",
     EXAM_MAP_CURRENT: "Actuelle",
     EXAM_MAP_PROGRESS: "${answered} sur ${total} répondues",
     EXAM_MAP_CELL: "Question ${n}, ${state}",
     EXAM_MAP_UNANSWERED: "sans réponse",
-    EXAM_KEYS_HINT: "1–9 choisir · ← → naviguer · F drapeau · Entrée suivante",
+    EXAM_KEYS_HINT: "1–9 choisir · ← → naviguer · F marquer · Entrée suivante",
     EXAM_SUBMIT_TITLE: "Soumettre l'examen\u00a0?",
     EXAM_SUBMIT_ALL_DONE: "Vous avez répondu à toutes les questions.",
     EXAM_SUBMIT_UNANSWERED: "${count} sans réponse",
-    EXAM_SUBMIT_FLAGGED: "${count} avec drapeau pour relecture",
+    EXAM_SUBMIT_FLAGGED: "${count} marquées pour relecture",
     EXAM_SUBMIT_WARNING: "Les questions sans réponse comptent comme fausses.",
     EXAM_KEEP_GOING: "Continuer",
     EXAM_GO_UNANSWERED: "Aller à la première question sans réponse",
@@ -912,7 +912,7 @@ const fr: IBaseLocale = {
     EXAM_TIME_TAKEN: "Temps utilisé",
     EXAM_PASS_LINE: "Seuil de réussite ${percent}\u00a0%",
     EXAM_STAT_UNANSWERED: "Sans réponse",
-    EXAM_STAT_FLAGGED: "Avec drapeau",
+    EXAM_STAT_FLAGGED: "Marquées",
     EXAM_BY_DECK: "Par paquet",
     EXAM_REVIEW: "Vos réponses",
     EXAM_FILTER_ALL: "Toutes · ${count}",
@@ -1020,7 +1020,7 @@ const fr: IBaseLocale = {
     ANKI_STATUS_NOT_ANKICONNECT:
         "Autre chose utilise cette adresse. Installez AnkiConnect dans Anki, ou vérifiez l'adresse.",
     ANKI_STATUS_TOO_OLD:
-        "AnkiConnect est trop ancien. Mettez-le à jour dans Anki, sous Outils, Modules complémentaires.",
+        "AnkiConnect est trop ancien. Mettez-le à jour dans Anki, sous Outils, Greffons.",
     ANKI_STATUS_NO_PROFILE: "Aucun profil n'est ouvert dans Anki. Ouvrez votre profil dans Anki.",
     ANKI_STATUS_PAUSED_PROFILE:
         "En pause\u00a0: un autre profil est ouvert dans Anki. Ouvrez le profil lié, ou liez celui-ci dans les paramètres.",
@@ -1074,7 +1074,7 @@ const fr: IBaseLocale = {
     ANKI_PANEL_TYPE_CHANGED:
         "Vous avez changé le type de cette carte (basique, inversée ou texte à trous), et Anki a toujours l'ancien. Aucun côté n'est modifié tant que le type n'est pas changé dans Anki, ou que vous ne défaites pas votre modification.",
     ANKI_PANEL_TYPE_BY_HAND:
-        "Vous avez changé le type de cette carte, et Anki a toujours l'ancien. Le changer d'ici ferait perdre une carte ou un champ dans Anki. Dans le navigateur de cartes d'Anki, utilisez Changer de type de note pour obtenir ${type}, puis synchronisez.",
+        "Vous avez changé le type de cette carte, et Anki a toujours l'ancien. Le changer d'ici ferait perdre une carte ou un champ dans Anki. Dans le navigateur de cartes d'Anki, utilisez Modifier le type de note pour obtenir ${type}, puis synchronisez.",
     ANKI_PANEL_UNREADABLE:
         "Liée à une carte Anki, mais n'est plus lue comme une carte d'un paquet synchronisé. Remettez-la comme elle était, ou supprimez aussi sa ligne <!--anki:...--> si vous vouliez la supprimer.",
     ANKI_PANEL_NOT_SYNCED: "Non synchronisé",
