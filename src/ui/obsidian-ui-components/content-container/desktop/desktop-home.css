@@ -81,7 +81,7 @@
 
 .fs-dh-mode-close {
     display: flex;
-    margin-right: -4px;
+    margin-inline-end: -4px;
 
     & svg {
         width: 13px;
@@ -208,13 +208,13 @@
             "icon label";
         box-shadow: none;
         border: none;
-        text-align: left;
+        text-align: start;
         border-radius: 0;
         background: transparent;
     }
 
     & .fs-home-tile + .fs-home-tile {
-        border-left: 1px solid var(--fs-border);
+        border-inline-start: 1px solid var(--fs-border);
     }
 
     & .fs-home-tile-icon {
@@ -368,7 +368,7 @@
         font-size: 10.5px;
         font-weight: 600;
         letter-spacing: 0.1em;
-        text-align: left;
+        text-align: start;
         text-transform: uppercase;
         color: var(--fs-text-3);
         background: transparent;
@@ -394,16 +394,16 @@
 
     & .is-num {
         width: 48px;
-        text-align: right;
+        text-align: end;
     }
 
     & .is-retention {
-        padding-left: 28px;
+        padding-inline-start: 28px;
     }
 
     & .is-action {
         width: 1%;
-        text-align: right;
+        text-align: end;
     }
 
     & td.is-new {
@@ -471,7 +471,8 @@
 
     & i {
         position: absolute;
-        inset: 0 auto 0 0;
+        inset-block: 0;
+        inset-inline-start: 0;
         width: var(--fs-fill, 0%);
         border-radius: 99px;
         background-color: var(--fs-green);
@@ -485,7 +486,7 @@
     & b {
         position: absolute;
         top: -3px;
-        left: var(--fs-target, 90%);
+        inset-inline-start: var(--fs-target, 90%);
         width: 2px;
         height: 12px;
         border-radius: 1px;
@@ -494,7 +495,7 @@
 }
 
 .fs-dh-rate {
-    margin-left: 8px;
+    margin-inline-start: 8px;
     font-size: 12.5px;
     color: var(--fs-text-2);
 }
@@ -649,21 +650,21 @@
 
         & th:first-child,
         & td:first-child {
-            padding-left: 16px;
+            padding-inline-start: 16px;
         }
 
         & th:last-child,
         & td:last-child {
-            padding-right: 16px;
+            padding-inline-end: 16px;
         }
 
         & .is-retention {
-            padding-left: 14px;
+            padding-inline-start: 14px;
         }
     }
 
     .fs-dh-rate {
-        margin-left: 6px;
+        margin-inline-start: 6px;
     }
 }
 
@@ -675,7 +676,7 @@
     }
 
     .fs-dh-rate {
-        margin-left: 0;
+        margin-inline-start: 0;
     }
 }
 

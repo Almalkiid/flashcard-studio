@@ -20,7 +20,7 @@
         td {
             border-bottom: var(--fs-rule);
             padding: var(--fs-space-1) var(--fs-space-2);
-            text-align: left;
+            text-align: start;
         }
     }
 

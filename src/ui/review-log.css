@@ -16,7 +16,7 @@
         padding: var(--fs-space-1) var(--fs-space-2);
         border-bottom: var(--fs-rule);
         white-space: nowrap;
-        text-align: left;
+        text-align: start;
     }
 
     th {

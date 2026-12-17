@@ -196,7 +196,7 @@
     & .fs-context {
         font-family: var(--fs-font);
         font-size: var(--fs-caption);
-        padding-right: 36px;
+        padding-inline-end: 36px;
         font-style: normal;
         font-weight: 500;
         overflow: hidden;
@@ -348,7 +348,7 @@
         top: 30px;
         position: absolute;
         z-index: 2;
-        right: max(32px, calc((100% - 720px) / 2 + 32px));
+        inset-inline-end: max(32px, calc((100% - 720px) / 2 + 32px));
         justify-content: center;
         width: 32px;
         border: none;
@@ -490,7 +490,8 @@
     & .fs-answer-toast {
         top: 66px;
         bottom: auto;
-        padding: 6px 6px 6px 16px;
+        padding-block: 6px;
+        padding-inline: 16px 6px;
         border-radius: 999px;
         border: 1px solid var(--fs-border);
         background-color: var(--fs-surface);
@@ -611,7 +612,7 @@
         font-family: var(--fs-font);
         font-size: 10px;
         padding: 0;
-        right: 10px;
+        inset-inline-end: 10px;
         bottom: unset;
     }
 
@@ -691,7 +692,7 @@ body:not(.is-mobile) .fs-card-container.fs-keys-anki:not(.fs-custom-hotkeys) {
 
     & .fs-card-star {
         top: 24px;
-        right: 26px;
+        inset-inline-end: 26px;
     }
 
     & .fs-response {

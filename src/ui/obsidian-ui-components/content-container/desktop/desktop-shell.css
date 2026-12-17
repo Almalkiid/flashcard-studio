@@ -84,7 +84,7 @@
     min-height: 0;
     padding: 18px 14px;
     background-color: var(--fs-side);
-    border-right: 1px solid var(--fs-border);
+    border-inline-end: 1px solid var(--fs-border);
 }
 
 .fs-desktop-brand {
@@ -183,7 +183,7 @@
 
 .fs-desktop-nav-badge,
 .fs-desktop-nav-tag {
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: 1px 7px;
     border-radius: 99px;
     font-size: 11.5px;
@@ -228,7 +228,8 @@
     border-radius: 8px;
     gap: 8px;
     font-size: 13px;
-    padding: 6px 10px 6px calc(10px + var(--fs-depth, 0) * 20px);
+    padding-block: 6px;
+    padding-inline: calc(10px + var(--fs-depth, 0) * 20px) 10px;
     cursor: pointer;
     color: var(--fs-text-2);
     transition: background-color 120ms ease;
@@ -274,8 +275,8 @@
 }
 
 .fs-desktop-deck-counts {
-    margin-left: auto;
-    padding-left: 6px;
+    margin-inline-start: auto;
+    padding-inline-start: 6px;
     font-size: 11.5px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -333,7 +334,7 @@
 /* MARK: Study side panel */
 
 .fs-desktop-aside {
-    border-left: 1px solid var(--fs-border);
+    border-inline-start: 1px solid var(--fs-border);
     gap: 16px;
     flex-direction: column;
     display: none;
@@ -374,7 +375,7 @@
 
     & > span:nth-child(even) {
         font-weight: 600;
-        text-align: right;
+        text-align: end;
         font-variant-numeric: tabular-nums;
         color: var(--fs-text);
     }
@@ -656,7 +657,9 @@
 
     & .fs-card-star {
         top: 26px;
-        right: calc((100% - min(var(--fs-card-width), 100% - 2 * var(--fs-stage-pad))) / 2 + 28px);
+        inset-inline-end: calc(
+            (100% - min(var(--fs-card-width), 100% - 2 * var(--fs-stage-pad))) / 2 + 28px
+        );
     }
 
     /* The tiles: under the card, the same width */

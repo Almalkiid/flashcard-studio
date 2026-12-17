@@ -74,7 +74,7 @@ body:not(.is-mobile) .fs-card-container:not(.fs-custom-hotkeys) {
     .fs-response-button::after {
         bottom: 4px;
         content: var(--key-hint);
-        right: 4px;
+        inset-inline-end: 4px;
         position: absolute;
         padding: 3px 4px 2px;
         color: #f7f7f7;

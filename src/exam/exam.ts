@@ -488,21 +488,24 @@ export type ExamKeyAction =
 /**
  * What a key press does in an exam. The keys are read by their place on the keyboard (`code`), not by the character
  * they give, so F works on an Arabic layout, and the number row works on AZERTY, where it gives symbols. A press with
- * Ctrl, Cmd or Alt is a shortcut of the application's, not the exam's.
+ * Ctrl, Cmd or Alt is a shortcut of the application's, not the exam's. Right to left, the next question is on the left.
  */
-export function examKeyAction(event: {
-    key: string;
-    code: string;
-    ctrlKey?: boolean;
-    metaKey?: boolean;
-    altKey?: boolean;
-}): ExamKeyAction | null {
+export function examKeyAction(
+    event: {
+        key: string;
+        code: string;
+        ctrlKey?: boolean;
+        metaKey?: boolean;
+        altKey?: boolean;
+    },
+    rightToLeft = false,
+): ExamKeyAction | null {
     if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return null;
     switch (event.code) {
         case "ArrowRight":
-            return { kind: "next" };
+            return { kind: rightToLeft ? "previous" : "next" };
         case "ArrowLeft":
-            return { kind: "previous" };
+            return { kind: rightToLeft ? "next" : "previous" };
         case "Enter":
         case "NumpadEnter":
             return { kind: "enter" };

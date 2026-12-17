@@ -192,7 +192,8 @@ export default class DeckListComponent {
         self.addEventListener("keydown", (event) => {
             if (event.target !== self) return;
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-            collapsed = event.key === "ArrowLeft";
+            const closes = activeDocument.body.hasClass("mod-rtl") ? "ArrowRight" : "ArrowLeft";
+            collapsed = event.key === closes;
             event.preventDefault();
             this.folding?.remember(key, collapsed);
             show();
