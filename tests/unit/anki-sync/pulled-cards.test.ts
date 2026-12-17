@@ -247,3 +247,17 @@ test("a card from Anki does not run into an open last card of the note", async (
     await runner.syncNow();
     expect(fresh.fields).toEqual({ Front: "new", Back: "card" });
 });
+
+test.each(["open::last  \n", "open::last\t", "open::last\n<!--SR:!2026-12-22,5,250-->  \n"])(
+    "cards from Anki come in when the note ends with the unlinked card %j",
+    async (open) => {
+        const { fake, vault, runner } = setup({ [P]: `${NOTE}\n${open}` });
+        // The same question with another answer, so the last card gets no hidden line
+        fake.addFakeNote({ deck: "Spanish", fields: { Front: "open", Back: "another answer" } });
+        const fresh = fake.addFakeNote({ deck: "Spanish", fields: { Front: "new", Back: "card" } });
+        await runner.syncNow();
+        expect(vault.texts.get(P)).toContain("new\n?\ncard\n<!--anki:");
+        expect(vault.texts.get(P)).toContain(open.trimEnd());
+        expect(fresh.fields).toEqual({ Front: "new", Back: "card" });
+    },
+);

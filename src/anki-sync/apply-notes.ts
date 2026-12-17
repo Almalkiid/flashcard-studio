@@ -634,7 +634,8 @@ export async function applyToNotes(
             unchanged: string,
         ): string => {
             kept = list;
-            const own = cardTextsOf(unchanged, options.settings);
+            // Adding cards trims the end of the note
+            const own = cardTextsOf(unchanged.trimEnd(), options.settings);
             while (kept.length > 0) {
                 let best: typeof list = [];
                 for (const closing of closings) {
