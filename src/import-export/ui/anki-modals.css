@@ -39,7 +39,7 @@
     }
 
     .fs-anki-result-details {
-        padding-left: calc(5 * var(--fs-space-1));
+        padding-inline-start: calc(5 * var(--fs-space-1));
         margin: var(--fs-space-2) 0;
         color: var(--fs-ink-muted);
 

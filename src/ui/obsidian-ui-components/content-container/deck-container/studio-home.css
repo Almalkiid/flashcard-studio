@@ -276,12 +276,12 @@
         box-shadow 140ms ease;
 
     &[data-depth="1"] {
-        margin-left: 18px;
+        margin-inline-start: 18px;
     }
 
     &[data-depth="2"],
     &[data-depth="3"] {
-        margin-left: 36px;
+        margin-inline-start: 36px;
     }
 
     &.is-clickable {

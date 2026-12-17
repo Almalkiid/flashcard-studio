@@ -214,7 +214,7 @@
     flex: 0 1 220px;
     min-width: 0;
     height: 38px;
-    padding-left: 14px;
+    padding-inline-start: 14px;
     border: 1px solid var(--fs-border);
     border-radius: 999px;
     background-color: var(--fs-surface);
@@ -240,7 +240,7 @@
 
 .fs-stats-deck-chevron {
     position: absolute;
-    right: 14px;
+    inset-inline-end: 14px;
     color: var(--fs-text-3);
 }
 
@@ -254,7 +254,8 @@
     min-width: 0;
     height: 36px;
     margin: 0;
-    padding: 0 38px 0 8px;
+    padding-block: 0;
+    padding-inline: 8px 38px;
     border: 0;
     border-radius: 999px;
     background: transparent;
@@ -850,12 +851,12 @@
 .fs-stats-donut-count {
     font-weight: 650;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     color: var(--fs-text);
 }
 
 .fs-stats-donut-percent {
-    text-align: right;
+    text-align: end;
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
     color: var(--fs-text-3);
@@ -1151,7 +1152,7 @@
     position: absolute;
     top: -3px;
     bottom: -3px;
-    left: calc(var(--fs-weak-target, 0.9) * 100%);
+    inset-inline-start: calc(var(--fs-weak-target, 0.9) * 100%);
     width: 2px;
     border-radius: 2px;
     background-color: var(--fs-text-2);
@@ -1174,18 +1175,18 @@
 .fs-stats-retention td {
     border-bottom: 1px solid var(--fs-border);
     padding: 11px 12px;
-    text-align: right;
+    text-align: end;
     white-space: nowrap;
 }
 
 .fs-stats-retention th:first-child,
 .fs-stats-retention td:first-child {
-    padding-left: 0;
+    padding-inline-start: 0;
 }
 
 .fs-stats-retention th:last-child,
 .fs-stats-retention td:last-child {
-    padding-right: 0;
+    padding-inline-end: 0;
 }
 
 .fs-stats-retention tbody tr:last-child th,
@@ -1203,7 +1204,7 @@
 }
 
 .fs-stats-retention tbody th {
-    text-align: left;
+    text-align: start;
     font-size: 14px;
     font-weight: 500;
     color: var(--fs-text-2);

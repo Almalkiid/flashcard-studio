@@ -952,7 +952,7 @@ export class ExamRunner {
         if (this.phase !== "running" || this.dialog !== null || this.stage === null) return;
         // A key that something else took (a sidebar item pressed with Enter) is not the exam's as well
         if (event.defaultPrevented || event.isComposing) return;
-        const action = examKeyAction(event);
+        const action = examKeyAction(event, activeDocument.body.hasClass("mod-rtl"));
         if (action === null || !this.keysAreForTheExam(event)) return;
 
         switch (action.kind) {

@@ -172,7 +172,8 @@
 .fs-studio .fs-card-info-note {
     display: flex;
     align-items: center;
-    padding: 10px 14px 10px 10px;
+    padding-block: 10px;
+    padding-inline: 10px 14px;
     gap: 12px;
     min-width: 0;
     border-radius: var(--fs-radius-md);
@@ -265,7 +266,7 @@
     border-bottom: 1px solid var(--fs-border);
     padding: 10px 14px;
     color: var(--fs-text);
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
 }
 

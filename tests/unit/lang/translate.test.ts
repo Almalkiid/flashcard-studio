@@ -1,6 +1,20 @@
+import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
+import ar from "src/lang/ar-strings";
+import de from "src/lang/de-strings";
 import en from "src/lang/en-strings";
+import es from "src/lang/es-strings";
+import fr from "src/lang/fr-strings";
+import id from "src/lang/id-strings";
 import it from "src/lang/it-strings";
+import ja from "src/lang/ja-strings";
+import ko from "src/lang/ko-strings";
+import pt from "src/lang/pt-strings";
+import ru from "src/lang/ru-strings";
+import tr from "src/lang/tr-strings";
 import { currentLocale, fillParameters, pickLocale, setLocale, t } from "src/lang/translate";
+import vi from "src/lang/vi-strings";
+import zh from "src/lang/zh-strings";
+import zhTw from "src/lang/zh-tw-strings";
 
 describe("fillParameters", () => {
     test("fills each parameter in one pass", () => {
@@ -64,24 +78,43 @@ describe("pickLocale", () => {
     });
 });
 
-describe("Italian", () => {
+describe.each([
+    { name: "Arabic", code: "ar", region: "ar-QA", table: ar, cancel: "إلغاء" },
+    { name: "German", code: "de", region: "de-AT", table: de, cancel: "Abbrechen" },
+    { name: "Spanish", code: "es", region: "es-MX", table: es, cancel: "Cancelar" },
+    { name: "French", code: "fr", region: "fr-CA", table: fr, cancel: "Annuler" },
+    { name: "Indonesian", code: "id", region: "id-ID", table: id, cancel: "Batal" },
+    { name: "Italian", code: "it", region: "it-IT", table: it, cancel: "Annulla" },
+    { name: "Japanese", code: "ja", region: "ja-JP", table: ja, cancel: "キャンセル" },
+    { name: "Korean", code: "ko", region: "ko-KR", table: ko, cancel: "취소" },
+    { name: "Portuguese", code: "pt", region: "pt-BR", table: pt, cancel: "Cancelar" },
+    { name: "Russian", code: "ru", region: "ru-RU", table: ru, cancel: "Отмена" },
+    { name: "Turkish", code: "tr", region: "tr-TR", table: tr, cancel: "İptal" },
+    { name: "Vietnamese", code: "vi", region: "vi-VN", table: vi, cancel: "Hủy" },
+    { name: "Simplified Chinese", code: "zh", region: "zh-CN", table: zh, cancel: "取消" },
+    { name: "Traditional Chinese", code: "zh-tw", region: "zh-TW", table: zhTw, cancel: "取消" },
+])("$name", ({ code, region, table, cancel }) => {
     afterEach(() => setLocale("en"));
 
-    test("t() reads Italian for its code and its regional form", () => {
-        for (const code of ["it", "it-IT"]) {
-            setLocale(code);
-            expect(currentLocale()).toBe("it");
-            expect(t("CANCEL")).toBe("Annulla");
+    test("t() reads it for its code and its regional form", () => {
+        for (const given of [code, region]) {
+            setLocale(given);
+            expect(currentLocale()).toBe(code);
+            expect(t("CANCEL")).toBe(cancel);
         }
     });
 
     const parts = (text: string) => (text.match(/\$\{\w+\}|\||<[^>]+>|\{\{|\}\}|::/g) ?? []).sort();
 
     test("has every message, with the same parameters, plural forms and markup as English", () => {
-        expect(Object.keys(it).sort()).toEqual(Object.keys(en).sort());
+        expect(Object.keys(table).sort()).toEqual(Object.keys(en).sort());
         for (const key of Object.keys(en) as (keyof typeof en)[]) {
-            expect([key, parts(it[key])]).toEqual([key, parts(en[key])]);
-            expect([key, it[key].trim()]).not.toEqual([key, ""]);
+            expect([key, parts(table[key])]).toEqual([key, parts(en[key])]);
+            expect([key, table[key].trim()]).not.toEqual([key, ""]);
         }
+    });
+
+    test("names the cloze pattern exactly as the setting needs it", () => {
+        expect(table.ANKI_IMPORT_CLOZE_PATTERN_ADDED).toContain(CURLY_CLOZE_PATTERN);
     });
 });

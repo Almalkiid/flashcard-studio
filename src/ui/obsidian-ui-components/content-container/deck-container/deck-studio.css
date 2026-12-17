@@ -60,7 +60,7 @@
         &.tree-item-flair {
             font-variant-numeric: tabular-nums;
             font-weight: var(--font-semibold);
-            text-align: right;
+            text-align: end;
             min-width: 2.6em;
             padding: 0;
         }

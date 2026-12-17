@@ -566,6 +566,16 @@ describe("examKeyAction", () => {
         expect(examKeyAction({ key: "Enter", code: "NumpadEnter" })).toEqual({ kind: "enter" });
     });
 
+    test("the arrows swap when the interface runs right to left", () => {
+        expect(examKeyAction({ key: "ArrowLeft", code: "ArrowLeft" }, true)).toEqual({
+            kind: "next",
+        });
+        expect(examKeyAction({ key: "ArrowRight", code: "ArrowRight" }, true)).toEqual({
+            kind: "previous",
+        });
+        expect(examKeyAction({ key: "Enter", code: "Enter" }, true)).toEqual({ kind: "enter" });
+    });
+
     test("F flags on a Latin layout", () => {
         expect(examKeyAction({ key: "f", code: "KeyF" })).toEqual({ kind: "flag" });
         expect(examKeyAction({ key: "F", code: "KeyF" })).toEqual({ kind: "flag" });

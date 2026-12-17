@@ -110,7 +110,7 @@ body {
     --fs-divider-height: 2ch;
     --fs-divider-color: var(--fs-ink-faint);
 
-    border-left: solid var(--fs-divider-color) var(--fs-divider-width);
+    border-inline-start: solid var(--fs-divider-color) var(--fs-divider-width);
     height: var(--fs-divider-height);
     border-radius: 10px;
 }

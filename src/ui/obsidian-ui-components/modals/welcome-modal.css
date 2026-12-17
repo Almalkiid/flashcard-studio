@@ -45,6 +45,7 @@
 
 .fs-welcome-example {
     white-space: pre-wrap;
+    unicode-bidi: plaintext;
     font-size: var(--font-ui-small);
 }
 

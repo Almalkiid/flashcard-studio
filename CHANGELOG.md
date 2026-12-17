@@ -2,6 +2,13 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Thirteen more languages: Arabic, Chinese (Simplified and Traditional), French, German, Indonesian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. The plugin follows Obsidian's language when it is set to one of them. The settings tab is still mostly in English. Corrections from native speakers are welcome.
+- In Arabic the screens run from right to left, and so do the arrow keys in an exam and in the deck list.
+
 ## [0.28.0]
 
 ### Added

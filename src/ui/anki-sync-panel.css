@@ -13,7 +13,7 @@
     }
 
     .fs-anki-sync-now {
-        margin-left: auto;
+        margin-inline-start: auto;
     }
 }
 
@@ -51,7 +51,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--size-2-2);
-    margin-right: auto;
+    margin-inline-end: auto;
 }
 
 .fs-anki-sync-row {
