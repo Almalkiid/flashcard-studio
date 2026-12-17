@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import { ankiDeckName, collectExportNotes } from "src/import-export/export-collector";
 import { formatGuidComment } from "src/import-export/guid-comment";
+import { setLocale } from "src/lang/translate";
 
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
 import { deckFromText } from "./helpers/deck-from-text";
@@ -156,6 +157,20 @@ describe("collectExportNotes", () => {
         ]);
         expect(new Set(notes.map((note) => note.guid)).size).toBe(3);
         expect(notes.every((note) => note.deck === "Anatomy")).toBe(true);
+    });
+
+    test("gives an image occlusion block the same notes and ids in every language", async () => {
+        const text =
+            "#flashcards\n\n```image-occlusion\nimage: [[Heart.png]]\nmask: a rect 0 0 .5 .5 |\n```\n";
+        const english = await collectExportNotes(await deckFromText(text, settings), settings);
+        setLocale("it");
+        try {
+            const italian = await collectExportNotes(await deckFromText(text, settings), settings);
+            expect(english.notes).toHaveLength(1);
+            expect(italian.notes).toEqual(english.notes);
+        } finally {
+            setLocale("en");
+        }
     });
 
     test("an image occlusion block that is not valid is skipped without harm to the other cards", async () => {

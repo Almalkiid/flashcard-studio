@@ -1,4 +1,5 @@
 import en from "src/lang/en-strings";
+import it from "src/lang/it-strings";
 import { currentLocale, fillParameters, pickLocale, setLocale, t } from "src/lang/translate";
 
 describe("fillParameters", () => {
@@ -60,5 +61,27 @@ describe("pickLocale", () => {
         expect(currentLocale()).toBe("en");
         expect(t("DECKS")).toBe(en.DECKS);
         expect(t("NEXT_REVIEW_IN", { interval: "3d" })).toBe("next in 3d");
+    });
+});
+
+describe("Italian", () => {
+    afterEach(() => setLocale("en"));
+
+    test("t() reads Italian for its code and its regional form", () => {
+        for (const code of ["it", "it-IT"]) {
+            setLocale(code);
+            expect(currentLocale()).toBe("it");
+            expect(t("CANCEL")).toBe("Annulla");
+        }
+    });
+
+    const parts = (text: string) => (text.match(/\$\{\w+\}|\||<[^>]+>|\{\{|\}\}|::/g) ?? []).sort();
+
+    test("has every message, with the same parameters, plural forms and markup as English", () => {
+        expect(Object.keys(it).sort()).toEqual(Object.keys(en).sort());
+        for (const key of Object.keys(en) as (keyof typeof en)[]) {
+            expect([key, parts(it[key])]).toEqual([key, parts(en[key])]);
+            expect([key, it[key].trim()]).not.toEqual([key, ""]);
+        }
     });
 });

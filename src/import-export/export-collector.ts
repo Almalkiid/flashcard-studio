@@ -17,7 +17,8 @@ import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
 import { BLANK_LINE_IN_CARD } from "src/import-export/card-builder";
 import { convertClozesToAnki } from "src/import-export/export-cloze";
 import { decodeGuid } from "src/import-export/guid-comment";
-import { t } from "src/lang/translate";
+import en from "src/lang/en-strings";
+import { fillParameters } from "src/lang/translate";
 import { imagePathOf, occlusionSourceOf, parseOcclusionBlock } from "src/occlusion/occlusion-block";
 import { cyrb53 } from "src/utils/hash";
 
@@ -87,10 +88,11 @@ function occlusionSides(text: string): { front: string; back: string }[] {
     const block = source === null ? null : parseOcclusionBlock(source);
     if (block === null) return [];
 
-    const front = `${block.question || t("OCCLUSION_DEFAULT_QUESTION")}\n\n![[${imagePathOf(block.image)}]]`;
+    // English in every language: the note's id is made from these words
+    const front = `${block.question || en.OCCLUSION_DEFAULT_QUESTION}\n\n![[${imagePathOf(block.image)}]]`;
     return block.masks.map((mask, index) => ({
         front,
-        back: mask.label || t("OCCLUSION_MASK_NUMBER", { n: index + 1 }),
+        back: mask.label || fillParameters(en.OCCLUSION_MASK_NUMBER, { n: index + 1 }),
     }));
 }
 

@@ -3,6 +3,7 @@ import { Platform } from "obsidian";
 import { t } from "src/lang/translate";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import type FlashcardStudioPlugin from "src/studio-plugin";
+import { answerLabel } from "src/ui/answer-label";
 import type ContentManager from "src/ui/obsidian-ui-components/content-container/review-screen";
 import { UIState } from "src/ui/ui-state";
 
@@ -53,10 +54,26 @@ function answerCommands(plugin: FlashcardStudioPlugin): AnswerCommand[] {
         run: (review) => void review._processReview(response),
     });
     return [
-        rate("card-review-again", () => settings().flashcardAgainText, ReviewResponse.Again),
-        rate("card-review-hard", () => settings().flashcardHardText, ReviewResponse.Hard),
-        rate("card-review-good", () => settings().flashcardGoodText, ReviewResponse.Good),
-        rate("card-review-easy", () => settings().flashcardEasyText, ReviewResponse.Easy),
+        rate(
+            "card-review-again",
+            () => answerLabel(settings(), "flashcardAgainText"),
+            ReviewResponse.Again,
+        ),
+        rate(
+            "card-review-hard",
+            () => answerLabel(settings(), "flashcardHardText"),
+            ReviewResponse.Hard,
+        ),
+        rate(
+            "card-review-good",
+            () => answerLabel(settings(), "flashcardGoodText"),
+            ReviewResponse.Good,
+        ),
+        rate(
+            "card-review-easy",
+            () => answerLabel(settings(), "flashcardEasyText"),
+            ReviewResponse.Easy,
+        ),
         {
             id: "card-review-show-answer",
             name: () => t("SHOW_ANSWER"),

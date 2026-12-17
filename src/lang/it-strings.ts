@@ -1,12 +1,12 @@
-import type { IBaseLocale } from "./en-strings";
+import type { IBaseLocale } from "src/lang/en-strings";
 
 /**
- * Traduzione italiana di ogni messaggio. Le chiavi sono le stesse di `en.ts`.
+ * Traduzione italiana di ogni messaggio. Le chiavi sono le stesse di `en-strings.ts`.
  * `${nome}` indica un valore che `t()` inserisce: non va tradotto né rimosso.
  */
 const it: IBaseLocale = {
     // Schermata di ripasso ed elenco dei mazzi
-    CRAM_MODE: "Ripassa tutto",
+    CRAM_MODE: "Ripasso intensivo",
     REVIEW_MODE: "Programmate",
     DECKS: "Mazzi",
     DUE_CARDS: "Da ripassare ora",
@@ -106,8 +106,7 @@ const it: IBaseLocale = {
     STATUS_CARDS_DUE: "Carte da ripassare: ${count}",
     STATUS_NOTES_DUE: "Note da ripassare: ${count}",
     STATUS_UPDATE: "${name}: aggiornamento disponibile",
-    STUDIO_NOT_READY:
-        "Flashcard Studio sta ancora leggendo le tue note. Riprova tra un momento.",
+    STUDIO_NOT_READY: "Flashcard Studio sta ancora leggendo le tue note. Riprova tra un momento.",
     STUDIO_START_FAILED: "Impossibile avviare Flashcard Studio: ${reason}",
     STUDIO_SCAN_FAILED:
         "Flashcard Studio non è riuscito a leggere le tue note: ${reason}. Riavvia Obsidian per riprovare.",
@@ -120,7 +119,8 @@ const it: IBaseLocale = {
         "Cancellare la programmazione salvata in questa nota? La nota tornerà a non essere programmata.",
     NOTE_SCHEDULING_DATA_IN_NOTE_DELETION_IN_PROGRESS:
         "Cancellazione della programmazione della nota...",
-    DELETE_SCHEDULING_DATA_OF_CARDS_IN_NOTE: "Cancella la programmazione delle carte di questa nota",
+    DELETE_SCHEDULING_DATA_OF_CARDS_IN_NOTE:
+        "Cancella la programmazione delle carte di questa nota",
     CONFIRM_SCHEDULING_DATA_OF_CARDS_IN_NOTE_DELETION:
         "Cancellare la programmazione salvata di tutte le carte di questa nota? Torneranno a contare come carte nuove.",
     SCHEDULING_DATA_OF_CARDS_IN_NOTE_DELETION_IN_PROGRESS:
@@ -161,7 +161,7 @@ const it: IBaseLocale = {
     HOME_DAILY_GOAL: "Obiettivo giornaliero",
     HOME_CARDS_WORD: "carte",
     HOME_LEFT_TODAY: "${count} rimaste oggi, circa ${minutes} min",
-    HOME_DAY_STREAK: "giorni di fila",
+    HOME_DAY_STREAK: "giorno/i di fila",
     HOME_CARDS_LEARNED: "carte imparate",
     HOME_RETENTION: "ritenzione",
     HOME_CONTINUE_STUDYING: "Continua a studiare",
@@ -206,7 +206,8 @@ const it: IBaseLocale = {
     AI_MEANING_TIMEOUT: "La verifica ha richiesto più di 10 secondi.",
     AI_MEANING_PROVIDER: "Il fornitore di IA non è riuscito a completare la verifica.",
     AI_MEANING_FORMAT: "La risposta dell'IA era incompleta o non valida.",
-    AI_MEANING_CHECKS_DISAGREE: "Le verifiche del significato non hanno dato tutte lo stesso esito.",
+    AI_MEANING_CHECKS_DISAGREE:
+        "Le verifiche del significato non hanno dato tutte lo stesso esito.",
     AI_PRIVACY_LABEL: "Privacy",
     AI_PRIVACY_DESC:
         "Il testo delle note viene inviato quando generi le carte. Se Verifica il significato con l'IA è attiva, quando mostri la risposta vengono inviate anche la domanda, la risposta attesa e la risposta digitata. In un esame con L'IA verifica le risposte digitate attiva, alla consegna gli stessi tre elementi vengono inviati per ogni risposta digitata che non corrisponde.",
@@ -225,7 +226,8 @@ const it: IBaseLocale = {
         "Impossibile annullare questa risposta dopo tre tentativi. Resta registrata; annulla di nuovo per quella precedente.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Impossibile salvare questa risposta: la nota è cambiata. Ripassala di nuovo.",
-    ANSWER_NOT_SAVED_TRY_AGAIN: "Impossibile salvare questa risposta. Rispondi di nuovo per riprovare.",
+    ANSWER_NOT_SAVED_TRY_AGAIN:
+        "Impossibile salvare questa risposta. Rispondi di nuovo per riprovare.",
     ANSWER_SAVED_THEN_FAILED:
         "La risposta è stata salvata, ma un passaggio successivo non è riuscito. Non rispondere di nuovo a questa carta.",
     UNDO_LOG_FAILED:
@@ -234,7 +236,8 @@ const it: IBaseLocale = {
     ANSWER_SAVED_BURY_FAILED:
         "Risposta salvata, ma la sepoltura delle carte sorelle non è riuscita.",
     CHANGE_NOT_SAVED_TRY_AGAIN: "Impossibile salvare questa modifica. Riprova.",
-    CHANGE_SAVED_THEN_FAILED: "La modifica è stata salvata, ma un passaggio successivo non è riuscito.",
+    CHANGE_SAVED_THEN_FAILED:
+        "La modifica è stata salvata, ma un passaggio successivo non è riuscito.",
     CHANGE_NOT_SAVED_NOTE_CHANGED:
         "Impossibile salvare questa modifica: la nota è cambiata. Riprova dopo che si è ricaricata.",
     EDIT_CHANGES_CARD_COUNT:
@@ -325,7 +328,8 @@ const it: IBaseLocale = {
     CUSTOM_STUDY_LIMITS_OFF:
         "I limiti giornalieri sono disattivati nelle impostazioni di programmazione, quindi non c'è nulla da aumentare.",
     CUSTOM_STUDY_INCREASE_NEW: "Aumenta il limite di carte nuove di oggi",
-    CUSTOM_STUDY_INCREASE_NEW_DESC: "Consenti più carte nuove oggi. Il limite torna normale domani.",
+    CUSTOM_STUDY_INCREASE_NEW_DESC:
+        "Consenti più carte nuove oggi. Il limite torna normale domani.",
     CUSTOM_STUDY_INCREASE_REVIEWS: "Aumenta il limite di ripassi di oggi",
     CUSTOM_STUDY_INCREASE_REVIEWS_DESC:
         "Consenti più ripassi oggi, se il limite giornaliero ne ha nascosti alcuni in scadenza. Il limite torna normale domani.",
@@ -514,7 +518,7 @@ const it: IBaseLocale = {
     SESSION_TIME: "Tempo",
     SESSION_AGAIN: "Ripeti",
     SESSION_RETENTION: "Ritenzione",
-    SESSION_STREAK: "giorni di fila",
+    SESSION_STREAK: "giorno/i di fila",
     SESSION_BACK_TO_DECKS: "Torna ai mazzi",
     SESSION_REVIEW_MISTAKES: "Ripassa gli errori (${count})",
     // M4: importazione ed esportazione Anki
@@ -549,15 +553,40 @@ const it: IBaseLocale = {
     ANKI_UNIT_CARDS: "carta|carte",
     ANKI_UNIT_DECKS: "mazzo|mazzi",
     ANKI_UNIT_MEDIA: "file multimediale|file multimediali",
+    ANKI_UNIT_NOTES: "nota|note",
+    ANKI_UNIT_OLDER_NOTES: "nota meno recente|note meno recenti",
+    ANKI_UNIT_NEW_CARDS: "nuova carta|nuove carte",
     ANKI_UNIT_DUPLICATES: "duplicato|duplicati",
     ANKI_IMPORT_RESULT: "Importazione completata: ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Importazione completata: ${cards} in ${decks} (${media}).",
-    ANKI_IMPORT_RESULT_DUPLICATES: "Saltati ${duplicates}, perché già importati.",
+    ANKI_IMPORT_RESULT_DUPLICATES: "Duplicati già importati, quindi saltati: ${duplicates}.",
     ANKI_IMPORT_RESULT_SKIPPED:
-        "Saltate ${skipped}, perché senza fronte, senza retro o con un cloze non valido.",
+        "Carte senza fronte, senza retro o con un cloze non valido, quindi saltate: ${skipped}.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Non presenti nel pacchetto, quindi esclusi: ${names}",
     ANKI_IMPORT_RESULT_REFUSED:
         "Non aggiunte, perché nella nota non verrebbero rilette come le stesse carte: ${names}",
+    ANKI_IMPORT_HELD_NOTHING_ADDED: "${sentence} Non è stato aggiunto nulla.",
+    ANKI_IMPORT_HELD_TWO_OWNERS: "${deck}: due note dichiarano di appartenere a questo mazzo.",
+    ANKI_IMPORT_HELD_NO_EVIDENCE:
+        "${deck}: ${note} potrebbe appartenere a questo mazzo, ma il pacchetto non permette di stabilirlo.",
+    ANKI_IMPORT_HELD_OTHER_DECK:
+        "${deck}: ${note} sembra appartenere a un mazzo con un altro nome.",
+    ANKI_IMPORT_HELD_SEVERAL: "${deck}: ${note} contiene carte di più mazzi.",
+    ANKI_IMPORT_HELD_OWNER_HAS_NOTE:
+        "${deck}: questo mazzo ha già una nota. ${note} può essere solo una sua nota aggiuntiva.",
+    ANKI_IMPORT_HELD_BY_OTHER: "${deck}: in attesa che venga sistemata ${note}.",
+    ANKI_IMPORT_HELD_NO_NOTE: "${deck}: in attesa che venga sistemata una nota dello stesso mazzo.",
+    ANKI_IMPORT_HELD_COLLISION:
+        "${deck}: nel punto in cui andrebbe la nota di questo mazzo c'è già una nota diversa (${note}).",
+    ANKI_IMPORT_HELD_MORE: "Non elencati: altri ${count}.",
+    ANKI_IMPORT_HELD_HOW:
+        "Scegli qui sotto, oppure sistema la nota a mano, poi importa di nuovo il file per aggiungere le carte.",
+    ANKI_IMPORT_HELD_TITLE: "Mazzi in sospeso",
+    ANKI_IMPORT_HELD_DESC:
+        "Queste scelte scrivono solo la riga del mazzo nella nota. Anki non è necessario e nessuna carta viene spostata; gli eventuali spostamenti vengono proposti alla prossima sincronizzazione con Anki.",
+    ANKI_IMPORT_HELD_DONE:
+        "Salvato. Importa di nuovo il file per aggiungere le carte di questo mazzo.",
+    ANKI_IMPORT_HELD_FAILED: "Non salvato: ${error}",
     ANKI_IMPORT_RESULT_CLOZE: "Le note cloze sono state scritte come {{1;;answer;;hint}}.",
     ANKI_IMPORT_CLOZE_PATTERN_ADDED:
         "Nelle impostazioni è stato attivato il modello di cloze {{[123;;]answer[;;hint]}}, necessario per le carte cloze importate.",
@@ -587,7 +616,7 @@ const it: IBaseLocale = {
     ANKI_EXPORT_RESULT_WITH_MEDIA:
         "Esportazione completata: ${cards} da ${decks} (${media}) in ${path}.",
     ANKI_EXPORT_RESULT_MISSING_MEDIA: "Non trovati nel vault, quindi esclusi: ${names}",
-    ANKI_EXPORT_SKIPPED: "Saltate ${skipped}, perché Anki non può mostrarle.",
+    ANKI_EXPORT_SKIPPED: "Carte che Anki non può mostrare, quindi saltate: ${skipped}.",
     ANKI_EXPORT_NOTHING: "Non ci sono carte da esportare nei mazzi scelti.",
     ANKI_EXPORT_ERR_FAILED: "Esportazione non riuscita: ${detail}",
     ANKI_EXPORT_NOT_READY: "Il plugin si sta ancora caricando. Riprova tra un momento.",
@@ -656,7 +685,8 @@ const it: IBaseLocale = {
     AI_ERR_REJECTED:
         "Il fornitore ha rifiutato la richiesta (HTTP ${status}). Controlla il nome del modello.${detail}",
     AI_ERR_NETWORK: "Impossibile raggiungere ${host}. Controlla la connessione.",
-    AI_ERR_NETWORK_URL: "Impossibile raggiungere ${host}. Controlla la connessione e l'URL di base.",
+    AI_ERR_NETWORK_URL:
+        "Impossibile raggiungere ${host}. Controlla la connessione e l'URL di base.",
     AI_ERR_TIMEOUT: "Il fornitore non ha risposto in tempo. Riprova.",
     AI_ERR_SHAPE:
         "La risposta del fornitore non aveva il formato previsto. Controlla il fornitore, il nome del modello e l'URL di base.",
@@ -731,16 +761,18 @@ const it: IBaseLocale = {
     OCCLUSION_ZOOM_OUT: "Riduci",
     OCCLUSION_NEEDS_MASK: "Disegna prima almeno una maschera.",
     OCCLUSION_BLOCK_NOT_FOUND: "Blocco non trovato nella nota. Apri la nota e riprova.",
-    IMAGE_CLOZE_INVALID_LINE: "Impossibile leggere la riga ${line} di questo blocco di cloze su immagine.",
+    IMAGE_CLOZE_INVALID_LINE:
+        "Impossibile leggere la riga ${line} di questo blocco di cloze su immagine.",
     IMAGE_CLOZE_INVALID_BLOCK:
         "Questo blocco di cloze su immagine richiede un'immagine e almeno una maschera.",
     IMAGE_CLOZE_INVALID_CARD: "Impossibile leggere questa carta di cloze su immagine.",
     IMAGE_CLOZE_CARD_NUMBER: "Carta ${n}",
     IMAGE_CLOZE_UNCLOSED:
         "Questo blocco di cloze su immagine non è chiuso: aggiungi sotto una riga con ```.",
-    IMAGE_CLOZE_TWO_BLOCKS: "Questa carta ha due blocchi di cloze su immagine. Tienine uno per carta.",
+    IMAGE_CLOZE_TWO_BLOCKS:
+        "Questa carta ha due blocchi di cloze su immagine. Tienine uno per carta.",
     IMAGE_CLOZE_NOTHING_ASKED:
-        "Nessuna maschera viene chiesta in nessuna carta. Assegna a una maschera un numero di carta oppure una a.",
+        "Nessuna maschera viene chiesta in nessuna carta. Assegna a una maschera un numero di carta oppure la lettera a.",
     IMAGE_CLOZE_BAD_SCHEDULE:
         "Il commento di programmazione di questa carta non è leggibile, quindi non genera carte.",
     IMAGE_CLOZE_EDITOR_TITLE: "Cloze su immagine",
@@ -757,7 +789,8 @@ const it: IBaseLocale = {
         "I cloze su immagine meno recenti nascondono ogni maschera che non chiedono. Disattiva l'opzione per mostrarle, come fanno i cloze di testo.",
     IMAGE_CLOZE_FIELD_PROBLEMS: "Le carte della maschera ${masks} non sono leggibili.",
     IMAGE_CLOZE_FIX_FIELDS: "Correggi prima le carte delle maschere non leggibili.",
-    IMAGE_CLOZE_HINT_COMMENT: "Un suggerimento non può contenere <!--: il blocco non verrebbe letto.",
+    IMAGE_CLOZE_HINT_COMMENT:
+        "Un suggerimento non può contenere <!--: il blocco non verrebbe letto.",
     IMAGE_CLOZE_BLOCK_UNREADABLE:
         "Il blocco non verrebbe letto così come è scritto, quindi non è stato salvato.",
     IMAGE_CLOZE_UNUSED_NUMBERS:
@@ -782,7 +815,7 @@ const it: IBaseLocale = {
     DESKTOP_TAKE_EXAM: "Fai un esame",
     DESKTOP_STUDY_ALL: "Studia tutto · ${count}",
     DESKTOP_TABLE_DECK: "Mazzo",
-    DESKTOP_TABLE_LEARN: "Da imparare",
+    DESKTOP_TABLE_LEARN: "In apprendimento",
     DESKTOP_TABLE_RETENTION: "Ritenzione",
     DESKTOP_ACTIVITY: "Attività",
     DESKTOP_ACTIVITY_SUMMARY: "${reviews}, ultimi 6 mesi",
@@ -854,12 +887,12 @@ const it: IBaseLocale = {
     EXAM_TIME_ELAPSED: "Tempo trascorso finora",
     EXAM_MAP: "Domande",
     EXAM_MAP_ANSWERED: "Con risposta",
-    EXAM_MAP_FLAGGED: "Segnalate",
+    EXAM_MAP_FLAGGED: "Segnalata",
     EXAM_MAP_CURRENT: "Corrente",
     EXAM_MAP_PROGRESS: "${answered} risposte su ${total}",
     EXAM_MAP_CELL: "Domanda ${n}, ${state}",
     EXAM_MAP_UNANSWERED: "senza risposta",
-    EXAM_KEYS_HINT: "1–9 scegli · ← → sposta · F segnala · Invio avanti",
+    EXAM_KEYS_HINT: "1–9 scegli · ← → spostati · F segnala · Invio avanti",
     EXAM_SUBMIT_TITLE: "Consegnare l'esame?",
     EXAM_SUBMIT_ALL_DONE: "Hai risposto a tutte le domande.",
     EXAM_SUBMIT_UNANSWERED: "${count} senza risposta",
@@ -901,7 +934,7 @@ const it: IBaseLocale = {
     EXAM_PICTURE_QUESTION: "Domanda con immagine",
     EXAM_RESUME_TITLE: "Esame non terminato",
     EXAM_RESUME_INTRO:
-        "Un esame è stato iniziato e non terminato. Riprendilo da dove eri rimasto, oppure abbandonalo.",
+        "Un esame è stato iniziato e non terminato. Riprendilo da dove eri rimasto, oppure scartalo.",
     EXAM_RESUME_BUTTON: "Riprendi l'esame",
     EXAM_RESUME_DETAIL: "${current} / ${total} · ${left}",
     EXAM_LEFT: "${time} rimanenti",
@@ -976,7 +1009,7 @@ const it: IBaseLocale = {
     ANKI_SYNC_NOW_CMD: "Sincronizza ora con Anki",
     ANKI_SYNC_TITLE: "Sincronizzazione con Anki",
     ANKI_SYNC_OFF:
-        "La sincronizzazione con Anki è disattivata. Attivala nelle impostazioni, nella sezione Sincronizzazione Anki.",
+        "La sincronizzazione con Anki è disattivata. Attivala nelle impostazioni, nella sezione “Anki sync”.",
     ANKI_STATUS_CONNECTED: "Connesso",
     ANKI_STATUS_SYNCED: "Sincronizzato con Anki",
     ANKI_STATUS_SYNCING: "Sincronizzazione con Anki…",
@@ -1014,8 +1047,13 @@ const it: IBaseLocale = {
         "La nota è stata rinominata, eliminata o ha perso il tag del mazzo. Scollega per smettere di tracciare queste carte; le loro note Anki restano.",
     ANKI_PANEL_ORPHANS: "Note solo in Anki",
     ANKI_PANEL_ORPHANS_DESC:
-        "Queste note Anki provengono da Flashcard Studio, ma nessuna carta nelle tue note le contiene.",
+        "Queste note Anki provengono da Flashcard Studio, ma nessuna carta nelle tue note è collegata a esse.",
     ANKI_PANEL_BY_HAND: "Da sistemare a mano",
+    ANKI_PANEL_FILE_IN_THE_WAY: "In attesa di un posto",
+    ANKI_PANEL_FILE_IN_THE_WAY_DESC:
+        "Nel punto in cui andrebbe la nota del mazzo c'è già una nota diversa. Rinominala o spostala, e le carte arriveranno alla prossima sincronizzazione.",
+    ANKI_PANEL_FILE_IN_THE_WAY_ROW:
+        "${deck}: ${cards} da Anki in attesa. Nota che occupa il posto:",
     ANKI_PANEL_MOVED_BACK: "Riportate nel loro mazzo",
     ANKI_PANEL_MOVED_BACK_DESC:
         "Queste note erano state spostate in un altro mazzo in Anki. I mazzi seguono le tue note, quindi la sincronizzazione le ha riportate indietro.",
@@ -1032,6 +1070,40 @@ const it: IBaseLocale = {
     ANKI_PANEL_NOT_SYNCED: "Non sincronizzate",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Le occlusioni di immagine, i cloze su immagine e i cloze non leggibili restano fuori da Anki.",
+    ANKI_PANEL_NO_SINGLE_DECK: "In una nota senza un unico mazzo: spostala nella nota di un mazzo.",
+    ANKI_PANEL_NOTE_CARDS: "${cards}",
+    ANKI_PANEL_NOTE_DECKS: "In Anki: ${decks}",
+    ANKI_PANEL_NOTE_HINTS: "Possibili mazzi: ${decks}",
+    ANKI_PANEL_REASON_SEVERAL:
+        "Le sue carte sono in più mazzi Anki. Scegli il mazzo a cui appartiene questa nota, oppure lasciala mista.",
+    ANKI_PANEL_REASON_OTHER_DECK:
+        "Le sue carte sono in un mazzo con un altro nome, forse rinominato o unito in Anki.",
+    ANKI_PANEL_REASON_OWNER_HAS_NOTE:
+        "${decks} ha già una nota. Rendi questa una sua nota aggiuntiva.",
+    ANKI_PANEL_REASON_NO_EVIDENCE: "Anki non può stabilire a quale mazzo appartiene questa nota.",
+    ANKI_PANEL_REASON_MOVED: "Alcune delle sue carte sono in un altro mazzo in Anki.",
+    ANKI_PANEL_REASON_NOT_IN_ANKI:
+        "La sua riga del mazzo indica un mazzo che in Anki non esiste: rinominato, eliminato o scritto male.",
+    ANKI_PANEL_REASON_TWO_OWNERS:
+        "Anche un'altra nota dichiara di appartenere a questo mazzo: ${others}",
+    ANKI_PANEL_REASON_HELD: "È in attesa di un'altra nota dello stesso mazzo.",
+    ANKI_PANEL_BULK: "${notes} con un mazzo probabile",
+    ANKI_PANEL_BULK_DESC:
+        "La maggior parte delle loro carte corrisponde a un mazzo in base al testo; alcune sono state modificate. Conferma tutto, oppure scegli per ogni nota.",
+    ANKI_PANEL_NO_TAG_LINE:
+        "La riga 1 di questa nota non è una riga di tag, quindi non è possibile scrivere la riga del mazzo. Metti il tag del mazzo nella riga 1, poi sincronizza.",
+    ANKI_PANEL_WHOLE_NOTE: "${cards} in ${decks}; la nota indica ${deck}.",
+    ANKI_PANEL_PREVIEW:
+        "Da Anki alla nota di ${deck}: ${cards}. Di queste, ${same} con la stessa domanda di carte già presenti nel tuo vault.",
+    ANKI_PANEL_ALREADY_IN_VAULT:
+        "Questa carta Anki è già nel tuo vault. Collegala perché non venga aggiunta due volte.",
+    ANKI_PANEL_ALREADY_IN_VAULT_DIFFERS:
+        "Questa carta Anki somiglia a una carta del tuo vault, ma durante l'importazione il nome di un'immagine o un `::` è stato scritto in modo diverso. Se è la stessa carta, collegala perché non venga aggiunta due volte.",
+    ANKI_PANEL_NO_ONE_DECK:
+        "Questa nota non ha un unico mazzo da confermare: scegli il suo mazzo qui sotto.",
+    ANKI_PANEL_DECK_HAS_NOTE: "${deck} ha già una nota: rendi questa una sua nota aggiuntiva.",
+    ANKI_PANEL_NOT_LINKABLE:
+        "La sua nota non è in un mazzo collegato. Collega quel mazzo, poi sincronizza.",
     ANKI_PANEL_ERRORS: "Errori",
     ANKI_PANEL_NOT_DONE: "Non eseguito: ${error}",
     ANKI_KEEP_OBSIDIAN: "Tieni Obsidian",
@@ -1048,7 +1120,34 @@ const it: IBaseLocale = {
     ANKI_SEND_AGAIN: "Invia di nuovo ad Anki",
     ANKI_BRING_IN: "Porta in Obsidian",
     ANKI_IGNORE: "Ignora",
+    ANKI_THIS_DECK: "Questa nota è di ${deck}",
+    ANKI_EXTRA_OF: "Nota aggiuntiva di ${deck}",
+    ANKI_KEEP_MIXED: "Lascia mista",
+    ANKI_NOT_A_DECK: "Non è la nota di un mazzo Anki",
+    ANKI_OPEN_BOTH: "Apri entrambe le note",
+    ANKI_MAKE_EXTRA: "Rendi questa aggiuntiva",
+    ANKI_CONFIRM_ALL: "Conferma tutto",
+    ANKI_MOVE_TO_OWNER: "Spostale in ${deck}",
+    ANKI_MAKE_NOTE_DECK: "Assegna la nota a ${deck}",
+    ANKI_LEAVE_CARDS: "Lascia queste carte dove sono",
+    ANKI_ADD_PREVIEW: "Aggiungile",
+    ANKI_LINK_EXISTING: "Collegala",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
+    ANKI_CONFIRM_THIS_DECK: "La riga 2 della nota indicherà che appartiene a ${deck}.",
+    ANKI_CONFIRM_MOVES: "Sposta subito ${cards} in Anki in ${deck}, da ${moves}.",
+    ANKI_CONFIRM_NO_MOVES: "Nessuna carta viene spostata in Anki.",
+    ANKI_CONFIRM_ALL_TEXT:
+        "Note da assegnare ai loro mazzi: ${notes}, con ${cards} in totale. Da spostare in Anki: ${moved}.",
+    ANKI_CONFIRM_MIXED: "La nota resta mista e non viene spostato nulla.",
+    ANKI_CONFIRM_NONE:
+        "La nota non appartiene a nessun mazzo Anki. Le sue carte restano dove sono e continuano a sincronizzarsi.",
+    ANKI_CONFIRM_RELEASED:
+        "I suoi mazzi vengono liberati: ${decks}. Avranno note proprie per le nuove carte; le prime ti vengono mostrate prima di essere aggiunte.",
+    ANKI_CONFIRM_MOVE_TO_OWNER: "Sposta ${cards} in Anki in ${deck}, da ${moves}.",
+    ANKI_CONFIRM_MAKE_NOTE_DECK:
+        "La riga 2 della nota indicherà che appartiene a ${deck}. Per ora non viene spostato nulla; le sue carte ancora in ${old} saranno quindi fuori posto, e la prossima sincronizzazione le sposterà in ${deck}, oppure te le elencherà se sono molte.",
+    ANKI_CONFIRM_ADD_PREVIEW:
+        "Aggiunge ${cards} alla nota di ${deck}. Di queste, ${same} con la stessa domanda di una carta già presente nel tuo vault: controllale dopo.",
     ANKI_CONFIRM_KEEP_OBSIDIAN:
         "Il testo Anki di ${count} carta/e viene sostituito dal testo delle tue note.",
     ANKI_CONFIRM_KEEP_ANKI:
