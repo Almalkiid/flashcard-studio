@@ -99,6 +99,11 @@ export interface SyncState {
      */
     pulledCardMods?: {
         scheduler: string;
+        /**
+         * {@link PULL_VERSION} when the schedules were pulled by this way of reading them. Files from before (up to
+         * 0.27.1) have none: a card in a filtered deck gave wrong dates then, so every schedule is pulled again once.
+         */
+        version?: number;
         mods: Record<string, number>;
         schedules?: Record<string, string>;
         /**
@@ -108,6 +113,9 @@ export interface SyncState {
         fromAnki?: Record<string, true>;
     };
 }
+
+/** See `SyncState.pulledCardMods.version`. */
+export const PULL_VERSION = 2;
 
 function emptyState(profile: string): SyncState {
     return {

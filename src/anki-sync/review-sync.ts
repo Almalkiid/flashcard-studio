@@ -656,6 +656,10 @@ export interface PullOptions {
      * Obsidian history is never wiped.
      */
     previouslyPulled?: Set<number>;
+    /** The names of Anki's filtered decks as the pass read them, for a card that has left one since it was read. */
+    filteredDecks?: ReadonlySet<string>;
+    /** Filled with the cards left alone because they are in a filtered deck: they are pulled once they are out of it. */
+    onLoan?: Set<number>;
 }
 
 /**
@@ -668,7 +672,8 @@ export interface PullOptions {
  * - FSRS stability and difficulty come from `/api/v1` `cards.getMany` when Anki has them; otherwise the note's old
  *   values are kept (`keepFields`). The last review is the newest answer in Anki's history (kept when it has none).
  *   The learning step is kept for a learning card and 0 otherwise.
- * - A card in a filtered deck reports its filtered position, not its due: such a card is not supported.
+ * - A card in a filtered deck reports its place there, not its due: it gets no update (see `PullOptions.onLoan`), and
+ *   Anki's day number is never worked out from it.
  */
 export async function pullSchedules(
     client: AnkiConnect,
@@ -692,6 +697,17 @@ export async function pullSchedules(
                 seen[String(id)] !== info.mod,
         ),
     );
+    if (infos.size > 0) {
+        // By the deck each card was read in and by where it is now: a study session can start or end in between
+        const filtered = new Set(
+            await client.call<number[]>("findCards", { query: "deck:filtered" }),
+        );
+        for (const [id, info] of infos)
+            if (filtered.has(id) || options.filteredDecks?.has(info.deckName ?? "") === true) {
+                infos.delete(id);
+                options.onLoan?.add(id);
+            }
+    }
     const ids = [...infos.keys()];
     const dayCard = [...infos.values()].find(
         (info) =>

@@ -47,6 +47,7 @@ import {
 } from "src/anki-sync/review-sync";
 import {
     clearRechecks,
+    PULL_VERSION,
     recordPendingAdds,
     settlePendingAdds,
     storeRecords,
@@ -1503,7 +1504,8 @@ export class SyncRunner {
             schedules?: Record<string, string>;
             fromAnki?: Record<string, true>;
         } =
-            state.pulledCardMods?.scheduler === (settings.algorithm as string)
+            state.pulledCardMods?.scheduler === (settings.algorithm as string) &&
+            state.pulledCardMods.version === PULL_VERSION
                 ? state.pulledCardMods
                 : { mods: {}, schedules: {} };
         // A schedule changed only in Obsidian (a reschedule, a hand edit) is pulled too: Anki keeps the schedule
@@ -1514,7 +1516,10 @@ export class SyncRunner {
         for (const segment of linked)
             if (scheduleOf(segment) !== seenSchedules[String(segment.ankiCardId)])
                 force.add(segment.ankiCardId);
+        const onLoan = new Set<number>();
         const schedules = await pullSchedules(client, linked, {
+            filteredDecks: deckNotes.filtered,
+            onLoan,
             scheduler: settings.algorithm,
             cardInfos: cache.cards,
             seenMods: seen.mods,
@@ -1534,7 +1539,7 @@ export class SyncRunner {
         });
         // A card whose note could not be written keeps its old base, so it is compared again next time
         const notWritten = new Set<string>();
-        const notPulled = new Set<number>();
+        const notPulled = new Set<number>(onLoan);
         for (const { update, error } of onSchedules.failed) {
             report.errors.push(`${placeOf(update.card)}: ${error}`);
             for (const segment of linked)
@@ -1590,6 +1595,7 @@ export class SyncRunner {
         }
         state.pulledCardMods = {
             scheduler: settings.algorithm,
+            version: PULL_VERSION,
             mods,
             schedules: pulledSchedules,
             fromAnki,
