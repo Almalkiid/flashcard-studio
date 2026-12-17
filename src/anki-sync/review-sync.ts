@@ -697,24 +697,27 @@ export async function pullSchedules(
                 seen[String(id)] !== info.mod,
         ),
     );
+    const onLoan = new Set<number>();
     if (infos.size > 0) {
         // By the deck each card was read in and by where it is now: a study session can start or end in between
         const filtered = new Set(
             await client.call<number[]>("findCards", { query: "deck:filtered" }),
         );
-        for (const [id, info] of infos)
+        for (const [id, info] of all)
             if (filtered.has(id) || options.filteredDecks?.has(info.deckName ?? "") === true) {
-                infos.delete(id);
-                options.notPulled?.add(id);
+                onLoan.add(id);
+                if (infos.delete(id)) options.notPulled?.add(id);
             }
     }
     const ids = [...infos.keys()];
-    const dayCard = [...infos.values()].find(
-        (info) =>
+    // Any linked card in review tells Anki's day, changed or not
+    const dayCard = [...(ids.length > 0 ? all : [])].find(
+        ([id, info]) =>
+            !onLoan.has(id) &&
             (info.queue === 2 || info.queue === 3) &&
             typeof info.due === "number" &&
             info.due < EPOCH_SECONDS,
-    );
+    )?.[1];
     const todayIndex = dayCard === undefined ? null : await ankiTodayIndex(client, dayCard);
     const fsrs = options.scheduler === SchedulerKind.FSRS;
     const memory = fsrs
@@ -734,7 +737,7 @@ export async function pullSchedules(
         }
         const due = dueDay(info, today, todayIndex);
         if (due === null) {
-            // Anki's day is not known (no card of the pass is in review): tried again next time
+            // Anki's day is not known (no linked card is in review): tried again next time
             options.notPulled?.add(ankiCardId);
             continue;
         }

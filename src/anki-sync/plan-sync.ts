@@ -1,5 +1,5 @@
 import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
-import { kindFits, NoteShape } from "src/anki-sync/note-types";
+import { kindFits, NoteShape, tellsKind } from "src/anki-sync/note-types";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { isUnder, NoteResult, TextMatch } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
@@ -394,7 +394,13 @@ export function planSync(input: PlanInput): SyncAction[] {
             continue;
         }
         claimed.add(note.noteId);
-        if (!kindFits(card.kind, shapeOf(note), record.kind)) {
+        // A link from before kinds were recorded: an unedited card has the kind it was linked with
+        const linkedKind =
+            record.kind ??
+            (!tellsKind(note.modelName) && cardHash(card.front, card.back) === record.obsidianHash
+                ? card.kind
+                : undefined);
+        if (!kindFits(card.kind, shapeOf(note), linkedKind)) {
             add(card.guid, { kind: "unlinked", reason: "type-changed", card, note });
             placeCard(card, card.guid, note);
             continue;

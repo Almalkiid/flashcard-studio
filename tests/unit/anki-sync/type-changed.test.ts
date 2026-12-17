@@ -2,6 +2,7 @@
  * A card whose kind (basic, reversed, cloze) is no longer its Anki note's: neither side's text is written until the
  * user changes the note's type, with the panel's button when no Anki card or field is lost by it, else in Anki.
  */
+import { cardHash } from "src/anki-sync/card-text";
 import { modelFor } from "src/anki-sync/note-types";
 import { SyncAction } from "src/anki-sync/plan-sync";
 import { choicesFor } from "src/anki-sync/resolve";
@@ -265,3 +266,34 @@ test("an answer to a waiting card is kept without an error, and sent once the ty
     expect((await runner.syncNow()).reviewsSent).toBe(0);
     expect(fake.answers).toHaveLength(1);
 });
+
+test.each(["Lückentext", "Vocabulary"])(
+    "an unedited card an earlier version brought in as basic from cloze text (%s) is not listed",
+    async (modelName) => {
+        const { vault, runner, note, store } = await linked("basic");
+        note.modelName = modelName;
+        note.fields = { Front: "{{c1::Paris}} is in France", Back: "the capital" };
+        note.mod += 1000;
+        // As that version wrote it: the separator in the text protected
+        const front = "{{c1:&#58;Paris}} is in France";
+        vault.texts.set(A, vault.texts.get(A).replace("hola::hello", `${front}\n?\nthe capital`));
+        const state = await store.load("User 1");
+        const obsidianHash = cardHash(front, "the capital");
+        const ankiMarkdownHash = cardHash(note.fields.Front, note.fields.Back);
+        const link = Object.values(state.links).find((one) => one.noteId === note.noteId);
+        Object.assign(link, {
+            obsidianHash,
+            ankiMarkdownHash,
+            ankiMod: note.mod,
+            kind: undefined,
+        });
+        await store.save(state);
+        const before = fieldsOf(note);
+        for (let pass = 0; pass < 2; pass++)
+            expect(await runner.syncNow()).toMatchObject({ unlinked: [], pushed: 0, errors: [] });
+        expect(fieldsOf(note)).toBe(before);
+        // Its kind is known now, so a real change still waits
+        vault.texts.set(A, vault.texts.get(A).replace("\n?\n", "\n??\n"));
+        expect(waiting((await runner.syncNow()).unlinked)).toHaveLength(1);
+    },
+);

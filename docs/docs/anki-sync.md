@@ -79,7 +79,8 @@ The dot in the status bar shows the sync: synced, syncing, **Anki not open**, or
 - **Waiting for a place:** cards new in Anki for a deck whose note can't be made, because a different note already
   sits where it would go. Rename or move that note; the cards come in on the next sync.
 - **Not synced:** cards that can't go to Anki (see below), and where they are. A card that is no longer read as a card but
-  still has its `<!--anki:...-->` line is listed here, never as deleted. To delete a card, delete that line too.
+  still has its `<!--anki:...-->` line is listed here, never as deleted. To delete a card, delete that line too,
+  also in any copy of the note.
 - **Errors:** what went wrong, in plain words, and what to do.
 
 ## Deck notes that need a choice

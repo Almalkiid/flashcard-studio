@@ -159,3 +159,10 @@ test("a suspended card whose date cannot be read yet is read once another card g
     await runner.syncNow();
     expect(vault.texts.get(A)).toMatch(new RegExp(`cc::3\\n<!--SR:!${day(7)},5,250`));
 });
+
+test("a suspended card's date is read from Anki's day of a card that did not change", async () => {
+    const { vault, runner, cards } = await linked();
+    Object.assign(cards[2], { queue: -1, interval: 40, mod: 7000 });
+    await runner.syncNow();
+    expect(vault.texts.get(A)).toMatch(new RegExp(`cc::3\\n<!--SR:!${day(7)},40,250`));
+});

@@ -86,6 +86,9 @@ export interface NoteShape {
 /** A type's name that says the kind; "Vocabulary" or "Lückentext" (the cloze type of a German Anki) does not. */
 const TELLING_NAME = /basic|revers|cloze/i;
 
+/** Whether a type's name says the kind of its cards. */
+export const tellsKind = (modelName: string): boolean => TELLING_NAME.test(modelName);
+
 /** The kind of card a note makes: by its type's name, else by whether its text has an Anki cloze. */
 export function kindOfNote({ modelName, front }: NoteShape): ExportKind {
     if (modelName === modelFor("cloze") || /cloze/i.test(modelName)) return "cloze";

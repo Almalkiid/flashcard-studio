@@ -231,3 +231,19 @@ test("a card moved to another note and no longer read there is not listed as del
     vault.texts.set(OTHER, "#flashcards/Spanish\n\nx::y\n");
     expect((await runner.syncNow()).deletions.length).toBeGreaterThan(0);
 });
+
+test("a card from Anki does not run into an open last card of the note", async () => {
+    const open = "open\n?\nlast answer";
+    const { fake, vault, runner } = setup(
+        { [P]: `${NOTE}\n${open}\n` },
+        { multilineCardEndMarker: "+++" },
+    );
+    // The same question with another answer, so the open card gets no hidden line
+    fake.addFakeNote({ deck: "Spanish", fields: { Front: "open", Back: "another answer" } });
+    const fresh = fake.addFakeNote({ deck: "Spanish", fields: { Front: "new", Back: "card" } });
+    await runner.syncNow();
+    expect(vault.texts.get(P)).toContain(`${open}\n+++\n`);
+    vault.texts.set(P, vault.texts.get(P).replace("last answer", "better answer"));
+    await runner.syncNow();
+    expect(fresh.fields).toEqual({ Front: "new", Back: "card" });
+});

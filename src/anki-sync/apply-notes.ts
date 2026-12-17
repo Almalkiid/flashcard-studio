@@ -185,22 +185,32 @@ export function guidCardsOf(text: string, settings: StudioSettings): GuidCard[] 
     return cards;
 }
 
+/** The text of each card of a note, as the parser cuts them. */
+function cardTextsOf(text: string, settings: StudioSettings): string[] {
+    const [, content] = splitNoteIntoFrontmatterAndContent(text);
+    return parse(content, parserOptionsFromSettings(settings)).map((card) => card.text);
+}
+
 /**
- * Whether a card written into a note reads as one card of its kind, and leaves the card after it whole (a code fence
- * that is never closed takes in all that follows).
+ * A card written into a note as it reads there, or null when it does not read as one card of its kind or does not leave
+ * the card after it whole (a code fence that is never closed takes in all that follows).
  */
-function readsAsOneCard(card: ImportedCard, kind: ExportKind, settings: StudioSettings): boolean {
+function readAsOneCard(
+    card: ImportedCard,
+    kind: ExportKind,
+    settings: StudioSettings,
+): GuidCard | null {
     const markdown = `a\n${settings.multilineCardSeparator}\nb`;
     const frame = cardFrame({ markdown, clozeNeedsCurlyPattern: false }, markersOf(settings));
     const next = { markdown, guid: "next", frame: frame ?? undefined };
     const read = guidCardsOf(formatDeckNote("#tag", [card, next]), settings);
-    return (
+    const whole =
         read.length === 2 &&
         read[0].guid === card.guid &&
         read[0].kind === kind &&
         read[1].front === "a" &&
-        read[1].back === "b"
-    );
+        read[1].back === "b";
+    return whole ? read[0] : null;
 }
 
 const normalise = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -572,7 +582,7 @@ export async function applyToNotes(
     const stampOf = new Map((options.deckMap?.stamps ?? []).map(({ path, line }) => [path, line]));
     const byDeck = new Map<
         string,
-        { action: SyncAction; note: AnkiNoteView; card: ImportedCard }[]
+        { action: SyncAction; note: AnkiNoteView; card: ImportedCard; read: GuidCard }[]
     >();
     for (const action of ready) {
         if (action.kind !== "pull-add" || action.guid === undefined) continue;
@@ -590,12 +600,13 @@ export async function applyToNotes(
         }
         const frame = cardFrame(built, markersOf(options.settings)) ?? undefined;
         const card = { markdown: built.markdown, guid: action.guid, frame };
-        if (!readsAsOneCard(card, kindOfNote(shapeOf(note)), options.settings)) {
+        const read = readAsOneCard(card, kindOfNote(shapeOf(note)), options.settings);
+        if (read === null) {
             result.failed.push({ action, error: NOT_READ_BACK });
             continue;
         }
         const list = byDeck.get(deckKey(note.deck)) ?? [];
-        list.push({ action, note, card });
+        list.push({ action, note, card, read });
         byDeck.set(deckKey(note.deck), list);
     }
     for (const [key, list] of byDeck) {
@@ -613,8 +624,8 @@ export async function applyToNotes(
         }
         const path = entry.path;
         const stamp = stampOf.get(path);
-        // The cards as they read once written, by guid; a card that does not read as itself is left out of the write
-        let written = new Map<string, GuidCard>();
+        // A card that does not read in the note as it does alone is left out of the write, and so is every card when the
+        // note's own cards would read differently
         let kept = list;
         // As the importer: after a closing marker when the card the note ends with is still open
         const closings = [...new Set(["", markersOf(options.settings).end])];
@@ -623,6 +634,7 @@ export async function applyToNotes(
             unchanged: string,
         ): string => {
             kept = list;
+            const own = cardTextsOf(unchanged, options.settings);
             while (kept.length > 0) {
                 let best: typeof list = [];
                 for (const closing of closings) {
@@ -630,13 +642,19 @@ export async function applyToNotes(
                         kept.map(({ card }) => card),
                         closing,
                     );
-                    written = new Map(
+                    const now = cardTextsOf(text, options.settings);
+                    if (own.some((one, at) => now[at] !== one)) continue;
+                    const written = new Map(
                         guidCardsOf(text, options.settings).map((card) => [card.guid, card]),
                     );
-                    const readable = kept.filter(
-                        ({ note, card }) =>
-                            written.get(card.guid ?? "")?.kind === kindOfNote(shapeOf(note)),
-                    );
+                    const readable = kept.filter(({ read }) => {
+                        const found = written.get(read.guid);
+                        return (
+                            found?.kind === read.kind &&
+                            found.front === read.front &&
+                            found.back === read.back
+                        );
+                    });
                     if (readable.length === kept.length) return text;
                     if (readable.length > best.length) best = readable;
                 }
@@ -675,9 +693,7 @@ export async function applyToNotes(
         for (const entryOfList of list)
             if (!kept.includes(entryOfList))
                 result.failed.push({ action: entryOfList.action, error: NOT_READ_BACK });
-        for (const { action, note, card } of kept) {
-            const read = written.get(card.guid ?? "");
-            if (read === undefined) continue;
+        for (const { action, note, card, read } of kept) {
             result.done.push(action);
             result.records.push({
                 guid: card.guid,
