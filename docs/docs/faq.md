@@ -68,6 +68,10 @@ Your provider may have a context limit. Increase it on a local server or generat
 
 Import brings card content, decks, tags, and compatible media; it deliberately does not import review schedules.
 
+## Why did Anki import hold a deck and add nothing?
+
+A note in your vault may be that deck's, and the package can't show which. Nothing is guessed. Choose in the result dialog, then import the file again. See [Deck notes that need a choice](anki-sync.md#deck-notes-that-need-a-choice).
+
 ## Why is an image-occlusion card broken after moving its image?
 
 Obsidian does not update links inside the occlusion code block. Edit its `image:` line to the new path.

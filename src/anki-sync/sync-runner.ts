@@ -10,21 +10,30 @@ import {
     AnkiApplyOptions,
     ankiMediaFetcher,
     ankiMediaLookup,
+    ankiNotesStamp,
     applyToAnki,
     assignGuids,
     errorText,
+    guidDecksOf,
     MarkdownCache,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
 import {
     applyScheduleUpdates,
     applyToNotes,
-    existingDeckTags,
+    guidCardsOf,
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
+import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
 import { ensureNoteTypes } from "src/anki-sync/note-types";
-import { planSync, SyncAction } from "src/anki-sync/plan-sync";
-import { Resolution, resolveAction } from "src/anki-sync/resolve";
+import {
+    AnkiNoteView,
+    clearAcceptedDecks,
+    matchAcrossDecks,
+    planSync,
+    SyncAction,
+} from "src/anki-sync/plan-sync";
+import { Resolution, resolveAction, resolveSendAll } from "src/anki-sync/resolve";
 import {
     AnkiReadCache,
     cardOrd,
@@ -48,8 +57,16 @@ import { Deck } from "src/data/decks/deck";
 import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { StudioSettings } from "src/data/settings-model";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
-import { ImportHost } from "src/import-export/anki-importer";
-import { deckTags } from "src/import-export/deck-note";
+import { ImportHost, startsWithTagLine, vaultFlashcardTags } from "src/import-export/anki-importer";
+import { DeckMap, isUnder, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
+import { byText, deckKey, keyOf } from "src/import-export/deck-map-paths";
+import {
+    deckLevels,
+    deckNotePath,
+    deckTags,
+    isDeckNotePath,
+    tagLevel,
+} from "src/import-export/deck-note";
 import {
     ankiDeckName,
     collectLinkedCards,
@@ -57,6 +74,7 @@ import {
     LinkedCard,
     NotSynced,
 } from "src/import-export/export-collector";
+import { FactsVault, NoteFacts, NoteFactsCache } from "src/import-export/note-facts";
 
 /** How long after the last change to a linked note the sync runs. */
 export const NOTE_CHANGE_DELAY_MS = 5_000;
@@ -97,8 +115,17 @@ export interface SyncReport {
     deletions: SyncAction[];
     /** Cards and notes that need the user to link them (every `unlinked` reason). */
     unlinked: SyncAction[];
+    /** New Anki notes of a released or hinted deck, listed for the user before any is pulled (`pull-preview`). */
+    previews: SyncAction[];
+    /** Deck notes the shared deck map does not settle, for the user to settle in Fix by hand (`deck-note`). */
+    deckNotes: SyncAction[];
     /** Notes moved to another deck in Anki that this pass moved back to their card's deck: noted, nothing to do. */
     movedBack: { deck: string; front: string }[];
+    /**
+     * Decks whose new Anki notes were not pulled because a different file is where the deck's new note would go: per
+     * deck, that file and how many notes wait. Nothing is written into the file; renaming or moving it frees the place.
+     */
+    fileInTheWay: { deck: string; path: string; notes: number }[];
     /** Cards that cannot be synced (image occlusion, image cloze, a cloze that cannot be read). */
     notSynced: number;
     /** Where those cards are. */
@@ -113,7 +140,7 @@ export interface SyncRunnerHost {
     client: AnkiConnect;
     settings(): StudioSettings;
     store: Pick<SyncStateStore, "load" | "save" | "linkedProfile" | "setLinkedProfile">;
-    vault: ImportHost & ExportMediaHost;
+    vault: ImportHost & ExportMediaHost & FactsVault;
     /** The deck tree, up to date with the notes in the vault. */
     deckRoot(): Promise<Deck>;
     /** False until the deck index is built: then nothing is reported as gone. */
@@ -142,7 +169,10 @@ function emptyReport(): SyncReport {
         conflicts: [],
         deletions: [],
         unlinked: [],
+        previews: [],
+        deckNotes: [],
         movedBack: [],
+        fileInTheWay: [],
         notSynced: 0,
         notSyncedCards: [],
         ignoredCards: [],
@@ -155,7 +185,8 @@ function connectionStatus(status: ConnectionStatus): RunnerStatus {
 }
 
 /**
- * The Anki deck each deck name read from Obsidian stands for. A card's deck name comes from its tag
+ * The Anki deck each deck name read from Obsidian stands for, for the cards of a study note (a deck note's cards
+ * take their deck from the deck map, see {@link ankiDeckResolver}). A card's deck name comes from its tag
  * (`#flashcards/Spanish/Irregular-Verbs` is "Spanish::Irregular-Verbs"), and a tag cannot hold every character a deck
  * name can: an Anki deck whose tag, as the importer makes it ({@link deckTags}), gives that name is the deck meant
  * ("Spanish::Irregular Verbs"). A name Anki has as it is stays; one no deck gives stays too (a deck to create).
@@ -163,14 +194,15 @@ function connectionStatus(status: ConnectionStatus): RunnerStatus {
  * @param existing - The tags on the deck notes earlier imports and pulls made (see `existingDeckTags`), so two Anki
  *        decks of one tag are numbered as the import numbered them.
  */
-export function ankiDeckResolver(
+export function tagDeckResolver(
     ankiDecks: string[],
     flashcardTags: string[],
     existing: ReadonlyMap<string, string> = new Map(),
+    reserved: string[] = [],
 ): (deck: string) => string {
     const exact = new Set(ankiDecks);
     const byName = new Map<string, string>();
-    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks, existing);
+    const tags = deckTags(flashcardTags[0] ?? "#flashcards", ankiDecks, existing, reserved);
     for (const deck of [...ankiDecks].sort()) {
         const tag = tags.get(deck);
         if (tag === undefined) continue;
@@ -180,8 +212,40 @@ export function ankiDeckResolver(
     return (deck) => (exact.has(deck) ? deck : (byName.get(deck) ?? deck));
 }
 
+/**
+ * The Anki deck of a deck note's cards, from the shared deck map: the owner's deck for an owned or extra note, and
+ * null for every other outcome (unresolved, mixed, conflict, none, ignored) and for a note not in the map. The note's
+ * line-1 tag is not read: a retag moves nothing in Anki.
+ */
+export function ankiDeckResolver(deckMap: DeckMap): (notePath: string) => string | null {
+    return (notePath) => {
+        const result = deckMap.notes.get(notePath);
+        return result !== undefined &&
+            (result.outcome === "owned" || result.outcome === "extra") &&
+            result.deck !== undefined
+            ? result.deck
+            : null;
+    };
+}
+
+/**
+ * The Anki deck of the cards of every deck note the deck map knows, by note path (see `PlanInput.noteDecks`). An
+ * `ignored` note (a study note named like its folder, or an older note with no guid card) is left out: its cards'
+ * deck stays their tag's, as for any study note.
+ */
+function deckNoteDecks(deckMap: DeckMap): Map<string, string | null> {
+    const deckOf = ankiDeckResolver(deckMap);
+    const decks = new Map<string, string | null>();
+    for (const result of deckMap.notes.values())
+        if (result.outcome !== "ignored") decks.set(result.path, deckOf(result.path));
+    return decks;
+}
+
 /** The one line for every failure whose cause is that Anki could not be reached (Anki closed mid-pass). */
 export const ANKI_UNREACHABLE = "Anki can't be reached";
+
+/** The most cards one batch of "Send to Anki" sends (the state is saved after each batch). */
+const SEND_BATCH = 50;
 
 /** Adds an error line to a report; the line that Anki can't be reached only once. */
 function addError(report: SyncReport, line: string): void {
@@ -193,13 +257,192 @@ const placeOf = (card: LinkedCard): string => `${card.sourcePath}:${card.firstLi
 
 /** What an action is about, for an error. */
 const subjectOf = (action: SyncAction): string =>
-    "card" in action
-        ? placeOf(action.card)
-        : "note" in action
-          ? `Anki note ${action.note.noteId}`
-          : "noteId" in action
-            ? `Anki note ${action.noteId}`
-            : action.record.path;
+    action.kind === "pull-preview"
+        ? `deck ${action.deck}`
+        : "card" in action
+          ? placeOf(action.card)
+          : "note" in action
+            ? `Anki note ${action.note.noteId}`
+            : "noteId" in action
+              ? `Anki note ${action.noteId}`
+              : "record" in action
+                ? action.record.path
+                : action.path;
+
+/** The shared deck map as one pass reads it, and what the pass needs from it besides. */
+interface PassDeckMap {
+    map: DeckMap;
+    facts: NoteFacts[];
+    /** The guids of every note of the vault that holds one, by path. */
+    guidPaths: Map<string, string[]>;
+    /** Per guid, the Anki decks of its note's cards, as the deck map read them. */
+    evidence: ReadonlyMap<string, readonly string[]>;
+    /** Per older note no guid tells of, the text matches of its cards. */
+    textMatches: ReadonlyMap<string, readonly TextMatch[]>;
+    /** Every deck Anki has (filtered decks too). */
+    ankiDecks: string[];
+    /** Anki's filtered decks (read once for the pass). */
+    filtered: Set<string>;
+    /** The decks a mixed or none deck line releases, by deck key: their first new cards are listed, not pulled. */
+    released: Set<string>;
+    /**
+     * The decks the text of a note waiting in Fix by hand points to, by deck key, with the question keys
+     * (`cardHash(front, "")`) of that note's cards: a new card of the deck with one of those questions is listed.
+     */
+    hinted: Map<string, Set<string>>;
+    /** The tag of each deck's cards and the tags no deck takes, for {@link tagDeckResolver}. */
+    tags: Map<string, string>;
+    reserved: string[];
+}
+
+/** Whether a path is an older note's place: named like its folder, under the folder new decks go to. */
+const inPullFolder = (path: string): boolean =>
+    isDeckNotePath(path) && keyOf(path).startsWith(`${keyOf(PULL_TARGET_FOLDER)}/`);
+
+/** The decks whose plain path (see `deckNotePath`) a note is at. */
+const plainPathDecks = (path: string, decks: string[]): string[] =>
+    decks.filter((deck) => keyOf(deckNotePath(PULL_TARGET_FOLDER, deck)) === keyOf(path));
+
+/**
+ * A note other than `path` that owns `deck`, by deck key, or undefined: the deck's owned note in the deck map, or a
+ * note whose deck line says it is the deck's (two such notes are a conflict, and the map holds the deck instead), as
+ * the deck map's own rule counts owners.
+ */
+function otherOwner(
+    deckNotes: Pick<PassDeckMap, "map" | "facts">,
+    deck: string,
+    path: string,
+): string | undefined {
+    const key = deckKey(deck);
+    for (const entry of deckNotes.map.decks.values())
+        if (entry.status === "owned" && deckKey(entry.deck) === key && entry.path !== path)
+            return entry.path ?? undefined;
+    return deckNotes.facts.find(
+        (fact) =>
+            fact.path !== path && fact.line?.kind === "owner" && deckKey(fact.line.deck) === key,
+    )?.path;
+}
+
+/** A whole-note move with the decks of its cards that another note owns (`owned`): those take the note only as an extra. */
+function withOwnedDecks(
+    action: SyncAction,
+    deckNotes: Pick<PassDeckMap, "map" | "facts">,
+): SyncAction {
+    if (action.kind !== "unlinked" || action.reason !== "whole-note-move") return action;
+    const owned = [...new Set(action.cards.map(({ deck }) => deck))]
+        .filter((deck) => otherOwner(deckNotes, deck, action.path) !== undefined)
+        .sort(byText);
+    return owned.length === 0 ? action : { ...action, owned };
+}
+
+/** The deck a choice makes a note the owner of, or null for a choice that makes no owner. */
+function ownerChosen(action: SyncAction, choice: Resolution): string | null {
+    if (choice.startsWith("this-deck:")) return choice.slice("this-deck:".length);
+    if (choice.startsWith("make-note-deck:")) return choice.slice("make-note-deck:".length);
+    if (choice === "confirm-all" && action.kind === "deck-note")
+        return action.decks[0]?.deck ?? null;
+    return null;
+}
+
+/**
+ * The deck notes the deck map does not settle, as Fix by hand lists them (one `deck-note` each, in path order): the
+ * unresolved and conflict notes, and the notes mixed by their cards' decks (a note the user keeps as mixed is not
+ * listed). Each has its guid cards with their Anki decks, the decks it can be made the note of with their cards here
+ * (a deck Anki does not have is left out), the decks its cards' text points to, and, for a conflict, the other notes.
+ */
+export async function listDeckNotes(
+    deckNotes: Pick<PassDeckMap, "map" | "facts" | "evidence" | "textMatches" | "ankiDecks">,
+    vault: Pick<ImportHost, "readText">,
+    links: SyncState["links"] = {},
+): Promise<SyncAction[]> {
+    const { map, evidence, textMatches } = deckNotes;
+    const inAnki = new Set(deckNotes.ankiDecks.map(deckKey));
+    const listed: SyncAction[] = [];
+    for (const fact of [...deckNotes.facts].sort((a, b) => byText(a.path, b.path))) {
+        const result = map.notes.get(fact.path);
+        if (result === undefined) continue;
+        const { outcome } = result;
+        if (
+            outcome !== "unresolved" &&
+            outcome !== "conflict" &&
+            !(outcome === "mixed" && result.reason !== undefined)
+        )
+            continue;
+        const cards = fact.guids.map((guid) => {
+            const accepted = links[guid]?.acceptedDeck;
+            return {
+                guid,
+                decks: [...(evidence.get(guid) ?? [])],
+                ...(accepted === undefined ? {} : { acceptedDeck: accepted }),
+            };
+        });
+        const candidates = new Set(result.candidates.map(deckKey));
+        // A card in a subdeck of a candidate counts for the candidate, as the deck map counts it
+        const countOf = (deck: string): number =>
+            cards.filter((card) =>
+                card.decks.some((from) =>
+                    candidates.has(deckKey(deck))
+                        ? isUnder(from, deck)
+                        : deckKey(from) === deckKey(deck),
+                ),
+            ).length;
+        const seen = new Set<string>();
+        const decks = [...result.candidates, ...result.evidenceDecks]
+            .filter((deck) => {
+                const key = deckKey(deck);
+                if (seen.has(key) || !inAnki.has(key)) return false;
+                seen.add(key);
+                return true;
+            })
+            .map((deck) => ({
+                deck,
+                cards: countOf(deck),
+                owned: otherOwner(deckNotes, deck, fact.path) !== undefined,
+            }))
+            .sort((a, b) => b.cards - a.cards || byText(a.deck, b.deck));
+        const hinted = new Map<string, { deck: string; cards: number }>();
+        for (const match of textMatches.get(fact.path) ?? []) {
+            if (match.decks.length !== 1) continue;
+            const hint = hinted.get(deckKey(match.decks[0])) ?? { deck: match.decks[0], cards: 0 };
+            hint.cards++;
+            hinted.set(deckKey(match.decks[0]), hint);
+        }
+        const claimed = result.candidates[0];
+        const others =
+            outcome === "conflict" && claimed !== undefined
+                ? [...map.notes.values()]
+                      .filter(
+                          (other) =>
+                              other.path !== fact.path &&
+                              other.outcome === "conflict" &&
+                              other.candidates.some((deck) => deckKey(deck) === deckKey(claimed)),
+                      )
+                      .map((other) => other.path)
+                      .sort(byText)
+                : [];
+        // A note of the bulk entry whose deck has a note already can only be an extra note of it: it is listed as such,
+        // never confirmed with the others (Confirm all would fail on it)
+        const bulkOwned =
+            result.bulk === true &&
+            result.candidates.length === 1 &&
+            otherOwner(deckNotes, result.candidates[0], fact.path) !== undefined;
+        const reason = bulkOwned ? "owner-has-note" : result.reason;
+        listed.push({
+            kind: "deck-note",
+            path: fact.path,
+            outcome,
+            ...(reason === undefined ? {} : { reason }),
+            ...(result.bulk === true && !bulkOwned ? { bulk: true as const } : {}),
+            line: fact.line,
+            tagLine: fact.tagLine ?? startsWithTagLine(await vault.readText(fact.path)),
+            cards,
+            decks,
+            hints: [...hinted.values()].sort((a, b) => b.cards - a.cards || byText(a.deck, b.deck)),
+            others,
+        });
+    }
+    return listed;
+}
 
 /**
  * Runs the two-way sync with Anki: one pass at a time, on connecting (`start`), 5 s after a linked note changes, every
@@ -226,6 +469,70 @@ export class SyncRunner {
     private noteTypesReady = false;
     /** Anki notes as Markdown from earlier passes, by note id and `mod` (see `readAnkiNotes`). */
     private readonly converted: MarkdownCache = new Map();
+    /** What every note of the vault says of its deck, read again only for the notes that changed. */
+    private readonly noteFacts = new NoteFactsCache();
+    /** Anki's filtered decks, read again when Anki's list of decks changes (`key`). */
+    private filtered: { key: string; decks: Set<string> } | null = null;
+    /** Anki's notes as read for the text matches of older notes, with the cards and Anki stamp they were read for. */
+    private matchNotes: { key: string; notes: AnkiNoteView[] } | null = null;
+    /** The text matches made from `matchNotes`, with its key and the claimed note ids they were made for. */
+    private matches: { key: string; found: Map<string, TextMatch[]> } | null = null;
+    /**
+     * Per guid, what `guidDecksOf` told of it (its decks, or that its linked note is gone) and the link it was asked
+     * with, valid while Anki's stamp (see `ankiNotesStamp`) is `stamp`: a card moved, a note added, edited or deleted,
+     * or a deck renamed changes the stamp, and the guids are asked again.
+     */
+    private guidDecks: {
+        stamp: string;
+        byGuid: Map<string, { link: number | null; decks: string[] | null; gone: boolean }>;
+    } | null = null;
+
+    /** The guid cards of a note (see `guidCardsOf`), read again only when the note changed. */
+    private guidCards(
+        path: string,
+        settings: StudioSettings,
+    ): Promise<{ guid: string; front: string; back: string }[]> {
+        return this.noteFacts.derived(
+            this.host.vault,
+            path,
+            `guid-cards ${JSON.stringify(settings)}`,
+            (text) => guidCardsOf(text, settings),
+        );
+    }
+
+    /**
+     * `guidDecksOf` for `guids`, asking Anki only of the guids not asked since Anki's stamp last changed (or whose link
+     * changed since): the same answers as asking for all, as nothing that changes them leaves the stamp the same.
+     */
+    private async cachedGuidDecks(
+        guids: string[],
+        links: SyncState["links"],
+        stamp: string,
+        gone: Set<string>,
+    ): Promise<Map<string, string[]>> {
+        if (this.guidDecks?.stamp !== stamp) this.guidDecks = { stamp, byGuid: new Map() };
+        const { byGuid } = this.guidDecks;
+        const linkOf = (guid: string): number | null => links[guid]?.noteId ?? null;
+        const unique = [...new Set(guids)];
+        const ask = unique.filter((guid) => byGuid.get(guid)?.link !== linkOf(guid));
+        if (ask.length > 0) {
+            const lost = new Set<string>();
+            const found = await guidDecksOf(this.host.client, ask, links, lost);
+            for (const guid of ask)
+                byGuid.set(guid, {
+                    link: linkOf(guid),
+                    decks: found.get(guid) ?? null,
+                    gone: lost.has(guid),
+                });
+        }
+        const evidence = new Map<string, string[]>();
+        for (const guid of unique) {
+            const told = byGuid.get(guid);
+            if (told?.decks != null) evidence.set(guid, told.decks);
+            if (told?.gone === true) gone.add(guid);
+        }
+        return evidence;
+    }
 
     /** The report of the last pass that ended, less the entries the user dealt with in the panel since. */
     lastReport: SyncReport | null = null;
@@ -303,7 +610,22 @@ export class SyncRunner {
      * reached, has another profile open, or a side changed since the entry was listed.
      */
     resolve(action: SyncAction, choice: Resolution): Promise<void> {
-        return this.exclusive(() => this.resolveNow(action, choice));
+        return this.exclusive(async () => {
+            const [failed] = await this.resolveNow([action], choice);
+            if (failed !== undefined) throw failed.error;
+        });
+    }
+
+    /**
+     * Carries out one choice for several entries (the panel's "Confirm all" and its selections), one after another as
+     * `resolve` does, with Anki's connection checked and the deck map read once for all of them. Each entry done is
+     * taken off the report; returns the entries that failed, with why. Never rejects for one entry's failure.
+     */
+    resolveAll(
+        actions: SyncAction[],
+        choice: Resolution,
+    ): Promise<{ action: SyncAction; error: Error }[]> {
+        return this.exclusive(() => this.resolveNow(actions, choice));
     }
 
     private exclusive<T>(job: () => Promise<T>): Promise<T> {
@@ -360,23 +682,106 @@ export class SyncRunner {
         }
     }
 
-    private async resolveNow(action: SyncAction, choice: Resolution): Promise<void> {
-        const { client, vault } = this.host;
+    private async resolveNow(
+        actions: SyncAction[],
+        choice: Resolution,
+    ): Promise<{ action: SyncAction; error: Error }[]> {
+        const { client, vault, store } = this.host;
         const settings = this.host.settings();
-        await this.withLinkedState((state) =>
-            resolveAction({ client, vault, state, ...this.options(settings) }, action, choice),
-        );
+        const failed: { action: SyncAction; error: Error }[] = [];
+        const asError = (error: unknown): Error =>
+            error instanceof Error ? error : new Error(errorText(error));
+        const done = new Set<SyncAction>();
+        try {
+            await this.withLinkedState(async (state) => {
+                // Send to Anki: the cards go to Anki SEND_BATCH at a time (one request per batch, not per card), each
+                // as when chosen on its own; the state is saved after each batch (the last as the state is let go)
+                if (choice === "send-to-anki") {
+                    for (let from = 0; from < actions.length; from += SEND_BATCH) {
+                        const batch = actions.slice(from, from + SEND_BATCH);
+                        const errors = await resolveSendAll(
+                            {
+                                client,
+                                vault,
+                                state,
+                                ...this.options(settings),
+                                savePending: () => store.save(state),
+                            },
+                            batch,
+                        );
+                        batch.forEach((action, at) => {
+                            const error = errors[at];
+                            if (error === null) done.add(action);
+                            else failed.push({ action, error });
+                        });
+                        if (from + SEND_BATCH < actions.length) await store.save(state);
+                    }
+                    return;
+                }
+                // Read once for the owner checks of the whole batch; the decks this batch makes owners are added to it
+                let owners: PassDeckMap | null = null;
+                const chosen = new Set<string>();
+                for (const action of actions) {
+                    try {
+                        const options = this.options(settings);
+                        // A choice never makes a second owner: the deck must have no other note now, not only when it
+                        // was listed
+                        const owner = ownerChosen(action, choice);
+                        if (owner !== null && "path" in action) {
+                            owners ??= await this.readDeckMap(state, settings, options.ankiOptions);
+                            if (
+                                chosen.has(deckKey(owner)) ||
+                                otherOwner(owners, owner, action.path) !== undefined
+                            )
+                                throw new Error(
+                                    `${owner} has a note already. Make this one an extra note of it, or sync again.`,
+                                );
+                        }
+                        // A note brought in from Anki goes where the deck map puts its deck's cards, as in a pass; read
+                        // for each, as the one before may have made the deck's note
+                        if (action.kind === "unlinked" && action.reason === "orphan-note")
+                            options.notesOptions.deckMap = (
+                                await this.readDeckMap(state, settings, options.ankiOptions)
+                            ).map;
+                        // Previewed notes too, but with no deck lines: the choice writes the cards it adds and nothing
+                        // else
+                        if (action.kind === "pull-preview")
+                            options.notesOptions.deckMap = {
+                                ...(await this.readDeckMap(state, settings, options.ankiOptions))
+                                    .map,
+                                stamps: [],
+                            };
+                        // Taken before the choice is carried out: it may write the owner line and then fail (a move
+                        // in Anki), and a later entry must not make the deck's second owner
+                        if (owner !== null) chosen.add(deckKey(owner));
+                        await resolveAction({ client, vault, state, ...options }, action, choice);
+                        done.add(action);
+                    } catch (error) {
+                        failed.push({ action, error: asError(error) });
+                    }
+                    // Saved after each entry, as when each was chosen on its own (the last as the state is let go)
+                    if (action !== actions[actions.length - 1]) await store.save(state);
+                }
+            });
+        } catch (error) {
+            for (const action of actions)
+                if (!done.has(action) && !failed.some((entry) => entry.action === action))
+                    failed.push({ action, error: asError(error) });
+        }
         const last = this.lastReport;
-        if (last !== null) {
-            const drop = (list: SyncAction[]) => list.filter((entry) => entry !== action);
+        if (last !== null && done.size > 0) {
+            const drop = (list: SyncAction[]) => list.filter((entry) => !done.has(entry));
             this.lastReport = {
                 ...last,
                 conflicts: drop(last.conflicts),
                 deletions: drop(last.deletions),
                 unlinked: drop(last.unlinked),
+                previews: drop(last.previews),
+                deckNotes: drop(last.deckNotes),
             };
             this.tellReport(this.lastReport);
         }
+        return failed;
     }
 
     /** The executors' options, as a pass and the panel's choices give them. */
@@ -386,7 +791,7 @@ export class SyncRunner {
     } {
         const media = ankiMediaLookup(this.host.vaultPaths());
         const ankiOptions = { htmlToMarkdown: this.host.htmlToMarkdown, ankiMediaToVault: media };
-        const notesOptions = {
+        const notesOptions: NotesApplyOptions = {
             settings,
             targetFolder: PULL_TARGET_FOLDER,
             flashcardTag: settings.flashcardTags[0] ?? "#flashcards",
@@ -404,6 +809,375 @@ export class SyncRunner {
     private setStatus(status: RunnerStatus): void {
         this.status = status;
         for (const listener of this.listeners) listener(status);
+    }
+
+    /**
+     * The names of Anki's filtered decks (the decks of the cards `deck:filtered` finds). The card ids are found every
+     * pass, as a filtered deck is emptied and rebuilt with its name unchanged; their decks are read when the ids change.
+     */
+    private async filteredDecks(): Promise<Set<string>> {
+        const { client } = this.host;
+        const ids = await client.call<number[]>("findCards", { query: "deck:filtered" });
+        const key = [...ids].sort((a, b) => a - b).join(",");
+        if (this.filtered?.key === key) return this.filtered.decks;
+        const decks = new Set<string>();
+        if (ids.length > 0) {
+            const cards = await client.call<{ deckName?: string }[]>("cardsInfo", { cards: ids });
+            for (const card of cards) if (card.deckName !== undefined) decks.add(card.deckName);
+        }
+        this.filtered = { key, decks };
+        return decks;
+    }
+
+    /**
+     * The shared deck map for this pass (see `resolveDeckMap`), with all of Anki in view: the known decks are Anki's
+     * (filtered decks left out) and those deck lines name; the evidence is the Anki decks of the guids the map reads
+     * (older notes in the pull folder, notes whose deck line names a deck not in Anki, mixed and none notes), less the
+     * guids whose linked Anki note is gone; the text matches are read only for older, mixed and none notes no guid
+     * tells of. Throws when Anki fails: then no deck is placed and nothing is written.
+     */
+    private async readDeckMap(
+        state: SyncState,
+        settings: StudioSettings,
+        conversion: AnkiApplyOptions,
+    ): Promise<PassDeckMap> {
+        const { client, vault } = this.host;
+        const flashcardTag = settings.flashcardTags[0] ?? "#flashcards";
+        // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
+        const ankiDecks = await client.call<string[]>("deckNames");
+        const filtered = await this.filteredDecks();
+        const { facts: read, guidPaths } = await this.noteFacts.read(vault, flashcardTag);
+        const inAnki = new Set(ankiDecks.map(deckKey));
+        const named = (fact: NoteFacts): string | null =>
+            fact.line !== null && (fact.line.kind === "owner" || fact.line.kind === "extra")
+                ? fact.line.deck
+                : null;
+        const lineDecks = read.flatMap((fact): string[] => {
+            const deck = named(fact);
+            return deck === null ? [] : [deck];
+        });
+        const knownDecks = [...ankiDecks.filter((deck) => !filtered.has(deck)), ...lineDecks];
+        const isOlder = (fact: NoteFacts): boolean => fact.line === null && inPullFolder(fact.path);
+        const releases = (fact: NoteFacts): boolean =>
+            fact.line?.kind === "mixed" || fact.line?.kind === "none";
+
+        // The resolver reads a guid's decks only for these notes; a deck line naming a deck in Anki settles its note
+        const evidenced = read.filter((fact) => {
+            const deck = named(fact);
+            return isOlder(fact) || releases(fact) || (deck !== null && !inAnki.has(deckKey(deck)));
+        });
+        const gone = new Set<string>();
+        // Anki's stamp, read once for the pass: the guids' decks and the text matches are asked again only when it
+        // changed (the notes waiting in Fix by hand, and those kept as mixed or none, are asked of on every pass)
+        const evidencedGuids = evidenced.flatMap((fact) => fact.guids);
+        const { ids, stamp } =
+            evidencedGuids.length === 0
+                ? { ids: [], stamp: "" }
+                : await ankiNotesStamp(client, ankiDecks);
+        const evidence =
+            evidencedGuids.length === 0
+                ? new Map<string, string[]>()
+                : await this.cachedGuidDecks(evidencedGuids, state.links, stamp, gone);
+        // A linked card whose Anki note was deleted tells nothing of its note's deck
+        const facts = read.map((fact) =>
+            fact.guids.some((guid) => gone.has(guid))
+                ? { ...fact, guids: fact.guids.filter((guid) => !gone.has(guid)) }
+                : fact,
+        );
+
+        // Exact text matches, for the older notes none of whose guids Anki can tell of (a 0.26 import, never synced),
+        // and for the mixed and none notes none of whose guids Anki can tell of: their matches' decks are released (R2)
+        const textMatches = new Map<string, TextMatch[]>();
+        const questionsOf = new Map<string, Set<string>>();
+        const untold = facts.filter(
+            (fact) =>
+                (isOlder(fact) || releases(fact)) &&
+                fact.guids.length > 0 &&
+                fact.guids.every((guid) => (evidence.get(guid) ?? []).length === 0),
+        );
+        const releasedByText = new Set<string>();
+        if (untold.length > 0) {
+            const cards: { path: string; guid: string; front: string; back: string }[] = [];
+            for (const fact of untold)
+                for (const card of await this.guidCards(fact.path, settings))
+                    cards.push({ path: fact.path, ...card });
+            for (const card of cards) {
+                const questions = questionsOf.get(card.path) ?? new Set<string>();
+                questions.add(cardHash(card.front, ""));
+                questionsOf.set(card.path, questions);
+            }
+            // Read in full only when the older notes' cards or Anki's notes changed: an older note can wait for weeks
+            const key = JSON.stringify([cards, stamp]);
+            if (this.matchNotes?.key !== key)
+                this.matchNotes = {
+                    key,
+                    notes: await readAnkiNotes(client, [], {
+                        ...conversion,
+                        converted: this.converted,
+                        noteIds: ids,
+                    }),
+                };
+            const { notes } = this.matchNotes;
+            const claimed = new Set(Object.values(state.links).map((link) => link.noteId));
+            const settled = new Set(untold.filter(releases).map((fact) => fact.path));
+            // Matched again only when the cards, Anki's notes or the links changed: the same inputs give the same matches
+            const matchKey = JSON.stringify([key, [...claimed].sort((a, b) => a - b)]);
+            if (this.matches?.key !== matchKey)
+                this.matches = { key: matchKey, found: matchAcrossDecks(cards, notes, claimed) };
+            // A card sitting in a filtered deck tells nothing of where it lives
+            for (const [path, matches] of this.matches.found) {
+                const told = matches.map(({ guid, decks }) => ({
+                    guid,
+                    decks: decks.filter((deck) => !filtered.has(deck)),
+                }));
+                if (!settled.has(path)) textMatches.set(path, told);
+                else
+                    for (const { decks } of told)
+                        for (const deck of decks) releasedByText.add(deckKey(deck));
+            }
+        }
+
+        // A deck's own tag, as its name gives it, is that deck's even when a note elsewhere has it (C8)
+        const natural = new Set<string>();
+        for (const deck of knownDecks) {
+            const levels = deckLevels(deck).map(tagLevel);
+            levels.forEach((_, at) =>
+                natural.add([flashcardTag, ...levels.slice(0, at + 1)].join("/")),
+            );
+        }
+        const vaultTags = (
+            await vaultFlashcardTags(vault, PULL_TARGET_FOLDER, flashcardTag)
+        ).filter((tag) => !natural.has(tag));
+        const map = resolveDeckMap({
+            folder: PULL_TARGET_FOLDER,
+            flashcardTag,
+            facts,
+            knownDecks,
+            evidence,
+            textMatches,
+            complete: true,
+            ankiDecks: new Set(ankiDecks),
+            vaultTags,
+        });
+
+        const released = new Set<string>(releasedByText);
+        for (const fact of facts.filter(releases)) {
+            for (const guid of fact.guids)
+                for (const deck of evidence.get(guid) ?? []) released.add(deckKey(deck));
+            for (const deck of plainPathDecks(fact.path, knownDecks)) released.add(deckKey(deck));
+        }
+        const hinted = new Map<string, Set<string>>();
+        for (const result of map.notes.values())
+            if (result.outcome === "unresolved")
+                for (const deck of result.hintDecks) {
+                    const questions = hinted.get(deckKey(deck)) ?? new Set<string>();
+                    for (const question of questionsOf.get(result.path) ?? [])
+                        questions.add(question);
+                    hinted.set(deckKey(deck), questions);
+                }
+
+        // The tags cards are read with: a deck's note's tag, and, while an older note is not settled, its tag stays
+        // its plain path's deck's as before the deck map (which deck its cards go to is settled with the note)
+        const tags = new Map<string, string>();
+        for (const entry of map.decks.values())
+            if (entry.status === "owned" && entry.tag !== null) tags.set(entry.deck, entry.tag);
+        const sorted = [...new Set(knownDecks)].sort(byText);
+        for (const fact of facts) {
+            if (!isOlder(fact) || fact.tag === null) continue;
+            if (map.notes.get(fact.path)?.outcome === "owned") continue;
+            for (const deck of plainPathDecks(fact.path, sorted))
+                if (!tags.has(deck)) tags.set(deck, fact.tag);
+        }
+        for (const entry of map.decks.values())
+            if (entry.status === "new" && entry.tag !== null && !tags.has(entry.deck))
+                tags.set(entry.deck, entry.tag);
+        const taken = new Set(tags.values());
+        const reserved = [
+            ...vaultTags,
+            ...facts.flatMap((fact) =>
+                fact.tag !== null && !taken.has(fact.tag) ? [fact.tag] : [],
+            ),
+        ];
+        return {
+            map,
+            facts,
+            guidPaths,
+            evidence,
+            textMatches,
+            ankiDecks,
+            filtered,
+            released,
+            hinted,
+            tags,
+            reserved,
+        };
+    }
+
+    /**
+     * The plan with its `pull-add`s placed by the deck map. A note whose deck is held, has no entry, or whose new
+     * note's path has a file in it is not pulled (its deck waits in Fix by hand). A note whose text is exactly that of
+     * a guid card in the vault that is not linked is listed (`already-in-vault`), never pulled. The new notes of a deck
+     * a mixed or none line released (while the deck has no note of its own) are listed as one `pull-preview` per deck,
+     * and so are the new notes of a deck a waiting note's text points to that have the question of one of its cards;
+     * every other new note of an owned deck is pulled.
+     *
+     * @param collected - The cards of the linked decks, ignored ones too.
+     * @param fileInTheWay - Filled with the decks whose new notes a file where their note would go keeps out.
+     */
+    private async placePullAdds(
+        actions: SyncAction[],
+        deckNotes: PassDeckMap,
+        state: SyncState,
+        collected: LinkedCard[],
+        fileInTheWay: SyncReport["fileInTheWay"],
+    ): Promise<SyncAction[]> {
+        if (!actions.some((action) => action.kind === "pull-add")) return actions;
+        const entries = new Map(
+            Array.from(deckNotes.map.decks.values(), (entry) => [deckKey(entry.deck), entry]),
+        );
+        const fileThere = new Map<string, boolean>();
+        const placeable = async (note: AnkiNoteView): Promise<boolean> => {
+            const entry = entries.get(deckKey(note.deck));
+            if (entry === undefined || entry.status === "held" || entry.path === null) return false;
+            if (entry.status === "owned") return true;
+            if (!fileThere.has(entry.path))
+                fileThere.set(entry.path, await this.host.vault.exists(entry.path));
+            return fileThere.get(entry.path) === false;
+        };
+        const placed: Extract<SyncAction, { kind: "pull-add" }>[] = [];
+        for (const action of actions)
+            if (action.kind === "pull-add" && (await placeable(action.note))) placed.push(action);
+        // Not pulled because of a file in the way: listed, so that nothing waits unseen
+        const blocked = new Map<string, SyncReport["fileInTheWay"][number]>();
+        for (const action of actions) {
+            if (action.kind !== "pull-add") continue;
+            const entry = entries.get(deckKey(action.note.deck));
+            if (
+                entry?.status !== "new" ||
+                entry.path === null ||
+                fileThere.get(entry.path) !== true
+            )
+                continue;
+            const listed = blocked.get(deckKey(entry.deck)) ?? {
+                deck: entry.deck,
+                path: entry.path,
+                notes: 0,
+            };
+            listed.notes++;
+            blocked.set(deckKey(entry.deck), listed);
+        }
+        fileInTheWay.push(...[...blocked.values()].sort((a, b) => byText(a.deck, b.deck)));
+        const settings = this.host.settings();
+
+        // The vault's cards: the linked decks', and the guid cards of any note, anywhere, that holds a guid not linked
+        const vaultCards: {
+            path: string;
+            guid: string | null;
+            front: string;
+            back: string;
+            card?: LinkedCard;
+        }[] = collected.map((card) => ({
+            path: card.sourcePath,
+            guid: card.guid,
+            front: card.front,
+            back: card.back,
+            card,
+        }));
+        if (placed.length > 0) {
+            const seen = new Set(
+                collected.flatMap((card): string[] => (card.guid === null ? [] : [card.guid])),
+            );
+            const unlinked = (guid: string) => state.links[guid] === undefined && !seen.has(guid);
+            for (const [path, guids] of deckNotes.guidPaths) {
+                if (!guids.some(unlinked)) continue;
+                for (const card of await this.guidCards(path, settings))
+                    if (unlinked(card.guid)) vaultCards.push({ path, ...card });
+            }
+        }
+        // A card whose linked Anki note was deleted is linked to nothing: a note made again with its text is its twin
+        const gone = new Set(
+            actions.flatMap((action): string[] =>
+                action.kind === "gone-in-anki" && action.card.guid !== null
+                    ? [action.card.guid]
+                    : [],
+            ),
+        );
+        // Each vault card hashed once: its question for `sameQuestion`, its text for the twin of a new note
+        // An exact twin first; else a loose one (R22 tier 2: the importer's adjusted text), listed all the same
+        const fronts = new Set<string>();
+        const twins = new Map<string, { path: string; card?: LinkedCard }>();
+        const looseTwins = new Map<string, { path: string; card?: LinkedCard }>();
+        for (const card of [...vaultCards].sort((a, b) => byText(a.path, b.path))) {
+            const front = cardHash(card.front, "");
+            fronts.add(front);
+            if (
+                card.guid === null ||
+                (state.links[card.guid] !== undefined && !gone.has(card.guid))
+            )
+                continue;
+            const key = `${front}\u0000${cardHash(card.front, card.back)}`;
+            if (!twins.has(key)) twins.set(key, { path: card.path, card: card.card });
+            const loose = `${looseFrontKey(card.front)}\u0000${looseHash(card.front, card.back)}`;
+            if (!looseTwins.has(loose)) looseTwins.set(loose, { path: card.path, card: card.card });
+        }
+
+        const out = new Map<SyncAction, SyncAction | null>();
+        const previews = new Map<string, { deck: string; notes: AnkiNoteView[] }>();
+        const frontOf = new Map<AnkiNoteView, string>();
+        for (const action of placed) {
+            const { note } = action;
+            const { front: noteFront, back: noteBack } = note.fieldsMarkdown;
+            const front = cardHash(noteFront, "");
+            frontOf.set(note, front);
+            const exact = twins.get(`${front}\u0000${cardHash(noteFront, noteBack)}`);
+            const twin =
+                exact ??
+                looseTwins.get(
+                    `${looseFrontKey(noteFront)}\u0000${looseHash(noteFront, noteBack)}`,
+                );
+            if (twin !== undefined) {
+                out.set(action, {
+                    kind: "unlinked",
+                    reason: "already-in-vault",
+                    note,
+                    path: twin.path,
+                    ...(twin.card === undefined ? {} : { card: twin.card }),
+                    ...(exact === undefined ? { differs: true as const } : {}),
+                });
+                continue;
+            }
+            const key = deckKey(note.deck);
+            const entry = entries.get(key);
+            // A waiting note's hint is about its own questions: the deck's other new cards are pulled
+            if (
+                (deckNotes.released.has(key) && entry.status === "new") ||
+                deckNotes.hinted.get(key)?.has(front) === true
+            ) {
+                const preview = previews.get(key) ?? { deck: entry.deck, notes: [] };
+                preview.notes.push(note);
+                previews.set(key, preview);
+                out.set(action, null);
+                continue;
+            }
+            out.set(action, action);
+        }
+        const kept = actions.flatMap((action) => {
+            if (action.kind !== "pull-add") return [action];
+            const replaced = out.get(action);
+            return replaced === undefined || replaced === null ? [] : [replaced];
+        });
+        for (const { deck, notes } of [...previews.values()].sort((a, b) =>
+            byText(a.deck, b.deck),
+        )) {
+            const sortedNotes = [...notes].sort((a, b) => a.noteId - b.noteId);
+            kept.push({
+                kind: "pull-preview",
+                deck,
+                notes: sortedNotes,
+                sameQuestion: sortedNotes.filter((note) => fronts.has(frontOf.get(note) ?? "")),
+            });
+        }
+        return kept;
     }
 
     private async runPass(): Promise<SyncReport> {
@@ -453,59 +1227,83 @@ export class SyncRunner {
 
         const state = await store.load(profile);
         const save = () => store.save(state);
+        // The state as loaded, but for the time of the last pass: a pass that changed nothing else keeps that time, so
+        // it writes nothing
+        const unchanged = (now: SyncState): string => JSON.stringify({ ...now, lastSyncAt: 0 });
+        const loaded = unchanged(state);
         const ignoredGuids = new Set(state.ignored?.guids ?? []);
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
-        // Decks as Anki names them, so a deck name with spaces or punctuation is found, not made again
-        const ankiDecks = await client.call<string[]>("deckNames");
-        const ankiDeck = ankiDeckResolver(
-            ankiDecks,
+        const { ankiOptions: conversion, notesOptions } = this.options(settings);
+        // Which note each deck's new cards go to, and which decks wait for the user, before anything is compared. A
+        // failed Anki call here stops the pass: nothing is written, as no deck can be placed without the evidence
+        const deckNotes = await this.readDeckMap(state, settings, conversion);
+        report.deckNotes = await listDeckNotes(deckNotes, vault, state.links);
+        const ankiDeck = tagDeckResolver(
+            deckNotes.ankiDecks,
             settings.flashcardTags,
-            await existingDeckTags(
-                vault,
-                PULL_TARGET_FOLDER,
-                ankiDecks,
-                settings.flashcardTags[0] ?? "#flashcards",
-            ),
+            deckNotes.tags,
+            deckNotes.reserved,
         );
+        // A deck note's cards are in its owner's deck (none for a note with no single deck); a study note's, its tag's
+        const noteDecks = deckNoteDecks(deckNotes.map);
+        // The cards with no link in a note with no single deck, as the plan lists them (kept when cards are collected again)
+        let noSingleDeck: NotSynced[] = [];
         const collect = async (): Promise<LinkedCard[]> => {
             const collected = await collectLinkedCards(
                 await this.host.deckRoot(),
                 settings,
                 settings.ankiLinkedDecks,
             );
-            report.notSynced = collected.notSynced.length;
-            report.notSyncedCards = collected.notSynced;
+            report.notSyncedCards = [...collected.notSynced, ...noSingleDeck];
+            report.notSynced = report.notSyncedCards.length;
             this.linkedPaths = new Set(collected.cards.map((card) => card.sourcePath));
             // Cards the user unlinked in the panel are left out of the sync, and listed so they can be put back
             const ignored = (card: LinkedCard) => card.guid !== null && ignoredGuids.has(card.guid);
             report.ignoredCards = collected.cards.filter(ignored);
             return collected.cards
                 .filter((card) => !ignored(card))
-                .map((card) => ({ ...card, deck: ankiDeck(card.deck) }));
+                .map((card) => {
+                    const owner = noteDecks.get(card.sourcePath);
+                    return {
+                        ...card,
+                        deck: typeof owner === "string" ? owner : ankiDeck(card.deck),
+                    };
+                });
         };
 
         // Compare
         let cards = await collect();
-        const { ankiOptions: conversion, notesOptions } = this.options(settings);
         // What this pass reads of Anki, shared by its steps so each card is read once
         const cache: AnkiReadCache = { cards: new Map(), noteCards: new Map() };
-        const notes = await readAnkiNotes(
-            client,
-            linkedAnkiDeckNames(settings.ankiLinkedDecks, settings.flashcardTags).map(ankiDeck),
-            {
-                ...conversion,
-                noteIds: Object.values(state.links).map((link) => link.noteId),
-                cache,
-                converted: this.converted,
-                // Records a sync write made: their notes are read again whatever their `mod`
-                fresh: new Set(
-                    Object.values(state.links)
-                        .filter((link) => link.recheck === true)
-                        .map((link) => link.noteId),
-                ),
-            },
-        );
-        const actions = assignGuids(
+        // The linked decks, as their tags name them, and the owner deck of each deck note with cards in the sync (where
+        // its cards' twins are). New notes are pulled only from the linked decks and the decks of the owned notes synced:
+        // a deck read only for an extra note's twins is not pulled from, as its owner note is not synced
+        const linkedDecks = linkedAnkiDeckNames(
+            settings.ankiLinkedDecks,
+            settings.flashcardTags,
+        ).map(ankiDeck);
+        const syncedPaths = new Set(cards.map((card) => card.sourcePath));
+        const ownerDecks: string[] = [];
+        const pullDecks = [...linkedDecks];
+        for (const [path, deck] of noteDecks) {
+            if (deck === null || !syncedPaths.has(path)) continue;
+            ownerDecks.push(deck);
+            if (deckNotes.map.notes.get(path)?.outcome === "owned") pullDecks.push(deck);
+        }
+        const pullable = (deck: string): boolean => pullDecks.some((top) => isUnder(deck, top));
+        const notes = await readAnkiNotes(client, [...new Set([...linkedDecks, ...ownerDecks])], {
+            ...conversion,
+            noteIds: Object.values(state.links).map((link) => link.noteId),
+            cache,
+            converted: this.converted,
+            // Records a sync write made: their notes are read again whatever their `mod`
+            fresh: new Set(
+                Object.values(state.links)
+                    .filter((link) => link.recheck === true)
+                    .map((link) => link.noteId),
+            ),
+        });
+        const planned = assignGuids(
             planSync({
                 cards,
                 notes,
@@ -517,18 +1315,55 @@ export class SyncRunner {
                         card.guid === undefined ? [] : [card.guid],
                     ),
                 ),
-            }),
+                noteDecks,
+                filteredDecks: deckNotes.filtered,
+            }).filter(
+                (action) =>
+                    !(
+                        action.kind === "pull-add" ||
+                        (action.kind === "unlinked" && action.reason === "orphan-note")
+                    ) || pullable(action.note.deck),
+            ),
+        );
+        clearAcceptedDecks(state, cards, notes, noteDecks, deckNotes.filtered);
+        // New notes from Anki only where the deck map puts them; a note already in the vault, and the first new
+        // notes of a released or hinted deck, are listed instead
+        const actions = await this.placePullAdds(
+            planned,
+            deckNotes,
+            state,
+            [...cards, ...report.ignoredCards],
+            report.fileInTheWay,
         );
         report.conflicts = actions.filter((action) => action.kind === "conflict");
         report.deletions = actions.filter(
             (action) => action.kind === "gone-in-anki" || action.kind === "gone-in-obsidian",
         );
         // Notes the user chose to ignore in the panel are not listed again
-        report.unlinked = actions.filter(
-            (action) =>
-                action.kind === "unlinked" &&
-                !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
+        report.unlinked = actions
+            .filter(
+                (action) =>
+                    action.kind === "unlinked" &&
+                    action.reason !== "no-single-deck" &&
+                    !(action.reason === "orphan-note" && ignoredNotes.has(action.note.noteId)),
+            )
+            .map((action) => withOwnedDecks(action, deckNotes));
+        // Cards with no link in a note with no single deck are not sent to Anki: listed under Not synced
+        noSingleDeck = actions.flatMap((action): NotSynced[] =>
+            action.kind === "unlinked" && action.reason === "no-single-deck"
+                ? [
+                      {
+                          path: action.card.sourcePath,
+                          line: action.card.firstLine,
+                          ...(action.card.guid === null ? {} : { guid: action.card.guid }),
+                          reason: "no-single-deck",
+                      },
+                  ]
+                : [],
         );
+        report.notSyncedCards = [...report.notSyncedCards, ...noSingleDeck];
+        report.notSynced = report.notSyncedCards.length;
+        report.previews = actions.filter((action) => action.kind === "pull-preview");
         // A record is rechecked once: unless an action still stands for its card (a conflict waits for the user, a
         // failed pull is tried again), the flag is cleared now that the pass has compared the note
         const standing = new Set(
@@ -542,13 +1377,17 @@ export class SyncRunner {
         recordPendingAdds(state, actions);
         await save();
 
-        // The notes first: a new card has its guid before Anki has its note
-        const onNotes = await applyToNotes(vault, actions, notesOptions);
+        // The notes first, with the deck lines the deck map settled
+        const onNotes = await applyToNotes(vault, actions, {
+            ...notesOptions,
+            deckMap: deckNotes.map,
+        });
         storeRecords(state, onNotes.records);
         settlePendingAdds(state, onNotes.records);
         await save();
         for (const { action, error, unreachable } of onNotes.failed)
             addError(report, unreachable ? ANKI_UNREACHABLE : `${subjectOf(action)}: ${error}`);
+        for (const { path, error } of onNotes.stampFailed) addError(report, `${path}: ${error}`);
         report.pulled = onNotes.done.filter(
             (action) => action.kind === "pull-update" || action.kind === "pull-add",
         ).length;
@@ -587,6 +1426,7 @@ export class SyncRunner {
         for (const action of onNotes.done)
             if ("card" in action) written.add(action.card.sourcePath);
         for (const record of onNotes.records) written.add(record.path);
+        for (const path of onNotes.stamped) written.add(path);
         if (written.size > 0) {
             await this.host.notesWritten?.([...written]);
             cards = await collect();
@@ -755,7 +1595,7 @@ export class SyncRunner {
             fromAnki,
         };
 
-        state.lastSyncAt = Date.now();
+        if (unchanged(state) !== loaded) state.lastSyncAt = Date.now();
         await save();
         return "synced";
     }

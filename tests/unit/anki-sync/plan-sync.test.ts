@@ -1,5 +1,11 @@
 import { cardHash } from "src/anki-sync/card-text";
-import { AnkiNoteView, planSync, SyncAction } from "src/anki-sync/plan-sync";
+import {
+    AnkiNoteView,
+    clearAcceptedDecks,
+    matchAcrossDecks,
+    planSync,
+    SyncAction,
+} from "src/anki-sync/plan-sync";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { emptyCardMeta } from "src/data/card-meta";
 import { LinkedCard } from "src/import-export/export-collector";
@@ -246,6 +252,28 @@ describe("planSync: extra cases", () => {
         expect(plan({ cards: [c], notes: [n] })).toEqual([
             { kind: "match-imported", card: c, noteId: 300 },
         ]);
+    });
+
+    it("imported cards are matched by an index: each Anki note's text is read a fixed number of times", () => {
+        let reads = 0;
+        const notes = Array.from({ length: 200 }, (_, i) => {
+            const fields = { front: `q${i}`, back: `a${i}` };
+            const view = note({ noteId: 1000 + i, fsId: null });
+            Object.defineProperty(view, "fieldsMarkdown", {
+                get: () => {
+                    reads++;
+                    return fields;
+                },
+            });
+            return view;
+        });
+        const cards = Array.from({ length: 200 }, (_, i) =>
+            card({ guid: `imp${i}`, front: `q${i}`, back: `a${i}`, firstLine: i * 3 }),
+        );
+        const actions = plan({ cards, notes });
+        expect(actions.filter((action) => action.kind === "match-imported")).toHaveLength(200);
+        // Indexed: a handful of reads per note; compared with every card it is 40,000+
+        expect(reads).toBeLessThanOrEqual(notes.length * 6);
     });
 
     it("imported card with the same front but a different back: not linked, listed as back-differs", () => {
@@ -499,5 +527,495 @@ describe("planSync: code blocks", () => {
             records: [record({ obsidianHash: hash, ankiMarkdownHash: hash })],
         });
         expect(kinds(actions)).toContain("push-update");
+    });
+});
+
+describe("matchAcrossDecks", () => {
+    const vaultCard = { path: "Spanish.md", guid: "g1", front: "hola", back: "hello" };
+    const free = (over: Partial<AnkiNoteView> = {}) => note({ fsId: null, ...over });
+
+    test("finds an exact match in any deck", () => {
+        const found = matchAcrossDecks([vaultCard], [free({ deck: "Other::Deck" })], new Set());
+        expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: ["Other::Deck"] }]);
+    });
+
+    test("the same question in two decks gives two decks", () => {
+        const found = matchAcrossDecks(
+            [vaultCard],
+            [free({ noteId: 1, deck: "A" }), free({ noteId: 2, deck: "B" })],
+            new Set(),
+        );
+        expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: ["A", "B"] }]);
+    });
+
+    test("an edited card gives no match", () => {
+        const found = matchAcrossDecks(
+            [vaultCard],
+            [free({ fieldsMarkdown: { front: "hola", back: "bye" } })],
+            new Set(),
+        );
+        expect(found.get("Spanish.md") ?? []).toEqual([{ guid: "g1", decks: [] }]);
+    });
+
+    test("a claimed or FS id note is never a match", () => {
+        const found = matchAcrossDecks(
+            [vaultCard],
+            [free({ noteId: 1 }), note({ noteId: 2, fsId: "g1" })],
+            new Set([1]),
+        );
+        expect(found.get("Spanish.md")).toEqual([{ guid: "g1", decks: [] }]);
+    });
+
+    /** The matching as it was first written: every free note compared with every card. The indexed one must agree. */
+    function naive(
+        cards: { path: string; guid: string; front: string; back: string }[],
+        notes: AnkiNoteView[],
+        claimed: ReadonlySet<number>,
+    ) {
+        const frontKey = (front: string) => cardHash(front, "");
+        const free = notes.filter((n) => n.fsId === null && !claimed.has(n.noteId));
+        const byPath = new Map<string, { guid: string; decks: string[] }[]>();
+        for (const c of cards) {
+            const decks = free
+                .filter(
+                    (n) =>
+                        frontKey(n.fieldsMarkdown.front) === frontKey(c.front) &&
+                        cardHash(n.fieldsMarkdown.front, n.fieldsMarkdown.back) ===
+                            cardHash(c.front, c.back),
+                )
+                .map((n) => n.deck);
+            byPath.set(c.path, [...(byPath.get(c.path) ?? []), { guid: c.guid, decks }]);
+        }
+        return byPath;
+    }
+
+    test("gives exactly what comparing every note with every card gives (shuffled texts, decks, claims)", () => {
+        let seed = 7;
+        const rand = (n: number) => {
+            seed = (seed * 1103515245 + 12345) % 2147483648;
+            return seed % n;
+        };
+        const texts = ["a", "b", "c", "a ", "<b>a</b>", "d"];
+        const cards = Array.from({ length: 120 }, (_, i) => ({
+            path: `N${rand(6)}.md`,
+            guid: `g${i}`,
+            front: texts[rand(texts.length)],
+            back: texts[rand(texts.length)],
+        }));
+        const notes = Array.from({ length: 150 }, (_, i) =>
+            note({
+                noteId: i,
+                fsId: rand(5) === 0 ? `g${i}` : null,
+                deck: ["A", "A::Sub", "B", "C"][rand(4)],
+                fieldsMarkdown: {
+                    front: texts[rand(texts.length)],
+                    back: texts[rand(texts.length)],
+                },
+            }),
+        );
+        const claimed = new Set(Array.from({ length: 20 }, () => rand(150)));
+        expect(matchAcrossDecks(cards, notes, claimed)).toEqual(naive(cards, notes, claimed));
+    });
+
+    test("reads each Anki note's text a fixed number of times, however many cards there are", () => {
+        let reads = 0;
+        const notes = Array.from({ length: 200 }, (_, i) => {
+            const fields = { front: `q${i}`, back: `a${i}` };
+            const view = note({ noteId: i, fsId: null, deck: "D" });
+            Object.defineProperty(view, "fieldsMarkdown", {
+                get: () => {
+                    reads++;
+                    return fields;
+                },
+            });
+            return view;
+        });
+        const cards = Array.from({ length: 200 }, (_, i) => ({
+            path: "Big.md",
+            guid: `g${i}`,
+            front: `q${i}`,
+            back: `a${i}`,
+        }));
+        const found = matchAcrossDecks(cards, notes, new Set());
+        expect(found.get("Big.md")?.every((match) => match.decks.length === 1)).toBe(true);
+        // Indexed: a handful of reads per note; compared pairwise it is reads per note × cards (40,000+)
+        expect(reads).toBeLessThanOrEqual(notes.length * 4);
+    });
+});
+
+describe("planSync: which deck a card is in, and moves (deck notes)", () => {
+    const MED = "Medicine.md";
+    /** `n` linked cards in the owned note Medicine.md; the cards listed in `decks` are in that Anki deck. */
+    function owned(n: number, decks: Record<number, string> = {}, over: Partial<LinkRecord> = {}) {
+        const cards: LinkedCard[] = [];
+        const notes: AnkiNoteView[] = [];
+        const records: LinkRecord[] = [];
+        for (let i = 0; i < n; i++) {
+            const guid = `m${i}`;
+            const front = `organ ${i}`;
+            cards.push(
+                card({
+                    guid,
+                    deck: "Medicine",
+                    front,
+                    back: "b",
+                    sourcePath: MED,
+                    firstLine: i * 2,
+                }),
+            );
+            notes.push(
+                note({
+                    noteId: 1000 + i,
+                    fsId: guid,
+                    deck: decks[i] ?? "Medicine",
+                    fieldsMarkdown: { front, back: "b" },
+                }),
+            );
+            records.push(
+                record({
+                    guid,
+                    noteId: 1000 + i,
+                    obsidianHash: cardHash(front, "b"),
+                    ankiMarkdownHash: cardHash(front, "b"),
+                    path: MED,
+                    ...over,
+                }),
+            );
+        }
+        return { cards, notes, records };
+    }
+    function planDecks(
+        input: { cards: LinkedCard[]; notes: AnkiNoteView[]; records: LinkRecord[] },
+        noteDecks: Record<string, string | null> = { [MED]: "Medicine" },
+    ): SyncAction[] {
+        return planSync({
+            cards: input.cards,
+            notes: input.notes,
+            state: state(...input.records),
+            indexReady: true,
+            knownPaths: new Set([MED, ...Object.keys(noteDecks)]),
+            noteDecks: new Map(Object.entries(noteDecks)),
+        });
+    }
+    const wholeNote = (actions: SyncAction[]) =>
+        actions.filter((a) => a.kind === "unlinked" && a.reason === "whole-note-move");
+
+    it("a card in a subdeck of the owner is in place", () => {
+        expect(planDecks(owned(4, { 0: "Medicine::Heart", 1: "medicine" }))).toEqual([]);
+    });
+
+    it("up to 3 stray cards (and not more than half) are moved back as today", () => {
+        const actions = planDecks(owned(8, { 0: "Archive", 3: "Archive", 5: "Biology" }));
+        expect(actions).toEqual([
+            { kind: "move-back", noteId: 1000, deck: "Medicine" },
+            { kind: "move-back", noteId: 1003, deck: "Medicine" },
+            { kind: "move-back", noteId: 1005, deck: "Medicine" },
+        ]);
+    });
+
+    it("more than 3 stray cards move nothing and list the note", () => {
+        const actions = planDecks(
+            owned(10, { 0: "Archive", 2: "Archive", 4: "Archive", 6: "Biology" }),
+        );
+        expect(kinds(actions)).not.toContain("move-back");
+        expect(actions).toEqual([
+            {
+                kind: "unlinked",
+                reason: "whole-note-move",
+                path: MED,
+                ownerDeck: "Medicine",
+                cards: [
+                    { guid: "m0", deck: "Archive" },
+                    { guid: "m2", deck: "Archive" },
+                    { guid: "m4", deck: "Archive" },
+                    { guid: "m6", deck: "Biology" },
+                ],
+            },
+        ]);
+    });
+
+    it("more than half stray cards move nothing", () => {
+        const actions = planDecks(owned(3, { 0: "Archive", 1: "Archive" }));
+        expect(kinds(actions)).toEqual(["unlinked"]);
+        expect(wholeNote(actions)).toHaveLength(1);
+        // Exactly half is not more than half: moved back
+        expect(kinds(planDecks(owned(4, { 0: "Archive", 1: "Archive" })))).toEqual([
+            "move-back",
+            "move-back",
+        ]);
+    });
+
+    it("a note listed for a whole-note move still pulls and pushes", () => {
+        const input = owned(5, { 0: "Archive", 1: "Archive", 2: "Archive", 3: "Archive" });
+        input.cards[0] = { ...input.cards[0], back: "edited in Obsidian" };
+        input.notes[1] = {
+            ...input.notes[1],
+            mod: 99,
+            fieldsMarkdown: { front: "organ 1", back: "edited in Anki" },
+        };
+        input.cards.push(
+            card({
+                guid: null,
+                guidLine: null,
+                deck: "Medicine",
+                front: "new",
+                back: "card",
+                sourcePath: MED,
+                firstLine: 40,
+            }),
+        );
+        const actions = planDecks(input);
+        expect(kinds(actions).sort()).toEqual([
+            "pull-update",
+            "push-add",
+            "push-update",
+            "unlinked",
+        ]);
+        expect(wholeNote(actions)).toHaveLength(1);
+    });
+
+    it("a card with acceptedDeck is in place and never moved", () => {
+        const input = owned(6, {
+            0: "Archive",
+            1: "Archive",
+            2: "Archive",
+            3: "Archive",
+            4: "Biology",
+        });
+        for (const at of [0, 1, 2, 3])
+            input.records[at] = { ...input.records[at], acceptedDeck: "Archive" };
+        // Only the Biology card is stray: 1 of 6, moved back as today
+        expect(planDecks(input)).toEqual([{ kind: "move-back", noteId: 1004, deck: "Medicine" }]);
+    });
+
+    describe("a card sitting in a filtered deck is in place", () => {
+        const FILTERED = "Custom Study Session";
+        const filteredDecks = new Set([FILTERED]);
+        const planFiltered = (
+            input: { cards: LinkedCard[]; notes: AnkiNoteView[]; records: LinkRecord[] },
+            noteDecks: Record<string, string | null> = { [MED]: "Medicine" },
+        ): SyncAction[] =>
+            planSync({
+                cards: input.cards,
+                notes: input.notes,
+                state: state(...input.records),
+                indexReady: true,
+                knownPaths: new Set([MED, ...Object.keys(noteDecks)]),
+                noteDecks: new Map(Object.entries(noteDecks)),
+                filteredDecks,
+            });
+
+        it("2 of 6 cards of an owned note in a filtered deck: no move-back, nothing listed", () => {
+            const input = owned(6, { 0: FILTERED, 1: FILTERED });
+            expect(planFiltered(input)).toEqual([]);
+        });
+
+        it("4 of 6 in a filtered deck: no whole-note-move, no choice of the filtered deck", () => {
+            const input = owned(6, { 0: FILTERED, 1: FILTERED, 2: FILTERED, 3: FILTERED });
+            const actions = planFiltered(input);
+            expect(wholeNote(actions)).toEqual([]);
+            expect(JSON.stringify(actions)).not.toContain(FILTERED);
+            expect(actions).toEqual([]);
+        });
+
+        it("a study note's card in a filtered deck is not moved back", () => {
+            const c = card();
+            const n = note({ deck: FILTERED });
+            const records = [record()];
+            const actions = planSync({
+                cards: [c],
+                notes: [n],
+                state: state(...records),
+                indexReady: true,
+                knownPaths: new Set(["Spanish.md"]),
+                filteredDecks,
+            });
+            expect(actions).toEqual([]);
+        });
+
+        it("an imported card matches its Anki note while that note's card is in a filtered deck", () => {
+            const c = card({ guid: "anki-orig" });
+            const n = note({
+                noteId: 300,
+                fsId: null,
+                deck: FILTERED,
+                fieldsMarkdown: { front: " hola", back: "hello " },
+            });
+            const actions = planSync({
+                cards: [c],
+                notes: [n],
+                state: state(),
+                indexReady: true,
+                knownPaths: new Set(["Spanish.md"]),
+                filteredDecks,
+            });
+            expect(actions).toEqual([{ kind: "match-imported", card: c, noteId: 300 }]);
+        });
+
+        it("control: 2 cards in a normal other deck still move back", () => {
+            const input = owned(6, { 0: "Archive", 1: "Archive" });
+            expect(planFiltered(input)).toEqual([
+                { kind: "move-back", noteId: 1000, deck: "Medicine" },
+                { kind: "move-back", noteId: 1001, deck: "Medicine" },
+            ]);
+        });
+
+        it("a filtered deck is no reason to clear an accepted deck", () => {
+            const input = owned(1, { 0: FILTERED }, { acceptedDeck: "Archive" });
+            const syncState = state(...input.records);
+            clearAcceptedDecks(
+                syncState,
+                input.cards,
+                input.notes,
+                new Map([[MED, "Medicine"]]),
+                filteredDecks,
+            );
+            expect(syncState.links.m0.acceptedDeck).toBe("Archive");
+        });
+    });
+
+    it("acceptedDeck clears when the card returns to the owner's tree", () => {
+        const input = owned(
+            3,
+            { 0: "Medicine::Heart", 1: "Biology", 2: "Archive" },
+            { acceptedDeck: "Archive" },
+        );
+        const syncState = state(...input.records);
+        clearAcceptedDecks(syncState, input.cards, input.notes, new Map([[MED, "Medicine"]]));
+        // Back under the owner, and moved again in Anki to another deck: cleared; still where accepted: kept
+        expect(syncState.links.m0.acceptedDeck).toBeUndefined();
+        expect(syncState.links.m1.acceptedDeck).toBeUndefined();
+        expect(syncState.links.m2.acceptedDeck).toBe("Archive");
+    });
+
+    it("no move-back for cards in unresolved, mixed, conflict or none notes", () => {
+        const input = owned(2, { 0: "Archive", 1: "Biology" });
+        expect(planDecks(input, { [MED]: null })).toEqual([]);
+        // A relink after lost state in such a note moves nothing either
+        const relinked = planDecks({ ...input, records: [] }, { [MED]: null });
+        expect(kinds(relinked)).toEqual(["relink", "relink"]);
+    });
+
+    it("new hand-written cards in a non-owned note are listed under Not synced", () => {
+        const handWritten = card({
+            guid: null,
+            guidLine: null,
+            deck: "Medicine",
+            front: "new",
+            back: "card",
+            sourcePath: MED,
+        });
+        // An imported card that fits no Anki note is not offered "Send to Anki" either (S1)
+        const imported = card({
+            guid: "imp",
+            deck: "Medicine",
+            front: "q",
+            back: "a",
+            sourcePath: MED,
+            firstLine: 9,
+        });
+        const actions = planDecks(
+            { cards: [handWritten, imported], notes: [], records: [] },
+            { [MED]: null },
+        );
+        expect(kinds(actions)).not.toContain("push-add");
+        expect(actions).toEqual([
+            { kind: "unlinked", reason: "no-single-deck", card: imported },
+            { kind: "unlinked", reason: "no-single-deck", card: handWritten },
+        ]);
+    });
+
+    it("an imported card in a note with no single deck is never linked by its text: the deck it is read with is a guess", () => {
+        // Read with the deck its tag gives (C# of C# and C?), though its note is held: a match there decides nothing
+        const imported = card({ guid: "Xg", deck: "C#", front: "x", back: "y", sourcePath: MED });
+        const twin = note({
+            noteId: 7,
+            fsId: null,
+            deck: "C#",
+            fieldsMarkdown: { front: "x", back: "y" },
+        });
+        const actions = planDecks(
+            { cards: [imported], notes: [twin], records: [] },
+            { [MED]: null },
+        );
+        expect(kinds(actions)).not.toContain("match-imported");
+        expect(actions).toEqual([
+            { kind: "unlinked", reason: "no-single-deck", card: imported },
+            { kind: "pull-add", note: twin },
+        ]);
+    });
+});
+
+describe("R22: an exact text match links; a loose one (the importer's adjusted text) is only listed", () => {
+    const reasons = (actions: SyncAction[]) =>
+        actions.map((a) => (a.kind === "unlinked" ? `${a.kind}:${a.reason}` : a.kind));
+
+    test("a picture renamed by the import (diagram 2.png) with its one counterpart: listed to link, never linked", () => {
+        const imported = card({
+            guid: "imp1",
+            front: "Which organ? ![[diagram 2.png]]",
+            back: "liver",
+        });
+        const actions = plan({
+            cards: [imported],
+            notes: [
+                note({
+                    fsId: null,
+                    noteId: 7,
+                    fieldsMarkdown: { front: "Which organ? ![[diagram.png]]", back: "liver" },
+                }),
+            ],
+        });
+        expect(reasons(actions)).toEqual(["unlinked:already-in-vault"]);
+        expect(actions[0]).toMatchObject({
+            note: { noteId: 7 },
+            path: imported.sourcePath,
+            card: imported,
+            differs: true,
+        });
+    });
+
+    test("two pasted-image cards, each with an exact twin in Anki: two links", () => {
+        const fronts = [
+            "Which? ![[Pasted image 20231105142311.png]]",
+            "Which? ![[Pasted image 20240101093000.png]]",
+        ];
+        const actions = plan({
+            cards: fronts.map((front, at) => card({ guid: `i${at}`, front, back: "x" })),
+            notes: fronts.map((front, at) =>
+                note({ fsId: null, noteId: 7 + at, fieldsMarkdown: { front, back: "x" } }),
+            ),
+        });
+        expect(actions).toEqual([
+            expect.objectContaining({ kind: "match-imported", noteId: 7 }),
+            expect.objectContaining({ kind: "match-imported", noteId: 8 }),
+        ]);
+    });
+
+    test("Figure 1 and Figure 2 are never paired, linked or listed as one card", () => {
+        for (const guid of ["imp1", null]) {
+            const actions = plan({
+                cards: [card({ guid, front: "Which organ? ![[Figure 2.png]]", back: "liver" })],
+                notes: [
+                    note({
+                        fsId: null,
+                        noteId: 7,
+                        fieldsMarkdown: { front: "Which organ? ![[Figure 1.png]]", back: "liver" },
+                    }),
+                ],
+            });
+            expect(reasons(actions)).toEqual([
+                guid === null ? "push-add" : "unlinked:needs-linking",
+                "pull-add",
+            ]);
+        }
+    });
+
+    test("a card with no guid is matched exactly only: a loose counterpart does not stop its add", () => {
+        const actions = plan({
+            cards: [card({ guid: null, front: "a:&#58;b", back: "c" })],
+            notes: [note({ fsId: null, noteId: 7, fieldsMarkdown: { front: "a::b", back: "c" } })],
+        });
+        expect(reasons(actions)).toEqual(["push-add", "pull-add"]);
     });
 });

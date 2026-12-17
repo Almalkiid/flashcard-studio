@@ -534,6 +534,9 @@ const en = {
     ANKI_UNIT_CARDS: "card|cards",
     ANKI_UNIT_DECKS: "deck|decks",
     ANKI_UNIT_MEDIA: "media file|media files",
+    ANKI_UNIT_NOTES: "note|notes",
+    ANKI_UNIT_OLDER_NOTES: "older note|older notes",
+    ANKI_UNIT_NEW_CARDS: "new card|new cards",
     ANKI_UNIT_DUPLICATES: "duplicate|duplicates",
     ANKI_IMPORT_RESULT: "Imported ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Imported ${cards} in ${decks} (${media}).",
@@ -543,6 +546,26 @@ const en = {
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Not in the package, so left out: ${names}",
     ANKI_IMPORT_RESULT_REFUSED:
         "Not added, because the cards would not read back as the same cards in the note: ${names}",
+    ANKI_IMPORT_HELD_NOTHING_ADDED: "${sentence} Nothing was added.",
+    ANKI_IMPORT_HELD_TWO_OWNERS: "${deck}: two notes say they are this deck's.",
+    ANKI_IMPORT_HELD_NO_EVIDENCE:
+        "${deck}: ${note} may be this deck's, and the package cannot show which.",
+    ANKI_IMPORT_HELD_OTHER_DECK: "${deck}: ${note} looks like it is for a deck with another name.",
+    ANKI_IMPORT_HELD_SEVERAL: "${deck}: ${note} holds cards of several decks.",
+    ANKI_IMPORT_HELD_OWNER_HAS_NOTE:
+        "${deck}: this deck has a note already. ${note} can only be an extra note of it.",
+    ANKI_IMPORT_HELD_BY_OTHER: "${deck}: it waits until ${note} is settled.",
+    ANKI_IMPORT_HELD_NO_NOTE: "${deck}: it waits for a note of the same deck to be settled.",
+    ANKI_IMPORT_HELD_COLLISION:
+        "${deck}: a different note already sits where this deck's note would go (${note}).",
+    ANKI_IMPORT_HELD_MORE: "Not listed: ${count} more.",
+    ANKI_IMPORT_HELD_HOW:
+        "Choose below, or fix the note by hand, then import the file again to add their cards.",
+    ANKI_IMPORT_HELD_TITLE: "Held decks",
+    ANKI_IMPORT_HELD_DESC:
+        "These choices only write the note's deck line. No Anki is needed and no cards are moved; any moves are offered on the next Anki sync.",
+    ANKI_IMPORT_HELD_DONE: "Saved. Import the file again to add this deck's cards.",
+    ANKI_IMPORT_HELD_FAILED: "Not saved: ${error}",
     ANKI_IMPORT_RESULT_CLOZE: "Cloze notes were written as {{1;;answer;;hint}}.",
     ANKI_IMPORT_CLOZE_PATTERN_ADDED:
         "Turned on the cloze pattern {{[123;;]answer[;;hint]}} in the settings, which imported cloze cards need.",
@@ -987,6 +1010,10 @@ const en = {
     ANKI_PANEL_ORPHANS_DESC:
         "These Anki notes came from Flashcard Studio, but no card in your notes has them.",
     ANKI_PANEL_BY_HAND: "Fix by hand",
+    ANKI_PANEL_FILE_IN_THE_WAY: "Waiting for a place",
+    ANKI_PANEL_FILE_IN_THE_WAY_DESC:
+        "A different note already sits where the deck's note would go. Rename or move it, and the cards come in on the next sync.",
+    ANKI_PANEL_FILE_IN_THE_WAY_ROW: "${deck}: ${cards} from Anki wait. In the way:",
     ANKI_PANEL_MOVED_BACK: "Moved back to their deck",
     ANKI_PANEL_MOVED_BACK_DESC:
         "These notes were moved to another deck in Anki. Decks follow your notes, so the sync moved them back.",
@@ -1003,6 +1030,37 @@ const en = {
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",
+    ANKI_PANEL_NO_SINGLE_DECK: "In a note with no single deck: move it to a deck's note.",
+    ANKI_PANEL_NOTE_CARDS: "${cards}",
+    ANKI_PANEL_NOTE_DECKS: "In Anki: ${decks}",
+    ANKI_PANEL_NOTE_HINTS: "Look like: ${decks}",
+    ANKI_PANEL_REASON_SEVERAL:
+        "Its cards are in several Anki decks. Choose the deck this note is for, or keep it mixed.",
+    ANKI_PANEL_REASON_OTHER_DECK:
+        "Its cards are in a deck with another name, perhaps renamed or merged in Anki.",
+    ANKI_PANEL_REASON_OWNER_HAS_NOTE:
+        "${decks} has a note already. Make this one an extra note of it.",
+    ANKI_PANEL_REASON_NO_EVIDENCE: "Anki can't tell which deck this note is for.",
+    ANKI_PANEL_REASON_MOVED: "Some of its cards are in another deck in Anki.",
+    ANKI_PANEL_REASON_NOT_IN_ANKI:
+        "Its deck line names a deck Anki doesn't have: renamed, deleted, or a typo.",
+    ANKI_PANEL_REASON_TWO_OWNERS: "Another note says it is this deck's too: ${others}",
+    ANKI_PANEL_REASON_HELD: "It waits for another note of the same deck.",
+    ANKI_PANEL_BULK: "${notes} look like their decks",
+    ANKI_PANEL_BULK_DESC:
+        "Most of their cards match a deck by their text; some were edited. Confirm all, or choose for each note.",
+    ANKI_PANEL_NO_TAG_LINE:
+        "Line 1 of this note is not a tag line, so no deck line can be written. Put its deck tag on line 1, then sync.",
+    ANKI_PANEL_WHOLE_NOTE: "${cards} in ${decks}; the note says ${deck}.",
+    ANKI_PANEL_PREVIEW:
+        "${cards} from Anki would go to the note for ${deck}; ${same} of them have the same question as cards already in your vault.",
+    ANKI_PANEL_ALREADY_IN_VAULT:
+        "This Anki card is already in your vault. Link it so it isn't added twice.",
+    ANKI_PANEL_ALREADY_IN_VAULT_DIFFERS:
+        "This Anki card looks like a card in your vault, but a picture's name or a `::` was written differently when it was imported. If it is the same card, link it so it isn't added twice.",
+    ANKI_PANEL_NO_ONE_DECK: "This note has no one deck to confirm: choose its deck below.",
+    ANKI_PANEL_DECK_HAS_NOTE: "${deck} has a note already: make this one an extra note of it.",
+    ANKI_PANEL_NOT_LINKABLE: "Its note is not in a linked deck. Link that deck, then sync.",
     ANKI_PANEL_ERRORS: "Errors",
     ANKI_PANEL_NOT_DONE: "Not done: ${error}",
     ANKI_KEEP_OBSIDIAN: "Keep Obsidian",
@@ -1019,7 +1077,34 @@ const en = {
     ANKI_SEND_AGAIN: "Send to Anki again",
     ANKI_BRING_IN: "Bring into Obsidian",
     ANKI_IGNORE: "Ignore",
+    ANKI_THIS_DECK: "This note is ${deck}'s",
+    ANKI_EXTRA_OF: "Extra note of ${deck}",
+    ANKI_KEEP_MIXED: "Keep as mixed",
+    ANKI_NOT_A_DECK: "Not an Anki deck's note",
+    ANKI_OPEN_BOTH: "Open both notes",
+    ANKI_MAKE_EXTRA: "Make this one extra",
+    ANKI_CONFIRM_ALL: "Confirm all",
+    ANKI_MOVE_TO_OWNER: "Move them to ${deck}",
+    ANKI_MAKE_NOTE_DECK: "Make the note ${deck}'s",
+    ANKI_LEAVE_CARDS: "Leave these cards where they are",
+    ANKI_ADD_PREVIEW: "Add them",
+    ANKI_LINK_EXISTING: "Link it",
     ANKI_CONFIRM_TITLE: "${choice} (${count})?",
+    ANKI_CONFIRM_THIS_DECK: "Line 2 of the note says it is ${deck}'s.",
+    ANKI_CONFIRM_MOVES: "Moves ${cards} in Anki to ${deck} now, from ${moves}.",
+    ANKI_CONFIRM_NO_MOVES: "No card moves in Anki.",
+    ANKI_CONFIRM_ALL_TEXT:
+        "${notes} become their decks' notes: ${cards} in all, ${moved} to move in Anki.",
+    ANKI_CONFIRM_MIXED: "The note is kept as mixed and nothing moves.",
+    ANKI_CONFIRM_NONE:
+        "The note is no Anki deck's. Its cards stay where they are and keep syncing.",
+    ANKI_CONFIRM_RELEASED:
+        "Its decks are released: ${decks}. They get notes of their own for new cards; the first ones are shown to you before they are added.",
+    ANKI_CONFIRM_MOVE_TO_OWNER: "Moves ${cards} in Anki to ${deck}, from ${moves}.",
+    ANKI_CONFIRM_MAKE_NOTE_DECK:
+        "Line 2 of the note says it is ${deck}'s. Nothing moves now; its cards still in ${old} are then out of place, and the next sync moves them to ${deck}, or lists them for you when there are many.",
+    ANKI_CONFIRM_ADD_PREVIEW:
+        "Adds ${cards} to the note for ${deck}. ${same} of them have the same question as a card already in your vault: check them after.",
     ANKI_CONFIRM_KEEP_OBSIDIAN:
         "The Anki text of ${count} card(s) is replaced by the text in your notes.",
     ANKI_CONFIRM_KEEP_ANKI:

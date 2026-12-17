@@ -47,3 +47,27 @@ describe("expand keeps the lenient split of a single-line card edited to lack it
         expect(sides[0].front).toBe("");
     });
 });
+
+describe("a deck line with spaces before it, directly above a card (it is read as the note's deck line)", () => {
+    const cards = (input: string) =>
+        parse(input, options).map((card) => [card.text, card.firstLineNum, card.lastLineNum]);
+
+    test("is skipped like a deck line that starts the line: the card's text and lines are the same", () => {
+        const plain = "#flashcards/Geo\n<!--anki-deck:Geo-->\nCapital of France\n?\nParis";
+        const spaced = "#flashcards/Geo\n  <!--anki-deck:Geo-->\nCapital of France\n?\nParis";
+        const tabbed =
+            "#flashcards/Geo\n\t<!--anki-deck-extra:Geo-->  \nCapital of France\n?\nParis";
+        expect(cards(spaced)).toEqual(cards(plain));
+        expect(cards(tabbed)).toEqual(cards(plain));
+        expect(cards(plain)).toEqual([["#flashcards/Geo\nCapital of France\n?\nParis", 0, 4]]);
+    });
+
+    test("other comments with spaces before them stay as they are, and notes without a deck line read the same", () => {
+        expect(texts("Q\n  <!-- my note -->\n?\nA")).toEqual(["Q\n  <!-- my note -->\n?\nA"]);
+        expect(texts("  <!-- intro -->\nQ\n?\nA")).toEqual(["  <!-- intro -->\nQ\n?\nA"]);
+        expect(texts("#flashcards/Geo\n<!--anki-deck:Geo-->\n\nQ\n?\nA\n\nx::y")).toEqual([
+            "Q\n?\nA",
+            "x::y",
+        ]);
+    });
+});

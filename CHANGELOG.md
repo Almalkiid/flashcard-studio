@@ -2,7 +2,13 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [0.27.1]
+
+### Fixed
+
+- Sync with Anki no longer pulls a card out of a filtered deck (such as a custom study session) when another card of the same note is moved; the other card still goes back.
+
+## [0.27.0]
 
 ### Added
 
@@ -10,6 +16,12 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ### Fixed
 
+- Sending many cards to Anki is much faster.
+- Anki import and sync now agree on which note is a deck's. Nothing is guessed: a note that can't be placed waits under **Fix by hand**, in the sync panel or the import result, until you choose.
+- Anki import never adds a card that is already anywhere in your vault, and holds a deck it can't place instead of adding to the wrong note.
+- A card in a note of several decks is no longer linked to an Anki card only because the text matches; it's listed so you can link it.
+- Sync with Anki no longer moves the cards of a whole note without asking; you see the cards first, and can leave them where they are.
+- Sync with Anki leaves a card alone while it sits in a filtered deck (such as a custom study session): it is no longer moved back or listed as moved.
 - Undo can be tried again after the note could not be saved (after three failed tries that answer is skipped, so older answers can still be undone), and a failed undo no longer leaves the card's schedule, review log and daily limit out of step with the note.
 - An edit that could not be saved is undone in full, so the next answer no longer saves it.
 - Sync with Anki no longer overwrites a note you edited in Anki while a sync was running; the edit is picked up on the next pass.

@@ -1,4 +1,4 @@
-import { cardHash, newGuid } from "src/anki-sync/card-text";
+import { cardHash, looseFrontKey, looseHash, newGuid } from "src/anki-sync/card-text";
 import { fieldToMarkdown } from "src/import-export/field-to-markdown";
 import { markdownToHtml } from "src/import-export/markdown-to-html";
 
@@ -102,5 +102,39 @@ describe("cardHash: fenced code blocks", () => {
         const before = "```python\n_value_\n```";
         const after = "```python\n*value*\n```";
         expect(cardHash(before, "answer")).not.toBe(cardHash(after, "answer"));
+    });
+});
+
+describe("looseHash and looseFrontKey (matching a vault card to an Anki note by text)", () => {
+    it("read the importer's adjustments as the text Anki holds: a protected separator, a numbered or percent-encoded picture", () => {
+        expect(looseHash("a:&#58;b", "c")).toBe(looseHash("a::b", "c"));
+        expect(looseFrontKey("Flag? ![[flag 2.png]]")).toBe(looseFrontKey("Flag? ![[flag.png]]"));
+        expect(looseHash("![[my flag.png]]", "x")).toBe(looseHash("![[my%20flag.png]]", "x"));
+        expect(looseHash("![[café.png|200]]", "x")).toBe(looseHash("![[caf%C3%A9.png|200]]", "x"));
+    });
+
+    it("still tell different text and different pictures apart", () => {
+        expect(looseHash("![[flag.png]]", "x")).not.toBe(looseHash("![[dog.png]]", "x"));
+        expect(looseHash("a::b", "c")).not.toBe(looseHash("a:b", "c"));
+        expect(looseFrontKey("Q 2")).not.toBe(looseFrontKey("Q"));
+    });
+
+    it("leave cardHash, which link records store, as it was", () => {
+        expect(cardHash("a:&#58;b", "c")).not.toBe(cardHash("a::b", "c"));
+        expect(cardHash("![[flag 2.png]]", "")).not.toBe(cardHash("![[flag.png]]", ""));
+    });
+});
+
+describe("the loose key's picture rule is the importer's numbering only", () => {
+    const key = (name: string) => looseFrontKey(`Q ![[${name}]]`);
+    it("drops ' 2' to ' 99' before the extension, nothing else", () => {
+        expect(key("flag 2.png")).toBe(key("flag.png"));
+        expect(key("flag 99.png")).toBe(key("flag.png"));
+        expect(key("Figure 1.png")).not.toBe(key("Figure.png"));
+        expect(key("Figure 1.png")).not.toBe(key("Figure 2.png"));
+        expect(key("slide 120.png")).not.toBe(key("slide.png"));
+        expect(key("Pasted image 20231105142311.png")).not.toBe(
+            key("Pasted image 20240101093000.png"),
+        );
     });
 });

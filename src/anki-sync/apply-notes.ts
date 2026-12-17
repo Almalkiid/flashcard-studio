@@ -22,6 +22,7 @@ import {
     ImportHost,
     MEDIA_FOLDER,
     sanitizeMediaName,
+    stampedText,
     writeMediaFile,
 } from "src/import-export/anki-importer";
 import { NoteKind } from "src/import-export/anki-types";
@@ -33,11 +34,10 @@ import {
     protectLeadingTag,
     protectSeparators,
 } from "src/import-export/card-builder";
+import { DeckMap } from "src/import-export/deck-map";
+import { deckKey } from "src/import-export/deck-map-paths";
 import {
     appendToDeckNote,
-    deckNotePath,
-    deckTagOfNote,
-    deckTags,
     formatDeckNote,
     ImportedCard,
     joinPath,
@@ -68,10 +68,15 @@ import { splitNoteIntoFrontmatterAndContent, TextDirection } from "src/utils/tex
 export interface NotesApplyOptions {
     /** The settings the cards were collected with: the parser, separators and cloze patterns come from them. */
     settings: StudioSettings;
-    /** Where new deck notes go, as the importer's target folder (deck folders and a note per deck in it). */
+    /** The folder new deck notes go to (as the deck map places them); pulled media go into its `attachments`. */
     targetFolder: string;
     /** The tag that makes a note flashcards (`#flashcards`), for the tag line of a new deck note. */
     flashcardTag: string;
+    /**
+     * Which note each deck's new cards go to, and the deck lines to write (see `resolveDeckMap`): a `pull-add` goes
+     * only into a deck's owned note or a new note of a deck that is not held. Without it every `pull-add` fails.
+     */
+    deckMap?: DeckMap;
     /** How new basic cards are written; the importer's default, several lines, when not given. */
     basicStyle?: BasicStyle;
     /** Obsidian's `htmlToMarkdown` (the default); tests pass a stand-in. */
@@ -119,6 +124,45 @@ function readCardAt(text: string, line: number, settings: StudioSettings): ReadC
     const sides = questionSides(info.cardType, actual, settings, "skip");
     if (sides === null || sides.length !== 1) return null;
     return { ...sides[0], lastLine: info.lastLineNum, actual };
+}
+
+/** What `applyToNotes` did: as the other executors, and the notes the deck map's lines were written into. */
+export interface NotesApplyResult extends ApplyResult {
+    /** The notes a deck line was written into (with pulled cards or alone). */
+    stamped: string[];
+    /** The notes whose deck line could not be written. */
+    stampFailed: { path: string; error: string }[];
+}
+
+const GUID_COMMENT = /^\s*<!--anki:(.*?)-->\s*$/;
+
+/**
+ * The cards of a note's text that have a guid comment (on a card's lines or the line after them), with their front and
+ * back read exactly as the collector reads them (see `readCardAt`): what an Anki note's text is compared with.
+ */
+export function guidCardsOf(
+    text: string,
+    settings: StudioSettings,
+): { guid: string; front: string; back: string }[] {
+    const [, content] = splitNoteIntoFrontmatterAndContent(text);
+    const lines = content.split("\n");
+    const cards: { guid: string; front: string; back: string }[] = [];
+    for (const info of parse(content, parserOptionsFromSettings(settings))) {
+        const actual = QuestionText.create(info.text, TextDirection.Ltr, settings).actualQuestion;
+        const sides = questionSides(info.cardType, actual, settings, "skip");
+        if (sides === null || sides.length !== 1) continue;
+        for (
+            let line = info.firstLineNum;
+            line <= info.lastLineNum + 1 && line < lines.length;
+            line++
+        ) {
+            const found = GUID_COMMENT.exec(lines[line]);
+            if (found === null) continue;
+            cards.push({ guid: decodeGuid(found[1]), front: sides[0].front, back: sides[0].back });
+            break;
+        }
+    }
+    return cards;
 }
 
 const normalise = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -398,27 +442,6 @@ async function pullMarkdown(
 }
 
 /**
- * The deck tag on the deck note an earlier import or pull made for each Anki deck (in `targetFolder`, at
- * {@link deckNotePath}), by deck name: what {@link deckTags} needs as `existing` so a deck keeps the tag it was given.
- */
-export async function existingDeckTags(
-    vault: Pick<ImportHost, "listNotes" | "readText">,
-    targetFolder: string,
-    decks: string[],
-    flashcardTag: string,
-): Promise<Map<string, string>> {
-    const existing = new Map<string, string>();
-    const paths = new Map(decks.map((name) => [deckNotePath(targetFolder, name), name]));
-    for (const notePath of await vault.listNotes(targetFolder)) {
-        const name = paths.get(notePath);
-        if (name === undefined) continue;
-        const tag = deckTagOfNote(await vault.readText(notePath), flashcardTag);
-        if (tag !== null) existing.set(name, tag);
-    }
-    return existing;
-}
-
-/**
  * Carries out the note side of a plan, never writing outside a card's own lines and its comments:
  *
  * - `pull-update`: media first (see `pullMarkdown`), then the file is read again. The card must still be the card the
@@ -432,9 +455,13 @@ export async function existingDeckTags(
  * - `relink` of a card with no guid comment (a card matched again to its pending add), and `match-imported` of a card
  *   with no guid comment (a card of a deck sent earlier with the .apkg export): the comment is written, as for a
  *   push-add. With a comment, both are the Anki side's alone.
- * - `pull-add`: the note becomes a card at the end of its deck's note in the target folder, as the importer adds
- *   cards (a new deck note with the deck's tag when there is none). The tag line of an existing note is not changed.
- *   The card's comment holds the action's guid (see `assignGuids`), which the Anki side writes into the note's FS id.
+ * - `pull-add`: the note becomes a card at the end of the note the deck map gives its deck, as the importer adds
+ *   cards: the deck's owned note (its tag line and deck line kept), or a new note with the deck's tag and deck line.
+ *   A deck the map holds, or one with no entry, gets nothing (the action fails); so does a new note's path where a
+ *   file is already. The card's comment holds the action's guid (see `assignGuids`), which the Anki side writes into
+ *   the note's FS id.
+ * - The deck map's stamps: the deck line goes into the same write as the cards pulled into that note, or into a
+ *   write of its own (only when it changes the note; never in a note whose first line is not a tag line).
  *
  * All edits to one file are made in one read-modify-write, bottom-up. Not carried out here, and returned neither
  * done nor failed: the Anki-side kinds (`push-update`, `move-back`, a match-imported or relink of a card with a
@@ -444,8 +471,14 @@ export async function applyToNotes(
     vault: ImportHost,
     actions: SyncAction[],
     options: NotesApplyOptions,
-): Promise<ApplyResult> {
-    const result: ApplyResult = { done: [], failed: [], records: [] };
+): Promise<NotesApplyResult> {
+    const result: NotesApplyResult = {
+        done: [],
+        failed: [],
+        records: [],
+        stamped: [],
+        stampFailed: [],
+    };
 
     // Pulled text, with its media in the vault first
     const pulled = new Map<SyncAction, Sides>();
@@ -501,7 +534,11 @@ export async function applyToNotes(
         }
     }
 
-    // New notes from Anki, by deck
+    // New notes from Anki, by deck, into the note the deck map gives each deck
+    const entries = new Map(
+        Array.from(options.deckMap?.decks.values() ?? [], (entry) => [deckKey(entry.deck), entry]),
+    );
+    const stampOf = new Map((options.deckMap?.stamps ?? []).map(({ path, line }) => [path, line]));
     const byDeck = new Map<
         string,
         { action: SyncAction; note: AnkiNoteView; sides: Sides; card: ImportedCard }[]
@@ -520,45 +557,55 @@ export async function applyToNotes(
             result.failed.push({ action, error: `the note cannot be a card (${built.skipped})` });
             continue;
         }
-        const list = byDeck.get(note.deck) ?? [];
+        const list = byDeck.get(deckKey(note.deck)) ?? [];
         list.push({ action, note, sides, card: { markdown: built.markdown, guid: action.guid } });
-        byDeck.set(note.deck, list);
+        byDeck.set(deckKey(note.deck), list);
     }
-    let tagOfDeck: Map<string, string> | null = null;
-    for (const [deck, entries] of byDeck) {
-        const path = deckNotePath(options.targetFolder, deck);
-        const cards = entries.map((entry) => entry.card);
+    for (const [key, list] of byDeck) {
+        const entry = entries.get(key);
+        const fail = (error: string) => {
+            for (const { action } of list) result.failed.push({ action, error });
+        };
+        if (options.deckMap === undefined) {
+            fail("no deck map: new cards from Anki go only where the deck map puts them");
+            continue;
+        }
+        if (entry === undefined || entry.status === "held" || entry.path === null) {
+            fail(`the note of deck ${list[0].note.deck} waits to be settled by hand`);
+            continue;
+        }
+        const path = entry.path;
+        const cards = list.map(({ card }) => card);
+        const stamp = stampOf.get(path);
         try {
-            if (await vault.exists(path)) {
-                // No tags: the tag line of an existing note is never rewritten
-                await vault.processText(path, (text) => appendToDeckNote(text, cards, []));
+            if (entry.status === "owned") {
+                // No tags: the tag line of an existing note is never rewritten, and its deck line is kept
+                await vault.processText(path, (text) => {
+                    const added = appendToDeckNote(text, cards, [], "");
+                    return stamp === undefined ? added : stampedText(added, stamp);
+                });
+                if (stamp !== undefined) result.stamped.push(path);
             } else {
-                if (tagOfDeck === null) {
-                    // As the importer: a deck note made again keeps the tag the folder's notes have
-                    const decks = [...byDeck.keys()];
-                    tagOfDeck = deckTags(
-                        options.flashcardTag,
-                        decks,
-                        await existingDeckTags(
-                            vault,
-                            options.targetFolder,
-                            decks,
-                            options.flashcardTag,
-                        ),
-                    );
+                // A file where the new note would go is not the deck's: nothing is written into it
+                if (await vault.exists(path)) {
+                    fail(`a file is where the note of deck ${entry.deck} would go: ${path}`);
+                    continue;
                 }
                 await vault.ensureFolder(path.slice(0, path.lastIndexOf("/")));
                 await vault.createText(
                     path,
-                    formatDeckNote(tagLine(tagOfDeck.get(deck), []), cards),
+                    formatDeckNote(
+                        tagLine(entry.tag ?? options.flashcardTag, []),
+                        cards,
+                        entry.deck,
+                    ),
                 );
             }
         } catch (error) {
-            for (const { action } of entries)
-                result.failed.push({ action, error: errorText(error) });
+            fail(errorText(error));
             continue;
         }
-        for (const { action, note, sides, card } of entries) {
+        for (const { action, note, sides, card } of list) {
             result.done.push(action);
             result.records.push({
                 guid: card.guid,
@@ -572,10 +619,21 @@ export async function applyToNotes(
             });
         }
     }
+
+    // The deck lines of notes that got no card now
+    for (const [path, line] of stampOf) {
+        if (result.stamped.includes(path)) continue;
+        try {
+            const before = await vault.readText(path);
+            if (stampedText(before, line) === before) continue;
+            await vault.processText(path, (text) => stampedText(text, line));
+            result.stamped.push(path);
+        } catch (error) {
+            result.stampFailed.push({ path, error: errorText(error) });
+        }
+    }
     return result;
 }
-
-const GUID_COMMENT = /^\s*<!--anki:(.*?)-->\s*$/;
 
 /**
  * The text without a card: its lines and its `<!--anki:...-->` comment (its schedule comment is in its lines), or null

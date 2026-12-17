@@ -3,6 +3,7 @@ import {
     ankiMediaFetcher,
     applyToAnki,
     assignGuids,
+    guidDecksOf,
     readAnkiNotes,
 } from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
@@ -615,5 +616,205 @@ describe("applyToAnki: an edit in the same second as the planner's read", () => 
         const result = await applyToAnki(client, [action], media(), options);
         expect(result.failed).toHaveLength(1);
         expect(note.fields.Back).toBe("edit made in Anki");
+    });
+});
+
+describe("guidDecksOf", () => {
+    test("every guid is looked up, in batches", async () => {
+        const { fake, client } = await setup();
+        const guids: string[] = [];
+        for (let i = 0; i < 60; i++) {
+            guids.push(`g${i}`);
+            fake.addFakeNote({
+                modelName: "Flashcard Studio Basic",
+                deck: "Spanish",
+                fields: { Front: `f${i}`, Back: "b", "FS id": `g${i}` },
+            });
+        }
+        fake.calls.length = 0;
+        const found = await guidDecksOf(client, guids, {});
+        expect(found.size).toBe(60);
+        expect(found.get("g59")).toEqual(["Spanish"]);
+        expect(callsOf(fake, "multi").length).toBeLessThanOrEqual(2);
+    });
+
+    test("a filtered-deck card gives no evidence", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            fields: { Front: "f", Back: "b", "FS id": "g1" },
+        });
+        fake.cardDecks.set(note.cards[0], "Filtered Deck 1");
+        fake.filteredCards.add(note.cards[0]);
+        expect((await guidDecksOf(client, ["g1"], {})).has("g1")).toBe(false);
+    });
+
+    test("an Anki note with cards in two decks gives both", async () => {
+        const { fake, client } = await setup();
+        const note = fake.addFakeNote({
+            modelName: "Flashcard Studio Basic",
+            deck: "Spanish",
+            cards: [501, 502, 503],
+            fields: { Front: "f", Back: "b", "FS id": "g1" },
+        });
+        fake.cardDecks.set(502, "French");
+        fake.cardDecks.set(503, "Filtered Deck 1");
+        fake.filteredCards.add(503);
+        const found = await guidDecksOf(client, ["g1", "g2"], {});
+        expect(found.get("g1")).toEqual(["French", "Spanish"]);
+        expect(found.has("g2")).toBe(false);
+        const linked = await guidDecksOf(client, ["g9"], { g9: { noteId: note.noteId } });
+        expect(linked.get("g9")).toEqual(["French", "Spanish"]);
+    });
+
+    test("a failed call throws", async () => {
+        const { fake, client } = await setup();
+        fake.closed = true;
+        await expect(guidDecksOf(client, ["g1"], {})).rejects.toThrow();
+    });
+});
+
+describe("applyToAnki: new notes go to Anki in batches", () => {
+    const adds = (
+        n: number,
+        over: (at: number) => Partial<LinkedCard> = () => ({}),
+    ): SyncAction[] =>
+        Array.from({ length: n }, (_, at) => ({
+            kind: "push-add" as const,
+            card: card({
+                guid: `g${at}`,
+                front: `q${at}`,
+                back: `a${at}`,
+                tags: at % 2 === 0 ? ["verbs"] : [],
+                deck: at % 3 === 0 ? "Spanish::Verbs" : "Spanish",
+                ...over(at),
+            }),
+        }));
+
+    test("120 new cards: 3 requests of addNote (50 each), every note as a single addNote writes it", async () => {
+        const { fake, client } = await setup();
+        fake.requests.length = 0;
+        const actions = adds(120);
+        const result = await applyToAnki(client, actions, media(), options);
+
+        expect(result.failed).toEqual([]);
+        expect(result.done).toEqual(actions);
+        expect(result.records).toHaveLength(120);
+        // One request per 50 notes; no note sent on its own
+        expect(fake.requests.filter((action) => action === "multi")).toHaveLength(3);
+        expect(fake.requests).not.toContain("addNote");
+        // Each note exactly as one addNote made it: deck, type, fields, tags, duplicates allowed
+        expect(callsOf(fake, "addNote").map((call) => call.params)).toEqual(
+            actions.map((action) => {
+                const c = (action as { card: LinkedCard }).card;
+                return {
+                    note: {
+                        deckName: c.deck,
+                        modelName: "Flashcard Studio Basic",
+                        fields: { Front: c.front, Back: c.back, "FS id": c.guid },
+                        tags: c.tags,
+                        options: { allowDuplicate: true },
+                    },
+                };
+            }),
+        );
+        const byGuid = new Map(result.records.map((record) => [record.guid, record.noteId]));
+        for (const note of fake.notes.values())
+            expect(byGuid.get(note.fields["FS id"])).toBe(note.noteId);
+    });
+
+    test("a note Anki refuses fails only its own card, in Anki's words as when sent alone", async () => {
+        const { fake, client } = await setup();
+        const addNote = fake.handlers.get("addNote");
+        if (addNote === undefined) throw new Error("no addNote");
+        const refusal =
+            "The field values you have provided would make an empty question on all cards.";
+        fake.on("addNote", (p) => {
+            if ((p.note as { fields: Record<string, string> }).fields.Front === "q7")
+                throw new Error(refusal);
+            return addNote(p);
+        });
+        // Sent alone, the same note fails with this text
+        const alone = await applyToAnki(client, adds(8).slice(7), media(), options);
+        expect(alone.failed.map((entry) => entry.error)).toEqual([refusal]);
+        fake.notes.clear();
+
+        const actions = adds(60);
+        const result = await applyToAnki(client, actions, media(), options);
+        expect(result.failed).toEqual([{ action: actions[7], error: refusal }]);
+        expect(result.done).toEqual(actions.filter((_, at) => at !== 7));
+        expect(result.records.map((record) => record.guid)).toEqual(
+            actions.flatMap((action, at) =>
+                at === 7 ? [] : [(action as { card: LinkedCard }).card.guid],
+            ),
+        );
+        expect(fake.notes.size).toBe(59);
+    });
+
+    test("a deck deleted in Anki after it was made: it is made once more and only its cards are sent again, once", async () => {
+        const { fake, client } = await setup();
+        const createDeck = fake.handlers.get("createDeck");
+        if (createDeck === undefined) throw new Error("no createDeck");
+        fake.on("createDeck", (p) => {
+            const id = createDeck(p);
+            // Deleted in Anki right after the first createDeck, before the notes arrive
+            if (callsOf(fake, "createDeck").length === 2) fake.decks.delete("Spanish::Verbs");
+            return id;
+        });
+        fake.requests.length = 0;
+        const actions = adds(30);
+        const result = await applyToAnki(client, actions, media(), options);
+        expect(result.failed).toEqual([]);
+        expect(result.done).toEqual(actions);
+        expect(fake.notes.size).toBe(30);
+        // One more createDeck, for the deck that went, and one more batch, of its 10 cards only
+        expect(callsOf(fake, "createDeck").map((call) => call.params.deck)).toEqual([
+            "Spanish::Verbs",
+            "Spanish",
+            "Spanish::Verbs",
+        ]);
+        expect(fake.requests.filter((action) => action === "multi")).toHaveLength(2);
+        expect(callsOf(fake, "addNote")).toHaveLength(40);
+    });
+
+    test("a deck that is gone again on the retry: its cards fail with Anki's words, no further retry", async () => {
+        const { fake, client } = await setup();
+        const addNote = fake.handlers.get("addNote");
+        if (addNote === undefined) throw new Error("no addNote");
+        fake.on("addNote", (p) => {
+            fake.decks.delete("Spanish::Verbs");
+            return addNote(p);
+        });
+        const actions = adds(6);
+        const result = await applyToAnki(client, actions, media(), options);
+        const verbs = actions.filter((_, at) => at % 3 === 0);
+        expect(result.failed).toEqual(
+            verbs.map((action) => ({ action, error: "deck was not found: Spanish::Verbs" })),
+        );
+        expect(
+            callsOf(fake, "createDeck").filter((c) => c.params.deck === "Spanish::Verbs"),
+        ).toHaveLength(2);
+        expect(fake.notes.size).toBe(4);
+    });
+
+    test("Anki killed during a batch: that batch and the later ones fail as unreachable, the earlier ones are done", async () => {
+        const { fake, client } = await setup();
+        fake.killMidRequest = true;
+        const addNote = fake.handlers.get("addNote");
+        if (addNote === undefined) throw new Error("no addNote");
+        let added = 0;
+        fake.on("addNote", (p) => {
+            const id = addNote(p);
+            // Killed after the 60th note: 10 notes of the second batch are in Anki, its reply is lost
+            if (++added === 60) fake.closed = true;
+            return id;
+        });
+        const actions = adds(120);
+        const result = await applyToAnki(client, actions, media(), options);
+        expect(fake.notes.size).toBe(60);
+        expect(result.done).toEqual(actions.slice(0, 50));
+        expect(result.failed.map((entry) => entry.action)).toEqual(actions.slice(50));
+        expect(result.failed.every((entry) => entry.unreachable === true)).toBe(true);
     });
 });
