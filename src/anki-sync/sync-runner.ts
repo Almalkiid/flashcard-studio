@@ -17,7 +17,7 @@ import {
     guidDecksOf,
     MarkdownCache,
     readAnkiNotes,
-    typeChangeLoses,
+    typeChangesLosing,
 } from "src/anki-sync/apply-anki";
 import {
     applyScheduleUpdates,
@@ -27,12 +27,13 @@ import {
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
 import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
-import { ensureNoteTypes, kindOfModel } from "src/anki-sync/note-types";
+import { ensureNoteTypes, kindOfNote } from "src/anki-sync/note-types";
 import {
     AnkiNoteView,
     clearAcceptedDecks,
     matchAcrossDecks,
     planSync,
+    shapeOf,
     SyncAction,
 } from "src/anki-sync/plan-sync";
 import { Resolution, resolveAction, resolveSendAll } from "src/anki-sync/resolve";
@@ -300,6 +301,11 @@ interface PassDeckMap {
     tags: Map<string, string>;
     reserved: string[];
 }
+
+type GoneInObsidian = Extract<SyncAction, { kind: "gone-in-obsidian" }>;
+
+/** A cloze as the import and the sync write it (`{{1;;answer}}`), and not any `{{text}}`. */
+const CURLY_CLOZE = /\{\{[^{};]+;;/;
 
 /** Whether a path is an older note's place: named like its folder, under the folder new decks go to. */
 const inPullFolder = (path: string): boolean =>
@@ -708,7 +714,7 @@ export class SyncRunner {
                         : [];
                 });
                 if (
-                    broughtIn.some((note) => kindOfModel(note.modelName) === "cloze") &&
+                    broughtIn.some((note) => kindOfNote(shapeOf(note)) === "cloze") &&
                     ensureCurlyClozePattern(settings)
                 )
                     await this.host.clozesTurnedOn?.(settings);
@@ -1199,21 +1205,32 @@ export class SyncRunner {
     }
 
     /**
-     * The "deleted in Obsidian" entries whose card still has its hidden line in its note, with that line's number: the
-     * card is there, only not read as a card now, so deleting its Anki note must not be offered.
+     * The "deleted in Obsidian" entries whose card still has its hidden line in some note, with where that is: the card is
+     * there, only not read as a card of a linked deck now, so deleting its Anki note must not be offered. `curly`: the
+     * lines it ends have a `{{1;;cloze}}`, which the settings may not read.
      */
     private async stillInNote(
         actions: SyncAction[],
-    ): Promise<Map<Extract<SyncAction, { kind: "gone-in-obsidian" }>, number>> {
-        const found = new Map<Extract<SyncAction, { kind: "gone-in-obsidian" }>, number>();
+        guidPaths: ReadonlyMap<string, string[]>,
+    ): Promise<Map<GoneInObsidian, { path: string; line: number; curly: boolean }>> {
+        const found = new Map<GoneInObsidian, { path: string; line: number; curly: boolean }>();
+        const gone = actions.filter((action) => action.kind === "gone-in-obsidian");
+        if (gone.length === 0) return found;
+        const pathOf = new Map<string, string>();
+        for (const [path, guids] of guidPaths) for (const guid of guids) pathOf.set(guid, path);
         const texts = new Map<string, string>();
-        for (const action of actions) {
-            if (action.kind !== "gone-in-obsidian") continue;
-            const { path, guid } = action.record;
-            const text = texts.get(path) ?? (await this.host.vault.readText(path));
-            texts.set(path, text);
-            const line = guidLineOf(text, guid);
-            if (line >= 0) found.set(action, line);
+        for (const action of gone) {
+            const { guid, path: recorded } = action.record;
+            for (const path of new Set([recorded, pathOf.get(guid) ?? recorded])) {
+                const text = texts.get(path) ?? (await this.host.vault.readText(path));
+                texts.set(path, text);
+                const line = guidLineOf(text, guid);
+                if (line < 0) continue;
+                const above = text.split("\n").slice(0, line).join("\n");
+                const block = above.split(/\n\s*\n/).pop() ?? "";
+                found.set(action, { path, line, curly: CURLY_CLOZE.test(block) });
+                break;
+            }
         }
         return found;
     }
@@ -1379,46 +1396,58 @@ export class SyncRunner {
             );
         };
         let actions = await plan();
-        let stillThere = await this.stillInNote(actions);
+        let stillThere = await this.stillInNote(actions, deckNotes.guidPaths);
         // Whether each changed type can be changed from here, or only in Anki
         const waitingForType = new Set<string | null>();
         const markByHand = async (): Promise<void> => {
-            waitingForType.clear();
-            for (const action of actions) {
-                if (action.kind !== "unlinked" || action.reason !== "type-changed") continue;
-                waitingForType.add(action.card.guid);
-                if (await typeChangeLoses(client, action.card, action.note.noteId))
-                    action.byHand = true;
-            }
+            const waiting = actions.filter(
+                (action) => action.kind === "unlinked" && action.reason === "type-changed",
+            );
+            for (const { card } of waiting) waitingForType.add(card.guid);
+            const losing = await typeChangesLosing(
+                client,
+                waiting.map(({ card, note }) => ({ card, noteId: note.noteId })),
+            );
+            for (const action of waiting) if (losing.has(action.note.noteId)) action.byHand = true;
         };
         // A cloze from Anki is written as `{{1;;answer}}`: the settings must read it before it is in a note, as after an
         // import. One that an earlier version left unreadable is read again the same way
         const clozeNotes = new Set(
             notes
-                .filter((note) => kindOfModel(note.modelName) === "cloze")
+                .filter((note) => kindOfNote(shapeOf(note)) === "cloze")
                 .map((note) => note.noteId),
         );
         const needsCurly = actions.some(
             (action) =>
                 (action.kind === "pull-add" && clozeNotes.has(action.note.noteId)) ||
                 (action.kind === "gone-in-obsidian" &&
-                    stillThere.has(action) &&
+                    stillThere.get(action)?.curly === true &&
                     clozeNotes.has(action.record.noteId)),
         );
         if (needsCurly && ensureCurlyClozePattern(settings)) {
             await this.host.clozesTurnedOn?.(settings);
             cards = await collect();
             actions = await plan();
-            stillThere = await this.stillInNote(actions);
+            stillThere = await this.stillInNote(actions, deckNotes.guidPaths);
         }
         await markByHand();
-        // The kind each card has while it fits its note, for a type whose name does not tell (see `kindFits`)
+        // The kind each card has while it fits its note, for a type whose name does not tell (see `kindFits`). A copied
+        // card has its original's guid: which of them is the linked one is not known
+        const copies = new Set(
+            actions.flatMap((action) =>
+                action.kind === "unlinked" && action.reason === "duplicate-guid"
+                    ? [action.card.guid]
+                    : [],
+            ),
+        );
         for (const card of cards) {
-            const record = card.guid === null ? undefined : state.links[card.guid];
-            if (record !== undefined && !waitingForType.has(card.guid)) record.kind = card.kind;
+            if (card.guid === null || waitingForType.has(card.guid) || copies.has(card.guid))
+                continue;
+            const record = state.links[card.guid];
+            if (record !== undefined) record.kind = card.kind;
         }
-        unreadable = [...stillThere].map(([{ record }, line]) => ({
-            path: record.path,
+        unreadable = [...stillThere].map(([{ record }, { path, line }]) => ({
+            path,
             line,
             guid: record.guid,
             reason: "unreadable",
@@ -1591,7 +1620,12 @@ export class SyncRunner {
             report.errors.push(
                 `${sent.ambiguous} answer${sent.ambiguous === 1 ? "" : "s"} given while two cards had the same card id ${sent.ambiguous === 1 ? "was" : "were"} not sent to Anki: it isn't known which card they were for`,
             );
-        for (const line of describeHeld(sent.held, cards)) report.errors.push(line);
+        // Answers to a card whose type waits are no error: the card itself is listed
+        const held = sent.held.filter(({ entry }) => {
+            const guid = cardIds[entry.c];
+            return guid === undefined || !waitingForType.has(guid);
+        });
+        for (const line of describeHeld(held, cards)) report.errors.push(line);
 
         // Cards answered here changed in Anki; a card whose answer was dropped has Anki's schedule to take back
         for (const id of sent.cardIds) cache.cards.delete(id);
@@ -1612,10 +1646,10 @@ export class SyncRunner {
         for (const segment of linked)
             if (scheduleOf(segment) !== seenSchedules[String(segment.ankiCardId)])
                 force.add(segment.ankiCardId);
-        const onLoan = new Set<number>();
+        const notPulled = new Set<number>();
         const schedules = await pullSchedules(client, linked, {
             filteredDecks: deckNotes.filtered,
-            onLoan,
+            notPulled,
             scheduler: settings.algorithm,
             cardInfos: cache.cards,
             seenMods: seen.mods,
@@ -1635,7 +1669,6 @@ export class SyncRunner {
         });
         // A card whose note could not be written keeps its old base, so it is compared again next time
         const notWritten = new Set<string>();
-        const notPulled = new Set<number>(onLoan);
         for (const { update, error } of onSchedules.failed) {
             report.errors.push(`${placeOf(update.card)}: ${error}`);
             for (const segment of linked)

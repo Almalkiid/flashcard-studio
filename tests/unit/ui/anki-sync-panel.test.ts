@@ -493,7 +493,7 @@ describe("AnkiSyncPanel: Fix by hand for deck notes", () => {
             report({ notSyncedCards: [{ path: PATH, line: 4, guid: "g1", reason: "unreadable" }] }),
         );
         expect(el.textContent).toContain(`${PATH}:5`);
-        expect(el.textContent).toMatch(/no longer read as a card/);
+        expect(el.textContent).toMatch(/not read as a card of a synced deck/);
     });
 
     test("an Anki card that matches a vault card only loosely says why before it is linked", () => {

@@ -194,3 +194,74 @@ test("an AnkiConnect that cannot change types says so, and nothing is written", 
     await expect(runner.resolve(entry, "change-type")).rejects.toThrow(/Update AnkiConnect/);
     expect(fieldsOf(note)).toBe(before);
 });
+
+test("an unedited cloze of a type with another name, linked by an earlier version, is not listed", async () => {
+    const { runner, note, store, edit } = await linked("cloze");
+    note.modelName = "Lückentext";
+    note.fields = { Text: note.fields.Text, Extra: "", "FS id": note.fields["FS id"] };
+    note.mod += 1000;
+    const state = await store.load("User 1");
+    for (const link of Object.values(state.links)) delete link.kind;
+    await store.save(state);
+    expect((await runner.syncNow()).unlinked).toEqual([]);
+    edit("The capital is", "Spain's capital is");
+    expect((await runner.syncNow()).pushed).toBe(1);
+    expect(note.fields.Text).toBe("Spain's capital is {{c1::Madrid}}");
+});
+
+test("a copy of another kind, deleted again, leaves the card as it was", async () => {
+    const { vault, runner, note } = await linked("basic");
+    note.modelName = "Vocabulary";
+    note.mod += 1000;
+    await runner.syncNow();
+    const text = vault.texts.get(A);
+    const [line] = /<!--anki:[^>]+-->/.exec(text.slice(text.indexOf("hola")));
+    vault.texts.set(A, `${text}\nhola:::hello\n${line}\n`);
+    await runner.syncNow();
+    vault.texts.set(A, text);
+    expect((await runner.syncNow()).unlinked).toEqual([]);
+});
+
+test("the button writes nothing when the card changed in the note since it was listed", async () => {
+    const { runner, note, edit } = await linked("basic");
+    edit(TEXT.basic, TEXT.reversed);
+    const [entry] = waiting((await runner.syncNow()).unlinked);
+    edit(TEXT.reversed, TEXT.basic);
+    const before = fieldsOf(note);
+    await expect(runner.resolve(entry, "change-type")).rejects.toThrow(/Sync again/);
+    expect(fieldsOf(note)).toBe(before);
+});
+
+test("many waiting cards cost no more requests than one", async () => {
+    const requests = async (count: number) => {
+        const lines = Array.from({ length: count }, (_, at) => `q${at}::a${at}`);
+        const { fake, vault, runner } = setup({
+            [A]: `#flashcards/Spanish\n\n${lines.join("\n\n")}\n`,
+        });
+        await runner.syncNow();
+        vault.texts.set(A, vault.texts.get(A).replace(/(q\d+)::/g, "$1:::"));
+        await runner.syncNow();
+        const before = fake.requests.length;
+        expect(waiting((await runner.syncNow()).unlinked)).toHaveLength(count);
+        return fake.requests.length - before;
+    };
+    expect(await requests(60)).toBe(await requests(1));
+});
+
+test("an answer to a waiting card is kept without an error, and sent once the type is changed", async () => {
+    const { fake, vault, runner, edit, entries } = await linked("basic");
+    vault.texts.set(
+        A,
+        vault.texts.get(A).replace(/(hola::hello\n<!--SR:[^>]*?)-->/, "$1,id=abcd1234-->"),
+    );
+    edit(TEXT.basic, TEXT.reversed);
+    await runner.syncNow();
+    const entry = { c: "abcd1234", t: Date.now() + 10, r: 3, ms: 1000, f: A };
+    entries.push({ device: "mac", entry } as (typeof entries)[number]);
+    const held = await runner.syncNow();
+    expect([held.errors, held.reviewsSent]).toEqual([[], 0]);
+    await runner.resolve(waiting(held.unlinked)[0], "change-type");
+    expect((await runner.syncNow()).reviewsSent).toBe(1);
+    expect((await runner.syncNow()).reviewsSent).toBe(0);
+    expect(fake.answers).toHaveLength(1);
+});

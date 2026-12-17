@@ -401,27 +401,39 @@ function toBase64(data: Uint8Array): string {
 }
 
 /**
- * Whether giving a card's Anki note the plugin's type for the card's kind would lose something there. Anki keeps the
- * cards whose place the new type has, with their history; one with no place (the second card of a reversed note made
- * basic) is left broken and deleted by Anki's "Check Database". A field other than the first two has no place either.
+ * Of cards whose Anki notes could be given the plugin's type for the card's kind, the notes that would lose something by
+ * it. Anki keeps the cards whose place the new type has, with their history; one with no place (the second card of a
+ * reversed note made basic) is left broken and deleted by Anki's "Check Database". A field other than the first two has
+ * no place either.
  */
-export async function typeChangeLoses(
+export async function typeChangesLosing(
     client: AnkiConnect,
-    card: LinkedCard,
-    noteId: number,
-): Promise<boolean> {
-    const info = (await notesInfo(client, [noteId])).get(noteId);
-    if (info === undefined) throw new Error(`note ${noteId} not found in Anki`);
-    const others = Object.entries(info.fields)
-        .sort(([, a], [, b]) => a.order - b.order)
-        .slice(2)
-        .filter(([name, { value }]) => name !== FS_ID && value.trim() !== "");
-    if (others.length > 0) return true;
-    const places = new Set(
-        Array.from({ length: card.srSegments }, (_segment, at) => cardOrd(card, at)),
+    entries: { card: LinkedCard; noteId: number }[],
+): Promise<Set<number>> {
+    const losing = new Set<number>();
+    if (entries.length === 0) return losing;
+    const infos = await notesInfo(client, [...new Set(entries.map(({ noteId }) => noteId))]);
+    const cards = await cardInfos(
+        client,
+        [...infos.values()].flatMap((info) => info.cards),
     );
-    const cards = await client.call<{ ord?: number }[]>("cardsInfo", { cards: info.cards });
-    return cards.some(({ ord }) => ord !== undefined && !places.has(ord));
+    for (const { card, noteId } of entries) {
+        const info = infos.get(noteId);
+        if (info === undefined) continue;
+        const otherText = Object.entries(info.fields)
+            .sort(([, a], [, b]) => a.order - b.order)
+            .slice(2)
+            .some(([name, { value }]) => name !== FS_ID && value.trim() !== "");
+        const places = new Set(
+            Array.from({ length: card.srSegments }, (_segment, at) => cardOrd(card, at)),
+        );
+        const noPlace = info.cards.some((id) => {
+            const ord = cards.get(id)?.ord;
+            return ord !== undefined && !places.has(ord);
+        });
+        if (otherText || noPlace) losing.add(noteId);
+    }
+    return losing;
 }
 
 /** The fields to write for a card into an existing note: the plugin's own fields, or the note's first two. */
@@ -662,7 +674,7 @@ export async function applyToAnki(
                     if (
                         action.changeType !== true &&
                         isOwnModel(info.modelName) &&
-                        !kindFits(card.kind, info.modelName)
+                        !kindFits(card.kind, { modelName: info.modelName, front: "" })
                     )
                         throw new Error("the card's type is not its Anki note's; sync again");
                     const html = await render(card);
@@ -683,7 +695,7 @@ export async function applyToAnki(
                     )
                         throw new Error("changed in Anki during the sync; checked again next pass");
                     if (action.changeType === true) {
-                        if (await typeChangeLoses(client, card, noteId))
+                        if ((await typeChangesLosing(client, [{ card, noteId }])).size > 0)
                             throw new Error(
                                 "Changing the type would lose a card or a field in Anki. Change it in Anki, then sync.",
                             );

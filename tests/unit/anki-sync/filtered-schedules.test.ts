@@ -145,3 +145,17 @@ test("a wrong date an earlier version wrote is put right once, and later passes 
         fake.calls.slice(asked).some((call) => JSON.stringify(call.params).includes("prop:due")),
     ).toBe(false);
 });
+
+test("a suspended card whose date cannot be read yet is read once another card gives Anki's day", async () => {
+    const { vault, store, runner, cards } = await linked();
+    const wrong = "2303-01-01";
+    vault.texts.set(A, vault.texts.get(A).replace(`!${day(7)},5`, `!${wrong},5`));
+    for (const card of cards) Object.assign(card, { queue: -1, mod: 5000 });
+    const state = await store.load("User 1");
+    delete state.pulledCardMods.version;
+    await store.save(state);
+    await runner.syncNow();
+    Object.assign(cards[0], { queue: 2, mod: 6000 });
+    await runner.syncNow();
+    expect(vault.texts.get(A)).toMatch(new RegExp(`cc::3\\n<!--SR:!${day(7)},5,250`));
+});

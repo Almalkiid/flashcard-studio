@@ -11,8 +11,10 @@ import {
     applyToNotes,
     CHANGED_SINCE_PLANNING,
     deleteCardLines,
+    guidCardsOf,
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
+import { cardHash } from "src/anki-sync/card-text";
 import { SyncAction } from "src/anki-sync/plan-sync";
 import {
     recordPendingAdds,
@@ -369,6 +371,17 @@ export async function resolveAction(
                 await settleWholeNote(ctx, action, choice);
             } else if (action.reason === "type-changed") {
                 const { card, note } = action;
+                // The card as it was listed: an edit undone since must not change the type
+                const read = guidCardsOf(
+                    await vault.readText(card.sourcePath),
+                    ctx.notesOptions.settings,
+                ).filter((one) => one.guid === card.guid);
+                if (
+                    read.length !== 1 ||
+                    read[0].kind !== card.kind ||
+                    cardHash(read[0].front, read[0].back) !== cardHash(card.front, card.back)
+                )
+                    throw inWords(CHANGED_SINCE_PLANNING);
                 await expectUnchanged(client, note.noteId, note.mod);
                 const result = await applyToAnki(
                     client,

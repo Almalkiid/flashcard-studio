@@ -1,5 +1,5 @@
 import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
-import { kindFits } from "src/anki-sync/note-types";
+import { kindFits, NoteShape } from "src/anki-sync/note-types";
 import { LinkRecord, SyncState } from "src/anki-sync/sync-state";
 import { isUnder, NoteResult, TextMatch } from "src/import-export/deck-map";
 import { deckKey } from "src/import-export/deck-map-paths";
@@ -62,6 +62,12 @@ export function matchAcrossDecks(
     return byPath;
 }
 
+/** A note's shape (see `kindOfNote`). */
+export const shapeOf = (note: AnkiNoteView): NoteShape => ({
+    modelName: note.modelName,
+    front: note.fieldsMarkdown.front,
+});
+
 /** A linked card whose kind is no longer its Anki note's (see `SyncAction`, `type-changed`). */
 export interface TypeChanged {
     kind: "unlinked";
@@ -109,7 +115,7 @@ export interface TypeChanged {
  *     user confirms (`cards`: each stray card's guid and Anki deck). The note's other actions carry on;
  *   - `type-changed`: the card's kind is no longer its Anki note's (a basic card made a cloze; see `kindFits`): neither
  *     text is written and its answers wait until the note's type is changed. `byHand`: the sync can't change it, as an
- *     Anki card or a field would be lost (see `typeChangeLoses`; set by the sync, never by the planner);
+ *     Anki card or a field would be lost (see `typeChangesLosing`; set by the sync, never by the planner);
  *   - `no-single-deck`: a card with no link in a note with no single deck (unresolved, mixed, conflict, none): never
  *     sent to Anki, so no card is added to a deck the note may not be (the sync lists it under Not synced).
  * - `pull-preview`: the new notes of a deck released by a mixed or none deck line, or pointed to by the text of a note
@@ -358,7 +364,7 @@ export function planSync(input: PlanInput): SyncAction[] {
             if (byFsId !== undefined) {
                 // Re-link after lost state: the note is still in Anki with this card's FS id. A pending add's note
                 // was made from this card, so a difference is only the conversion, not an edit.
-                if (!kindFits(card.kind, byFsId.modelName)) {
+                if (!kindFits(card.kind, shapeOf(byFsId))) {
                     add(card.guid, {
                         kind: "unlinked",
                         reason: "type-changed",
@@ -388,7 +394,7 @@ export function planSync(input: PlanInput): SyncAction[] {
             continue;
         }
         claimed.add(note.noteId);
-        if (!kindFits(card.kind, note.modelName, record.kind)) {
+        if (!kindFits(card.kind, shapeOf(note), record.kind)) {
             add(card.guid, { kind: "unlinked", reason: "type-changed", card, note });
             placeCard(card, card.guid, note);
             continue;

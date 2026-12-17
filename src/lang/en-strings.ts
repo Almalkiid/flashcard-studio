@@ -1032,7 +1032,7 @@ const en = {
     ANKI_PANEL_TYPE_BY_HAND:
         "You changed this card's type, and Anki still has the old one. Changing it from here would lose a card or a field in Anki. In Anki's card browser, use Change Note Type to make it ${type}, then sync.",
     ANKI_PANEL_UNREADABLE:
-        "Linked to an Anki card, but no longer read as a card here. Put its question and answer back, or delete its <!--anki:...--> line too if you meant to delete it.",
+        "Linked to an Anki card, but not read as a card of a synced deck now. Put it back as it was, or delete its <!--anki:...--> line too if you meant to delete it.",
     ANKI_PANEL_NOT_SYNCED: "Not synced",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Image occlusion, image cloze and clozes that can't be read stay out of Anki.",

@@ -165,3 +165,69 @@ test("a card from Anki that cannot be read as one card is reported and not writt
     }
     expect(plain.fields).toEqual({ Front: "plain", Back: "card" });
 });
+
+test.each(["Lückentext", "AnKingOverhaul"])(
+    "a cloze made in Anki with the type %s is a cloze here too",
+    async (modelName) => {
+        const { fake, vault, runner } = setup({ [P]: NOTE });
+        const fields = { Text: "{{c1::Paris}} is in France", Extra: "" };
+        const note = fake.addFakeNote({ deck: "Spanish", modelName, fields: { ...fields } });
+        expect(await runner.syncNow()).toMatchObject({ pulled: 1, errors: [] });
+        expect(vault.texts.get(P)).toContain("{{1;;Paris}} is in France");
+        expect(await runner.syncNow()).toMatchObject({ pushed: 0, deletions: [], unlinked: [] });
+        expect(note.fields).toEqual(fields);
+    },
+);
+
+test.each([
+    [{ multilineCardEndMarker: "+++" }],
+    [{ multilineCardStartMarker: "START", multilineCardEndMarker: "END" }],
+])("cards made in Anki come in one by one with the markers %j", async (markers) => {
+    const { fake, vault, runner } = setup({ [P]: NOTE }, markers);
+    const made = [1, 2].map((n) => ({ Front: `plain ${n}`, Back: `card ${n}` }));
+    const notes = made.map((fields) =>
+        fake.addFakeNote({ deck: "Spanish", fields: { ...fields } }),
+    );
+    expect(await runner.syncNow()).toMatchObject({ pulled: 2, errors: [] });
+    const cloze = fake.addFakeNote({ deck: "Spanish", modelName: "Cloze", fields: { ...CLOZE } });
+    expect(await runner.syncNow()).toMatchObject({ pulled: 1, pushed: 0, errors: [] });
+    const text = vault.texts.get(P);
+    expect(await runner.syncNow()).toMatchObject({ pulled: 0, pushed: 0, deletions: [] });
+    expect(vault.texts.get(P)).toBe(text);
+    expect(notes.map((note) => note.fields)).toEqual(made);
+    expect(cloze.fields).toEqual(CLOZE);
+});
+
+const OWN = "Notes/own.md";
+
+test("taking a highlight away does not turn on the curly cloze style", async () => {
+    const { fake, vault, runner, over } = setup({
+        [OWN]: "#flashcards/Spanish\n\nz::y\n\nThe capital is ==Madrid==\n\nToday is {{date}} here\n",
+    });
+    await runner.syncNow();
+    const notes = fake.notes.size;
+    expect(notes).toBe(2);
+    vault.texts.set(OWN, vault.texts.get(OWN).replace("==Madrid==", "Madrid"));
+    const report = await runner.syncNow();
+    expect(report.notSyncedCards).toMatchObject([{ reason: "unreadable" }]);
+    expect(over.clozePatterns).toBeUndefined();
+    expect(fake.notes.size).toBe(notes);
+});
+
+test("a card moved to another note and no longer read there is not listed as deleted", async () => {
+    const OTHER = "Notes/other.md";
+    const { vault, runner } = setup({
+        [OWN]: "#flashcards/Spanish\n\nz::y\n\nhola::hello\n",
+        [OTHER]: "#flashcards/Spanish\n\nx::y\n",
+    });
+    await runner.syncNow();
+    const whole = vault.texts.get(OWN);
+    const [card] = /hola::hello\n<!--anki:[^>]+-->\n/.exec(whole);
+    vault.texts.set(OWN, whole.replace(card, ""));
+    vault.texts.set(OTHER, vault.texts.get(OTHER) + "\n" + card.replace("::", " "));
+    const report = await runner.syncNow();
+    expect(report.deletions).toEqual([]);
+    expect(report.notSyncedCards).toMatchObject([{ path: OTHER, reason: "unreadable" }]);
+    vault.texts.set(OTHER, "#flashcards/Spanish\n\nx::y\n");
+    expect((await runner.syncNow()).deletions.length).toBeGreaterThan(0);
+});

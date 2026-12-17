@@ -1072,7 +1072,7 @@ const it: IBaseLocale = {
     ANKI_PANEL_TYPE_BY_HAND:
         "Hai cambiato il tipo di questa carta e Anki ha ancora quello vecchio. Cambiarlo da qui farebbe perdere una carta o un campo in Anki. Nel browser delle carte di Anki, cambia il tipo di nota in ${type}, poi sincronizza.",
     ANKI_PANEL_UNREADABLE:
-        "Collegata a una carta Anki, ma qui non viene più letta come carta. Ripristina domanda e risposta oppure, se volevi eliminarla, elimina anche la sua riga <!--anki:...-->.",
+        "Collegata a una carta Anki, ma ora non viene letta come carta di un mazzo sincronizzato. Ripristinala com'era oppure, se volevi eliminarla, elimina anche la sua riga <!--anki:...-->.",
     ANKI_PANEL_NOT_SYNCED: "Non sincronizzate",
     ANKI_PANEL_NOT_SYNCED_DESC:
         "Le occlusioni di immagine, i cloze su immagine e i cloze non leggibili restano fuori da Anki.",

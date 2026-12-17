@@ -5,8 +5,8 @@ import { htmlToMarkdown as obsidianHtmlToMarkdown } from "obsidian";
 import { AnkiUnreachableError } from "src/anki-sync/anki-connect";
 import { ApplyResult, errorText, failure, vaultFileName } from "src/anki-sync/apply-anki";
 import { cardHash } from "src/anki-sync/card-text";
-import { kindOfModel } from "src/anki-sync/note-types";
-import { AnkiNoteView, SyncAction } from "src/anki-sync/plan-sync";
+import { kindOfNote } from "src/anki-sync/note-types";
+import { AnkiNoteView, shapeOf, SyncAction } from "src/anki-sync/plan-sync";
 import type { ScheduleUpdate } from "src/anki-sync/review-sync";
 import { parse, parserOptionsFromSettings } from "src/cards/parse";
 import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
@@ -29,6 +29,8 @@ import {
     BasicStyle,
     BLANK_LINE_IN_CARD,
     buildCard,
+    cardFrame,
+    CardMarkers,
     CardSeparators,
     protectLeadingTag,
     protectSeparators,
@@ -102,6 +104,11 @@ const separatorsOf = (settings: StudioSettings): CardSeparators => ({
     singleLineReversed: settings.singleLineReversedCardSeparator,
     multiLine: settings.multilineCardSeparator,
     multiLineReversed: settings.multilineReversedCardSeparator,
+});
+
+const markersOf = (settings: StudioSettings): CardMarkers => ({
+    start: settings.multilineCardStartMarker ?? "",
+    end: settings.multilineCardEndMarker,
 });
 
 interface ReadCard extends Sides {
@@ -183,7 +190,9 @@ export function guidCardsOf(text: string, settings: StudioSettings): GuidCard[] 
  * that is never closed takes in all that follows).
  */
 function readsAsOneCard(card: ImportedCard, kind: ExportKind, settings: StudioSettings): boolean {
-    const next = { markdown: `a\n${settings.multilineCardSeparator}\nb`, guid: "next" };
+    const markdown = `a\n${settings.multilineCardSeparator}\nb`;
+    const frame = cardFrame({ markdown, clozeNeedsCurlyPattern: false }, markersOf(settings));
+    const next = { markdown, guid: "next", frame: frame ?? undefined };
     const read = guidCardsOf(formatDeckNote("#tag", [card, next]), settings);
     return (
         read.length === 2 &&
@@ -570,7 +579,7 @@ export async function applyToNotes(
         const { note } = action;
         const sides = pulled.get(action) ?? note.fieldsMarkdown;
         const built = buildCard(
-            kindOfModel(note.modelName),
+            kindOfNote(shapeOf(note)),
             [sides.front, sides.back],
             options.basicStyle ?? "multi",
             separatorsOf(options.settings),
@@ -579,8 +588,9 @@ export async function applyToNotes(
             result.failed.push({ action, error: `the note cannot be a card (${built.skipped})` });
             continue;
         }
-        const card = { markdown: built.markdown, guid: action.guid };
-        if (!readsAsOneCard(card, kindOfModel(note.modelName), options.settings)) {
+        const frame = cardFrame(built, markersOf(options.settings)) ?? undefined;
+        const card = { markdown: built.markdown, guid: action.guid, frame };
+        if (!readsAsOneCard(card, kindOfNote(shapeOf(note)), options.settings)) {
             result.failed.push({ action, error: NOT_READ_BACK });
             continue;
         }
@@ -606,27 +616,42 @@ export async function applyToNotes(
         // The cards as they read once written, by guid; a card that does not read as itself is left out of the write
         let written = new Map<string, GuidCard>();
         let kept = list;
-        const withCards = (write: (cards: ImportedCard[]) => string, unchanged: string): string => {
+        // As the importer: after a closing marker when the card the note ends with is still open
+        const closings = [...new Set(["", markersOf(options.settings).end])];
+        const withCards = (
+            write: (cards: ImportedCard[], closing: string) => string,
+            unchanged: string,
+        ): string => {
             kept = list;
-            for (;;) {
-                if (kept.length === 0) return unchanged;
-                const text = write(kept.map(({ card }) => card));
-                written = new Map(
-                    guidCardsOf(text, options.settings).map((card) => [card.guid, card]),
-                );
-                const readable = kept.filter(
-                    ({ note, card }) =>
-                        written.get(card.guid ?? "")?.kind === kindOfModel(note.modelName),
-                );
-                if (readable.length === kept.length) return text;
-                kept = readable;
+            while (kept.length > 0) {
+                let best: typeof list = [];
+                for (const closing of closings) {
+                    const text = write(
+                        kept.map(({ card }) => card),
+                        closing,
+                    );
+                    written = new Map(
+                        guidCardsOf(text, options.settings).map((card) => [card.guid, card]),
+                    );
+                    const readable = kept.filter(
+                        ({ note, card }) =>
+                            written.get(card.guid ?? "")?.kind === kindOfNote(shapeOf(note)),
+                    );
+                    if (readable.length === kept.length) return text;
+                    if (readable.length > best.length) best = readable;
+                }
+                kept = best;
             }
+            return unchanged;
         };
         try {
             if (entry.status === "owned") {
                 // No tags: the tag line of an existing note is never rewritten, and its deck line is kept
                 await vault.processText(path, (text) => {
-                    const added = withCards((cards) => appendToDeckNote(text, cards, [], ""), text);
+                    const added = withCards(
+                        (cards, closing) => appendToDeckNote(text, cards, [], closing),
+                        text,
+                    );
                     return stamp === undefined ? added : stampedText(added, stamp);
                 });
                 if (stamp !== undefined) result.stamped.push(path);
