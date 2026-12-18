@@ -266,6 +266,8 @@ const es: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${notes} en ${decks}",
     ANKI_PROGRESS_BACKUP:
         "Todavía no se ha modificado ningún archivo. Haz una copia de seguridad de tu bóveda antes de importar. Los archivos multimedia se comprueban durante la importación.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "La importación se detuvo en ${path}. Se deshizo la creación de las tarjetas nuevas en esta nota. Corrige el error y vuelve a intentarlo con el mismo paquete y la misma configuración.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "El historial de repasos de ${path} podría estar incompleto. Restaura la copia de seguridad anterior a la importación antes de volver a intentarlo. Un reintento normal omite las tarjetas que ya se añadieron.",
     ANKI_PROGRESS_INVALID_FOLDER: "Elige una carpeta válida para el registro de repasos.",

@@ -258,6 +258,8 @@ const tr: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${decks} içinde ${notes}",
     ANKI_PROGRESS_BACKUP:
         "Henüz hiçbir dosya değişmedi. İçe aktarmadan önce kasanızı yedekleyin. Medya dosyaları içe aktarma sırasında kontrol edilir.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "İçe aktarma ${path} konumunda durdu. Bu nota yeni kart ekleme işlemi geri alındı. Hatayı giderip aynı paket ve ayarlarla yeniden deneyin.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "${path} için tekrar geçmişi eksik olabilir. Yeniden denemeden önce içe aktarma öncesindeki yedeğinizi geri yükleyin. Doğrudan yeniden denerseniz önceden eklenmiş kartlar atlanır.",
     ANKI_PROGRESS_INVALID_FOLDER: "Tekrar günlüğü için geçerli bir klasör seçin.",

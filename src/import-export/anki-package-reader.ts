@@ -195,13 +195,16 @@ export async function openAnkiPackage(
     }
 
     // A note lives in the deck of its first card (a card in a filtered deck counts for the deck it came from)
-    const deckOfNote = new Map<number, { ord: number; deck: number }>();
+    const deckOfNote = new Map<number, { ord: number; deck: number; ordinals: number[] }>();
     for (const card of data.cards) {
         const known = deckOfNote.get(card.nid);
+        const ordinals = known?.ordinals ?? [];
+        ordinals.push(card.ord);
         if (known === undefined || card.ord < known.ord) {
             deckOfNote.set(card.nid, {
                 ord: card.ord,
                 deck: card.odid !== 0 ? card.odid : card.did,
+                ordinals,
             });
         }
     }
@@ -210,15 +213,16 @@ export async function openAnkiPackage(
     const notes: AnkiNote[] = [];
     for (const row of data.notes) {
         const noteType = noteTypes.get(row.mid);
-        const deckId = deckOfNote.get(row.id)?.deck;
+        const owner = deckOfNote.get(row.id);
         // A note without cards or a note type is not something Anki shows either
-        if (noteType === undefined || deckId === undefined) continue;
+        if (noteType === undefined || owner === undefined) continue;
         const progress = study?.get(row.id);
         if (progress && unsupported.has(row.mid)) progress.unsupportedTemplate = true;
         notes.push({
             guid: row.guid,
             ...(progress ? { study: progress } : {}),
-            deck: deckNames.get(deckId) ?? "Default",
+            deck: deckNames.get(owner.deck) ?? "Default",
+            cardOrdinals: owner.ordinals,
             kind: classifyNoteType(noteType),
             noteTypeName: noteType.name,
             fieldNames: noteType.fieldNames,

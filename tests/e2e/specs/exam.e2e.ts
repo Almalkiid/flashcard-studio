@@ -1474,15 +1474,16 @@ describe("exams", function () {
             "Create with AI",
         ]);
 
-        // The button beside Study all, and no Last exam card before the first exam
-        expect(await browser.$(`${SHELL} .fs-dh-button:not(.is-primary)`).getText()).toBe(
-            "Take an exam",
-        );
+        // Smart study and Take an exam share the same button style. Choose the exam by its label.
+        const takeExam = browser
+            .$(`${SHELL} .fs-dh-actions`)
+            .$('.//div[span[normalize-space(.)="Take an exam"]]');
+        expect(await takeExam.getText()).toBe("Take an exam");
         expect(await browser.$(`${SHELL} .fs-dh-exam`).isExisting()).toBe(false);
         await screenshot("exam-home-before", true);
 
         // Take an exam: the setup, then the exam inside the shell, whose sidebar is a rail
-        await browser.$(`${SHELL} .fs-dh-button:not(.is-primary)`).click();
+        await takeExam.click();
         await browser.$(".fs-exam-modal .fs-exam-presets").waitForDisplayed();
         await settle(".fs-exam-modal");
         await setNumber("fs-exam-count", 2);

@@ -102,10 +102,25 @@ export function overlappingLabel(ids: number[]): string {
     return letters.join("");
 }
 
+// Anki displays hints inside a formula as bare TeX. Keep plain labels such as "Width #1"
+// in text mode. Do this only when rendering the field, after computing the note identity.
+// The empty group distinguishes our wrapper on import. The space keeps Anki's closing
+// braces separate from the final TeX brace.
+export function renderMathHints(tex: string): string {
+    if (!tex.includes("{{c") || !/[&#]/.test(tex)) return tex;
+    return tex.replace(
+        /(\{\{c\d+::(?:(?!\{\{c|\}\}|::)[\s\S])*::)([^{}\\_^]+)(?=\}\})/g,
+        (raw, prefix: string, hint: string) =>
+            /[&#]/.test(hint) ? prefix + "\\text{" + hint + "}{} " : raw,
+    );
+}
+
 /** Include an empty hint when needed so a following TeX group is never consumed as a hint. */
 export function asMathCloze(piece: ClozeSpan, label: string | null): string {
     const number = label === null ? "" : `[${label}]`;
-    return `\\cloze${number}{${piece.text}}{${piece.hint}}`;
+    const wrapped = /^\\text\{([^{}\\_^]+)\}\{\} $/.exec(piece.hint);
+    const hint = wrapped && /[&#]/.test(wrapped[1]) ? wrapped[1] : piece.hint;
+    return `\\cloze${number}{${piece.text}}{${hint}}`;
 }
 
 /**

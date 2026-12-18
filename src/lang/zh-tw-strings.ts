@@ -233,6 +233,8 @@ const zhTw: IBaseLocale = {
     ANKI_PROGRESS_TITLE: "確認匯入內容",
     ANKI_PROGRESS_NOTES: "${decks} 中的 ${notes}",
     ANKI_PROGRESS_BACKUP: "尚未變更任何檔案。請先備份儲存庫再匯入。匯入時會檢查媒體檔案。",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "匯入在 ${path} 處停止。已復原在此筆記新增卡片的操作。請修正錯誤，然後使用相同的牌組套件和設定再試一次。",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "${path} 的複習歷史可能不完整。請先還原匯入前的備份再重試。直接重試會略過已新增的卡片。",
     ANKI_PROGRESS_INVALID_FOLDER: "請選擇有效的複習紀錄資料夾。",

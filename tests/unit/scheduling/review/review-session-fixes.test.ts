@@ -343,6 +343,55 @@ describe("D2 #22: an edit is checked before it is written", () => {
         );
     });
 
+    test.each([
+        {
+            change: "splitting a text cloze from its mask",
+            prompt: "Blood comes back into the ==1;;right atrium== and the ==2;;left atrium==.",
+            from: "==2;;left atrium==",
+            to: "==5;;left atrium==",
+            warning: "EDIT_CHANGES_CARD_COUNT",
+        },
+        {
+            change: "renumbering a mask without changing the card count",
+            prompt: "Blood comes back into the ==1;;right atrium==.",
+            from: "mask: 2 | la",
+            to: "mask: 3 | la",
+            warning: "IMAGE_CLOZE_EDIT_CHANGES_CARDS",
+        },
+    ] as const)(
+        "refuses $change even when the card is graded later",
+        async ({ prompt, from, to, warning }) => {
+            const text = [
+                "#flashcards",
+                "",
+                prompt,
+                "```image-cloze",
+                "image: [[Heart.png]]",
+                "mode: hide-all",
+                "mask: 1 | ra rect 0.1440 0.2891 0.2520 0.0984 | chamber",
+                "mask: 2 | la rect 0.6180 0.2891 0.2240 0.0875 |",
+                "```",
+                "",
+            ].join("\n");
+            const c = await open(text);
+            const question = c.reviewSession.currentQuestion;
+            const original = question.questionText.actualQuestion;
+            const write = jest.spyOn(question, "writeQuestion");
+            expect(question.cards.map((card) => card.meta.cardNumber)).toEqual([1, 2]);
+
+            await c.reviewSession.updateCurrentQuestionTextAndCards(original.replace(from, to));
+            expect(notices.mock.calls).toEqual([[t(warning)]]);
+            expect(write).not.toHaveBeenCalled();
+            expect(c.text).toBe(text);
+            expect(question.questionText.actualQuestion).toBe(original);
+
+            await c.reviewSession.processReview(ReviewResponse.Good);
+            expect(c.text).toContain("<!--SR:");
+            expect(c.text).toContain(original);
+            expect(c.text).not.toContain(to);
+        },
+    );
+
     test("an edit with the same number of cards is written and redrawn", async () => {
         const c = await open("#flashcards Q1::A1\n", SM2);
         await c.reviewSession.updateCurrentQuestionTextAndCards("Q2::A2");

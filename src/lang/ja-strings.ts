@@ -255,6 +255,8 @@ const ja: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${decks}内の${notes}",
     ANKI_PROGRESS_BACKUP:
         "ファイルはまだ変更されていません。インポート前に保管庫をバックアップしてください。メディアファイルはインポート時に確認します。",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "${path} でインポートが停止しました。このノートへの新しいカードの追加を取り消しました。エラーを解消し、同じパッケージと設定でもう一度お試しください。",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "${path} の復習履歴が不完全な可能性があります。再試行の前に、インポート前のバックアップを復元してください。そのまま再試行すると、追加済みのカードはスキップされます。",
     ANKI_PROGRESS_INVALID_FOLDER: "復習ログのフォルダを正しく指定してください。",

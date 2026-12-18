@@ -247,6 +247,8 @@ const ko: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${decks}에 있는 ${notes}",
     ANKI_PROGRESS_BACKUP:
         "아직 변경된 파일이 없습니다. 가져오기 전에 보관함을 백업하세요. 미디어 파일은 가져오는 동안 확인됩니다.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "${path}에서 가져오기가 중단되었습니다. 이 노트에 새 카드를 추가한 작업을 취소했습니다. 오류를 해결한 후 같은 패키지와 설정으로 다시 시도하세요.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "${path}의 복습 기록이 불완전할 수 있습니다. 다시 시도하기 전에 가져오기 전 백업을 복원하세요. 그대로 다시 시도하면 이미 추가된 카드는 건너뜁니다.",
     ANKI_PROGRESS_INVALID_FOLDER: "복습 로그를 저장할 유효한 폴더를 선택하세요.",

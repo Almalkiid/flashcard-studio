@@ -232,6 +232,8 @@ const zh: IBaseLocale = {
     ANKI_PROGRESS_TITLE: "确认导入内容",
     ANKI_PROGRESS_NOTES: "${decks} 中的 ${notes}",
     ANKI_PROGRESS_BACKUP: "尚未更改任何文件。请在导入前备份仓库。导入时会检查媒体文件。",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "导入在 ${path} 处停止。已撤销向此笔记添加新卡片的操作。请修复错误，然后使用相同的牌组包和设置重试。",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "${path} 的复习历史可能不完整。请先恢复导入前的备份，再重试。直接重试会跳过已添加的卡片。",
     ANKI_PROGRESS_INVALID_FOLDER: "请选择有效的复习日志文件夹。",

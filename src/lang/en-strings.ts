@@ -243,6 +243,8 @@ const en = {
     ANKI_PROGRESS_NOTES: "${notes} in ${decks}",
     ANKI_PROGRESS_BACKUP:
         "No files changed yet. Back up your vault before importing. Media files are checked during import.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Import stopped at ${path}. The new cards in this note were rolled back. Fix the error and retry with the same package and settings.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "Review history may be incomplete for ${path}. Restore your pre-import backup before retrying. A normal retry skips cards already added.",
     ANKI_PROGRESS_INVALID_FOLDER: "Choose a valid review log folder.",

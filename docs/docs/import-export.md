@@ -16,6 +16,13 @@ Image-occlusion masks export as basic cards with the question and image on the f
 
 ## Personal progress
 
-Back up both collections before migrating. Import supports compatible `.apkg` and `.colpkg` files. Export with progress uses `.apkg`. Check the preview and summary before relying on transferred progress. Basic, reversed and numbered cloze cards in new or review state can carry compatible information. Unsupported or ambiguous mappings, temporary learning states and manual log entries can lose progress. FSRS-7's two traces cannot be preserved in this format. Try a small package first and compare the next due date, flags, suspension and review counts. A temporary history write failure triggers one retry for the affected month. If the import still reports incomplete history, restore your pre-import backup before trying again. Earlier writes stay on disk, and repeating the import would skip cards that were already added.
+Back up both collections before migrating. Import supports compatible `.apkg` and `.colpkg` files. Export with progress uses `.apkg`. Check the preview and summary before relying on transferred progress. Basic, reversed and numbered cloze cards in new or review state can carry compatible information. Unsupported or ambiguous mappings, temporary learning states and manual log entries can lose progress. FSRS-7's two traces cannot be preserved in this format. Try a small package first and compare the next due date, flags, suspension and review counts.
+
+### If a history write fails
+
+Flashcard Studio retries the affected month once. If the retry fails, the import stops. When the affected note still matches what the importer wrote, Flashcard Studio removes the cards it just added to that note and verifies the result. Earlier decks and saved months remain on disk.
+
+- If the message confirms that the new cards were rolled back, fix the storage error and retry with the same package and settings. The importer recognises the answers it already saved.
+- If the message says history may be incomplete, restore your pre-import backup before trying again. The importer could not safely restore the note, and a normal retry would skip cards already added.
 
 This is a one-time transfer. [Sync with Anki](anki-sync.md) is a separate feature.

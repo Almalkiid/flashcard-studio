@@ -7,7 +7,7 @@ import { readSchedules } from "src/data/data-store/schedule-comment";
 import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { importNotes, ImportOptions } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
-import { writeImportedReviews } from "src/import-export/anki-progress";
+import { importedCardId, writeImportedReviews } from "src/import-export/anki-progress";
 import { formatGuidComment } from "src/import-export/guid-comment";
 import { loadSql } from "src/import-export/sql-loader";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
@@ -374,19 +374,133 @@ test.each([false, true])(
     },
 );
 
-test("persistent log write failure stops the batch and explains how to recover the missing history", async () => {
+test("content-only reimport honours a surviving imported schedule ID after the GUID comment is lost", async () => {
+    const host = new FakeHost();
+    await run(host);
+    host.texts.set(path, host.texts.get(path).replace(formatGuidComment("guid-hola"), ""));
+    const before = new Map(host.texts);
+    const pack = await openAnkiPackage(apkg, SQL);
+    const report = await importNotes(pack.notes, pack, opts, {
+        host,
+        htmlToMarkdown: simpleHtmlToMarkdown,
+        flashcardTag: "#flashcards",
+    });
+    expect(report).toMatchObject({ duplicates: 6, cards: 0 });
+    expect(host.texts).toEqual(before);
+});
+
+test.each([false, true])(
+    "after a persistent log failure a fresh import can recover every answer (append=%s)",
+    async (append) => {
+        const host = new FakeHost();
+        const create = host.createText.bind(host);
+        const old = "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n";
+        if (append) host.texts.set(path, old);
+        let failed = 0;
+        host.createText = async (p, text) => {
+            if (p === history) {
+                failed++;
+                throw new Error("Disk full");
+            }
+            await create(p, text);
+        };
+        await expect(run(host)).rejects.toThrow(/Spanish\.md.*retry.*Disk full/i);
+        expect(failed).toBe(2);
+        expect(host.texts.has(history)).toBe(false);
+        expect(host.texts.has("Test/Spanish/Verbs/Verbs.md")).toBe(false);
+        if (append) expect(host.texts.get(path)).toEqual(old);
+        expect(host.texts.get(path)).not.toContain("hola");
+        host.createText = create;
+        const result = await run(host);
+        expect(result).toMatchObject({ cards: 6, migration: { reviews: 4, schedules: 3 } });
+        expect(ReviewLogStore.parseFile(host.texts.get(history))).toHaveLength(4);
+        expect((await run(host)).cards).toBe(0);
+        expect(ReviewLogStore.parseFile(host.texts.get(history))).toHaveLength(4);
+    },
+);
+
+test("a failed history write cannot roll back intervening changes in the vault", async () => {
     const host = new FakeHost();
     const create = host.createText.bind(host);
-    let failed = 0;
     host.createText = async (p, text) => {
         if (p === history) {
-            failed++;
+            host.texts.set(path, host.texts.get(path) + "\nNew user text");
             throw new Error("Disk full");
         }
         await create(p, text);
     };
     await expect(run(host)).rejects.toThrow(/Spanish\.md.*backup.*Disk full/);
-    expect(failed).toBe(2);
-    expect(host.texts.has(history)).toBe(false);
-    expect(host.texts.has("Test/Spanish/Verbs/Verbs.md")).toBe(false);
+    expect(host.texts.get(path)).toContain("New user text");
+    expect(host.texts.get(path)).toContain("hola");
 });
+
+test("an unavailable deck during recovery preserves the backup warning", async () => {
+    const host = new FakeHost();
+    const create = host.createText.bind(host);
+    host.createText = async (p, text) => {
+        if (p === history) throw new Error("Disk full");
+        await create(p, text);
+    };
+    host.processText = async () => {
+        throw new Error("Unavailable");
+    };
+    await expect(run(host)).rejects.toThrow(/Spanish\.md.*backup.*Disk full/);
+    expect(host.texts.get(path)).toContain("hola");
+    expect(host.texts.has(history)).toBe(false);
+});
+
+test("a retry retains the card IDs of a previously saved month without duplicating answers", async () => {
+    const host = new FakeHost();
+    const collection = Collection.open(apkg, SQL);
+    collection.data.revlog.find((r) => r.id === time - 1000).id = Date.UTC(2024, 1, 20, 12);
+    const bytes = await collection.toUint8Array(SQL);
+    const earlier = "Study log/2024-02 anki-import.md";
+    const create = host.createText.bind(host);
+    host.createText = async (p, text) => {
+        if (p === history) throw new Error("Disk full");
+        await create(p, text);
+    };
+    await expect(run(host, false, SchedulerKind.FSRS, bytes)).rejects.toThrow("Disk full");
+    const saved = host.texts.get(earlier);
+    const previous = ReviewLogStore.parseFile(saved);
+    expect(previous).toHaveLength(1);
+    expect(host.texts.get(path)).not.toContain("hola");
+    host.createText = create;
+    expect((await run(host, false, SchedulerKind.FSRS, bytes)).migration.reviews).toBe(4);
+    expect(host.texts.get(earlier)).toBe(saved);
+    expect(parseCommentMeta(host.texts.get(path))[0].id).toBe(previous[0].c);
+    const later = ReviewLogStore.parseFile(host.texts.get(history));
+    expect(later).toHaveLength(3);
+    expect(later[0].c).toBe(previous[0].c);
+});
+
+test.each([1, 2])(
+    "content-only reimport recognises a lone cloze ordinal %i in a moved note",
+    async (ord) => {
+        const host = new FakeHost();
+        const collection = Collection.open(apkg, SQL);
+        const row = collection.data.notes.find((n) => n.guid === "guid-cloze");
+        row.flds = "{{c" + (ord + 1) + "::word}}\u001f";
+        collection.data.cards = collection.data.cards.filter(
+            (c) => c.nid !== row.id || c.ord === 1,
+        );
+        collection.data.cards.find((c) => c.nid === row.id).ord = ord;
+        const pack = await openAnkiPackage(await collection.toUint8Array(SQL), SQL);
+        const note = pack.notes.find((n) => n.guid === row.guid);
+        expect(note.study).toBeUndefined();
+        expect(note.cardOrdinals).toEqual([ord]);
+        const id = importedCardId(row.guid, ord);
+        host.texts.set(
+            "Elsewhere/Personal.md",
+            "#flashcards/Moved\n\n==word==\n<!--SR:!2028-03-14,14,250,id=" + id + "-->\n",
+        );
+        const before = new Map(host.texts);
+        const result = await importNotes([note], pack, opts, {
+            host,
+            htmlToMarkdown: simpleHtmlToMarkdown,
+            flashcardTag: "#flashcards",
+        });
+        expect(result).toMatchObject({ duplicates: 1, cards: 0 });
+        expect(host.texts).toEqual(before);
+    },
+);

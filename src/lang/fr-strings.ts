@@ -268,6 +268,8 @@ const fr: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${notes} dans ${decks}",
     ANKI_PROGRESS_BACKUP:
         "Aucun fichier n’a encore été modifié. Sauvegardez votre coffre avant l’importation. Les fichiers multimédias seront vérifiés pendant l’importation.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "L’importation s’est arrêtée à ${path}. L’ajout des nouvelles cartes dans cette note a été annulé. Corrigez l’erreur et réessayez avec le même paquet et les mêmes réglages.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "L’historique des révisions de ${path} est peut-être incomplet. Avant de réessayer, restaurez la sauvegarde effectuée avant l’importation. Une nouvelle tentative normale ignore les cartes déjà ajoutées.",
     ANKI_PROGRESS_INVALID_FOLDER: "Choisissez un dossier valide pour le journal de révision.",

@@ -250,6 +250,8 @@ const vi: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${notes} trong ${decks}",
     ANKI_PROGRESS_BACKUP:
         "Chưa có tệp nào thay đổi. Hãy sao lưu kho trước khi nhập. Các tệp đa phương tiện sẽ được kiểm tra trong quá trình nhập.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Quá trình nhập đã dừng tại ${path}. Thao tác thêm thẻ mới vào ghi chú này đã được hoàn tác. Hãy khắc phục lỗi rồi thử lại với cùng gói và cài đặt.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "Lịch sử ôn tập của ${path} có thể chưa đầy đủ. Hãy khôi phục bản sao lưu đã tạo trước khi nhập rồi thử lại. Nếu thử lại như bình thường, các thẻ đã thêm sẽ bị bỏ qua.",
     ANKI_PROGRESS_INVALID_FOLDER: "Chọn thư mục nhật ký ôn tập hợp lệ.",

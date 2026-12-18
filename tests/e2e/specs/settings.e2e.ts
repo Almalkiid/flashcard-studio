@@ -153,6 +153,7 @@ describe("settings", function () {
             "Display",
             "Reminders",
             "AI cards",
+            "Anki sync",
             "Data",
             "Delete schedules",
             "Reset",

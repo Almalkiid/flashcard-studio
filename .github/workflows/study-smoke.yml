@@ -7,6 +7,14 @@ on:
             - ".github/workflows/study-smoke.yml"
             - "src/smart-study/**"
             - "src/ui/smart-study/**"
+            - "src/ui/obsidian-ui-components/content-container/desktop/**"
+            - "src/scheduling/review/review-session.ts"
+            - "src/settings/definitions/**"
+            - "src/math/**"
+            - "tests/e2e/specs/desktop.e2e.ts"
+            - "tests/e2e/specs/exam.e2e.ts"
+            - "tests/e2e/specs/settings.e2e.ts"
+            - "tests/e2e/specs/image-cloze.e2e.ts"
             - "tests/e2e/specs/smart-study.e2e.ts"
 
 permissions:
@@ -37,4 +45,9 @@ jobs:
                   xvfb-run -a pnpm exec wdio run ./wdio.conf.mts \
                     --spec ./tests/e2e/specs/smoke.e2e.ts \
                     --spec ./tests/e2e/specs/smart-study.e2e.ts \
+                    --spec ./tests/e2e/specs/image-cloze.e2e.ts \
+                    --spec ./tests/e2e/specs/card-syntax-latex.e2e.ts \
+                    --spec ./tests/e2e/specs/settings.e2e.ts \
+                    --spec ./tests/e2e/specs/desktop.e2e.ts \
+                    --spec ./tests/e2e/specs/exam.e2e.ts \
                     --spec ./tests/e2e/specs/anki-sync.e2e.ts

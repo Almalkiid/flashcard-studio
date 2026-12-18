@@ -323,7 +323,10 @@ describe("desktop interface", function () {
         expect(await browser.$(`${SHELL} .fs-dh-button.is-primary`).getText()).toMatch(
             /^Study all · \d+$/,
         );
-        expect(await textOf(`${SHELL} .fs-dh-button:not(.is-primary)`)).toEqual("Take an exam");
+        const actions = await browser.$$(`${SHELL} .fs-dh-actions .fs-dh-button:not(.is-primary)`);
+        expect(actions).toHaveLength(2);
+        expect(await actions[0].getText()).toEqual("Smart study");
+        expect(await actions[1].getText()).toEqual("Take an exam");
         await browser.waitUntil(async () => (await textOf(`${SHELL} .fs-home-goal-done`)) !== "0", {
             timeoutMsg: "the goal never showed today's answers",
         });

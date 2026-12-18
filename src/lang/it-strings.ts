@@ -266,6 +266,8 @@ const it: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "In totale ${notes} in ${decks}",
     ANKI_PROGRESS_BACKUP:
         "Nessun file è stato ancora modificato. Esegui un backup del vault prima di importare. I file multimediali vengono controllati durante l’importazione.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Importazione interrotta in ${path}. L’aggiunta delle nuove carte a questa nota è stata annullata. Correggi l’errore e riprova con lo stesso pacchetto e le stesse impostazioni.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "La cronologia dei ripassi per ${path} potrebbe essere incompleta. Prima di riprovare, ripristina il backup eseguito prima dell’importazione. Un normale tentativo di reimportazione ignora le carte già aggiunte.",
     ANKI_PROGRESS_INVALID_FOLDER: "Scegli una cartella valida per il registro dei ripassi.",

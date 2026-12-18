@@ -103,6 +103,52 @@ describe("math cloze export (#84)", () => {
         expect(again.notes[1].front).toContain("{{c1::\\begin{bmatrix}");
     });
 
+    test("plain math hints survive Anki rendering and import without changing note identity", async () => {
+        const source =
+            "#flashcards/Spanish\n\n$\\cloze{2}{Numerator & denominator}$\n\n$\\cloze{x}{Width #1}$";
+        const { notes } = await collectExportNotes(await deckFromText(source, settings), settings);
+        expect(notes[0].guid).toBe("cw-59a66612742d3");
+        const host = { resolve: (): string | null => null, read: async () => new Uint8Array() };
+        const SQL = await loadSql();
+        const { bytes } = await buildApkg(notes, host, SQL);
+        const pack = await openAnkiPackage(bytes, SQL);
+        expect(pack.notes.map((note) => note.fields[0])).toEqual([
+            "\\({{c1::2::\\text{Numerator &amp; denominator}{} }}\\)",
+            "\\({{c1::x::\\text{Width #1}{} }}\\)",
+        ]);
+        const vault = new FakeHost();
+        await importNotes(
+            pack.notes,
+            pack,
+            { targetFolder: "Imported", basicStyle: "multi", keepTags: true },
+            {
+                host: vault,
+                flashcardTag: "#flashcards",
+                htmlToMarkdown: simpleHtmlToMarkdown,
+                parserOptions: parserOptionsFromSettings(settings),
+            },
+        );
+        const [imported] = vault.texts.values();
+        expect(imported).toContain("\\cloze[1]{2}{Numerator & denominator}");
+        expect(imported).toContain("\\cloze[1]{x}{Width #1}");
+        expect(markdownToHtml("$a&b+{{c1::x::\\text{A \\& B} }}$", { embed: () => null })).toBe(
+            "\\(a&amp;b+{{c1::x::\\text{A \\&amp; B} }}\\)",
+        );
+    });
+
+    test("escaped currency signs cannot split a cloze across Anki math delimiters", async () => {
+        const source = "#flashcards/Math\n\nCost $\\cloze{\\$20}$ and $\\text{US\\$} \\cloze{30}$";
+        const { notes } = await collectExportNotes(await deckFromText(source, settings), settings);
+        const host = { resolve: (): string | null => null, read: async () => new Uint8Array() };
+        const SQL = await loadSql();
+        const { bytes } = await buildApkg(notes, host, SQL);
+        const expected = "Cost \\({{c1::\\$20}}\\) and \\(\\text{US\\$} {{c2::30}}\\)";
+        const pack = await openAnkiPackage(bytes, SQL);
+        expect(pack.notes.map((n) => n.fields[0])).toEqual([expected]);
+        const file = parseTextFile(buildTextExport(notes, host).text);
+        expect(textFileToNotes(file, "unused").map((n) => n.fields[0])).toEqual([expected]);
+    });
+
     test("a sync edit to a formula writes a readable macro without changing its guid", async () => {
         const text = "#flashcards/Math\n\n$x=\\cloze{2}$\n<!--anki:g1-->\n";
         const host = new FakeHost();

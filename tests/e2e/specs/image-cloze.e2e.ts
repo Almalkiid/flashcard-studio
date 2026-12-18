@@ -501,6 +501,13 @@ describe("image cloze", function () {
             "changes how many cards",
         ],
         [
+            "an edit that merges two image cards into one",
+            ONE_TEXT_CLOZE,
+            "mask: 2 | la",
+            "mask: 1 | la",
+            "changes how many cards",
+        ],
+        [
             "an edit that renumbers its cards",
             ONE_TEXT_CLOZE,
             "mask: 2 | la",
@@ -518,24 +525,30 @@ describe("image cloze", function () {
             await field.waitForDisplayed({ timeoutMsg: "the text editor did not open" });
             const text = await field.getValue();
             expect(text).toContain(from);
-            await field.setValue(text.replace(from, to));
+            const proposed = text.replace(from, to);
+            await field.setValue(proposed);
+            expect(await field.getValue()).toBe(proposed);
             await browser.execute(() => {
                 document.querySelectorAll(".notice").forEach((el) => el.remove());
             });
             await browser.$(".modal.fs-edit-modal .fs-save-button").click();
-            await browser.waitUntil(
-                () =>
-                    browser.execute(
-                        (words) =>
-                            Array.from(document.querySelectorAll(".notice")).some((el) =>
-                                (el.textContent ?? "").includes(words),
-                            ),
-                        notice,
-                    ),
-                { timeoutMsg: `no notice saying "${notice}"` },
-            );
-            await browser.pause(300);
-            expect(readNote()).toBe(before);
+            try {
+                await browser.waitUntil(
+                    () =>
+                        browser.execute(
+                            (words) =>
+                                Array.from(document.querySelectorAll(".notice")).some((el) =>
+                                    (el.textContent ?? "").includes(words),
+                                ),
+                            notice,
+                        ),
+                    { timeoutMsg: `no notice saying "${notice}"` },
+                );
+            } finally {
+                // A missing warning must not hide a write to the note.
+                await browser.pause(300);
+                expect(readNote()).toBe(before);
+            }
         });
     }
 

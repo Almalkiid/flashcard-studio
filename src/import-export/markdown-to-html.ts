@@ -3,6 +3,7 @@
  * covers what cards use: bold, italic, strikethrough, highlight, inline code and code blocks, lists, headings,
  * quotes, links, images and other embedded files, line breaks, and LaTeX. Anything else is written as text.
  */
+import { renderMathHints } from "src/import-export/anki-cloze";
 import { findMathSpans } from "src/math/math-spans";
 
 export interface HtmlContext {
@@ -75,17 +76,22 @@ function inlineToHtml(text: string, context: HtmlContext): string {
         return `${MARK_START}${kept.length - 1}${MARK_END}`;
     };
 
-    let result = text
+    // Follow the review parser's boundaries. An escaped dollar in a formula (e.g. \$20)
+    // must not split an Anki cloze across MathJax delimiters and leave an empty card.
+    let masked = "";
+    let from = 0;
+    for (const { start, end } of text.includes("$") ? findMathSpans(text) : []) {
+        const display = text.startsWith("$$", start);
+        const width = display ? 2 : 1;
+        const tex = escapeHtmlText(renderMathHints(text.slice(start + width, end - width).trim()));
+        masked +=
+            text.slice(from, start) + keep(display ? "\\[" + tex + "\\]" : "\\(" + tex + "\\)");
+        from = end;
+    }
+    let result = (masked + text.slice(from))
         // Code, whose content is not Markdown
         .replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_match, _ticks, code: string) =>
             keep(`<code>${escapeHtmlText(code.trim())}</code>`),
-        )
-        // Math: `$$...$$` and `$...$` (which must not start or end at a space or be followed by a digit, like Obsidian)
-        .replace(/\$\$([\s\S]+?)\$\$/g, (_match, tex: string) =>
-            keep(`\\[${escapeHtmlText(tex.trim())}\\]`),
-        )
-        .replace(/\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, (_match, tex: string) =>
-            keep(`\\(${escapeHtmlText(tex)}\\)`),
         )
         // A backslash escape is the character itself, and must not take part in emphasis
         .replace(/\\([\\`*_{}[\]()#+\-.!|~=>$])/g, (_match, char: string) =>

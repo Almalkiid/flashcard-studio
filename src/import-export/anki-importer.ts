@@ -263,6 +263,25 @@ export async function vaultFlashcardTags(
     return tags;
 }
 
+/** Undo only this deck's write if its history failed. Keep any previously saved months
+ * for an idempotent retry. An intervening edit, even a single character, aborts recovery. */
+async function undoImportedCards(
+    host: ImportHost,
+    path: string,
+    written: string,
+    original: string,
+): Promise<boolean> {
+    try {
+        await host.processText(path, (current) => {
+            if (current !== written) throw new Error(t("ANKI_PROGRESS_VERIFY_NOTE", { path }));
+            return original;
+        });
+        return (await host.readText(path)) === original;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Writes Anki notes into the vault as one note per deck, in folders that follow the deck hierarchy, and their media into an
  * `attachments` folder.
@@ -310,7 +329,7 @@ export async function importNotes(
         host,
         context.flashcardTag,
         (done, total) => progress("scanning", done, total),
-        migration ? collectIds : undefined,
+        collectIds,
     );
     const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
@@ -344,10 +363,13 @@ export async function importNotes(
         if (
             vaultGuids.has(note.guid) ||
             seen.has(note.guid) ||
+            // Use the actual ordinals, including sparse clozes. Never infer a range
+            // from their maximum or load progress to identify a content-only import.
             (existingIds.size > 0 &&
-                note.study?.cards.some(({ card }) =>
-                    existingIds.has(importedCardId(note.guid, card.ord)),
-                ))
+                (existingIds.has(importedCardId(note.guid, 0)) ||
+                    (note.cardOrdinals ?? note.study?.cards.map(({ card }) => card.ord))?.some(
+                        (ord) => ord !== 0 && existingIds.has(importedCardId(note.guid, ord)),
+                    )))
         ) {
             result.duplicates++;
         } else {
@@ -520,7 +542,9 @@ export async function importNotes(
         const stamp = stampOf.get(path);
         const exists = entry.status === "owned";
         let proposed: string | null = null;
+        let original: string;
         const propose = (text: string): string => {
+            original = text;
             proposed = proposeNote(text, exists ? "append" : "new");
             return proposed ?? (stamp === undefined ? text : stampedText(text, stamp));
         };
@@ -571,10 +595,22 @@ export async function importNotes(
                         recorded.flatMap((item) => item.entries),
                     );
                 } catch (error: unknown) {
+                    // Never delete a vault file. Leave newly created notes with their
+                    // deck owner line so a retry appends to the same path and tag.
+                    const recovered = await undoImportedCards(
+                        host,
+                        path,
+                        proposed,
+                        exists ? original : formatDeckNote(entry.tag, [], deckName),
+                    );
                     const detail = error instanceof Error ? error.message : error;
                     const message =
-                        t("ANKI_IMPORT_PROGRESS_INCOMPLETE", { path }) +
-                        (typeof detail === "string" ? " " + detail : "");
+                        t(
+                            recovered
+                                ? "ANKI_IMPORT_PROGRESS_RETRY"
+                                : "ANKI_IMPORT_PROGRESS_INCOMPLETE",
+                            { path },
+                        ) + (typeof detail === "string" ? " " + detail : "");
                     throw Object.assign(new Error(message), { cause: error });
                 }
             }

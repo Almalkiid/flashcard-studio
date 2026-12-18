@@ -26,6 +26,8 @@ export interface AnkiNote {
     /** Raw field contents (HTML), in the order of `fieldNames`. */
     fields: string[];
     tags: string[];
+    /** Template/cloze numbers for duplicate detection even when no history is requested. */
+    cardOrdinals?: number[];
     /** Present only for an opt-in migration from a package. */
     study?: StudyData;
 }

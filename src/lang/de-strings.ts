@@ -267,6 +267,8 @@ const de: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "Insgesamt ${notes} in ${decks}",
     ANKI_PROGRESS_BACKUP:
         "Es wurden noch keine Dateien geändert. Sichere deinen Vault vor dem Import. Mediendateien werden während des Imports geprüft.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Import bei ${path} gestoppt. Das Hinzufügen der neuen Karten in dieser Notiz wurde rückgängig gemacht. Behebe den Fehler und versuche es mit demselben Paket und denselben Einstellungen erneut.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "Der Wiederholungsverlauf für ${path} ist möglicherweise unvollständig. Stelle vor einem erneuten Versuch die Sicherung von vor dem Import wieder her. Ein normaler Wiederholungsversuch überspringt bereits hinzugefügte Karten.",
     ANKI_PROGRESS_INVALID_FOLDER: "Wähle einen gültigen Ordner für das Wiederholungsprotokoll.",

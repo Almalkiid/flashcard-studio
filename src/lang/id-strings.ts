@@ -261,6 +261,8 @@ const id: IBaseLocale = {
     ANKI_PROGRESS_NOTES: "${notes} dalam ${decks}",
     ANKI_PROGRESS_BACKUP:
         "Belum ada berkas yang diubah. Cadangkan vault sebelum mengimpor. Berkas media akan diperiksa selama impor.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Impor terhenti di ${path}. Penambahan kartu baru pada catatan ini telah dibatalkan. Perbaiki kesalahan lalu coba lagi dengan paket dan pengaturan yang sama.",
     ANKI_IMPORT_PROGRESS_INCOMPLETE:
         "Riwayat ulasan untuk ${path} mungkin tidak lengkap. Pulihkan cadangan yang dibuat sebelum impor, lalu coba lagi. Jika langsung mencoba lagi, kartu yang sudah ditambahkan akan dilewati.",
     ANKI_PROGRESS_INVALID_FOLDER: "Pilih folder log ulasan yang valid.",
