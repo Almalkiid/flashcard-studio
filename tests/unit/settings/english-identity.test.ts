@@ -1,6 +1,10 @@
 import * as fs from "fs";
+import type { SettingDefinition } from "obsidian";
 
-import { harvestSettings, installDomHelpers } from "../helpers/harvest-settings";
+import ja from "src/lang/ja-strings";
+import { setLocale } from "src/lang/translate";
+
+import { buildDefinitions, harvestSettings, installDomHelpers } from "../helpers/harvest-settings";
 
 jest.mock("obsidian", () =>
     jest
@@ -51,9 +55,12 @@ jest.mock("src/ui/statistics-view/stats-data", () => ({
 const TEXTS = "tests/unit/fixtures/settings-english-texts.json";
 const PERSISTED = "tests/unit/fixtures/settings-persisted.json";
 
-beforeAll(() => {
+beforeEach(() => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     jest.spyOn(console, "debug").mockImplementation(() => undefined);
+});
+
+beforeAll(() => {
     installDomHelpers();
     (window as unknown as { activeWindow: unknown }).activeWindow = {
         speechSynthesis: {
@@ -81,4 +88,70 @@ test("every saved key, option value and control type is unchanged", async () => 
     if (update) fs.writeFileSync(PERSISTED, JSON.stringify(persisted, null, 4) + "\n");
     expect(persisted.length).toBeGreaterThan(100);
     expect(persisted).toEqual(JSON.parse(fs.readFileSync(PERSISTED, "utf8")) as string[]);
+});
+
+describe("the language Obsidian picked is used when the definitions are built", () => {
+    // A few of the new keys, in a fake Japanese table: whatever the real table says later, the text must follow it
+    const fake = {
+        SETTINGS_SOURCES_TAGS_NAME: "FAKE tags name",
+        SETTINGS_STUDYING_HEADING: "FAKE studying",
+        SETTINGS_NONE: "FAKE none",
+        SETTINGS_SOURCES_SKIPPED_NAME: "FAKE skipped folders",
+        SETTINGS_VALIDATION_TAGS: "FAKE tags error",
+    };
+    const table = ja as unknown as Record<string, string | undefined>;
+    const saved: Record<string, string | undefined> = {};
+
+    beforeEach(() => {
+        for (const [key, text] of Object.entries(fake)) {
+            saved[key] = table[key];
+            table[key] = text;
+        }
+    });
+    afterEach(() => {
+        setLocale("en");
+        for (const key of Object.keys(fake)) {
+            if (saved[key] === undefined) delete table[key];
+            else table[key] = saved[key];
+        }
+    });
+
+    function build() {
+        const items = buildDefinitions((settings) => (settings.noteFoldersToIgnore = []));
+        const rows = items.flatMap((item) => ("items" in item ? (item.items ?? []) : [item]));
+        const headings = items.flatMap((item) =>
+            "heading" in item && item.heading !== undefined ? [item.heading] : [],
+        );
+        const tags = rows.find(
+            (row) => "control" in row && row.control?.key === "flashcardTags",
+        ) as SettingDefinition | undefined;
+        const skipped = rows.find((row) => "type" in row && row.type === "page");
+        return { rows, headings, tags, skipped };
+    }
+
+    test("English until the language is switched, translated after, English again after switching back", () => {
+        const english = build();
+        expect(english.tags?.name).toBe("Flashcard tags");
+        expect(english.headings).toContain("Studying");
+
+        setLocale("ja");
+        const japanese = build();
+        expect(japanese.tags?.name).toBe("FAKE tags name");
+        expect(japanese.headings).toContain("FAKE studying");
+        const skipped = japanese.skipped as { name: string; displayValue: () => string };
+        expect(skipped.name).toBe("FAKE skipped folders");
+        expect(skipped.displayValue()).toBe("FAKE none");
+        const validate = (japanese.tags as { control: { validate: (v: string) => string } }).control
+            .validate;
+        expect(validate("no-hash")).toBe("FAKE tags error");
+
+        setLocale("en");
+        expect(build().tags?.name).toBe("Flashcard tags");
+    });
+
+    test("a key a language does not have yet falls back to English, so nothing shows blank", () => {
+        setLocale("ja");
+        delete table.SETTINGS_SOURCES_TAGS_NAME;
+        expect(build().tags?.name).toBe("Flashcard tags");
+    });
 });

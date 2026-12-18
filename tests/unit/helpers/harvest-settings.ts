@@ -702,3 +702,17 @@ async function harvestOthers(h: Harvest): Promise<void> {
     new CardRegionsModal({} as never, "", "", () => Promise.resolve()).open();
     recordModals(before, "modal/card regions", h);
 }
+
+/** The definitions of the whole tab for settings changed by `mutate`, built now, in the language that is set now. */
+export function buildDefinitions(mutate: (settings: StudioSettings) => void = () => undefined) {
+    const settings = cloneDefaultSettings();
+    mutate(settings);
+    const manager = new SettingsManager(settings, () => Promise.resolve());
+    const plugin = fakePlugin(manager, PLUGINS[0]);
+    const tab = new StudioSettingTab(
+        {} as never,
+        plugin as unknown as FlashcardStudioPlugin,
+        manager,
+    );
+    return tab.getSettingDefinitions();
+}
