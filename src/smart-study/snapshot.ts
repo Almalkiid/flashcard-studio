@@ -23,8 +23,6 @@ export interface StudyTopic extends Topic {
     paths: Set<string>;
     ids: Set<string>;
     title: string;
-    /** The explicit frontmatter name, or the final heading or note name. */
-    match: string;
 }
 
 export interface StudyInput {
@@ -63,7 +61,6 @@ export function snapshot(input: StudyInput) {
             topic = {
                 key,
                 title,
-                match: title,
                 paths: new Set(),
                 ids: new Set(),
                 reviews: 0,

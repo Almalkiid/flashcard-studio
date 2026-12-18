@@ -66,7 +66,7 @@ Your provider may have a context limit. Increase it on a local server or generat
 
 ## Why did Anki import not preserve my schedule?
 
-Import brings card content, decks, tags, and compatible media; it deliberately does not import review schedules.
+Import defaults to content only. For a package containing schedules, enable **Import review progress** and check the preview. Only compatible newly imported cards can receive progress. See [Personal progress](import-export.md#personal-progress).
 
 ## Why did Anki import hold a deck and add nothing?
 

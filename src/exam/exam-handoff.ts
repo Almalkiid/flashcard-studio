@@ -32,7 +32,15 @@ export function transferText(draft: ExamDraft, target: string): string {
             fingerprint: fingerprint(q.cardId, q),
             order: q.order,
         })),
-        answers: draft.answers,
+        // Whitelist response fields. New private draft metadata must never travel implicitly.
+        answers: draft.answers.map(({ chosen, typed, selfRight, flagged, ms, sure }) => ({
+            chosen,
+            typed,
+            selfRight,
+            flagged,
+            ms,
+            sure,
+        })),
     });
 }
 

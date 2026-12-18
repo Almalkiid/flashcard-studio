@@ -480,7 +480,13 @@ export async function importNotes(
     }
 
     // Refuse conflicting history before writing any deck, even on a call without the UI preview.
-    if (migration) await writeImportedReviews(host, migration.logFolder, Array.from(progressByGuid.values()).flatMap(item=>item.entries),true);
+    if (migration)
+        await writeImportedReviews(
+            host,
+            migration.logFolder,
+            Array.from(progressByGuid.values()).flatMap((item) => item.entries),
+            true,
+        );
     // The cards of each deck go to its note in one write, with the deck line the map gives that note
     const stampOf = new Map(deckMap.stamps.map(({ path, line }) => [path, line]));
     const notesOfDecks = Array.from(decks)

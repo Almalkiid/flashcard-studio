@@ -253,7 +253,9 @@ export async function collectExportNotes(
         let vault = root;
         while (vault.parent) vault = vault.parent;
         const seen = new Set<string>();
-        for (const card of new Set(vault.getFlattenedReviewItemArray(ReviewItemState.AnyItem,true))) {
+        for (const card of new Set(
+            vault.getFlattenedReviewItemArray(ReviewItemState.AnyItem, true),
+        )) {
             if (!card.meta?.id) continue;
             if (seen.has(card.meta.id)) shared.add(card.meta.id);
             seen.add(card.meta.id);
@@ -278,7 +280,9 @@ export async function collectExportNotes(
                 tags: ankiTagsOf(question.note.file.getAllTagsFromCache(), settings),
                 guid,
                 sourcePath: path,
-                ...(withProgress && question.questionType !== CardType.ImageOcclusion && !question.cards.some(card=>shared.has(card.meta.id))
+                ...(withProgress &&
+                question.questionType !== CardType.ImageOcclusion &&
+                !question.cards.some((card) => shared.has(card.meta.id))
                     ? {
                           progress: question.cards.map((card) => ({
                               meta: card.meta,

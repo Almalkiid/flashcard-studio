@@ -56,7 +56,9 @@ export function emptyEvidence(): Evidence {
 export function evidenceByConcept(checks: readonly Check[], now: number): Map<string, Evidence> {
     const topics = new Map<string, Evidence>();
     const seen = new Map<string, Set<string>>();
-    const streakStart = new Map<string, number>();
+    // Only the earliest successes on two different prompts are needed for comparison.
+    // A retry can demonstrate delayed recall without inflating first-attempt accuracy.
+    const streakStart = new Map<string, Check[]>();
     for (const c of [...checks].sort((a, b) => a.at - b.at)) {
         if (!Number.isFinite(c.at) || c.at > now || c.at < 0) continue;
         const e = topics.get(c.concept) ?? emptyEvidence();
@@ -75,10 +77,13 @@ export function evidenceByConcept(checks: readonly Check[], now: number): Map<st
             e.recentMiss = true;
             e.delayed = false;
             streakStart.delete(c.concept);
-        } else if (fresh && c.sure === true) {
-            const start = streakStart.get(c.concept);
-            if (start === undefined) streakStart.set(c.concept, c.at);
-            else if (c.at - start >= 86400000) {
+        } else if (c.sure === true) {
+            const starts = streakStart.get(c.concept) ?? [];
+            if (starts.length < 2 && !starts.some((s) => s.item === c.item)) {
+                starts.push(c);
+                streakStart.set(c.concept, starts);
+            }
+            if (starts.some((s) => s.item !== c.item && c.at - s.at >= 86400000)) {
                 e.delayed = true;
                 e.recentMiss = false;
             }

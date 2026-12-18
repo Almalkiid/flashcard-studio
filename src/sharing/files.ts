@@ -30,7 +30,11 @@ export function exchangeButton(parent: HTMLElement, label: string, run: () => Pr
         void run()
             .catch((error: unknown) => {
                 new Notice(
-                    error instanceof Error ? error.message : "Could not finish the transfer.",
+                    error instanceof SyntaxError
+                        ? "Invalid transfer file. Check the JSON format."
+                        : error instanceof Error
+                          ? error.message
+                          : "Could not finish the transfer.",
                 );
             })
             .finally(() => {

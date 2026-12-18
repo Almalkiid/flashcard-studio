@@ -213,7 +213,10 @@ test.each([{ type: 1, queue: 1 }, { odid: 10 }, { due: 1_700_000_000 }, { ord: 2
 test("existing unrelated files in the history folder are never overwritten", async () => {
     const host = new FakeHost();
     host.texts.set(history, "personal notes");
+    await expect(run(host, true)).rejects.toThrow("Unexpected review log");
+    expect(host.log).toHaveLength(0);
     await expect(run(host)).rejects.toThrow("Unexpected review log");
+    expect(host.texts.has(path)).toBe(false);
     expect(host.texts.get(history)).toBe("personal notes");
 });
 
@@ -223,4 +226,31 @@ test("a second batch never duplicates historical answers", async () => {
     const before = host.texts.get(history);
     await writeImportedReviews(host, folder, ReviewLogStore.parseFile(before));
     expect(host.texts.get(history)).toEqual(before);
+});
+
+test("a conflicting answer on the same card and timestamp is refused before an append", async () => {
+    const host = new FakeHost();
+    await run(host);
+    const before = host.texts.get(history);
+    const [entry] = ReviewLogStore.parseFile(before);
+    await expect(writeImportedReviews(host, folder, [{ ...entry, r: 4 }])).rejects.toThrow(
+        "Conflicting review history",
+    );
+    expect(host.texts.get(history)).toBe(before);
+});
+
+test("a read-back mismatch stops before writing answers for a damaged note", async () => {
+    const host = new FakeHost();
+    const save = host.createText.bind(host);
+    host.createText = (p, text) => save(p, p === path ? text.slice(0, 3) : text);
+    await expect(run(host)).rejects.toThrow("Import verification failed");
+    expect(host.texts.has(history)).toBe(false);
+});
+
+test("a rejected log write cannot be reported as verified", async () => {
+    const host = new FakeHost();
+    const save = host.createText.bind(host);
+    host.createText = (p, text) =>
+        save(p, p === history ? ReviewLogStore.header("anki-import") : text);
+    await expect(run(host)).rejects.toThrow("Could not verify review history");
 });

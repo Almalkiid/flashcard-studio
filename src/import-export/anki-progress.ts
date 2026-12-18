@@ -1,8 +1,7 @@
 import type { CardRow, CollectionData, RevlogRow } from "ankipack";
-import { QuestionTypeClozeFormatter } from "src/cards/expand";
-import { createClozeNote } from "src/math/math-cloze";
 import { State } from "ts-fsrs";
 
+import { QuestionTypeClozeFormatter } from "src/cards/expand";
 import { ParserOptions } from "src/cards/parse";
 import { emptyCardMeta, formatMetaTokens } from "src/data/card-meta";
 import {
@@ -15,6 +14,7 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import type { ImportHost } from "src/import-export/anki-importer";
 import type { AnkiNote } from "src/import-export/anki-types";
 import { joinPath } from "src/import-export/deck-note";
+import { createClozeNote } from "src/math/math-cloze";
 import {
     easeToDifficulty,
     FSRS_EMPTY_SCHEDULE_COMMENT,
@@ -139,7 +139,12 @@ export function migrateProgress(
     const ordered = [...study.cards].sort((a, b) => a.card.ord - b.card.ord);
     const count =
         note.kind === "cloze"
-            ? createClozeNote(markdown,parser.clozePatterns,parser.latexClozes === true,new QuestionTypeClozeFormatter()).note?.numCards
+            ? createClozeNote(
+                  markdown,
+                  parser.clozePatterns,
+                  parser.latexClozes === true,
+                  new QuestionTypeClozeFormatter(),
+              ).note?.numCards
             : note.kind === "reversed"
               ? 2
               : 1;
@@ -273,14 +278,17 @@ export async function writeImportedReviews(
     for (const [path, group] of months) {
         const append = (before: string): string => {
             if (!before.startsWith(header)) throw new Error("Unexpected review log at " + path);
-            const seen = new Map(ReviewLogStore.parseFile(before).map((e) => [e.c + ":" + e.t,serializeEntry(e)]));
+            const seen = new Map(
+                ReviewLogStore.parseFile(before).map((e) => [e.c + ":" + e.t, serializeEntry(e)]),
+            );
             let after = before.endsWith("\n") ? before : before + "\n";
             for (const entry of group) {
                 const key = entry.c + ":" + entry.t;
                 const line = serializeEntry(entry);
-                if (seen.has(key) && seen.get(key) !== line) throw new Error("Conflicting review history in " + path);
+                if (seen.has(key) && seen.get(key) !== line)
+                    throw new Error("Conflicting review history in " + path);
                 if (!seen.has(key)) after += line + "\n";
-                seen.set(key,line);
+                seen.set(key, line);
             }
             return after;
         };

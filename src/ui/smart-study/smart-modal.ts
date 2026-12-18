@@ -186,14 +186,16 @@ export class SmartStudyModal extends Modal {
                 text: "Recall uses the first review per card per study day in the last 30 days. Checks count distinct, answered prompts across the last 50 exams and any selected backup. Self-marked questions are excluded. These are practice signals, not predicted exam scores.",
             });
             more.createEl("p", {
-                text: "Headings group cards within each note. Set fs-concept and fs-prerequisites in note properties for named links. Related notes use existing Obsidian links. Study Studio and Test Prep Studio v1 backups match exact, unambiguous concept names across the vault. They stay in memory for this window only.",
+                text: "Headings group cards within each note. Set fs-concept and fs-prerequisites in note properties for named links. Related notes use existing Obsidian links. Backups from the companion apps match exact, unambiguous concept names across the vault. They stay in memory for this window only.",
             });
             let pageSize = 20;
             let included = new Set<string>();
             let topics: StudyTopic[] = [];
             const startExam = (topic: StudyTopic) => {
                 const setup: ExamStart["setup"] = {
-                    title: "Check · " + topic.title,
+                    title:
+                        "Check · " +
+                        topic.title.replace(/[^\p{L}\p{M}\p{N} .,:()'’+_·-]/gu, " ").slice(0, 150),
                     count: 10,
                     minutes: null,
                     decks: [] as string[],
@@ -203,19 +205,20 @@ export class SmartStudyModal extends Modal {
                 const pool = collectExamCards(tree).filter(
                     (c) => included.has(c.id) && topic.ids.has(c.id),
                 );
-                const fresh = pickExamQuestions(
-                    pool.filter((c) => !view.tested.has(c.id)),
-                    setup,
+                const scored = pickExamQuestions(
+                    pool,
+                    { ...setup, count: pool.length },
                     Math.random,
-                );
-                const questions = fresh.length
-                    ? fresh
-                    : pickExamQuestions(pool, setup, Math.random);
+                ).filter((q) => q.kind !== "self");
+                const fresh = scored.filter((q) => !view.tested.has(q.cardId));
+                const questions = (fresh.length ? fresh : scored).slice(0, setup.count);
                 if (!questions.length) {
                     new Notice("This concept has no eligible exam questions.");
                     return;
                 }
                 setup.count = questions.length;
+                // A later retake in the regular setup must not default to the entire vault.
+                setup.notes = [...new Set(questions.map((q) => q.sourcePath).filter(Boolean))];
                 this.close();
                 void this.actions
                     .exam({ questions, setup })
@@ -259,7 +262,7 @@ export class SmartStudyModal extends Modal {
                         button(actions, path, () => {
                             const source = this.app.vault.getFileByPath(path);
                             if (!source) {
-                                new Notice("Source note moved. Reopen Smart study.");
+                                new Notice("Source note moved. Reopen this window.");
                                 return;
                             }
                             this.close();
@@ -276,10 +279,13 @@ export class SmartStudyModal extends Modal {
                         for (const key of links.slice(0, 10)) {
                             const other = view.topics.get(key);
                             button(group, other.title, () => {
-                                scope.value = "";
+                                if (!topics.includes(other)) {
+                                    scope.value = "";
+                                    new Notice("Showing all decks to find this concept.");
+                                }
                                 search.value = other.title;
                                 pageSize = 20;
-                                draw();
+                                draw(false);
                             });
                         }
                     }
@@ -290,7 +296,7 @@ export class SmartStudyModal extends Modal {
                         drawList();
                     });
             };
-            const draw = () => {
+            const draw = (remember = true) => {
                 const deck = decks.get(scope.value) ?? tree;
                 const chosen = new Set(
                     deck.getFlattenedReviewItemArray(ReviewItemState.AnyItem, true),
@@ -389,17 +395,18 @@ export class SmartStudyModal extends Modal {
                             : "Estimated at 10 seconds per answer.") +
                         " Learning repeats may add time. Reviews update the schedule.",
                 });
-                this.app.saveLocalStorage(storageKey, {
-                    minutes: duration,
-                    exam: date.value,
-                    deck: scope.value,
-                });
+                if (remember)
+                    this.app.saveLocalStorage(storageKey, {
+                        minutes: duration,
+                        exam: date.value,
+                        deck: scope.value,
+                    });
             };
             file.addEventListener("change", () => {
                 const selected = file.files?.[0];
                 if (!selected) return;
                 if (selected.size > 25000000) {
-                    new Notice("Choose a backup under 25 MB.");
+                    new Notice("Choose a backup up to 25 megabytes.");
                     return;
                 }
                 void selected
@@ -418,7 +425,7 @@ export class SmartStudyModal extends Modal {
                     .catch(
                         () =>
                             new Notice(
-                                "Could not read this backup. Choose a valid Studio v1 JSON file.",
+                                "Could not read this backup. Choose a valid version 1 JSON backup.",
                             ),
                     );
             });
@@ -426,11 +433,12 @@ export class SmartStudyModal extends Modal {
                 pageSize = 20;
                 drawList();
             });
-            for (const field of [minutes, date, scope]) field.addEventListener("input", draw);
+            for (const field of [minutes, date, scope])
+                field.addEventListener("input", () => draw());
             draw();
         } catch (error) {
             if (!this.closed)
-                root.setText("Could not prepare a plan. Check the vault and reopen Smart study.");
+                root.setText("Could not prepare a plan. Check the vault and reopen this window.");
             console.error("Flashcard Studio: could not prepare study plan", error);
         }
     }

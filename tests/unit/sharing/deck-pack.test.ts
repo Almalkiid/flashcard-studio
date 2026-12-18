@@ -62,6 +62,13 @@ describe("sharing data-only deck packs", () => {
             convertFoldersToDecks: true,
         });
         expect(folder.content).toBe("Element?::Oxygen\n");
+        expect(plan.linked).toBe(false);
+        const linked = planPackImport(pack, Deck.emptyDeck, {
+            ...settings,
+            ankiSyncEnabled: true,
+            ankiLinkedDecks: ["my-cards/Shared"],
+        });
+        expect(linked.linked).toBe(true);
     });
     test("skips exact repeats in a pack and in the vault, rejecting an empty import", () => {
         const deck = Deck.emptyDeck;

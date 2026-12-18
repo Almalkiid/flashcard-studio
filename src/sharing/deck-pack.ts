@@ -2,6 +2,7 @@ import { appendProblem, formatGeneratedCards, GeneratedCard } from "src/ai/card-
 import { CardType } from "src/data/data-structures/card/question";
 import type { Deck } from "src/data/decks/deck";
 import type { StudioSettings } from "src/data/settings-model";
+import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { ReviewItemState } from "src/scheduling/schedule/review-item";
 import { cyrb53 } from "src/utils/hash";
 
@@ -123,5 +124,12 @@ export function planPackImport(pack: DeckPack, root: Deck, settings: StudioSetti
     }
     const content = tag + formatGeneratedCards(cards, settings) + "\n";
     const path = `Flashcard Studio/Shared/Pack-${name}/Deck-${cyrb53(JSON.stringify(pack.cards))}.md`;
-    return { path, content, cards, skipped: pack.cards.length - cards.length };
+    const linked =
+        settings.ankiSyncEnabled &&
+        noteInLinkedDecks(
+            { path, getAllTagsFromCache: () => (tag ? [tag.trim()] : []) },
+            settings,
+            settings.ankiLinkedDecks,
+        );
+    return { path, content, cards, skipped: pack.cards.length - cards.length, linked };
 }

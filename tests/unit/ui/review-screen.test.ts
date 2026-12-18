@@ -6,9 +6,10 @@ import { TopicPath } from "src/data/decks/topic-path";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { ExamRunOptions } from "src/exam/exam-run";
 import { t } from "src/lang/translate";
+import { buildCustomStudyTree, cardKey, CustomStudySpec } from "src/scheduling/custom-study";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { IReviewSession, NoteWriteError, UndoRecord } from "src/scheduling/review/review-session";
-import { ReviewResponse } from "src/scheduling/schedule/review-item";
+import { ReviewItemState, ReviewResponse } from "src/scheduling/schedule/review-item";
 import { UndoHistory } from "src/scheduling/undo-history";
 import { DesktopShellActions } from "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell";
 import ContentManager from "src/ui/obsidian-ui-components/content-container/review-screen";
@@ -17,6 +18,7 @@ import {
     EditCancelled,
     FlashcardEditModal,
 } from "src/ui/obsidian-ui-components/modals/card-edit-modal";
+import { openSmartStudy } from "src/ui/smart-study/smart-modal";
 import { UIState } from "src/ui/studio-ui";
 
 import { ReviewSessionContext } from "../helpers/review-session-context";
@@ -53,8 +55,13 @@ jest.mock("src/ui/obsidian-ui-components/content-container/deck-container/deck-s
     default: class {
         showList = jest.fn();
         closeList = jest.fn();
+        constructor(...args: unknown[]) {
+            this.home = args[5];
+        }
+        home: unknown;
     },
 }));
+jest.mock("src/ui/smart-study/smart-modal", () => ({ openSmartStudy: jest.fn() }));
 
 // The desktop frame: the actions its sidebar and rail call, and the deck its Study button studies
 jest.mock("src/ui/obsidian-ui-components/content-container/desktop/desktop-shell", () => ({
@@ -145,7 +152,7 @@ class FakeUi {
  */
 class FakeLoader {
     private reviewMode = FlashcardReviewMode.Review;
-    private customStudy: unknown = null;
+    private customStudy: CustomStudySpec | null = null;
     private gate: Promise<void> | null = null;
 
     constructor(private readonly note: ReviewSessionContext) {}
@@ -162,7 +169,7 @@ class FakeLoader {
         return this.customStudy;
     }
 
-    setCustomStudy(spec: unknown): void {
+    setCustomStudy(spec: CustomStudySpec | null): void {
         this.customStudy = spec;
     }
 
@@ -193,6 +200,15 @@ class FakeLoader {
         }
         this.note.undoHistory = undoHistory;
         await this.note.reopen();
+        if (this.customStudy?.type === "smart") {
+            const session = this.note.reviewSession;
+            const plan = buildCustomStudyTree(session.originalRoot, this.customStudy, {
+                todayYmd: "2023-09-06",
+                nowMs: Date.now(),
+                forgottenIds: new Set(),
+            });
+            session.setDeckRoot(plan, plan.clone());
+        }
         return this.note.reviewSession;
     }
 }
@@ -241,8 +257,20 @@ async function setUp(
         options.desktop ?? false,
     );
     ui.contentManager = cm;
-    const parts = cm as never as { cardPane: FakeCardPane; desktop: FakeShell };
-    return { cm, note, loader, ui, cardPane: parts.cardPane, shell: parts.desktop };
+    const parts = cm as never as {
+        cardPane: FakeCardPane;
+        desktop: FakeShell;
+        deckPane: { home: { openSmart(): void } };
+    };
+    return {
+        cm,
+        note,
+        loader,
+        ui,
+        cardPane: parts.cardPane,
+        shell: parts.desktop,
+        home: parts.deckPane.home,
+    };
 }
 
 /** Lets the work started by a button (which is not awaited) run to its end. */
@@ -256,6 +284,73 @@ async function answerToSummary(cm: ContentManager, cardPane: FakeCardPane) {
     expect(cardPane.showSessionSummary).toHaveBeenCalledTimes(1);
     return cardPane.showSessionSummary.mock.calls[0][1];
 }
+
+describe("Smart Study sessions", () => {
+    async function threeDecks() {
+        const harness = await setUp(
+            ["a", "b", "c"]
+                .map((deck) => `#flashcards/${deck} Q${deck}::A <!--SR:${DUE_REVIEW}-->`)
+                .join("\n\n"),
+            { desktop: true },
+        );
+        const cards = harness.note.reviewSession.originalRoot.getFlattenedReviewItemArray(
+            ReviewItemState.AnyItem,
+            true,
+        );
+        const ids = cards.slice(0, 2).map(cardKey);
+        return { ...harness, ids };
+    }
+
+    test("the command starts a single plan spanning two decks, then the summary restores the remaining due card", async () => {
+        const { cm, note, loader, ui, cardPane, ids } = await threeDecks();
+        loader.setCustomStudy({ type: "smart", ids });
+        await cm.open();
+        for (let i = 0; i < 2; i++) {
+            expect(ui.uiState).toBe(UIState.CardFront);
+            expect(ids).toContain(cardKey(note.reviewSession.currentCard));
+            await cm._showAnswer();
+            await cm._processReview(ReviewResponse.Good);
+        }
+        expect(note.log.entries).toHaveLength(2);
+        expect(cardPane.showSessionSummary).toHaveBeenCalledTimes(1);
+        cardPane.showSessionSummary.mock.calls[0][1].onBackToDecks();
+        await settle();
+        expect(ui.uiState).toBe(UIState.DeckList);
+        expect(loader.getCustomStudy()).toBeNull();
+        expect(note.currentFront).toBe("Qc");
+        cm.close();
+    });
+
+    test("leaving a plan launched from Studio restores the whole queue without recording answers", async () => {
+        const { cm, note, loader, ui, shell, home, ids } = await threeDecks();
+        await cm.open();
+        home.openSmart();
+        await settle();
+        const actions = jest.mocked(openSmartStudy).mock.calls[0][1];
+        await actions.review(ids);
+        expect(ui.uiState).toBe(UIState.CardFront);
+        expect(loader.getCustomStudy()).toEqual({ type: "smart", ids });
+        shell.actions.openHome();
+        await settle();
+        expect(ui.uiState).toBe(UIState.DeckList);
+        expect(loader.getCustomStudy()).toBeNull();
+        expect(shell.studyRoot.getDistinctReviewItemCount(ReviewItemState.AnyItem, true)).toBe(3);
+        expect(note.log.entries).toHaveLength(0);
+        cm.close();
+    });
+
+    test("an expired plan returns to the full deck list without starting an unrelated card", async () => {
+        const { cm, loader, ui, cardPane, shell } = await threeDecks();
+        loader.setCustomStudy({ type: "smart", ids: ["removed"] });
+        await cm.open();
+        expect(Notice).toHaveBeenCalledWith(t("CUSTOM_STUDY_NO_CARDS"));
+        expect(cardPane.openSession).not.toHaveBeenCalled();
+        expect(ui.uiState).toBe(UIState.DeckList);
+        expect(loader.getCustomStudy()).toBeNull();
+        expect(shell.studyRoot.getDistinctReviewItemCount(ReviewItemState.AnyItem, true)).toBe(3);
+        cm.close();
+    });
+});
 
 describe("editing during review", () => {
     afterEach(() => {

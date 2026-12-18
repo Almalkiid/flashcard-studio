@@ -62,6 +62,7 @@ export function exportProgress(
         byCard.set(row.c, list);
     }
     const times = new Set<number>();
+    for (const id of ambiguous) report.omittedRows += byCard.get(id)?.length ?? 0;
     for (const card of data.cards) {
         const note = byId.get(card.nid);
         const segment = note?.progress?.[card.ord];
@@ -101,8 +102,9 @@ export function exportProgress(
             card.due = due;
             card.ivl = Math.max(1, Math.round(schedule.interval));
             card.factor = Math.max(1300, Math.round(schedule.latestEase * 10));
-            card.reps = fsrs?.reps ?? rows.filter((r) => r.r > 0 && r.k <= 2).length;
-            card.lapses = fsrs?.lapses ?? rows.filter((r) => r.k === 1 && r.r === 1).length;
+            // SM-2 has no lifetime counters. Count only answers this package actually carries.
+            card.reps = fsrs?.reps ?? 0;
+            card.lapses = fsrs?.lapses ?? 0;
             if (fsrs) {
                 card.data = JSON.stringify({
                     s: fsrs.stability,
@@ -131,6 +133,10 @@ export function exportProgress(
                 continue;
             }
             times.add(row.t);
+            if (!fsrs && card.type === 2 && row.k <= 2) {
+                card.reps++;
+                if (row.k === 1 && row.r === 1) card.lapses++;
+            }
             data.revlog.push({
                 id: row.t,
                 cid: card.id,

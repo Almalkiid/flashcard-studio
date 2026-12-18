@@ -101,7 +101,14 @@ test("a pack needs preview and confirmation both ways and the exact reviewed fil
     await openDeckPacks(plugin);
     modal.contentEl.querySelector("input").value = "Pack";
     await click("Preview export");
+    expect(modal.contentEl.querySelector("input")).not.toBeNull();
+    modal.contentEl.querySelector("select").selectedIndex = 1;
+    await click("Preview export");
     expect(files.size).toBe(0);
+    tree.newReviewItems[0].back = "changed since preview";
+    await click("Save pack in vault");
+    expect(files.size).toBe(0);
+    tree.newReviewItems[0].back = "Answer";
     await click("Save pack in vault");
     const [path] = files.keys();
     expect(path).toContain(".fs-deck.json");
