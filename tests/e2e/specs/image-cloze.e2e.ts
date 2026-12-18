@@ -97,6 +97,25 @@ async function cardShown(): Promise<void> {
         .$(".fs-view .fs-card-container .fs-show-answer-button")
         .waitForClickable({ timeoutMsg: "no card was shown" });
     await picturesLoaded(".fs-view .fs-card-container .fs-occ-image");
+    // Studio scales the whole card from 98.5% while it enters. A loaded 300px
+    // picture can still measure 295.5px until that animation has finished.
+    await browser.waitUntil(
+        () =>
+            browser.execute(() => {
+                const content = document.querySelector(".fs-view .fs-card-container .fs-content");
+                return (
+                    content !== null &&
+                    content
+                        .getAnimations()
+                        .every(
+                            (animation) =>
+                                animation.playState === "finished" ||
+                                animation.playState === "idle",
+                        )
+                );
+            }),
+        { timeoutMsg: "the review card did not finish animating" },
+    );
 }
 
 async function showAnswer(): Promise<void> {
