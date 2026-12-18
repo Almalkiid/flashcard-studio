@@ -32,6 +32,7 @@ export default class CardMenuButtonComponent extends StudioButton {
         private readonly actions: CardActions | null,
         private readonly closeModal?: () => void,
         classNames: string[] = [],
+        private readonly tutor?: () => (() => void) | null,
     ) {
         super(container, {
             tooltip: t("OPEN_MENU"),
@@ -47,10 +48,12 @@ export default class CardMenuButtonComponent extends StudioButton {
 
     private openMenu(evt: MouseEvent): void {
         const menu = new Menu();
+        const tutor = this.tutor?.();
         const wanted: (MenuEntry | false)[] = [
             ...(this.isExtended ? this.narrowToolbarEntries() : []),
             ...this.jumpEntries(),
             { title: t("VIEW_CARD_INFO"), icon: "info", run: () => this.displayCurrentCardInfo() },
+            !!tutor && { title: t("SMART_TUTOR"), icon: "sparkles", run: tutor },
             this.showDelete && {
                 title: t("DELETE_CARD"),
                 icon: "trash",

@@ -75,3 +75,16 @@ export async function readExamResults(app: App, n: number): Promise<ExamResult[]
     }
     return lastExams(texts, n);
 }
+
+/** Check one handoff against the submitted exams. Avoid loading an entire exam archive into memory. */
+export async function hasExamResult(app: App, startedMs: number): Promise<boolean> {
+    const folder = app.vault.getFolderByPath(EXAMS_FOLDER);
+    if (!folder) return false;
+    for (const file of folder.children) {
+        if (!(file instanceof TFile) || file.extension !== "md") continue;
+        const stamp = examFileNameMs(file.name);
+        if (stamp !== null && stamp < startedMs - NAME_CLOCK_SLACK_MS) continue;
+        if (parseExamFile(await app.vault.cachedRead(file))?.startedMs === startedMs) return true;
+    }
+    return false;
+}

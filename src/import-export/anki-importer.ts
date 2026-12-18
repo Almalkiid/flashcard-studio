@@ -1,6 +1,14 @@
 import { parse, ParserOptions, parserOptionsFromSettings } from "src/cards/parse";
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
+import {
+    emptyMigration,
+    MigratedProgress,
+    migrateProgress,
+    MigrationOptions,
+    MigrationSummary,
+    writeImportedReviews,
+} from "src/import-export/anki-progress";
 import { AnkiNote } from "src/import-export/anki-types";
 import {
     BasicStyle,
@@ -63,6 +71,8 @@ export interface ImportOptions {
     keepTags: boolean;
     /** Fields are text to show as it is, not HTML. */
     plainText?: boolean;
+    /** Absent for a normal, content-only import and all text files. */
+    migration?: MigrationOptions;
 }
 
 export type ImportPhase = "scanning" | "media" | "converting" | "writing";
@@ -82,6 +92,7 @@ export interface ImportContext {
 }
 
 export interface ImportResult {
+    migration?: MigrationSummary;
     /** Notes written as cards. */
     cards: number;
     /** Decks that got cards. */
@@ -263,10 +274,14 @@ export async function importNotes(
     context: ImportContext,
 ): Promise<ImportResult> {
     const { host } = context;
+    const migration = options.migration;
+    const preview = migration?.preview === true;
+    const progressByGuid = new Map<string, MigratedProgress>();
     const separators = context.separators ?? DEFAULT_SEPARATORS;
     const markers = context.markers ?? NO_MARKERS;
     const progress = context.onProgress ?? (() => undefined);
     const result: ImportResult = {
+        ...(migration ? { migration: emptyMigration() } : {}),
         cards: 0,
         decks: 0,
         mediaFiles: 0,
@@ -370,6 +385,11 @@ export async function importNotes(
     let position = 0;
     for (const name of wanted) {
         progress("media", position++, wanted.size);
+        if (preview) {
+            // Do not unpack or write binaries before confirmation. The finished report checks the real files.
+            vaultNames.set(name, sanitizeMediaName(name));
+            continue;
+        }
         const data = media.readMedia(name);
         if (data === null) {
             missing.add(name);
@@ -409,7 +429,13 @@ export async function importNotes(
         const fields = note.fields.map((field) =>
             fieldToMarkdown(field, conversion, options.plainText),
         );
-        const card = buildCard(note.kind, fields, options.basicStyle, separators);
+        const card = buildCard(
+            note.kind,
+            fields,
+            options.basicStyle,
+            separators,
+            syntax.latexClozes,
+        );
         if ("skipped" in card) {
             result.skipped++;
             continue;
@@ -418,7 +444,30 @@ export async function importNotes(
         // Anki has one deck for names that differ only in case, as the map has
         const deck = decks.get(deckKey(note.deck)) ?? { cards: [], tags: new Set<string>() };
         const frame = cardFrame(card, markers) ?? undefined;
-        deck.cards.push({ markdown: card.markdown, guid: note.guid, frame });
+        let markdown = card.markdown;
+        if (migration && note.study) {
+            const entry = writable.get(deckKey(note.deck));
+            const deckPath = migration.foldersAsDecks
+                ? entry.path.split("/").slice(0, -1).join("/")
+                : entry.tag.replace(/^#/, "");
+            const migrated = migrateProgress(
+                note,
+                markdown,
+                syntax,
+                migration.scheduler,
+                entry.path,
+                deckPath,
+            );
+            if (migrated) {
+                if (migrated.comment) markdown += "\n" + migrated.comment;
+                progressByGuid.set(note.guid, migrated);
+            } else {
+                result.migration.unsupported += note.study.cards.length;
+                for (const { reviews } of note.study.cards)
+                    result.migration.omittedRows += reviews.length;
+            }
+        }
+        deck.cards.push({ markdown, guid: note.guid, frame });
         if (options.keepTags) {
             for (const tag of note.tags) {
                 const converted = ankiTagToObsidianTag(tag);
@@ -430,6 +479,8 @@ export async function importNotes(
         if (index % 50 === 49) await yieldToUi();
     }
 
+    // Refuse conflicting history before writing any deck, even on a call without the UI preview.
+    if (migration) await writeImportedReviews(host, migration.logFolder, Array.from(progressByGuid.values()).flatMap(item=>item.entries),true);
     // The cards of each deck go to its note in one write, with the deck line the map gives that note
     const stampOf = new Map(deckMap.stamps.map(({ path, line }) => [path, line]));
     const notesOfDecks = Array.from(decks)
@@ -465,7 +516,9 @@ export async function importNotes(
             );
             return marked.find((text) => readsBack(existing, text, deck.cards)) ?? null;
         };
-        if (exists) {
+        if (preview) {
+            propose(exists ? await host.readText(path) : "");
+        } else if (exists) {
             await host.processText(path, propose);
         } else {
             const text = propose("");
@@ -479,13 +532,36 @@ export async function importNotes(
             result.cards -= deck.cards.length;
             continue;
         }
+        if (migration) {
+            const recorded = deck.cards
+                .map(({ guid }) => progressByGuid.get(guid))
+                .filter((item): item is MigratedProgress => item !== undefined);
+            if (!preview) {
+                if ((await host.readText(path)) !== proposed) {
+                    throw new Error("Import verification failed. Check the deck note at " + path);
+                }
+                await writeImportedReviews(
+                    host,
+                    migration.logFolder,
+                    recorded.flatMap((item) => item.entries),
+                );
+            }
+            for (const { summary } of recorded) {
+                result.migration.schedules += summary.schedules;
+                result.migration.reviews += summary.reviews;
+                result.migration.estimated += summary.estimated;
+                result.migration.suspended += summary.suspended;
+                result.migration.omittedRows += summary.omittedRows;
+            }
+        }
         result.notePaths.push(path);
         result.decks++;
     }
     // A note the map marks with its deck that gets no card now is marked all the same
     const withCards = new Set(notesOfDecks.map(({ entry }) => entry.path));
     for (const [path, line] of stampOf) {
-        if (!withCards.has(path)) await host.processText(path, (text) => stampedText(text, line));
+        if (!preview && !withCards.has(path))
+            await host.processText(path, (text) => stampedText(text, line));
     }
     progress("writing", notesOfDecks.length, notesOfDecks.length);
     return result;

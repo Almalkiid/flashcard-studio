@@ -3,6 +3,7 @@ import { forgetting_curve as forgettingCurve } from "ts-fsrs";
 import type { Card } from "src/data/data-structures/card/flashcard";
 import type { ReviewOrder, StudioSettings } from "src/data/settings-model";
 import { fsrsWeightsOf } from "src/scheduling/fsrs/fsrs-settings";
+import { fsrs7Recall } from "src/scheduling/fsrs7/calibration";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 
 const MS_PER_DAY = 86_400_000;
@@ -34,6 +35,12 @@ export function createCardRisk(settings: StudioSettings, nowMs: number): (card: 
         const lastReview = schedule instanceof FsrsState ? schedule.lastReview : null;
         if (schedule instanceof FsrsState && schedule.stability > 0 && lastReview) {
             elapsedMs = nowMs - lastReview.valueOf();
+            if (schedule.fsrs7)
+                return fsrs7Recall(
+                    { ...schedule.fsrs7, difficulty: schedule.difficulty },
+                    Math.max(0, elapsedMs / MS_PER_DAY),
+                    settings.fsrs7Calibration,
+                );
             stability = schedule.stability;
         } else {
             stability = Math.max(schedule.interval, SHORTEST_STABILITY_DAYS);

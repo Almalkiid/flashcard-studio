@@ -674,3 +674,36 @@
         transition: none;
     }
 }
+
+.fs-tutor-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.fs-tutor-controls select {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.fs-tutor-response {
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.fs-tutor-response:empty {
+    display: none;
+}
+
+.fs-tutor-response details {
+    margin-top: 12px;
+}
+
+.fs-tutor-response summary {
+    cursor: pointer;
+    color: var(--fs-accent);
+    font-weight: 600;
+}

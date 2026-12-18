@@ -13,6 +13,7 @@ import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { hasAnkiCloze } from "src/import-export/anki-cloze";
+import type { ExportProgress } from "src/import-export/anki-export-progress";
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
 import { BLANK_LINE_IN_CARD } from "src/import-export/card-builder";
 import { convertClozesToAnki } from "src/import-export/export-cloze";
@@ -20,6 +21,7 @@ import { decodeGuid } from "src/import-export/guid-comment";
 import en from "src/lang/en-strings";
 import { fillParameters } from "src/lang/translate";
 import { imagePathOf, occlusionSourceOf, parseOcclusionBlock } from "src/occlusion/occlusion-block";
+import { ReviewItemState } from "src/scheduling/schedule/review-item";
 import { cyrb53 } from "src/utils/hash";
 
 export type ExportKind = "basic" | "reversed" | "cloze";
@@ -37,6 +39,8 @@ export interface ExportNote {
     guid: string;
     /** The note the card is in, which the files it embeds are found from. */
     sourcePath: string;
+    /** Opt in when building a personal package. Never included in a text export. */
+    progress?: ExportProgress[];
 }
 
 export interface Collected {
@@ -136,7 +140,7 @@ export function questionSides(
         return null;
     }
     if (type === CardType.Cloze) {
-        const converted = convertClozesToAnki(text, settings.clozePatterns);
+        const converted = convertClozesToAnki(text, settings.clozePatterns, settings.latexClozes);
         if (converted === null) return null;
         const parts = splitClozeExtra(converted.trim());
         sides.push({ kind: "cloze", front: parts.text, back: parts.extra });
@@ -235,10 +239,26 @@ async function readQuestionEntries(
  *
  * @param root - The deck to export: the root of the tree for everything, or one deck of it.
  */
-export async function collectExportNotes(root: Deck, settings: StudioSettings): Promise<Collected> {
+export async function collectExportNotes(
+    root: Deck,
+    settings: StudioSettings,
+    withProgress = false,
+): Promise<Collected> {
     const { entries, skipped } = await readQuestionEntries(root, settings, "export");
     const collected: Collected = { notes: [], skipped: skipped.length };
     const seenGuids = new Set<string>();
+    const shared = new Set<string>();
+    if (withProgress) {
+        // A copy outside the selected deck can carry the same id. Never attach its private log.
+        let vault = root;
+        while (vault.parent) vault = vault.parent;
+        const seen = new Set<string>();
+        for (const card of new Set(vault.getFlattenedReviewItemArray(ReviewItemState.AnyItem,true))) {
+            if (!card.meta?.id) continue;
+            if (seen.has(card.meta.id)) shared.add(card.meta.id);
+            seen.add(card.meta.id);
+        }
+    }
 
     for (const { question, deckName, sides, path, imported } of entries) {
         for (const { kind, front, back } of sides) {
@@ -258,6 +278,14 @@ export async function collectExportNotes(root: Deck, settings: StudioSettings): 
                 tags: ankiTagsOf(question.note.file.getAllTagsFromCache(), settings),
                 guid,
                 sourcePath: path,
+                ...(withProgress && question.questionType !== CardType.ImageOcclusion && !question.cards.some(card=>shared.has(card.meta.id))
+                    ? {
+                          progress: question.cards.map((card) => ({
+                              meta: card.meta,
+                              schedule: card.scheduleInfo,
+                          })),
+                      }
+                    : {}),
             });
         }
     }

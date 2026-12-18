@@ -25,6 +25,10 @@ export function resetSettingsInPlace(settings: StudioSettings): StoredKey[] {
     const changed = (Object.keys(fresh) as StoredKey[]).filter(
         (key) => JSON.stringify(settings[key]) !== JSON.stringify(fresh[key]),
     );
+    if (settings.fsrs7Calibration !== undefined) {
+        delete settings.fsrs7Calibration;
+        changed.push("fsrs7Calibration");
+    }
     Object.assign(settings, fresh);
     return changed;
 }

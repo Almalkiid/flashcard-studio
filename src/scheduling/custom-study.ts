@@ -32,7 +32,8 @@ export type CustomStudySpec =
           /** The most cards to study; 0 for no limit. */
           count: number;
       }
-    | { type: "cards"; ids: string[] };
+    | { type: "cards"; ids: string[] }
+    | { type: "smart"; ids: string[] };
 
 /**
  * What the predicates need to know about the moment the session starts.
@@ -63,7 +64,9 @@ export function cardKey(card: Card): string {
 }
 
 export function customStudyMode(spec: CustomStudySpec): FlashcardReviewMode {
-    return spec.type === "ahead" ? FlashcardReviewMode.Review : FlashcardReviewMode.Cram;
+    return spec.type === "ahead" || spec.type === "smart"
+        ? FlashcardReviewMode.Review
+        : FlashcardReviewMode.Cram;
 }
 
 // #region -> Predicates
@@ -114,6 +117,12 @@ export function customStudyPredicate(
             return (card) => available(card) && isDueWithin(card, spec.days, context.nowMs);
         case "preview":
             return (card) => available(card) && card.isNew;
+        case "smart": {
+            // Only cards still eligible when the session opens. Never bring a future card forward.
+            const wanted = new Set(spec.ids);
+            return (card) =>
+                available(card) && (card.isDue || card.isNew) && wanted.has(cardKey(card));
+        }
         case "cards": {
             // Chosen by name, so a card buried until tomorrow is still studied; only a suspended card is not
             // By its id or by its place: a card that was listed without an id has one by now if it was answered since

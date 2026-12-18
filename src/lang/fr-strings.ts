@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const fr: IBaseLocale = {
     // Écran de révision et liste des paquets
+    SMART_STUDY: "Étude intelligente",
+    SMART_REPAIR: "Corriger les cartes",
+    SMART_HANDOFF: "Transférer un examen en cours",
+    SMART_SHARE: "Partager ou importer un paquet",
+    SMART_PDF: "Générer des cartes à partir d’un PDF",
+    SMART_TUTOR: "Tuteur",
+    SMART_CONFIDENCE: "Confiance",
+    SMART_SURE: "Sûr",
+    SMART_UNSURE: "Incertain",
     CRAM_MODE: "Tout bachoter",
     REVIEW_MODE: "Planifiées",
     DECKS: "Paquets",
@@ -527,7 +536,7 @@ const fr: IBaseLocale = {
     ANKI_EXPORT_CMD: "Exporter les cartes vers Anki",
     ANKI_IMPORT_TITLE: "Importer un paquet Anki",
     ANKI_IMPORT_DESC:
-        "Importez dans votre coffre, sous forme de cartes mémoire, les notes d'une archive Anki (.apkg, .colpkg) ou d'un fichier texte (.txt, .csv, .tsv). Les planifications de révision ne sont pas importées.",
+        "Importez dans votre coffre, sous forme de cartes mémoire, les notes d'une archive Anki (.apkg, .colpkg) ou d'un fichier texte (.txt, .csv, .tsv).",
     ANKI_IMPORT_FILE: "Fichier",
     ANKI_IMPORT_FILE_DESC: "Choisissez un fichier sur cet appareil.",
     ANKI_IMPORT_CHOOSE_FILE: "Choisir un fichier",
@@ -602,8 +611,7 @@ const fr: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Le fichier ne contient aucune note à importer.",
     ANKI_IMPORT_ERR_FAILED: "Échec de l'import\u00a0: ${detail}",
     ANKI_EXPORT_TITLE: "Exporter les cartes vers Anki",
-    ANKI_EXPORT_DESC:
-        "Enregistrez vos cartes mémoire dans un fichier qu'Anki peut importer. Les planifications de révision ne sont pas exportées.",
+    ANKI_EXPORT_DESC: "Enregistrez vos cartes mémoire dans un fichier qu'Anki peut importer.",
     ANKI_EXPORT_SCOPE: "Paquets",
     ANKI_EXPORT_SCOPE_ALL: "Tous les paquets",
     ANKI_EXPORT_FORMAT: "Format",

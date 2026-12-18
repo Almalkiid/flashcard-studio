@@ -38,6 +38,8 @@ export interface StatsCard {
     decks: string[];
     state: CardState;
     isFsrs: boolean;
+    /** The two FSRS-7 traces, for an exact recall prediction instead of an FSRS-6 approximation. */
+    fsrs7?: { stability: number; stabilityFast: number; calibration?: number };
     dueMs: number | null;
     intervalDays: number;
     stability: number;

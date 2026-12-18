@@ -173,6 +173,40 @@ export function registerStudioCommands(plugin: FlashcardStudioPlugin): void {
 
     // Views, scheduling and exams
     action("open-statistics", t("OPEN_STATISTICS"), () => ui().openStatisticsView());
+    action(
+        "smart-study",
+        t("SMART_STUDY"),
+        async () => {
+            const { openSmartStudy } = await import("src/ui/smart-study/smart-modal");
+            openSmartStudy(plugin);
+        },
+        "compass",
+    );
+    action("fs-repair", t("SMART_REPAIR"), async () => {
+        const { openRepair } = await import("src/repair/repair-modal");
+        openRepair(plugin);
+    });
+    action("fs-exam-handoff", t("SMART_HANDOFF"), async () => {
+        const { openExamHandoff } = await import("src/exam/exam-handoff-modal");
+        await openExamHandoff(plugin);
+    });
+    action("fs-share-deck", t("SMART_SHARE"), async () => {
+        const { openDeckPacks } = await import("src/sharing/deck-pack-modal");
+        await openDeckPacks(plugin);
+    });
+    plugin.addCommand({
+        id: "generate-cards-from-pdf",
+        name: t("SMART_PDF"),
+        checkCallback: (checking) => {
+            const file = plugin.app.workspace.getActiveFile();
+            if (file?.extension.toLowerCase() !== "pdf" || !plugin.isInitialized) return false;
+            if (!checking)
+                void import("src/ai/open-pdf-study").then(({ openPdfStudy }) =>
+                    openPdfStudy(plugin, file),
+                );
+            return true;
+        },
+    });
     action("custom-study", t("CUSTOM_STUDY"), () => openCustomStudy(plugin));
     action("postpone-due-reviews", t("POSTPONE_REVIEWS"), () => openPostpone(plugin));
     action("export-revlog-csv", t("EXPORT_REVLOG_CSV"), () => exportRevlogCsv(plugin));

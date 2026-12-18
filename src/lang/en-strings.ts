@@ -4,6 +4,15 @@
  */
 const en = {
     // Review screen and deck list
+    SMART_STUDY: "Smart study",
+    SMART_REPAIR: "Card repair",
+    SMART_HANDOFF: "Transfer an unfinished exam",
+    SMART_SHARE: "Share or import a deck pack",
+    SMART_PDF: "Generate cards from PDF",
+    SMART_TUTOR: "Study tutor",
+    SMART_CONFIDENCE: "Confidence",
+    SMART_SURE: "Sure",
+    SMART_UNSURE: "Unsure",
     CRAM_MODE: "Cram all",
     REVIEW_MODE: "Scheduled",
     DECKS: "Decks",
@@ -507,7 +516,7 @@ const en = {
     ANKI_EXPORT_CMD: "Export cards to Anki",
     ANKI_IMPORT_TITLE: "Import Anki deck",
     ANKI_IMPORT_DESC:
-        "Bring the notes of an Anki package (.apkg, .colpkg) or a text file (.txt, .csv, .tsv) into your vault as flashcards. Review schedules are not imported.",
+        "Bring the notes of an Anki package (.apkg, .colpkg) or a text file (.txt, .csv, .tsv) into your vault as flashcards.",
     ANKI_IMPORT_FILE: "File",
     ANKI_IMPORT_FILE_DESC: "Choose a file from this device.",
     ANKI_IMPORT_CHOOSE_FILE: "Choose file",
@@ -579,8 +588,7 @@ const en = {
     ANKI_IMPORT_ERR_EMPTY: "The file has no notes to import.",
     ANKI_IMPORT_ERR_FAILED: "Import failed: ${detail}",
     ANKI_EXPORT_TITLE: "Export cards to Anki",
-    ANKI_EXPORT_DESC:
-        "Save your flashcards as a file that Anki can import. Review schedules are not exported.",
+    ANKI_EXPORT_DESC: "Save your flashcards as a file that Anki can import.",
     ANKI_EXPORT_SCOPE: "Decks",
     ANKI_EXPORT_SCOPE_ALL: "All decks",
     ANKI_EXPORT_FORMAT: "Format",

@@ -11,13 +11,16 @@ import {
 import { parserOptionsFromSettings } from "src/cards/parse";
 import { CURLY_CLOZE_PATTERN, ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import {
+    ImportContext,
     importNotes,
     ImportOptions,
     ImportPhase,
+    ImportResult,
     MediaSource,
     NO_MEDIA,
 } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
+import { MigrationSummary } from "src/import-export/anki-progress";
 import { AnkiImportError, AnkiNote } from "src/import-export/anki-types";
 import { BasicStyle } from "src/import-export/card-builder";
 import { joinPath } from "src/import-export/deck-note";
@@ -61,6 +64,9 @@ export class AnkiImportModal extends Modal {
     private targetFolder = DEFAULT_TARGET_FOLDER;
     private basicStyle: BasicStyle = "multi";
     private keepTags = true;
+    private includeProgress = false;
+    private progressSetting: Setting | null = null;
+    private previewModal: ProgressPreview | null = null;
     private running = false;
     private closed = false;
 
@@ -138,6 +144,19 @@ export class AnkiImportModal extends Modal {
                 toggle.setValue(this.keepTags).onChange((value) => (this.keepTags = value)),
             );
 
+        this.progressSetting = new Setting(contentEl)
+            .setName("Import review progress")
+            .setDesc(
+                "Preview compatible due dates, flags, suspensions and past answers. Existing cards stay unchanged.",
+            )
+            .addToggle((toggle) =>
+                toggle.setValue(false).onChange((value) => {
+                    this.includeProgress = value;
+                    this.refreshButton();
+                }),
+            );
+        this.progressSetting.settingEl.hide();
+
         this.statusEl = contentEl.createDiv({
             cls: "fs-anki-status",
             attr: { "aria-live": "polite" },
@@ -154,6 +173,7 @@ export class AnkiImportModal extends Modal {
 
     onClose(): void {
         this.closed = true;
+        this.previewModal?.close();
         this.contentEl.empty();
     }
 
@@ -193,6 +213,13 @@ export class AnkiImportModal extends Modal {
     }
 
     private refreshButton(): void {
+        const isPackage = ["apkg", "colpkg"].includes(
+            extensionOf(this.chosenFile?.name ?? this.vaultFile),
+        );
+        this.progressSetting?.settingEl.toggle(isPackage);
+        this.importButton?.setButtonText(
+            isPackage && this.includeProgress ? "Preview import" : t("ANKI_IMPORT_BUTTON"),
+        );
         this.importButton?.setDisabled(
             this.running || (this.chosenFile === null && this.vaultFile === ""),
         );
@@ -270,6 +297,7 @@ export class AnkiImportModal extends Modal {
         this.running = true;
         this.refreshButton();
         try {
+            const withProgress = this.includeProgress;
             const { bytes, name } = await this.readChosenFile();
             this.showStatus(t("ANKI_IMPORT_PHASE_READING"));
             // Lets the message show before the work that blocks the screen for a moment
@@ -279,7 +307,7 @@ export class AnkiImportModal extends Modal {
             let media: MediaSource = NO_MEDIA;
             let plainText = false;
             if (["apkg", "colpkg"].includes(extensionOf(name))) {
-                const pack = await openAnkiPackage(bytes, await loadSql());
+                const pack = await openAnkiPackage(bytes, await loadSql(), withProgress);
                 notes = pack.notes;
                 media = pack;
             } else {
@@ -298,7 +326,7 @@ export class AnkiImportModal extends Modal {
                 keepTags: this.keepTags,
                 plainText,
             };
-            const result = await importNotes(notes, media, options, {
+            const context: ImportContext = {
                 host: this.host,
                 htmlToMarkdown,
                 flashcardTag: settings.flashcardTags[0] ?? "#flashcards",
@@ -318,7 +346,34 @@ export class AnkiImportModal extends Modal {
                 },
                 onProgress: (phase, done, total) =>
                     this.showStatus(this.progressText(phase, done, total)),
-            });
+            };
+            if (withProgress && media !== NO_MEDIA) {
+                options.migration = {
+                    preview: true,
+                    scheduler: settings.algorithm,
+                    logFolder: settings.reviewLogFolder,
+                    foldersAsDecks: settings.convertFoldersToDecks,
+                };
+                const preview = await importNotes(notes, media, options, context);
+                if (this.closed) return;
+                const approved = await new Promise<boolean>((resolve) => {
+                    this.previewModal = new ProgressPreview(
+                        this,
+                        preview,
+                        name,
+                        options.targetFolder,
+                        resolve,
+                    );
+                    this.previewModal.open();
+                });
+                this.previewModal = null;
+                if (!approved || this.closed) {
+                    this.showStatus("");
+                    return;
+                }
+                options.migration.preview = false;
+            }
+            const result = await importNotes(notes, media, options, context);
 
             const clozePatternAdded = result.hasClozes && ensureCurlyClozePattern(settings);
             if (clozePatternAdded) await settingsManager.save();
@@ -328,6 +383,8 @@ export class AnkiImportModal extends Modal {
             if (this.plugin.isInitialized) await this.plugin.dataManager.sync();
 
             const summary = summariseImport(result, options.targetFolder, clozePatternAdded);
+            if (result.migration)
+                summary.details.unshift(...progressReport(result.migration, true));
             this.tell([summary.headline, ...summary.details.slice(0, 1)].join(" "));
             const toSettle = await heldNotes(
                 this.host,
@@ -348,5 +405,83 @@ export class AnkiImportModal extends Modal {
             this.running = false;
             this.refreshButton();
         }
+    }
+}
+
+function progressReport(summary: MigrationSummary, verified: boolean): string[] {
+    const { schedules, reviews, estimated, suspended, unsupported, omittedRows } = summary;
+    const lines = [
+        (verified ? "Verified" : "Ready to import") +
+            " · " +
+            schedules +
+            " due dates · " +
+            reviews +
+            " past answers · " +
+            suspended +
+            " suspended cards",
+    ];
+    if (estimated)
+        lines.push(
+            "Estimated memory or ease values on " +
+                estimated +
+                " cards. Their due dates are preserved.",
+        );
+    if (unsupported)
+        lines.push(
+            "Content only for " +
+                unsupported +
+                " cards with unsupported schedules or templates, including learning or filtered cards.",
+        );
+    if (omittedRows)
+        lines.push("History rows excluded (manual, invalid or unsupported): " + omittedRows);
+    return lines;
+}
+
+class ProgressPreview extends Modal {
+    private approved = false;
+
+    constructor(
+        parent: AnkiImportModal,
+        private result: ImportResult,
+        private name: string,
+        private folder: string,
+        private resolve: (approved: boolean) => void,
+    ) {
+        super(parent.app);
+    }
+
+    onOpen(): void {
+        this.modalEl.addClass("fs-anki-modal");
+        this.setTitle("Review import");
+        this.contentEl.createEl("p", {
+            text: this.name + " → " + (this.folder || "/"),
+            cls: "fs-anki-result-headline",
+        });
+        const list = this.contentEl.createEl("ul", { cls: "fs-anki-result-details" });
+        for (const line of [
+            this.result.cards + " notes in " + this.result.decks + " decks",
+            ...progressReport(this.result.migration, false),
+            ...summariseImport({ ...this.result, cards: 0, hasClozes: false }, this.folder, false)
+                .details,
+        ])
+            list.createEl("li", { text: line });
+        this.contentEl.createEl("p", {
+            text: "No files changed yet. Back up your vault before importing. Media files are checked during import.",
+            cls: "fs-anki-intro",
+        });
+        const buttons = this.contentEl.createDiv({ cls: "fs-anki-buttons" });
+        new ButtonComponent(buttons).setButtonText(t("CANCEL")).onClick(() => this.close());
+        new ButtonComponent(buttons)
+            .setButtonText(t("ANKI_IMPORT_BUTTON"))
+            .setCta()
+            .onClick(() => {
+                this.approved = true;
+                this.close();
+            });
+    }
+
+    onClose(): void {
+        this.resolve(this.approved);
+        this.contentEl.empty();
     }
 }

@@ -30,6 +30,7 @@ const desktop = { isMobile: false };
 test.each([
     ["fsrsDesiredRetention", ["refreshScheduler"]],
     ["fsrsWeights", ["refreshScheduler"]],
+    ["fsrs7Calibration", ["refreshScheduler"]],
     ["fsrsLoadBalance", ["refreshScheduler"]],
     ["fsrsEasyDays", ["refreshScheduler"]],
     ["algorithm", ["rebuildScheduler"]],

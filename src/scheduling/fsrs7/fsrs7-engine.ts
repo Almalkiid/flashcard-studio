@@ -17,6 +17,7 @@ import {
     DEFAULT_RELEARNING_STEPS,
     parseFsrsSteps,
 } from "src/scheduling/fsrs/fsrs-settings";
+import { calibrationOf, modelRetention } from "src/scheduling/fsrs7/calibration";
 
 /** FSRS-7's memory of a card: a slow and a fast trace, and the difficulty. */
 export interface Fsrs7Memory {
@@ -80,8 +81,10 @@ type Scheduler = ReturnType<typeof definition.create>;
  */
 export class Fsrs7Engine {
     private readonly scheduler: Scheduler;
+    private readonly calibration: number;
 
     constructor(settings: StudioSettings) {
+        this.calibration = calibrationOf(settings.fsrs7Calibration);
         const relearningSteps =
             parseFsrsSteps(settings.fsrsRelearningSteps) ?? DEFAULT_RELEARNING_STEPS.slice();
         this.scheduler = definition.create({
@@ -92,7 +95,7 @@ export class Fsrs7Engine {
                 fractionalDays: true,
                 enableShortTerm: true,
                 numRelearningSteps: relearningSteps.length,
-                desiredRetention: settings.fsrsDesiredRetention,
+                desiredRetention: modelRetention(settings.fsrsDesiredRetention, this.calibration),
                 learningSteps:
                     parseFsrsSteps(settings.fsrsLearningSteps) ?? DEFAULT_LEARNING_STEPS.slice(),
                 relearningSteps,
@@ -137,12 +140,12 @@ export class Fsrs7Engine {
 
     /** Days until recall falls to 90%: the stability an FSRS-6 reader (older versions, statistics) understands. */
     s90(memory: Fsrs7Memory): number {
-        return this.scheduler.model.nextInterval(memory, 0.9);
+        return this.scheduler.model.nextInterval(memory, modelRetention(0.9, this.calibration));
     }
 
     /** The probability of recall `days` after the review. */
     recall(memory: Fsrs7Memory, days: number): number {
-        return this.scheduler.model.forgettingCurve(memory, days);
+        return this.scheduler.model.forgettingCurve(memory, days) ** this.calibration;
     }
 
     private toLibrary(card: Fsrs7Card, seed: string, now: Date): LibraryCard {

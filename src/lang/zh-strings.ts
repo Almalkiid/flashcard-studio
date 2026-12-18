@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const zh: IBaseLocale = {
     // 复习界面和牌组列表
+    SMART_STUDY: "智能学习",
+    SMART_REPAIR: "优化卡片",
+    SMART_HANDOFF: "转移未完成的考试",
+    SMART_SHARE: "分享或导入牌组包",
+    SMART_PDF: "从 PDF 生成卡片",
+    SMART_TUTOR: "学习助手",
+    SMART_CONFIDENCE: "信心",
+    SMART_SURE: "确定",
+    SMART_UNSURE: "不确定",
     CRAM_MODE: "集中复习全部",
     REVIEW_MODE: "按计划",
     DECKS: "牌组",
@@ -486,7 +495,7 @@ const zh: IBaseLocale = {
     ANKI_EXPORT_CMD: "将卡片导出到 Anki",
     ANKI_IMPORT_TITLE: "导入 Anki 牌组",
     ANKI_IMPORT_DESC:
-        "把 Anki 包（.apkg、.colpkg）或文本文件（.txt、.csv、.tsv）中的笔记作为闪卡导入你的仓库。不会导入复习计划。",
+        "把 Anki 包（.apkg、.colpkg）或文本文件（.txt、.csv、.tsv）中的笔记作为闪卡导入你的仓库。",
     ANKI_IMPORT_FILE: "文件",
     ANKI_IMPORT_FILE_DESC: "从此设备选择一个文件。",
     ANKI_IMPORT_CHOOSE_FILE: "选择文件",
@@ -553,7 +562,7 @@ const zh: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "文件里没有可导入的笔记。",
     ANKI_IMPORT_ERR_FAILED: "导入失败：${detail}",
     ANKI_EXPORT_TITLE: "将卡片导出到 Anki",
-    ANKI_EXPORT_DESC: "把你的闪卡保存为 Anki 可以导入的文件。不会导出复习计划。",
+    ANKI_EXPORT_DESC: "把你的闪卡保存为 Anki 可以导入的文件。",
     ANKI_EXPORT_SCOPE: "牌组",
     ANKI_EXPORT_SCOPE_ALL: "所有牌组",
     ANKI_EXPORT_FORMAT: "格式",

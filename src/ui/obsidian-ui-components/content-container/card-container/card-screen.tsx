@@ -17,6 +17,7 @@ import { t } from "src/lang/translate";
 import { occlusionTypedTarget } from "src/occlusion/occlusion-view";
 import { digitFromKeyCode, responseForDigit } from "src/scheduling/answer-keys";
 import { formatScheduleInterval } from "src/scheduling/display";
+import { numericTarget } from "src/scheduling/numeric-answer";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { ScheduleState } from "src/scheduling/schedule/schedule-state";
@@ -167,6 +168,7 @@ export default class CardContainer {
                 edit: onEdit,
                 jumpToNote: onJump,
                 showInfo: onShowInfo,
+                tutor: () => this.studyTutorAction(),
                 skip: onSkip,
                 resetProgress: () => this.askToResetCard(),
             },
@@ -733,8 +735,11 @@ export default class CardContainer {
         answers.forEach((answer, i) => {
             const typed = this.clozeInputs[i].value;
             const expected = answer.textContent ?? "";
-            const right =
-                normalizeAnswer(typed, ignoreAccents) === normalizeAnswer(expected, ignoreAccents);
+            const numeric = numericTarget(expected);
+            const right = numeric
+                ? numeric.accepts(typed)
+                : normalizeAnswer(typed, ignoreAccents) ===
+                  normalizeAnswer(expected, ignoreAccents);
             if (!right) allRight = false;
             answer.empty();
             answer.createSpan({
@@ -744,7 +749,10 @@ export default class CardContainer {
             if (!right) {
                 // The expected answer beside what was typed
                 answer.appendText(" ");
-                answer.createSpan({ cls: "cloze-answer-wrong", text: expected });
+                answer.createSpan({
+                    cls: "cloze-answer-wrong",
+                    text: numeric?.display ?? expected,
+                });
             }
         });
         return allRight;
@@ -902,6 +910,7 @@ export default class CardContainer {
                 );
                 const result = renderTypedResult(this.content, comparison, direction);
                 if (
+                    !comparison.numeric &&
                     [
                         CardType.SingleLineBasic,
                         CardType.SingleLineReversed,
@@ -1044,6 +1053,39 @@ export default class CardContainer {
     }
 
     // #endregion
+
+    /** Only offer the tutor after reveal, for the card that is still on screen. */
+    private studyTutorAction(): (() => void) | null {
+        const session = this.lastSession?.session;
+        const card = session?.cardData.currentCard;
+        if (
+            !card ||
+            this.cardState !== CardState.Back ||
+            this.waiting ||
+            session.currentQuestion.questionType === CardType.ImageOcclusion ||
+            session.currentQuestion.questionType === CardType.ImageCloze
+        )
+            return null;
+        return () => {
+            void import("src/ai/study-tutor").then(({ StudyTutor }) => {
+                if (
+                    this.lastSession?.session.cardData.currentCard !== card ||
+                    this.cardState !== CardState.Back ||
+                    this.waiting ||
+                    !this.plugin.isInitialized
+                )
+                    return;
+                const ui = this.plugin.uiManager;
+                const focused = ui.isStudioInFocus;
+                const closed = this.closeCount;
+                const tutor = new StudyTutor(this.plugin, card.front, card.back, () => {
+                    if (closed === this.closeCount) ui.setStudioViewInFocus(focused);
+                });
+                ui.setStudioViewInFocus(false);
+                tutor.open();
+            });
+        };
+    }
 
     // #region -> Resetting a card
 

@@ -2,7 +2,7 @@ import { App, TFile } from "obsidian";
 
 import { ExamCardInput, ExamSetup, pickExamQuestions, scoreExam } from "src/exam/exam";
 import { EXAMS_FOLDER, formatExamFile } from "src/exam/exam-results-file";
-import { readExamResults } from "src/exam/exam-store";
+import { hasExamResult, readExamResults } from "src/exam/exam-store";
 
 const CARDS: ExamCardInput[] = [
     {
@@ -97,4 +97,21 @@ describe("readExamResults", () => {
         const app = { vault: { getFolderByPath: (): null => null } } as unknown as App;
         expect(await readExamResults(app, 1)).toEqual([]);
     });
+});
+
+test("a submitted exam blocks its own handoff and older history is skipped", async () => {
+    const end = Date.parse("2026-09-30T14:05:30Z");
+    const { app, read } = vaultWith({
+        "2026-09-15 1405 exam.md": "old",
+        "2026-09-30 1405 exam.md": examText("Exam", end),
+    });
+    expect(await hasExamResult(app, end - 60000)).toBe(true);
+    expect(await hasExamResult(app, end - 50000)).toBe(false);
+    expect(read).not.toContain("2026-09-15 1405 exam.md");
+    expect(
+        await hasExamResult(
+            { vault: { getFolderByPath: (): null => null } } as unknown as App,
+            end,
+        ),
+    ).toBe(false);
 });

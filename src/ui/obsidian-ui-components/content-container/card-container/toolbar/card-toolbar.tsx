@@ -40,6 +40,7 @@ export interface ToolbarHandlers {
     edit: () => void;
     jumpToNote: () => Promise<void>;
     showInfo: () => void;
+    tutor?: () => (() => void) | null;
     skip: () => void;
     resetProgress: () => void;
 }
@@ -115,6 +116,7 @@ export default class CardToolbarComponent {
                 actions,
                 closeModal,
                 [extra, ...look],
+                handlers.tutor,
             );
         this.shortMenuButton = menu(false, "fs-short-menu-button");
         this.extendedMenuButton = menu(true, "fs-extended-menu-button");

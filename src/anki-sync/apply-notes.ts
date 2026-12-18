@@ -13,6 +13,7 @@ import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/ca
 import { QuestionText } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import {
+    asMathCloze,
     ClozeSpan,
     convertAnkiClozes,
     overlappingLabel,
@@ -260,7 +261,7 @@ function clozeInCardSyntax(
     currentText: string,
     settings: StudioSettings,
 ): string | null {
-    const pieces = splitClozes(ankiText);
+    const pieces = splitClozes(ankiText, settings.latexClozes);
     if (pieces !== null) {
         const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");
         for (const raw of settings.clozePatterns) {
@@ -285,15 +286,16 @@ function clozeInCardSyntax(
             if (numberOf === null) break;
             let at = 0;
             return pieces
-                .map((piece) =>
-                    typeof piece === "string"
-                        ? piece
-                        : renderCloze(raw, piece.text, numberOf(piece, at++), piece.hint),
-                )
+                .map((piece) => {
+                    if (typeof piece === "string") return piece;
+                    const label = numberOf(piece, at++);
+                    if (piece.inMath) return asMathCloze(piece, label);
+                    return renderCloze(raw, piece.text, label, piece.hint);
+                })
                 .join("");
         }
     }
-    return convertAnkiClozes(ankiText);
+    return convertAnkiClozes(ankiText, settings.latexClozes);
 }
 
 /** The lines of one file, with the edits the actions make to them (see `applyToNotes`). */
@@ -593,6 +595,7 @@ export async function applyToNotes(
             [sides.front, sides.back],
             options.basicStyle ?? "multi",
             separatorsOf(options.settings),
+            options.settings.latexClozes,
         );
         if ("skipped" in built) {
             result.failed.push({ action, error: `the note cannot be a card (${built.skipped})` });

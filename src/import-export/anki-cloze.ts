@@ -1,8 +1,10 @@
 /**
  * Anki writes clozes as `{{c1::answer::hint}}`. The `::` collides with the single-line card separator, so the
  * flashcard parser reads such a line as a `front::back` card and never as a cloze. Imported clozes are therefore
- * written in the plugin's own curly-bracket cloze syntax, `{{1;;answer;;hint}}`, which never collides.
+ * written in the plugin's own curly-bracket cloze syntax, `{{1;;answer;;hint}}`, or a math macro inside
+ * a formula when the vault masks ordinary cloze patterns there.
  */
+import { findMathSpans } from "src/math/math-spans";
 
 /** The cloze pattern that reads the curly-bracket syntax. It is one of the plugin's cloze presets. */
 export const CURLY_CLOZE_PATTERN = "{{[123;;]answer[;;hint]}}";
@@ -12,6 +14,7 @@ export interface ClozeSpan {
     /** The cloze numbers this text is hidden on. Text inside nested clozes is hidden on the numbers of all of them. */
     ids: number[];
     hint: string;
+    inMath?: boolean;
 }
 
 export type Piece = string | ClozeSpan;
@@ -31,8 +34,10 @@ export function hasAnkiCloze(text: string): boolean {
 }
 
 /** Splits text into plain text and cloze spans, flattening nested clozes. Null when the braces do not balance. */
-export function splitClozes(text: string): Piece[] | null {
+export function splitClozes(text: string, latexClozes = false): Piece[] | null {
     const pieces: Piece[] = [];
+    const math = latexClozes ? findMathSpans(text) : [];
+    let formula = 0;
     const open: { ids: number[]; firstSpan: number; hint: string | null }[] = [];
     let buffer = "";
 
@@ -46,7 +51,12 @@ export function splitClozes(text: string): Piece[] | null {
             pieces.push(buffer);
         } else {
             if (top.firstSpan < 0) top.firstSpan = pieces.length;
-            pieces.push({ text: buffer, ids: activeIds(), hint: "" });
+            const start = i - buffer.length;
+            while (formula < math.length && math[formula].end <= start) formula++;
+            const span: ClozeSpan = { text: buffer, ids: activeIds(), hint: "" };
+            const range = math[formula];
+            if (range && range.start < start && i < range.end) span.inMath = true;
+            pieces.push(span);
         }
         buffer = "";
     };
@@ -92,8 +102,14 @@ export function overlappingLabel(ids: number[]): string {
     return letters.join("");
 }
 
+/** Include an empty hint when needed so a following TeX group is never consumed as a hint. */
+export function asMathCloze(piece: ClozeSpan, label: string | null): string {
+    const number = label === null ? "" : `[${label}]`;
+    return `\\cloze${number}{${piece.text}}{${piece.hint}}`;
+}
+
 /**
- * Rewrites the Anki clozes of a text as curly-bracket clozes.
+ * Rewrites the Anki clozes of a text as curly-bracket clozes or math macros.
  *
  * Clozes with one number each become `{{1;;answer;;hint}}`. Nested clozes and clozes with several numbers
  * (`{{c1,2::x}}`) have no such form, so every cloze of the text becomes an overlapping cloze whose letters tell, card
@@ -103,9 +119,9 @@ export function overlappingLabel(ids: number[]): string {
  * @returns The converted text, or null when the text has no cloze, its braces do not balance or a cloze number is
  * above 500, so that it is left as it is.
  */
-export function convertAnkiClozes(text: string): string | null {
+export function convertAnkiClozes(text: string, latexClozes = false): string | null {
     if (!hasAnkiCloze(text)) return null;
-    const pieces = splitClozes(text);
+    const pieces = splitClozes(text, latexClozes);
     if (pieces === null) return null;
 
     const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");
@@ -118,6 +134,7 @@ export function convertAnkiClozes(text: string): string | null {
             if (piece.text === "") return "";
             const hint = piece.hint === "" ? "" : `;;${piece.hint}`;
             const label = simple ? String(piece.ids[0]) : overlappingLabel(piece.ids);
+            if (piece.inMath) return asMathCloze(piece, label);
             return `{{${label};;${piece.text}${hint}}}`;
         })
         .join("");

@@ -44,7 +44,8 @@ function addParts(line: HTMLElement, parts: DiffPart[]): void {
 
 /**
  * What was typed with each letter marked right or wrong, an arrow, and the expected answer with the letters that
- * were left out marked. An exact answer shows just the one line.
+ * were left out marked. Also show the target when an accepted numeric answer used another
+ * unit, notation or value inside the allowed tolerance.
  */
 export function renderTypedResult(
     parent: HTMLElement,
@@ -58,7 +59,8 @@ export function renderTypedResult(
     addParts(typedLine, comparison.typed);
     if (comparison.exact) {
         setIcon(typedLine.createSpan({ cls: "fs-typed-check" }), "check");
-        return box;
+        if (!comparison.numeric || comparison.typed[0]?.text === comparison.expected[0]?.text)
+            return box;
     }
     setIcon(box.createDiv({ cls: "fs-typed-arrow" }), "arrow-down");
     addParts(box.createDiv({ cls: "fs-typed-line fs-typed-expected" }), comparison.expected);

@@ -7,6 +7,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ja: IBaseLocale = {
     // 復習画面とデッキ一覧
+    SMART_STUDY: "スマート学習",
+    SMART_REPAIR: "カードの改善",
+    SMART_HANDOFF: "未完了の試験を転送",
+    SMART_SHARE: "デッキパッケージの共有または読み込み",
+    SMART_PDF: "PDF からカードを生成",
+    SMART_TUTOR: "学習チューター",
+    SMART_CONFIDENCE: "自信",
+    SMART_SURE: "自信あり",
+    SMART_UNSURE: "自信なし",
     CRAM_MODE: "すべて詰め込み学習",
     REVIEW_MODE: "スケジュール復習",
     DECKS: "デッキ",
@@ -521,7 +530,7 @@ const ja: IBaseLocale = {
     ANKI_EXPORT_CMD: "カードを Anki にエクスポート",
     ANKI_IMPORT_TITLE: "Anki デッキをインポート",
     ANKI_IMPORT_DESC:
-        "Anki パッケージ（.apkg、.colpkg）またはテキストファイル（.txt、.csv、.tsv）のノートを、フラッシュカードとして保管庫に取り込みます。復習スケジュールはインポートされません。",
+        "Anki パッケージ（.apkg、.colpkg）またはテキストファイル（.txt、.csv、.tsv）のノートを、フラッシュカードとして保管庫に取り込みます。",
     ANKI_IMPORT_FILE: "ファイル",
     ANKI_IMPORT_FILE_DESC: "このデバイスからファイルを選びます。",
     ANKI_IMPORT_CHOOSE_FILE: "ファイルを選択",
@@ -594,8 +603,7 @@ const ja: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "このファイルにはインポートするノートがありません。",
     ANKI_IMPORT_ERR_FAILED: "インポートに失敗しました：${detail}",
     ANKI_EXPORT_TITLE: "カードを Anki にエクスポート",
-    ANKI_EXPORT_DESC:
-        "フラッシュカードを、Anki でインポートできるファイルとして保存します。復習スケジュールはエクスポートされません。",
+    ANKI_EXPORT_DESC: "フラッシュカードを、Anki でインポートできるファイルとして保存します。",
     ANKI_EXPORT_SCOPE: "デッキ",
     ANKI_EXPORT_SCOPE_ALL: "すべてのデッキ",
     ANKI_EXPORT_FORMAT: "形式",

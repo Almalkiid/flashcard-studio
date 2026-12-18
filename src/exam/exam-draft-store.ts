@@ -197,3 +197,25 @@ export function persistenceFor(plugin: FlashcardStudioPlugin): {
         discard: (id) => void discardExamDraft(plugin, id),
     };
 }
+
+/** Reserve a fresh local draft after the user confirms a transfer. Never replace a saved or live attempt. */
+export async function acceptExamDraft(
+    plugin: FlashcardStudioPlugin,
+    draft: ExamDraft,
+): Promise<void> {
+    const slot = slotOf(plugin, draft.id);
+    const run = slot.chain.then(async () => {
+        await ensureFolder(plugin);
+        const path = fileOf(plugin, draft.id);
+        if (
+            (await plugin.app.vault.adapter.exists(path)) ||
+            live.has(draft.id) ||
+            slot.desired !== null
+        ) {
+            throw new Error("An exam with the same start time is already open or saved here.");
+        }
+        await plugin.app.vault.adapter.write(path, draftText(draft));
+    });
+    slot.chain = run.catch((): void => undefined);
+    return run;
+}

@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const pt: IBaseLocale = {
     // Tela de revisão e lista de baralhos
+    SMART_STUDY: "Estudo inteligente",
+    SMART_REPAIR: "Melhorar cartões",
+    SMART_HANDOFF: "Transferir um exame em andamento",
+    SMART_SHARE: "Compartilhar ou importar um pacote de baralhos",
+    SMART_PDF: "Gerar cartões a partir de um PDF",
+    SMART_TUTOR: "Tutor de estudos",
+    SMART_CONFIDENCE: "Confiança",
+    SMART_SURE: "Tenho certeza",
+    SMART_UNSURE: "Tenho dúvidas",
     CRAM_MODE: "Revisão intensiva de tudo",
     REVIEW_MODE: "Revisão agendada",
     DECKS: "Baralhos",
@@ -518,7 +527,7 @@ const pt: IBaseLocale = {
     ANKI_EXPORT_CMD: "Exportar cartões para o Anki",
     ANKI_IMPORT_TITLE: "Importar baralho do Anki",
     ANKI_IMPORT_DESC:
-        "Traga as notas de um pacote do Anki (.apkg, .colpkg) ou de um arquivo de texto (.txt, .csv, .tsv) para o seu cofre como cartões. Os agendamentos de revisão não são importados.",
+        "Traga as notas de um pacote do Anki (.apkg, .colpkg) ou de um arquivo de texto (.txt, .csv, .tsv) para o seu cofre como cartões.",
     ANKI_IMPORT_FILE: "Arquivo",
     ANKI_IMPORT_FILE_DESC: "Escolha um arquivo deste dispositivo.",
     ANKI_IMPORT_CHOOSE_FILE: "Escolher arquivo",
@@ -592,8 +601,7 @@ const pt: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "O arquivo não tem notas para importar.",
     ANKI_IMPORT_ERR_FAILED: "Falha na importação: ${detail}",
     ANKI_EXPORT_TITLE: "Exportar cartões para o Anki",
-    ANKI_EXPORT_DESC:
-        "Salve seus cartões como um arquivo que o Anki pode importar. Os agendamentos de revisão não são exportados.",
+    ANKI_EXPORT_DESC: "Salve seus cartões como um arquivo que o Anki pode importar.",
     ANKI_EXPORT_SCOPE: "Baralhos",
     ANKI_EXPORT_SCOPE_ALL: "Todos os baralhos",
     ANKI_EXPORT_FORMAT: "Formato",

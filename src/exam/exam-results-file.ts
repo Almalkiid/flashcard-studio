@@ -346,7 +346,15 @@ export function readAnswer(value: unknown): ExamAnswer | null {
     if (!isNullableBoolean(selfRight) || typeof flagged !== "boolean" || !isFiniteNumber(ms)) {
         return null;
     }
-    return { chosen, typed, selfRight, flagged, ms };
+    if (value.sure !== undefined && typeof value.sure !== "boolean") return null;
+    return {
+        chosen,
+        typed,
+        selfRight,
+        flagged,
+        ms,
+        ...(typeof value.sure === "boolean" ? { sure: value.sure } : {}),
+    };
 }
 
 function readItem(line: string): ExamItem | null {

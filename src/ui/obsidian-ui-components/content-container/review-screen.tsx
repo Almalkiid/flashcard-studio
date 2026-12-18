@@ -194,6 +194,22 @@ export default class ContentManager {
             () => this._openCustomStudy(),
             {
                 loadInsights: () => this._loadHomeInsights(),
+                openSmart: () => {
+                    void import("src/ui/smart-study/smart-modal").then(({ openSmartStudy }) =>
+                        openSmartStudy(this.plugin, {
+                            review: async (ids) => {
+                                await this._startCustomStudy({ type: "smart", ids }, true);
+                            },
+                            exam: async (start) => {
+                                if (this.desktop !== null) this.runExam(start);
+                                else {
+                                    this.closeModal?.();
+                                    await this.ui.startExam(start);
+                                }
+                            },
+                        }),
+                    );
+                },
                 openExams: () => this._openExams(),
                 openStatistics: () => {
                     this.closeModal?.();
@@ -1278,7 +1294,12 @@ export default class ContentManager {
     private _cardInfoData(card: Card): CardInfoData {
         const now = Date.now();
         const decks = card.question.topicPathList.list.map((path) => path.path.join("/"));
-        const stats = toStatsCard(card, decks, currentDayKeyFn()(now));
+        const stats = toStatsCard(
+            card,
+            decks,
+            currentDayKeyFn()(now),
+            this.settings.fsrs7Calibration,
+        );
         const entries = stats.id === null ? [] : (this.panelLog?.get(stats.id) ?? []);
         return buildCardInfoData(stats, entries, now, fsrsWeightsOf(this.settings));
     }

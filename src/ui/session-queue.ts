@@ -106,7 +106,9 @@ export class ReviewQueueLoader {
         let remainingTree: Deck;
         if (this.customStudy !== null) {
             fullTree = buildCustomStudyTree(
-                this.vaultIndex.reviewableRoot,
+                this.customStudy.type === "smart"
+                    ? this.vaultIndex.sessionTree(FlashcardReviewMode.Review)
+                    : this.vaultIndex.reviewableRoot,
                 this.customStudy,
                 await this.loadCustomStudyContext(this.customStudy),
             );
@@ -126,9 +128,10 @@ export class ReviewQueueLoader {
             remainingTree = this.vaultIndex.sessionTree(this.reviewMode);
         }
 
-        // Custom study is not held to the daily limits, as in Anki's filtered decks
+        // Smart Study keeps the normal limits. Other custom sessions are filtered decks.
         const dailyLimits =
-            this.reviewMode === FlashcardReviewMode.Review && this.customStudy === null
+            this.reviewMode === FlashcardReviewMode.Review &&
+            (this.customStudy === null || this.customStudy.type === "smart")
                 ? await this.loadDailyLimits()
                 : null;
 

@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const it: IBaseLocale = {
     // Schermata di ripasso ed elenco dei mazzi
+    SMART_STUDY: "Studio intelligente",
+    SMART_REPAIR: "Correzione delle carte",
+    SMART_HANDOFF: "Trasferisci un esame in corso",
+    SMART_SHARE: "Condividi o importa un pacchetto di mazzi",
+    SMART_PDF: "Genera carte da PDF",
+    SMART_TUTOR: "Tutor di studio",
+    SMART_CONFIDENCE: "Sicurezza",
+    SMART_SURE: "Sicuro",
+    SMART_UNSURE: "Incerto",
     CRAM_MODE: "Ripasso intensivo",
     REVIEW_MODE: "Programmate",
     DECKS: "Mazzi",
@@ -526,7 +535,7 @@ const it: IBaseLocale = {
     ANKI_EXPORT_CMD: "Esporta le carte in Anki",
     ANKI_IMPORT_TITLE: "Importa mazzo Anki",
     ANKI_IMPORT_DESC:
-        "Porta nel tuo vault, come flashcard, le note di un pacchetto Anki (.apkg, .colpkg) o di un file di testo (.txt, .csv, .tsv). Le programmazioni dei ripassi non vengono importate.",
+        "Porta nel tuo vault, come flashcard, le note di un pacchetto Anki (.apkg, .colpkg) o di un file di testo (.txt, .csv, .tsv).",
     ANKI_IMPORT_FILE: "File",
     ANKI_IMPORT_FILE_DESC: "Scegli un file da questo dispositivo.",
     ANKI_IMPORT_CHOOSE_FILE: "Scegli file",
@@ -600,8 +609,7 @@ const it: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Il file non contiene note da importare.",
     ANKI_IMPORT_ERR_FAILED: "Importazione non riuscita: ${detail}",
     ANKI_EXPORT_TITLE: "Esporta le carte in Anki",
-    ANKI_EXPORT_DESC:
-        "Salva le tue flashcard in un file che Anki può importare. Le programmazioni dei ripassi non vengono esportate.",
+    ANKI_EXPORT_DESC: "Salva le tue flashcard in un file che Anki può importare.",
     ANKI_EXPORT_SCOPE: "Mazzi",
     ANKI_EXPORT_SCOPE_ALL: "Tutti i mazzi",
     ANKI_EXPORT_FORMAT: "Formato",

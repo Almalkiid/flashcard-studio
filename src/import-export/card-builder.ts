@@ -136,12 +136,13 @@ export function buildCard(
     fields: string[],
     style: BasicStyle,
     separators: CardSeparators = DEFAULT_SEPARATORS,
+    latexClozes = false,
 ): CardResult {
     const filled = fields.map((field) => field.trim());
 
     if (kind === "cloze") {
         if (filled[0] === "" || !hasAnkiCloze(filled[0])) return { skipped: "empty" };
-        const converted = convertAnkiClozes(filled[0]);
+        const converted = convertAnkiClozes(filled[0], latexClozes);
         if (converted === null) return { skipped: "invalid-cloze" };
         const extra = filled.slice(1).filter((field) => field !== "");
         const text = [protectSeparators(converted, separators), ...extra].join(

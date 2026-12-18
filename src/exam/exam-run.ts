@@ -561,6 +561,7 @@ export class ExamRunner {
             answer.chosen = [];
             answer.typed = "";
             answer.selfRight = null;
+            delete answer.sure;
             this.revealed.delete(index);
             this.answerChanged();
             void this.showQuestion(index);
@@ -604,6 +605,27 @@ export class ExamRunner {
             renders.push(this.renderSelf(body, index));
         }
 
+        if (q.kind !== "self") {
+            const line = body.createDiv({ cls: "fs-smart-confidence" });
+            line.createSpan({ text: t("SMART_CONFIDENCE") });
+            const choices = [true, false].map((sure) => {
+                const button = line.createEl("button", {
+                    text: t(sure ? "SMART_SURE" : "SMART_UNSURE"),
+                    attr: { type: "button", "aria-pressed": String(answer.sure === sure) },
+                });
+                button.addEventListener("click", () => {
+                    if (answer.sure === sure) delete answer.sure;
+                    else answer.sure = sure;
+                    for (const choice of choices)
+                        choice.button.setAttribute(
+                            "aria-pressed",
+                            String(answer.sure === choice.sure),
+                        );
+                    this.answerChanged();
+                });
+                return { button, sure };
+            });
+        }
         await Promise.all(renders);
         return focus;
     }

@@ -95,7 +95,12 @@ export class CardInfoModal extends Modal {
     onOpen(): void {
         const dayKeyOf = currentDayKeyFn();
         const decks = this.card.question.topicPathList.list.map((path) => path.path.join("/"));
-        const stats = toStatsCard(this.card, decks, dayKeyOf(Date.now()));
+        const stats = toStatsCard(
+            this.card,
+            decks,
+            dayKeyOf(Date.now()),
+            this.plugin.dataManager.data.settings.fsrs7Calibration,
+        );
 
         this.renderFront();
         this.renderBadges(stats);

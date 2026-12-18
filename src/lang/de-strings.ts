@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const de: IBaseLocale = {
     // Wiederholungsbildschirm und Stapelliste
+    SMART_STUDY: "Intelligentes Lernen",
+    SMART_REPAIR: "Karten verbessern",
+    SMART_HANDOFF: "Unfertige Prüfung übertragen",
+    SMART_SHARE: "Stapelpaket teilen oder importieren",
+    SMART_PDF: "Karten aus PDF erstellen",
+    SMART_TUTOR: "Lernhilfe",
+    SMART_CONFIDENCE: "Sicherheit",
+    SMART_SURE: "Sicher",
+    SMART_UNSURE: "Unsicher",
     CRAM_MODE: "Alle intensiv lernen",
     REVIEW_MODE: "Geplant",
     DECKS: "Stapel",
@@ -529,7 +538,7 @@ const de: IBaseLocale = {
     ANKI_EXPORT_CMD: "Karten nach Anki exportieren",
     ANKI_IMPORT_TITLE: "Anki-Stapel importieren",
     ANKI_IMPORT_DESC:
-        "Übernimm die Notizen eines Anki-Pakets (.apkg, .colpkg) oder einer Textdatei (.txt, .csv, .tsv) als Karteikarten in deinen Vault. Wiederholungszeitpläne werden nicht importiert.",
+        "Übernimm die Notizen eines Anki-Pakets (.apkg, .colpkg) oder einer Textdatei (.txt, .csv, .tsv) als Karteikarten in deinen Vault.",
     ANKI_IMPORT_FILE: "Datei",
     ANKI_IMPORT_FILE_DESC: "Wähle eine Datei von diesem Gerät.",
     ANKI_IMPORT_CHOOSE_FILE: "Datei wählen",
@@ -605,8 +614,7 @@ const de: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Die Datei enthält keine Notizen zum Importieren.",
     ANKI_IMPORT_ERR_FAILED: "Import fehlgeschlagen: ${detail}",
     ANKI_EXPORT_TITLE: "Karten nach Anki exportieren",
-    ANKI_EXPORT_DESC:
-        "Speichere deine Karteikarten als Datei, die Anki importieren kann. Wiederholungszeitpläne werden nicht exportiert.",
+    ANKI_EXPORT_DESC: "Speichere deine Karteikarten als Datei, die Anki importieren kann.",
     ANKI_EXPORT_SCOPE: "Stapel",
     ANKI_EXPORT_SCOPE_ALL: "Alle Stapel",
     ANKI_EXPORT_FORMAT: "Format",

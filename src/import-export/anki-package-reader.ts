@@ -3,6 +3,7 @@ import { unzipSync, zipSync } from "fflate";
 import { decompress } from "fzstd";
 import type { SqlJsStatic } from "sql.js";
 
+import { studyDataByNote } from "src/import-export/anki-progress";
 import {
     ANKI_DECK_SEPARATOR,
     AnkiImportError,
@@ -100,7 +101,11 @@ function toImportError(error: unknown): AnkiImportError {
  * The database is read by ankipack. Its own reader unpacks every media file up front, so it is handed a copy of the
  * archive that holds only the collection.
  */
-export async function openAnkiPackage(bytes: Uint8Array, SQL: SqlJsStatic): Promise<AnkiPackage> {
+export async function openAnkiPackage(
+    bytes: Uint8Array,
+    SQL: SqlJsStatic,
+    withProgress = false,
+): Promise<AnkiPackage> {
     let core: Record<string, Uint8Array>;
     let files: Map<string, ZipEntry>;
     try {
@@ -166,6 +171,7 @@ export async function openAnkiPackage(bytes: Uint8Array, SQL: SqlJsStatic): Prom
         }
     }
 
+    const study = withProgress ? studyDataByNote(data) : undefined;
     const notes: AnkiNote[] = [];
     for (const row of data.notes) {
         const noteType = noteTypes.get(row.mid);
@@ -174,6 +180,7 @@ export async function openAnkiPackage(bytes: Uint8Array, SQL: SqlJsStatic): Prom
         if (noteType === undefined || deckId === undefined) continue;
         notes.push({
             guid: row.guid,
+            ...(study ? { study: study.get(row.id) } : {}),
             deck: deckNames.get(deckId) ?? "Default",
             kind: classifyNoteType(noteType),
             noteTypeName: noteType.name,

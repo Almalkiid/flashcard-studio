@@ -44,6 +44,7 @@ export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
     fsrsEasyDays: ["refreshScheduler"],
     fsrsWeights: ["refreshScheduler"],
     fsrsVersion: ["refreshScheduler"],
+    fsrs7Calibration: ["refreshScheduler"],
     algorithm: ["rebuildScheduler"],
     latexClozes: ["mathMacro"],
     enableReviewReminders: ["reminders"],

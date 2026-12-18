@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const zhTw: IBaseLocale = {
     // 複習畫面與牌組清單
+    SMART_STUDY: "智慧學習",
+    SMART_REPAIR: "改善卡片",
+    SMART_HANDOFF: "轉移未完成的考試",
+    SMART_SHARE: "分享或匯入牌組套件",
+    SMART_PDF: "從 PDF 產生卡片",
+    SMART_TUTOR: "學習助手",
+    SMART_CONFIDENCE: "信心",
+    SMART_SURE: "確定",
+    SMART_UNSURE: "不確定",
     CRAM_MODE: "全部密集複習",
     REVIEW_MODE: "依排程",
     DECKS: "牌組",
@@ -489,7 +498,7 @@ const zhTw: IBaseLocale = {
     ANKI_EXPORT_CMD: "將卡片匯出到 Anki",
     ANKI_IMPORT_TITLE: "匯入 Anki 牌組",
     ANKI_IMPORT_DESC:
-        "將 Anki 套件（.apkg、.colpkg）或文字檔（.txt、.csv、.tsv）中的筆記，以閃卡的形式帶入你的儲存庫。不會匯入複習排程。",
+        "將 Anki 套件（.apkg、.colpkg）或文字檔（.txt、.csv、.tsv）中的筆記，以閃卡的形式帶入你的儲存庫。",
     ANKI_IMPORT_FILE: "檔案",
     ANKI_IMPORT_FILE_DESC: "從這個裝置選擇一個檔案。",
     ANKI_IMPORT_CHOOSE_FILE: "選擇檔案",
@@ -557,7 +566,7 @@ const zhTw: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "這個檔案中沒有可匯入的筆記。",
     ANKI_IMPORT_ERR_FAILED: "匯入失敗：${detail}",
     ANKI_EXPORT_TITLE: "將卡片匯出到 Anki",
-    ANKI_EXPORT_DESC: "將你的閃卡儲存為 Anki 可以匯入的檔案。不會匯出複習排程。",
+    ANKI_EXPORT_DESC: "將你的閃卡儲存為 Anki 可以匯入的檔案。",
     ANKI_EXPORT_SCOPE: "牌組",
     ANKI_EXPORT_SCOPE_ALL: "所有牌組",
     ANKI_EXPORT_FORMAT: "格式",

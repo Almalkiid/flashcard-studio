@@ -50,6 +50,8 @@ export class AnkiExportModal extends Modal {
     private format: ExportFormat = "apkg";
     private filePath = "";
     private pathEdited = false;
+    private withProgress = false;
+    private progressSetting: Setting | null = null;
     private running = false;
     private closed = false;
 
@@ -93,6 +95,7 @@ export class AnkiExportModal extends Modal {
                 .setValue(this.format)
                 .onChange((value) => {
                     this.format = value as ExportFormat;
+                    this.progressSetting?.settingEl.toggle(this.format === "apkg");
                     this.updateDefaultPath();
                 }),
         );
@@ -107,6 +110,15 @@ export class AnkiExportModal extends Modal {
                     this.pathEdited = true;
                 });
             });
+
+        this.progressSetting = new Setting(contentEl)
+            .setName("Include review progress")
+            .setDesc(
+                "For personal use only. Includes due dates and private answer history for supported cards. Leave off to share a deck.",
+            )
+            .addToggle((toggle) =>
+                toggle.setValue(false).onChange((value) => (this.withProgress = value)),
+            );
 
         this.statusEl = contentEl.createDiv({
             cls: "fs-anki-status",
@@ -172,7 +184,8 @@ export class AnkiExportModal extends Modal {
                 this.deckIndex === -1
                     ? this.plugin.dataManager.vaultIndex.reviewableRoot
                     : this.choices[this.deckIndex].deck;
-            const { notes, skipped } = await collectExportNotes(root, settings);
+            const withProgress = this.format === "apkg" && this.withProgress;
+            const { notes, skipped } = await collectExportNotes(root, settings, withProgress);
             if (notes.length === 0) {
                 this.showStatus(t("ANKI_EXPORT_NOTHING"), true);
                 return;
@@ -189,7 +202,10 @@ export class AnkiExportModal extends Modal {
 
             let summary: ExportSummary;
             if (this.format === "apkg") {
-                const built = await buildApkg(notes, this.host, await loadSql());
+                const history = withProgress
+                    ? await this.plugin.dataManager.reviewLog.readAll()
+                    : undefined;
+                const built = await buildApkg(notes, this.host, await loadSql(), history);
                 await this.host.createBinary(path, built.bytes);
                 summary = built.summary;
             } else {
@@ -199,6 +215,24 @@ export class AnkiExportModal extends Modal {
             }
 
             const result = summariseExport(summary, skipped, path);
+            if (summary.migration) {
+                const { schedules, reviews, unsupported, omittedRows, estimated } =
+                    summary.migration;
+                result.details.unshift(
+                    schedules + " due dates and " + reviews + " past answers included.",
+                );
+                if (unsupported)
+                    result.details.push(
+                        unsupported +
+                            " cards exported without progress because the state, image masks or card IDs could not be mapped safely.",
+                    );
+                if (omittedRows) result.details.push("History rows excluded: " + omittedRows);
+                if (estimated)
+                    result.details.push(
+                        estimated +
+                            " FSRS-7 cards carry their 90% stability and difficulty without the two memory traces.",
+                    );
+            }
             this.tell([result.headline, ...result.details.slice(0, 1)].join(" "));
             showResultView(this, result);
         } catch (error) {

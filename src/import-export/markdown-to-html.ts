@@ -3,6 +3,7 @@
  * covers what cards use: bold, italic, strikethrough, highlight, inline code and code blocks, lists, headings,
  * quotes, links, images and other embedded files, line breaks, and LaTeX. Anything else is written as text.
  */
+import { findMathSpans } from "src/math/math-spans";
 
 export interface HtmlContext {
     /**
@@ -197,9 +198,27 @@ function calloutTitle(line: string): string {
     return `**${title}**`;
 }
 
+/** Keep multiline display math intact for inlineToHtml. Splitting a matrix here would turn its
+ * rows into HTML, drop backslashes and leave the dollar delimiters in the Anki field. */
+function markdownLines(source: string): string[] {
+    if (!source.includes("$$") || !source.includes("\n")) return source.split("\n");
+    const spans = findMathSpans(source);
+    const lines: string[] = [];
+    let from = 0;
+    let span = 0;
+    for (const { index } of source.matchAll(/\n/g)) {
+        while (span < spans.length && index >= spans[span].end) span++;
+        if (span < spans.length && index >= spans[span].start) continue;
+        lines.push(source.slice(from, index));
+        from = index + 1;
+    }
+    lines.push(source.slice(from));
+    return lines;
+}
+
 /** Converts the Markdown of a card, or of one side of it, to HTML. */
 export function markdownToHtml(markdown: string, context: HtmlContext): string {
-    const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+    const lines = markdownLines(markdown.replace(/\r\n?/g, "\n"));
     const blocks: string[] = [];
     let paragraph: string[] = [];
     // A blank line between two paragraphs is a blank line in the result

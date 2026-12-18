@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const tr: IBaseLocale = {
     // Tekrar ekranı ve deste listesi
+    SMART_STUDY: "Akıllı çalışma",
+    SMART_REPAIR: "Kartları iyileştir",
+    SMART_HANDOFF: "Tamamlanmamış sınavı aktar",
+    SMART_SHARE: "Deste paketini paylaş veya içe aktar",
+    SMART_PDF: "PDF’den kart oluştur",
+    SMART_TUTOR: "Çalışma asistanı",
+    SMART_CONFIDENCE: "Güven",
+    SMART_SURE: "Eminim",
+    SMART_UNSURE: "Emin değilim",
     CRAM_MODE: "Tümünü yoğun tekrar et",
     REVIEW_MODE: "Zamanlanmış",
     DECKS: "Desteler",
@@ -513,7 +522,7 @@ const tr: IBaseLocale = {
     ANKI_EXPORT_CMD: "Kartları Anki'ye dışa aktar",
     ANKI_IMPORT_TITLE: "Anki destesini içe aktar",
     ANKI_IMPORT_DESC:
-        "Bir Anki paketinin (.apkg, .colpkg) ya da bir metin dosyasının (.txt, .csv, .tsv) notlarını kartlar olarak kasanıza getirin. Tekrar zamanlamaları içe aktarılmaz.",
+        "Bir Anki paketinin (.apkg, .colpkg) ya da bir metin dosyasının (.txt, .csv, .tsv) notlarını kartlar olarak kasanıza getirin.",
     ANKI_IMPORT_FILE: "Dosya",
     ANKI_IMPORT_FILE_DESC: "Bu cihazdan bir dosya seçin.",
     ANKI_IMPORT_CHOOSE_FILE: "Dosya seç",
@@ -586,8 +595,7 @@ const tr: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Dosyada içe aktarılacak not yok.",
     ANKI_IMPORT_ERR_FAILED: "İçe aktarma başarısız oldu: ${detail}",
     ANKI_EXPORT_TITLE: "Kartları Anki'ye dışa aktar",
-    ANKI_EXPORT_DESC:
-        "Kartlarınızı Anki'nin içe aktarabileceği bir dosya olarak kaydedin. Tekrar zamanlamaları dışa aktarılmaz.",
+    ANKI_EXPORT_DESC: "Kartlarınızı Anki'nin içe aktarabileceği bir dosya olarak kaydedin.",
     ANKI_EXPORT_SCOPE: "Desteler",
     ANKI_EXPORT_SCOPE_ALL: "Tüm desteler",
     ANKI_EXPORT_FORMAT: "Biçim",

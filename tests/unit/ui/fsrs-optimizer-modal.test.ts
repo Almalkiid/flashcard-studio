@@ -1,3 +1,4 @@
+import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { cloneDefaultSettings } from "src/data/settings-model";
 import { optimizeParameters } from "src/scheduling/optimizer/optimize";
 import { FsrsOptimizerModal } from "src/ui/obsidian-ui-components/modals/fsrs-optimizer-modal";
@@ -137,5 +138,75 @@ describe("the optimizer dialog", () => {
 
         expect(optimizeParameters).not.toHaveBeenCalled();
         expect(modal.contentEl.childElementCount).toBe(0);
+    });
+});
+
+describe("FSRS-7 in the optimizer dialog", () => {
+    function openCalibration(entries: ReviewLogEntry[], factor?: number) {
+        const settings = { ...cloneDefaultSettings(), fsrsVersion: 7, fsrs7Calibration: factor };
+        const dataManager = {
+            data: { settings },
+            reviewLog: { readAll: () => Promise.resolve(entries) },
+        };
+        const apply = jest.fn(() => Promise.resolve());
+        const modal = new FsrsOptimizerModal(
+            {} as never,
+            { dataManager } as never,
+            jest.fn(),
+            apply,
+        );
+        modal.open();
+        const button = (cls: string) => modal.contentEl.querySelector<HTMLButtonElement>("." + cls);
+        return { modal, button, apply };
+    }
+
+    test("checking a sparse log explains eligibility without offering to save", async () => {
+        const { modal, button, apply } = openCalibration([]);
+        button("fs-calibration-run").click();
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(modal.contentEl.textContent).toContain("0 of 400");
+        expect(button("fs-calibration-apply")).toBeNull();
+        expect(apply).not.toHaveBeenCalled();
+    });
+
+    test("the dialog waits for explicit application after showing held-out performance", async () => {
+        const entries: ReviewLogEntry[] = [];
+        for (let i = 0; i < 500; i++) {
+            const first: ReviewLogEntry = {
+                t: 10000 + i,
+                c: "id-" + i,
+                r: 3,
+                k: 0,
+                ivl: 5,
+                li: 0,
+                dk: "test",
+                f: "test.md",
+                ms: 1000,
+            };
+            entries.push(first, {
+                ...first,
+                t: first.t + 5 * 86_400_000,
+                r: i % 5 === 0 ? 1 : 3,
+                k: 1,
+            });
+        }
+        const { modal, button, apply } = openCalibration(entries);
+        button("fs-calibration-run").click();
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(modal.contentEl.textContent).toContain("100 later reviews");
+        expect(modal.contentEl.textContent).toContain("you remembered 80.0%");
+        expect(modal.contentEl.textContent).toContain("Existing due dates stay unchanged");
+        expect(apply).not.toHaveBeenCalled();
+        button("fs-calibration-apply").click();
+        await jest.advanceTimersByTimeAsync(1);
+        expect(apply).toHaveBeenCalledWith(1.15);
+        expect(modal.contentEl.childElementCount).toBe(0);
+    });
+
+    test("an applied calibration can be reset even with no log", async () => {
+        const { button, apply } = openCalibration([], 1.15);
+        button("fs-calibration-reset").click();
+        await jest.advanceTimersByTimeAsync(1);
+        expect(apply).toHaveBeenCalledWith(1);
     });
 });

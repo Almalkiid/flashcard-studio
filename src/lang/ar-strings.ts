@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ar: IBaseLocale = {
     // شاشة المراجعة وقائمة الرزم
+    SMART_STUDY: "الدراسة الذكية",
+    SMART_REPAIR: "إصلاح البطاقات",
+    SMART_HANDOFF: "نقل اختبار غير مكتمل",
+    SMART_SHARE: "مشاركة حزمة بطاقات أو استيرادها",
+    SMART_PDF: "إنشاء بطاقات من ملف PDF",
+    SMART_TUTOR: "مساعد الدراسة",
+    SMART_CONFIDENCE: "الثقة بالإجابة",
+    SMART_SURE: "متأكد",
+    SMART_UNSURE: "غير متأكد",
     CRAM_MODE: "مراجعة مكثفة للكل",
     REVIEW_MODE: "مراجعة مجدولة",
     DECKS: "الرزم",
@@ -504,7 +513,7 @@ const ar: IBaseLocale = {
     ANKI_EXPORT_CMD: "تصدير البطاقات إلى Anki",
     ANKI_IMPORT_TITLE: "استيراد رزمة Anki",
     ANKI_IMPORT_DESC:
-        "جلب ملاحظات حزمة Anki (.apkg أو .colpkg) أو ملف نصي (.txt أو .csv أو .tsv) إلى خزنتك بوصفها بطاقات تعليمية. لا تُستورد جداول المراجعة.",
+        "جلب ملاحظات حزمة Anki (.apkg أو .colpkg) أو ملف نصي (.txt أو .csv أو .tsv) إلى خزنتك بوصفها بطاقات تعليمية.",
     ANKI_IMPORT_FILE: "الملف",
     ANKI_IMPORT_FILE_DESC: "اختيار ملف من هذا الجهاز.",
     ANKI_IMPORT_CHOOSE_FILE: "اختيار ملف",
@@ -576,8 +585,7 @@ const ar: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "لا توجد في الملف ملاحظات للاستيراد.",
     ANKI_IMPORT_ERR_FAILED: "فشل الاستيراد: ${detail}",
     ANKI_EXPORT_TITLE: "تصدير البطاقات إلى Anki",
-    ANKI_EXPORT_DESC:
-        "حفظ بطاقاتك التعليمية في ملف يستطيع Anki استيراده. لا تُصدَّر جداول المراجعة.",
+    ANKI_EXPORT_DESC: "حفظ بطاقاتك التعليمية في ملف يستطيع Anki استيراده.",
     ANKI_EXPORT_SCOPE: "الرزم",
     ANKI_EXPORT_SCOPE_ALL: "جميع الرزم",
     ANKI_EXPORT_FORMAT: "الصيغة",

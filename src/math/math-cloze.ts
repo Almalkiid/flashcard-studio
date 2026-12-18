@@ -142,7 +142,10 @@ export function restoreMathClozes(text: string, clozes: MathCloze[]): string {
     return put(put(text, TOKEN_WITH_KEY), KEYED);
 }
 
-const clozeOf = (clozes: MathCloze[], answer: string | undefined): MathCloze | undefined => {
+export const mathClozeOf = (
+    clozes: MathCloze[],
+    answer: string | undefined,
+): MathCloze | undefined => {
     const index = answer === undefined || answer === null ? null : KEYED_EXACT.exec(answer)?.[1];
     return index === null || index === undefined ? undefined : clozes[Number(index)];
 };
@@ -226,7 +229,7 @@ export class MathClozeFormatter implements IClozeFormatter {
         hint: string,
         inMath: (cloze: MathCloze) => string,
     ): string {
-        const cloze = clozeOf(this.clozes, answer);
+        const cloze = mathClozeOf(this.clozes, answer);
         if (!cloze) return this.inner[how](answer, hint);
         if (cloze.inMath) return inMath(cloze);
         return this.inner[how](cloze.answer, cloze.hint.trim() || undefined);
@@ -241,17 +244,17 @@ export interface MadeClozeNote {
 }
 
 /** Tokenised text with its macros, math masked or not, and the patterns that read it. */
-function prepare(
+export function prepareMathClozes(
     text: string,
     patterns: string[],
     maskTheMath: boolean,
-): { crafter: ClozeCrafter; text: string; clozes: MathCloze[]; restore: (s: string) => string } {
+): { patterns: string[]; text: string; clozes: MathCloze[]; restore: (s: string) => string } {
     const { text: tokenized, clozes } = tokenizeMathClozes(text);
     const { masked, restore } = maskTheMath
         ? maskMath(tokenized, MATH_CLOZE_TOKEN)
         : { masked: tokenized, restore: (s: string) => s };
     const all = clozes.length > 0 ? [...patterns, MATH_CLOZE_PATTERN] : patterns;
-    return { crafter: new ClozeCrafter(all), text: masked, clozes, restore };
+    return { patterns: all, text: masked, clozes, restore };
 }
 
 export function createClozeNote(
@@ -267,9 +270,9 @@ export function createClozeNote(
             render: (s) => s,
         };
     }
-    const made = prepare(text, patterns, true);
+    const made = prepareMathClozes(text, patterns, true);
     return {
-        note: made.crafter.createClozeNote(made.text),
+        note: new ClozeCrafter(made.patterns).createClozeNote(made.text),
         formatter: new MathClozeFormatter(formatter, made.clozes),
         render: (side) => restoreMathClozes(made.restore(side), made.clozes),
     };
@@ -288,8 +291,8 @@ function signatures(
     maskTheMath: boolean,
     marks: Mark[],
 ): string[] | null {
-    const made = prepare(text, patterns, maskTheMath);
-    const note = made.crafter.createClozeNote(made.text);
+    const made = prepareMathClozes(text, patterns, maskTheMath);
+    const note = new ClozeCrafter(made.patterns).createClozeNote(made.text);
     if (!note) return null;
     const mark =
         (how: string) =>

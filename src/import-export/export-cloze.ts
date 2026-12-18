@@ -1,6 +1,24 @@
 import { ClozeCrafter, ClozeTypeEnum } from "clozecraft";
 import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
 
+import { MathCloze, mathClozeOf, prepareMathClozes, restoreMathClozes } from "src/math/math-cloze";
+
+/** Anki takes two closing braces for the end of a deletion, even when one closes a TeX group. */
+function clozeArgument(value: string): string {
+    return value.replace(/}(?=}|$)/g, "} ").replace(/::/g, ":&#58;");
+}
+
+/** Anki strips the cloze markup inside MathJax. Keep adjacent TeX commands and letters separate. */
+function macroAnswer(text: string, macro: MathCloze): string {
+    let answer = clozeArgument(macro.answer);
+    if (!macro.inMath) return answer;
+    if (/^[A-Za-z]/.test(answer) && /\\[A-Za-z]+$/.test(text.slice(0, macro.start)))
+        answer = " " + answer;
+    if (/\\[A-Za-z]+$/.test(answer) && /^(?:[A-Za-z]|\\cloze)/.test(text.slice(macro.end)))
+        answer += " ";
+    return answer;
+}
+
 /**
  * Rewrites the cloze deletions of a card, written in any of the cloze patterns of the settings, as Anki clozes:
  * `{{c1::answer::hint}}`.
@@ -13,23 +31,32 @@ import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
  *
  * @returns The text with Anki clozes, or null when the text is not a cloze note under these patterns.
  */
-export function convertClozesToAnki(text: string, patterns: string[]): string | null {
+export function convertClozesToAnki(
+    text: string,
+    patterns: string[],
+    latexClozes = false,
+): string | null {
+    // Use the review parser's masked source and pattern order, so a segment still refers to the
+    // same deletion after export. Plain TeX groups must never count as curly-bracket clozes.
+    const math = latexClozes ? prepareMathClozes(text, patterns, true) : null;
+    const source = math?.text ?? text;
+    const all = math?.patterns ?? patterns;
     let note;
     let compiled: ClozePattern[];
     try {
-        note = new ClozeCrafter(patterns).createClozeNote(text);
-        compiled = patterns.map((pattern) => new ClozePattern(pattern));
+        note = new ClozeCrafter(all).createClozeNote(source);
+        compiled = all.map((pattern) => new ClozePattern(pattern));
     } catch {
         return null;
     }
     if (note === null) return null;
 
     const type = note.clozeType;
-    let result = text;
+    let result = source;
     let simpleNumber = 0;
     for (const pattern of compiled) {
         const regex = pattern.getClozeRegex(type);
-        for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
+        for (let match = regex.exec(source); match !== null; match = regex.exec(source)) {
             let numbers: number[];
             if (type === ClozeTypeEnum.SIMPLE) {
                 // Text without numbers: each cloze is the next card, in the order the plugin finds them
@@ -41,18 +68,21 @@ export function convertClozesToAnki(text: string, patterns: string[]): string | 
                     action === "a" ? [index + 1] : [],
                 );
             }
-            const hint = match.hint ? `::${match.hint}` : "";
+            const macro = math && mathClozeOf(math.clozes, match.answer);
+            const answer = macro ? macroAnswer(text, macro) : match.answer;
+            const clue = macro ? clozeArgument(macro.hint) : match.hint;
+            const hint = clue ? `::${clue}` : "";
             // The innermost cloze holds the answer and the hint, the others wrap it
             const replacement = numbers.reduceRight(
                 (inner, number, index) =>
                     index === numbers.length - 1
                         ? `{{c${number}::${inner}${hint}}}`
                         : `{{c${number}::${inner}}}`,
-                match.answer,
+                answer,
             );
             // A function, so that `$` in the text is not read as a replacement pattern
             result = result.replace(match.raw, () => replacement);
         }
     }
-    return result;
+    return math ? restoreMathClozes(math.restore(result), math.clozes) : result;
 }

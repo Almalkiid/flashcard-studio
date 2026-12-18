@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const vi: IBaseLocale = {
     // Màn hình ôn tập và danh sách bộ thẻ
+    SMART_STUDY: "Học thông minh",
+    SMART_REPAIR: "Cải thiện thẻ",
+    SMART_HANDOFF: "Chuyển bài thi chưa hoàn thành",
+    SMART_SHARE: "Chia sẻ hoặc nhập gói bộ thẻ",
+    SMART_PDF: "Tạo thẻ từ PDF",
+    SMART_TUTOR: "Gia sư học tập",
+    SMART_CONFIDENCE: "Độ tự tin",
+    SMART_SURE: "Chắc chắn",
+    SMART_UNSURE: "Chưa chắc",
     CRAM_MODE: "Học dồn tất cả",
     REVIEW_MODE: "Theo lịch ôn",
     DECKS: "Bộ thẻ",
@@ -517,7 +526,7 @@ const vi: IBaseLocale = {
     ANKI_EXPORT_CMD: "Xuất thẻ sang Anki",
     ANKI_IMPORT_TITLE: "Nhập bộ thẻ Anki",
     ANKI_IMPORT_DESC:
-        "Đưa các ghi chú Anki trong gói Anki (.apkg, .colpkg) hoặc tệp văn bản (.txt, .csv, .tsv) vào kho của bạn dưới dạng thẻ ghi nhớ. Lịch ôn không được nhập.",
+        "Đưa các ghi chú Anki trong gói Anki (.apkg, .colpkg) hoặc tệp văn bản (.txt, .csv, .tsv) vào kho của bạn dưới dạng thẻ ghi nhớ.",
     ANKI_IMPORT_FILE: "Tệp",
     ANKI_IMPORT_FILE_DESC: "Chọn một tệp từ thiết bị này.",
     ANKI_IMPORT_CHOOSE_FILE: "Chọn tệp",
@@ -589,8 +598,7 @@ const vi: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Tệp không có ghi chú nào để nhập.",
     ANKI_IMPORT_ERR_FAILED: "Nhập thất bại: ${detail}",
     ANKI_EXPORT_TITLE: "Xuất thẻ sang Anki",
-    ANKI_EXPORT_DESC:
-        "Lưu các thẻ ghi nhớ của bạn thành tệp mà Anki có thể nhập. Lịch ôn không được xuất.",
+    ANKI_EXPORT_DESC: "Lưu các thẻ ghi nhớ của bạn thành tệp mà Anki có thể nhập.",
     ANKI_EXPORT_SCOPE: "Bộ thẻ",
     ANKI_EXPORT_SCOPE_ALL: "Tất cả bộ thẻ",
     ANKI_EXPORT_FORMAT: "Định dạng",

@@ -38,7 +38,12 @@ const dayKeyMock = currentDayKeyFn as jest.MockedFunction<typeof currentDayKeyFn
 
 const modalMock = FsrsOptimizerModal as unknown as jest.Mock<
     { open: jest.Mock },
-    [App, FlashcardStudioPlugin, (weights: number[]) => Promise<void>]
+    [
+        App,
+        FlashcardStudioPlugin,
+        (weights: number[]) => Promise<void>,
+        (calibration: number) => Promise<void>,
+    ]
 >;
 
 type Predicate = boolean | (() => boolean) | undefined;
@@ -147,6 +152,7 @@ describe("the group", () => {
                 "algorithm",
                 "fsrsDesiredRetention",
                 "fsrsWeights",
+                "fsrs7Calibration",
                 "startOfDay",
                 "maximumInterval",
                 "fsrsLearningSteps",
@@ -511,6 +517,7 @@ describe("the expected workload row", () => {
             "algorithm",
             "fsrsDesiredRetention",
             "fsrsWeights",
+            "fsrs7Calibration",
             "maximumInterval",
         ]);
     });
@@ -701,6 +708,19 @@ describe("the optimize row", () => {
         expect(mocks.commit).toHaveBeenCalledTimes(1);
         expect(mocks.commit).toHaveBeenCalledWith(["fsrsWeights"]);
         expect(Notice).toHaveBeenCalledWith("FSRS parameters updated.");
+    });
+
+    test("FSRS-7 application and reset commit the correction without changing FSRS-6 parameters", async () => {
+        const { row, settings, mocks } = optimizeRow();
+        settings.fsrsVersion = 7;
+        row.action({} as HTMLElement, 0);
+        const apply = modalMock.mock.calls[0][3];
+        await apply(0.95);
+        expect(settings.fsrs7Calibration).toBe(0.95);
+        expect(mocks.commit).toHaveBeenCalledWith(["fsrs7Calibration"]);
+        await apply(1);
+        expect(settings.fsrs7Calibration).toBeUndefined();
+        expect(settings.fsrsWeights).toBe("");
     });
 
     test("applying the result redraws the rows after the save, so the Advanced FSRS entry shows the new parameters", async () => {

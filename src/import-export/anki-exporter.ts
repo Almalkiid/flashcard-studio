@@ -1,6 +1,9 @@
 import type { Deck as AnkiDeck } from "ankipack";
 import type { SqlJsStatic } from "sql.js";
 
+import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
+import { exportProgress } from "src/import-export/anki-export-progress";
+import type { MigrationSummary } from "src/import-export/anki-progress";
 import { ExportKind, ExportNote } from "src/import-export/export-collector";
 import { HtmlContext, markdownToHtml } from "src/import-export/markdown-to-html";
 import { cyrb53 } from "src/utils/hash";
@@ -13,6 +16,7 @@ export interface ExportMediaHost {
 }
 
 export interface ExportSummary {
+    migration?: MigrationSummary;
     cards: number;
     decks: number;
     mediaFiles: number;
@@ -118,15 +122,15 @@ class NoteRenderer {
 
 /**
  * Builds an Anki package from flashcard notes: the note types Basic and Basic (and reversed card), and Cloze, with the deck
- * hierarchy, tags and embedded images and sounds. It carries content only: no scheduling and no deck presets, so
- * that importing it adds cards to the collection and changes nothing else.
+ * hierarchy, tags and embedded images and sounds. Scheduling and past answers are opt-in for personal packages.
  */
 export async function buildApkg(
     notes: ExportNote[],
     host: ExportMediaHost,
     SQL: SqlJsStatic,
+    history?: readonly ReviewLogEntry[],
 ): Promise<{ bytes: Uint8Array; summary: ExportSummary }> {
-    const { Deck, Note, Notetype, Package } = await import("ankipack");
+    const { Collection, Deck, Note, Notetype, Package } = await import("ankipack");
 
     const isValidName = (name: string): boolean => {
         try {
@@ -210,9 +214,19 @@ export async function buildApkg(
     for (const deck of decks.values()) pack.addDeck(deck);
     for (const [path, name] of renderer.media) pack.addMedia(name, await host.read(path));
 
+    let bytes: Uint8Array;
+    let migration: MigrationSummary | undefined;
+    if (history) {
+        const data = await pack.toCollection();
+        migration = exportProgress(data, notes, history);
+        bytes = await Collection.fromData(data).toUint8Array(SQL);
+    } else {
+        bytes = await pack.toUint8Array(SQL);
+    }
     return {
-        bytes: await pack.toUint8Array(SQL),
+        bytes,
         summary: {
+            ...(migration ? { migration } : {}),
             cards: notes.length,
             decks: decks.size,
             mediaFiles: renderer.media.size,

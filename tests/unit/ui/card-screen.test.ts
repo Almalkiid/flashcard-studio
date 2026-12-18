@@ -1,8 +1,10 @@
+import { StudyTutor } from "src/ai/study-tutor";
 import { CardType } from "src/data/data-structures/card/question";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import CardContainer from "src/ui/obsidian-ui-components/content-container/card-container/card-screen";
+import type { ToolbarHandlers } from "src/ui/obsidian-ui-components/content-container/card-container/toolbar/card-toolbar";
 import {
     CardState,
     SessionData,
@@ -36,12 +38,17 @@ jest.mock("obsidian", () => ({
     },
 }));
 
+let mockToolbar: ToolbarHandlers;
+
 // The bar above the card and the answer buttons have screens of their own; here they only need to be there
 jest.mock(
     "src/ui/obsidian-ui-components/content-container/card-container/toolbar/card-toolbar",
     () => ({
         __esModule: true,
         default: class {
+            constructor(_parent: HTMLElement, _showDelete: boolean, handlers: ToolbarHandlers) {
+                mockToolbar = handlers;
+            }
             setTypeAnswersToggle = jest.fn();
             setSpeakHandler = jest.fn();
             setResetButtonDisabled = jest.fn();
@@ -354,4 +361,29 @@ test("a cloze card's heading line hides its answers on the question side and sho
     expect(line()).toBe(" Security > Nmap: [...]");
     await container.drawBack(session as never, FlashcardReviewMode.Review, withContext, () => null);
     expect(line()).toBe(" Security > Nmap: ==network scan==");
+});
+
+test("study tutor action only opens for the same revealed text card and restores review focus", async () => {
+    const { container, plugin } = setUp();
+    const session = sessionOn("Question", "Answer");
+    await container.openSession(session, settings);
+    expect(mockToolbar.tutor()).toBeNull();
+    await container.drawBack(session, FlashcardReviewMode.Review, settings, () => null);
+    const open = jest.spyOn(StudyTutor.prototype, "open");
+    try {
+        const run = mockToolbar.tutor();
+        expect(run).toBeInstanceOf(Function);
+        run();
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(plugin.uiManager.setStudioViewInFocus).toHaveBeenLastCalledWith(false);
+        (open.mock.contexts[0] as StudyTutor).close();
+        expect(plugin.uiManager.setStudioViewInFocus).toHaveBeenLastCalledWith(true);
+        run();
+        container.closeSession();
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        expect(open).toHaveBeenCalledTimes(1);
+    } finally {
+        open.mockRestore();
+    }
 });

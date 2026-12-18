@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const id: IBaseLocale = {
     // Layar ulasan dan daftar dek
+    SMART_STUDY: "Belajar cerdas",
+    SMART_REPAIR: "Perbaiki kartu",
+    SMART_HANDOFF: "Transfer ujian yang belum selesai",
+    SMART_SHARE: "Bagikan atau impor paket dek",
+    SMART_PDF: "Buat kartu dari PDF",
+    SMART_TUTOR: "Tutor belajar",
+    SMART_CONFIDENCE: "Keyakinan",
+    SMART_SURE: "Yakin",
+    SMART_UNSURE: "Ragu",
     CRAM_MODE: "Belajar intensif semua",
     REVIEW_MODE: "Terjadwal",
     DECKS: "Dek",
@@ -517,7 +526,7 @@ const id: IBaseLocale = {
     ANKI_EXPORT_CMD: "Ekspor kartu ke Anki",
     ANKI_IMPORT_TITLE: "Impor dek Anki",
     ANKI_IMPORT_DESC:
-        "Bawa catatan dari paket Anki (.apkg, .colpkg) atau berkas teks (.txt, .csv, .tsv) ke vault Anda sebagai kartu. Jadwal ulasan tidak diimpor.",
+        "Bawa catatan dari paket Anki (.apkg, .colpkg) atau berkas teks (.txt, .csv, .tsv) ke vault Anda sebagai kartu.",
     ANKI_IMPORT_FILE: "Berkas",
     ANKI_IMPORT_FILE_DESC: "Pilih berkas dari perangkat ini.",
     ANKI_IMPORT_CHOOSE_FILE: "Pilih berkas",
@@ -589,8 +598,7 @@ const id: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Berkas tidak berisi catatan untuk diimpor.",
     ANKI_IMPORT_ERR_FAILED: "Impor gagal: ${detail}",
     ANKI_EXPORT_TITLE: "Ekspor kartu ke Anki",
-    ANKI_EXPORT_DESC:
-        "Simpan kartu Anda sebagai berkas yang dapat diimpor Anki. Jadwal ulasan tidak diekspor.",
+    ANKI_EXPORT_DESC: "Simpan kartu Anda sebagai berkas yang dapat diimpor Anki.",
     ANKI_EXPORT_SCOPE: "Dek",
     ANKI_EXPORT_SCOPE_ALL: "Semua dek",
     ANKI_EXPORT_FORMAT: "Format",

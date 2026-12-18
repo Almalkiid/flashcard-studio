@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ko: IBaseLocale = {
     // 복습 화면과 덱 목록
+    SMART_STUDY: "스마트 학습",
+    SMART_REPAIR: "카드 개선",
+    SMART_HANDOFF: "미완료 시험 전송",
+    SMART_SHARE: "덱 패키지 공유 또는 가져오기",
+    SMART_PDF: "PDF에서 카드 생성",
+    SMART_TUTOR: "학습 도우미",
+    SMART_CONFIDENCE: "확신도",
+    SMART_SURE: "확실함",
+    SMART_UNSURE: "불확실함",
     CRAM_MODE: "전체 벼락치기 복습",
     REVIEW_MODE: "예정된 복습",
     DECKS: "덱",
@@ -508,7 +517,7 @@ const ko: IBaseLocale = {
     ANKI_EXPORT_CMD: "카드를 Anki로 내보내기",
     ANKI_IMPORT_TITLE: "Anki 덱 가져오기",
     ANKI_IMPORT_DESC:
-        "Anki 패키지(.apkg, .colpkg)나 텍스트 파일(.txt, .csv, .tsv)의 노트를 플래시카드로 보관함에 가져옵니다. 복습 일정은 가져오지 않습니다.",
+        "Anki 패키지(.apkg, .colpkg)나 텍스트 파일(.txt, .csv, .tsv)의 노트를 플래시카드로 보관함에 가져옵니다.",
     ANKI_IMPORT_FILE: "파일",
     ANKI_IMPORT_FILE_DESC: "이 기기에서 파일을 선택하세요.",
     ANKI_IMPORT_CHOOSE_FILE: "파일 선택",
@@ -579,8 +588,7 @@ const ko: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "파일에 가져올 노트가 없습니다.",
     ANKI_IMPORT_ERR_FAILED: "가져오기에 실패했습니다: ${detail}",
     ANKI_EXPORT_TITLE: "카드를 Anki로 내보내기",
-    ANKI_EXPORT_DESC:
-        "플래시카드를 Anki에서 가져올 수 있는 파일로 저장합니다. 복습 일정은 내보내지 않습니다.",
+    ANKI_EXPORT_DESC: "플래시카드를 Anki에서 가져올 수 있는 파일로 저장합니다.",
     ANKI_EXPORT_SCOPE: "덱",
     ANKI_EXPORT_SCOPE_ALL: "모든 덱",
     ANKI_EXPORT_FORMAT: "형식",

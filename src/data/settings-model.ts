@@ -4,6 +4,7 @@ import type { AiProviderId } from "src/ai/ai-provider";
 import { StorageType } from "src/data/data-store/store";
 import { t } from "src/lang/translate";
 import type { AnswerKeys } from "src/scheduling/answer-keys";
+import { calibrationOf } from "src/scheduling/fsrs7/calibration";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { pathMatchesPattern } from "src/utils/paths";
 
@@ -82,6 +83,8 @@ export interface StudioSettings {
     fsrsRelearningSteps: string;
     /** The FSRS model new answers use: 6 (ts-fsrs 5.4.2) or 7 (ts-fsrs 6). Issue #27. */
     fsrsVersion: 6 | 7;
+    /** Optional local correction to FSRS-7 recall. Absent is the unadjusted model. */
+    fsrs7Calibration?: number;
     fsrsWeights: string;
     /** A typed answer ignores accents ("cafe" matches "café"). */
     ignoreAccentsWhenTyping: boolean;
@@ -418,6 +421,7 @@ export function upgradeSettings(settings: StudioSettings): void {
 
     // FSRS-7 only when chosen; anything else (missing, hand-edited) is FSRS-6, so no schedule changes by surprise
     if (settings.fsrsVersion !== 7) settings.fsrsVersion = 6;
+    if (calibrationOf(settings.fsrs7Calibration) === 1) delete settings.fsrs7Calibration;
 }
 
 /** Questions about the tag and folder lists of the settings. */

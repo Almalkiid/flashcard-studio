@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const es: IBaseLocale = {
     // Pantalla de repaso y lista de mazos
+    SMART_STUDY: "Estudio inteligente",
+    SMART_REPAIR: "Mejorar tarjetas",
+    SMART_HANDOFF: "Transferir un examen en curso",
+    SMART_SHARE: "Compartir o importar un paquete de mazos",
+    SMART_PDF: "Generar tarjetas a partir de un PDF",
+    SMART_TUTOR: "Tutor de estudio",
+    SMART_CONFIDENCE: "Confianza",
+    SMART_SURE: "Seguro",
+    SMART_UNSURE: "Inseguro",
     CRAM_MODE: "Repaso intensivo de todo",
     REVIEW_MODE: "Programadas",
     DECKS: "Mazos",
@@ -521,7 +530,7 @@ const es: IBaseLocale = {
     ANKI_EXPORT_CMD: "Exportar tarjetas a Anki",
     ANKI_IMPORT_TITLE: "Importar mazo de Anki",
     ANKI_IMPORT_DESC:
-        "Trae las notas de un paquete de Anki (.apkg, .colpkg) o de un archivo de texto (.txt, .csv, .tsv) a tu bóveda como tarjetas. Las programaciones de repaso no se importan.",
+        "Trae las notas de un paquete de Anki (.apkg, .colpkg) o de un archivo de texto (.txt, .csv, .tsv) a tu bóveda como tarjetas.",
     ANKI_IMPORT_FILE: "Archivo",
     ANKI_IMPORT_FILE_DESC: "Elige un archivo de este dispositivo.",
     ANKI_IMPORT_CHOOSE_FILE: "Elegir archivo",
@@ -595,8 +604,7 @@ const es: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "El archivo no tiene notas que importar.",
     ANKI_IMPORT_ERR_FAILED: "Falló la importación: ${detail}",
     ANKI_EXPORT_TITLE: "Exportar tarjetas a Anki",
-    ANKI_EXPORT_DESC:
-        "Guarda tus tarjetas como un archivo que Anki pueda importar. Las programaciones de repaso no se exportan.",
+    ANKI_EXPORT_DESC: "Guarda tus tarjetas como un archivo que Anki pueda importar.",
     ANKI_EXPORT_SCOPE: "Mazos",
     ANKI_EXPORT_SCOPE_ALL: "Todos los mazos",
     ANKI_EXPORT_FORMAT: "Formato",

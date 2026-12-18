@@ -1,0 +1,178 @@
+/**
+ * @jest-environment node
+ */
+import { applyToNotes } from "src/anki-sync/apply-notes";
+import { parserOptionsFromSettings } from "src/cards/parse";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { convertAnkiClozes, CURLY_CLOZE_PATTERN, splitClozes } from "src/import-export/anki-cloze";
+import { buildApkg, buildTextExport } from "src/import-export/anki-exporter";
+import { importNotes } from "src/import-export/anki-importer";
+import { openAnkiPackage } from "src/import-export/anki-package-reader";
+import { convertClozesToAnki } from "src/import-export/export-cloze";
+import { collectExportNotes, collectLinkedCards } from "src/import-export/export-collector";
+import { markdownToHtml } from "src/import-export/markdown-to-html";
+import { loadSql } from "src/import-export/sql-loader";
+import { parseTextFile, textFileToNotes } from "src/import-export/text-file-parser";
+
+import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
+import { deckFromText } from "./helpers/deck-from-text";
+import { FakeHost } from "./helpers/fake-host";
+import { simpleHtmlToMarkdown } from "./helpers/simple-html-to-markdown";
+
+const settings = {
+    ...DEFAULT_SETTINGS,
+    clozePatterns: [...DEFAULT_SETTINGS.clozePatterns, CURLY_CLOZE_PATTERN],
+    latexClozes: true,
+};
+const convert = (source: string) => convertClozesToAnki(source, settings.clozePatterns, true);
+
+beforeAll(() => unitTestSetupStandardDataStoreAlgorithm(settings));
+
+describe("math cloze export (#84)", () => {
+    test("the inline formula and multiline matrix become real cards in both export formats", async () => {
+        const matrix =
+            "\\begin{bmatrix}\n1 \\\\\n2\n\\end{bmatrix}+\\begin{bmatrix}\n3 \\\\\n4 \\\\\n\\end{bmatrix}= ";
+        const answer = "\\begin{bmatrix}\n4 \\\\\n6\n\\end{bmatrix} ";
+        const input = [
+            "#flashcards/Math",
+            "Inline $1+1=\\cloze{2}$",
+            "$$\n" + matrix + "\\cloze{" + answer + "}\n$$",
+            "Other::Card",
+        ].join("\n\n");
+        const deck = await deckFromText(input, settings);
+        const { notes, skipped } = await collectExportNotes(deck, settings);
+        expect(skipped).toBe(0);
+        expect(notes.map((n) => n.kind)).toEqual(["cloze", "cloze", "basic"]);
+        const host = { resolve: (): string | null => null, read: async () => new Uint8Array() };
+        const SQL = await loadSql();
+        const { bytes } = await buildApkg(notes, host, SQL);
+        const pack = await openAnkiPackage(bytes, SQL);
+        const expected = [
+            "Inline \\(1+1={{c1::2}}\\)",
+            "\\[" + matrix + "{{c1::" + answer + "}}\\]",
+            "Other",
+        ];
+        expect(pack.notes.map((n) => n.fields[0])).toEqual(expected);
+        const { Collection } = await import("ankipack");
+        expect(Collection.open(bytes, SQL).data.cards.map((c) => c.ord)).toEqual([0, 0, 0]);
+        const file = parseTextFile(buildTextExport(notes, host).text);
+        expect(textFileToNotes(file, "unused").map((n) => n.fields[0])).toEqual(expected);
+
+        // With math masking enabled, importing curly clozes inside TeX would drop the cards again.
+        const vault = new FakeHost();
+        const result = await importNotes(
+            pack.notes,
+            pack,
+            { targetFolder: "Imported", basicStyle: "multi", keepTags: true },
+            {
+                host: vault,
+                flashcardTag: "#flashcards",
+                htmlToMarkdown: simpleHtmlToMarkdown,
+                parserOptions: parserOptionsFromSettings(settings),
+            },
+        );
+        expect(result).toMatchObject({ cards: 3, skipped: 0 });
+        const [imported] = vault.texts.values();
+        expect(imported).toContain("\\cloze[1]{2}{}");
+        const again = await collectExportNotes(await deckFromText(imported, settings), settings);
+        expect(again.notes.map((n) => n.guid)).toEqual(notes.map((n) => n.guid));
+        expect(again.notes[1].front).toContain("{{c1::\\begin{bmatrix}");
+    });
+
+    test("a sync edit to a formula writes a readable macro without changing its guid", async () => {
+        const text = "#flashcards/Math\n\n$x=\\cloze{2}$\n<!--anki:g1-->\n";
+        const host = new FakeHost();
+        host.texts.set("Notes/a.md", text);
+        const { cards } = await collectLinkedCards(await deckFromText(text, settings), settings, [
+            "Math",
+        ]);
+        const result = await applyToNotes(
+            host,
+            [
+                {
+                    kind: "pull-update",
+                    card: cards[0],
+                    note: {
+                        noteId: 1,
+                        fsId: "g1",
+                        deck: "Math",
+                        modelName: "Flashcard Studio Cloze",
+                        fieldsMarkdown: { front: "$x={{c1::3::root}}$", back: "" },
+                        tags: [],
+                        mod: 8,
+                    },
+                },
+            ],
+            {
+                settings,
+                targetFolder: "Imported",
+                flashcardTag: "#flashcards",
+                htmlToMarkdown: simpleHtmlToMarkdown,
+            },
+        );
+        expect(result.failed).toEqual([]);
+        expect(host.texts.get("Notes/a.md")).toBe(
+            text.replace("\\cloze{2}", "\\cloze[1]{3}{root}"),
+        );
+    });
+
+    test("only deletions inside math become macros, and only with math masking on", () => {
+        const source = "$x={{c1::a}}$ and {{c2::value}} then $y={{c1::b}}$";
+        const marked = convertAnkiClozes(source, true);
+        expect(marked).toBe("$x=\\cloze[1]{a}{}$ and {{2;;value}} then $y=\\cloze[1]{b}{}$");
+        expect(convert(marked)).toBe(source);
+        expect(convertAnkiClozes(source)).toBe("$x={{1;;a}}$ and {{2;;value}} then $y={{1;;b}}$");
+    });
+
+    test("macro and prose deletions use the same numbering as the review and sync", async () => {
+        const text = "$x=\\cloze{2}{root}$ and ==answer==";
+        expect(convert(text)).toBe("$x={{c2::2::root}}$ and {{c1::answer}}");
+        const deck = await deckFromText("#flashcards/Math\n\n" + text, settings);
+        const { cards, notSynced } = await collectLinkedCards(deck, settings, ["Math"]);
+        expect(notSynced).toEqual([]);
+        expect(cards).toHaveLength(1);
+        expect(cards[0]).toMatchObject({
+            front: convert(text),
+            clozeNumbers: [1, 2],
+            srSegments: 2,
+        });
+    });
+
+    test("numbered and overlapping groups keep their ordinals and hints", () => {
+        expect(convert("$a=\\cloze[2]{1},b=\\cloze[1]{2}{hint}$")).toBe(
+            "$a={{c2::1}},b={{c1::2::hint}}$",
+        );
+        expect(convert("$\\cloze[aa]{x} + \\cloze[as]{y}$")).toBe(
+            "${{c1::{{c2::x}}}} + {{c1::y}}$",
+        );
+    });
+
+    test("TeX braces cannot close Anki's deletion early or create extra curly clozes", () => {
+        const output = convert("$\\frac{{a}}{b}=\\cloze{\\sqrt{\\frac{1}{2}}}$");
+        expect(splitClozes(output)).toEqual([
+            "$\\frac{{a}}{b}=",
+            { text: "\\sqrt{\\frac{1}{2} } ", ids: [1], hint: "" },
+            "$",
+        ]);
+    });
+
+    test("revealing a formula cannot merge a command with its neighbouring letter", () => {
+        expect(convert("$\\sin\\cloze{x} + \\cloze{\\alpha}y$")).toBe(
+            "$\\sin{{c1:: x}} + {{c2::\\alpha }}y$",
+        );
+    });
+
+    test("disabled or malformed macros alone never make cards", () => {
+        expect(convertClozesToAnki("$\\cloze{2}$", settings.clozePatterns)).toBeNull();
+        expect(convert("$\\cloze{broken$")).toBeNull();
+        expect(convert("$\\frac{{a}}{b}$")).toBeNull();
+    });
+
+    test("display math preserves line breaks, double backslashes and embedded operators", () => {
+        const html = (s: string) => markdownToHtml(s, { embed: () => null });
+        expect(html("Top\n$$\r\na & b \\\\\r\n- x < y\n$$\nBottom")).toBe(
+            "Top<br>\\[a &amp; b \\\\\n- x &lt; y\\]<br>Bottom",
+        );
+        expect(html("~~~\n$$\n1\n$$\n~~~")).toBe("<pre><code>$$\n1\n$$</code></pre>");
+    });
+});

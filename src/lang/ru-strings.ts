@@ -6,6 +6,15 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ru: IBaseLocale = {
     // Экран повторения и список колод
+    SMART_STUDY: "Умное обучение",
+    SMART_REPAIR: "Улучшение карточек",
+    SMART_HANDOFF: "Перенести незавершённый экзамен",
+    SMART_SHARE: "Поделиться пакетом колод или импортировать его",
+    SMART_PDF: "Создать карточки из PDF",
+    SMART_TUTOR: "Помощник в обучении",
+    SMART_CONFIDENCE: "Уверенность",
+    SMART_SURE: "Уверен",
+    SMART_UNSURE: "Не уверен",
     CRAM_MODE: "Интенсивно: все",
     REVIEW_MODE: "По расписанию",
     DECKS: "Колоды",
@@ -520,7 +529,7 @@ const ru: IBaseLocale = {
     ANKI_EXPORT_CMD: "Экспортировать карточки в Anki",
     ANKI_IMPORT_TITLE: "Импорт колоды Anki",
     ANKI_IMPORT_DESC:
-        "Перенесите заметки Anki из пакета (.apkg, .colpkg) или текстового файла (.txt, .csv, .tsv) в хранилище в виде карточек. Расписания повторений не импортируются.",
+        "Перенесите заметки Anki из пакета (.apkg, .colpkg) или текстового файла (.txt, .csv, .tsv) в хранилище в виде карточек.",
     ANKI_IMPORT_FILE: "Файл",
     ANKI_IMPORT_FILE_DESC: "Выберите файл на этом устройстве.",
     ANKI_IMPORT_CHOOSE_FILE: "Выбрать файл",
@@ -593,8 +602,7 @@ const ru: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "В файле нет заметок для импорта.",
     ANKI_IMPORT_ERR_FAILED: "Не удалось импортировать: ${detail}",
     ANKI_EXPORT_TITLE: "Экспорт карточек в Anki",
-    ANKI_EXPORT_DESC:
-        "Сохраните карточки в файл, который можно импортировать в Anki. Расписания повторений не экспортируются.",
+    ANKI_EXPORT_DESC: "Сохраните карточки в файл, который можно импортировать в Anki.",
     ANKI_EXPORT_SCOPE: "Колоды",
     ANKI_EXPORT_SCOPE_ALL: "Все колоды",
     ANKI_EXPORT_FORMAT: "Формат",
