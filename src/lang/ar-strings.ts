@@ -1122,10 +1122,10 @@ const ar: IBaseLocale = {
     SETTINGS_SOURCES_FOLDERS_EMPTY: "لا توجد مجلدات متخطاة.",
     SETTINGS_SOURCES_FOLDER_ADD: "إضافة مجلد",
     SETTINGS_SOURCES_FOLDER_MODAL_TITLE: "تخطي مجلد",
-    SETTINGS_SOURCES_FOLDER_PLACEHOLDER: "Templates أو **/*.excalidraw.md",
+    SETTINGS_SOURCES_FOLDER_PLACEHOLDER: "Templates أو \u2066**/*.excalidraw.md\u2069",
     SETTINGS_SOURCES_SKIPPED_NAME: "المجلدات المتخطاة",
     SETTINGS_SOURCES_SKIPPED_DESC:
-        "مجلدات أو أنماط مثل **/*.excalidraw.md لا يُبحث فيها عن بطاقات أو ملاحظات أبدًا.",
+        "مجلدات أو أنماط مثل \u2066**/*.excalidraw.md\u2069 لا يُبحث فيها عن بطاقات أو ملاحظات أبدًا.",
     SETTINGS_SOURCES_FOLDER_ONE: "مجلد واحد",
     SETTINGS_SOURCES_FOLDER_MANY: "${count} من المجلدات",
     SETTINGS_SOURCES_TAGS_NAME: "وسوم البطاقات التعليمية",
@@ -1233,7 +1233,7 @@ const ar: IBaseLocale = {
     SETTINGS_DISPLAY_EXPAND_DESC: "تبدأ قوائم الرزم وكل الرزم الفرعية مفتوحة.",
     SETTINGS_DISPLAY_HIDE_COMMENTS_NAME: "إخفاء تعليقات الجدولة أثناء التحرير",
     SETTINGS_DISPLAY_HIDE_COMMENTS_DESC:
-        "تخفي المعاينة الحية تعليقات <!--SR:...--> ما عدا في السطر الذي تحرره.",
+        "تخفي المعاينة الحية تعليقات \u2066<!--SR:...-->\u2069 ما عدا في السطر الذي تحرره.",
     SETTINGS_DISPLAY_HOTKEYS_NAME: "اختصارات مخصصة",
     SETTINGS_DISPLAY_HOTKEYS_DESC:
         "أجب باختصاراتك من قائمة اختصارات Obsidian بدلًا من مفاتيح الأرقام.",
@@ -1249,7 +1249,7 @@ const ar: IBaseLocale = {
     SETTINGS_AI_MODEL_NAME: "النموذج",
     SETTINGS_AI_MODEL_DESC: "اسم النموذج بالضبط.",
     SETTINGS_AI_SERVER_NAME: "عنوان الخادم",
-    SETTINGS_AI_SERVER_DESC: "حتى /chat/completions دون تضمينها.",
+    SETTINGS_AI_SERVER_DESC: "حتى \u2066/chat/completions\u2069 دون تضمينها.",
     SETTINGS_AI_KEY_NAME: "مفتاح API",
     SETTINGS_AI_KEY_DESC:
         "اختر مفتاحًا أو أضفه في مخزن الأسرار في Obsidian. الخادم المحلي لا يحتاج عادةً إلى مفتاح.",
@@ -1278,11 +1278,11 @@ const ar: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_DESC:
         "العنوان الذي يستمع عليه AnkiConnect. غيّره فقط إذا غيّرته في AnkiConnect.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
-        "تُعثر على بطاقات الأسطر المتعددة وبطاقات الفراغ بعد أول ${start} فقط.",
+        "يُعثَر على بطاقات الأسطر المتعددة وبطاقات الفراغ بعد أول ${start} فقط.",
     SETTINGS_FORMATS_REGIONS_PAIRS:
-        "تُعثر على بطاقات الأسطر المتعددة وبطاقات الفراغ بين أزواج أسطر ${start} فقط.",
+        "يُعثَر على بطاقات الأسطر المتعددة وبطاقات الفراغ بين أزواج أسطر ${start} فقط.",
     SETTINGS_FORMATS_REGIONS_BETWEEN:
-        "تُعثر على بطاقات الأسطر المتعددة وبطاقات الفراغ بين ${start} و${end} فقط.",
+        "يُعثَر على بطاقات الأسطر المتعددة وبطاقات الفراغ بين ${start} و${end} فقط.",
     SETTINGS_FORMATS_REGIONS_END_ONLY:
         "تنتهي بطاقات الأسطر المتعددة وبطاقات الفراغ عند سطر يحتوي على ${end}.",
     SETTINGS_FORMATS_REGIONS_OFF: "متوقف: تُوجد البطاقات في أي مكان من الملاحظة.",
@@ -1293,13 +1293,13 @@ const ar: IBaseLocale = {
     SETTINGS_FORMATS_PATTERN_MODAL_TITLE: "إضافة نمط فراغ",
     SETTINGS_FORMATS_PATTERNS_NAME: "أنماط الفراغ",
     SETTINGS_FORMATS_PATTERNS_DESC:
-        "اكتب answer مكان النص المخفي، و[123;;] مكان رقم الفراغ، و[;;hint] مكان التلميح الاختياري.",
+        "اكتب answer مكان النص المخفي، و\u2066[123;;]\u2069 مكان رقم الفراغ، و\u2066[;;hint]\u2069 مكان التلميح الاختياري.",
     SETTINGS_FORMATS_PATTERN_ONE: "نمط واحد",
     SETTINGS_FORMATS_PATTERN_MANY: "${count} من الأنماط",
     SETTINGS_FORMATS_HEADING: "أنواع البطاقات",
     SETTINGS_FORMATS_ONE_LINE_NAME: "فاصل السطر الواحد",
     SETTINGS_FORMATS_ONE_LINE_DESC:
-        "يفصل بين السؤال والجواب في سطر واحد، كما في Question::Answer. تتوقف البطاقات المكتوبة بالفاصل القديم عن العمل.",
+        "يفصل بين السؤال والجواب في سطر واحد، كما في \u2066Question::Answer\u2069. تتوقف البطاقات المكتوبة بالفاصل القديم عن العمل.",
     SETTINGS_FORMATS_ONE_LINE_REVERSED_NAME: "فاصل السطر الواحد بالاتجاهين",
     SETTINGS_FORMATS_TWO_WAY_DESC: "مثله، لكن يُسأل عن جهة الجواب أيضًا.",
     SETTINGS_FORMATS_MULTI_NAME: "فاصل الأسطر المتعددة",
@@ -1311,7 +1311,8 @@ const ar: IBaseLocale = {
     SETTINGS_FORMATS_ATOMIC_NAME: "سطر واحد لكل بطاقة فراغ",
     SETTINGS_FORMATS_ATOMIC_DESC: "تعرض بطاقة الفراغ سطرها فقط لا الفقرة كلها.",
     SETTINGS_FORMATS_MATH_NAME: "الفراغات في الرياضيات",
-    SETTINGS_FORMATS_MATH_DESC: "استخدم \\cloze{answer} داخل المعادلات $…$ و$$…$$.",
+    SETTINGS_FORMATS_MATH_DESC:
+        "استخدم \u2066\\cloze{answer}\u2069 داخل المعادلات \u2066$…$\u2069 و\u2066$$…$$\u2069.",
     SETTINGS_FORMATS_REGIONS_MODAL_NOTE:
         "لا تُوجد البطاقات خارج العلامتين، وتبقى جدولتها في الملاحظة حتى تضيف العلامتين حولها.",
     SETTINGS_FORMATS_REGIONS_START: "علامة البداية",
@@ -1474,11 +1475,11 @@ const ar: IBaseLocale = {
     SETTINGS_VALIDATION_TIME: "استخدم نظام 24 ساعة، مثل 04:00.",
     SETTINGS_VALIDATION_STEPS: "استخدم خطوات مثل 1m 10m 1h 1d.",
     SETTINGS_VALIDATION_WEIGHTS: "هذه ليست معاملات FSRS: ${error}",
-    SETTINGS_VALIDATION_URL: "ابدأ بـ http:// أو https://.",
+    SETTINGS_VALIDATION_URL: "ابدأ بـ \u2066http://\u2069 أو \u2066https://\u2069.",
     SETTINGS_VALIDATION_NEGATED_FOLDER: "الأنماط التي تبدأ بـ ! تتخطى كل مجلد آخر.",
     SETTINGS_VALIDATION_PATTERN_ANSWER: "يحتاج النمط إلى الكلمة answer مكان الجواب.",
     SETTINGS_VALIDATION_PATTERN_PARTS:
-        "يحتاج النمط إلى [123;;] مكان رقم الفراغ و[;;hint] مكان التلميح.",
+        "يحتاج النمط إلى \u2066[123;;]\u2069 مكان رقم الفراغ و\u2066[;;hint]\u2069 مكان التلميح.",
     SETTINGS_ACTION_FAILED: "تعذّر الإكمال: ${message}",
     SETTINGS_ACTION_RESET_DONE: "أُعيد ضبط الإعدادات.",
     SETTINGS_ACTION_MOVED_SKIPPED: "نُقلت الجدولة. بقي ${count} في مكانه، في جدول أو قائمة.",
@@ -1489,7 +1490,7 @@ const ar: IBaseLocale = {
     SETTINGS_WORKLOAD_AT_ABOUT: "عند ${target}%: نحو ${count}.",
     SETTINGS_WORKLOAD_LESS: "أقل من مراجعة واحدة يوميًا لـ ${cards}.",
     SETTINGS_WORKLOAD_ONE: "نحو مراجعة واحدة يوميًا لـ ${cards}.",
-    SETTINGS_WORKLOAD_MANY: "نحو ${count} مراجعات يوميًا لـ ${cards}.",
+    SETTINGS_WORKLOAD_MANY: "نحو ${count} من المراجعات يوميًا لـ ${cards}.",
 };
 
 export default ar;

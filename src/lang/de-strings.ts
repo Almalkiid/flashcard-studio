@@ -1410,7 +1410,7 @@ const de: IBaseLocale = {
     SETTINGS_STUDYING_LEECHES_NAME: "Lernbremsen",
     SETTINGS_STUDYING_LEECHES_DESC: "Nur mit FSRS geplante Karten werden zu Lernbremsen.",
     SETTINGS_STUDYING_LAPSE_ONE: "Nach 1 Vergessen",
-    SETTINGS_STUDYING_LAPSE_MANY: "Nach ${count}-mal Vergessen",
+    SETTINGS_STUDYING_LAPSE_MANY: "Nach ${count} Mal Vergessen",
     SETTINGS_STUDYING_LAPSES_NAME: "Vergessen bis zur Lernbremse",
     SETTINGS_STUDYING_LAPSES_DESC:
         "0 schaltet Lernbremsen aus. Danach erneut nach jeweils halb so vielen Malen Vergessen.",
@@ -1529,12 +1529,12 @@ const de: IBaseLocale = {
     SETTINGS_SCHEDULING_EASY_DESC:
         "Wähle Wochentage mit weniger Wiederholungen, wenn der FSRS-Lastenausgleich an ist.",
     SETTINGS_SCHEDULING_EASY_COUNT: "${count} Tage",
-    SETTINGS_SCHEDULING_SM2_DISPLAY: "Start-Ease ${value} %",
-    SETTINGS_SCHEDULING_EASE_NAME: "Start-Ease (%)",
-    SETTINGS_SCHEDULING_EASE_DESC: "Ease einer neuen Notiz. Mindestens 130.",
+    SETTINGS_SCHEDULING_SM2_DISPLAY: "Anfangsleichtigkeit ${value} %",
+    SETTINGS_SCHEDULING_EASE_NAME: "Anfangsleichtigkeit (%)",
+    SETTINGS_SCHEDULING_EASE_DESC: "Leichtigkeit einer neuen Notiz. Mindestens 130.",
     SETTINGS_SCHEDULING_LINK_NAME: "Anteil verlinkter Notizen",
     SETTINGS_SCHEDULING_LINK_DESC:
-        "Wie stark die Ease verlinkter Notizen in die Ease einer neuen Notiz einfließt.",
+        "Wie stark die Leichtigkeit verlinkter Notizen in die Leichtigkeit einer neuen Notiz einfließt.",
     SETTINGS_SCHEDULING_HARD_NAME: "Intervall bei „Schwer“",
     SETTINGS_SCHEDULING_HARD_DESC:
         "Eine Antwort mit „Schwer“ multipliziert das Intervall mit diesem Wert.",
