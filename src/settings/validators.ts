@@ -7,18 +7,15 @@ import { parseStartOfDay } from "src/utils/start-of-day";
 export const RETENTION_MIN_PERCENT = 70;
 export const RETENTION_MAX_PERCENT = 99;
 
-const EMPTY = "Can't be empty.";
-const DUPLICATE = "Already in the list.";
-
 export function wholeNumberError(value: number, min: number, max: number): string | undefined {
-    if (!Number.isInteger(value)) return "Use a whole number.";
-    if (value < min || value > max) return `Use a number from ${min} to ${max}.`;
+    if (!Number.isInteger(value)) return t("SETTINGS_VALIDATION_WHOLE_NUMBER");
+    if (value < min || value > max) return t("SETTINGS_VALIDATION_NUMBER_RANGE", { min, max });
     return undefined;
 }
 
 export function decimalRangeError(value: number, min: number, max: number): string | undefined {
     if (!Number.isFinite(value) || value < min || value > max)
-        return `Use a value from ${min} to ${max}.`;
+        return t("SETTINGS_VALIDATION_VALUE_RANGE", { min, max });
     return undefined;
 }
 
@@ -30,12 +27,12 @@ export function parseTagList(text: string): string[] {
 
 export function tagListError(text: string): string | undefined {
     const bad = parseTagList(text).some((tag) => !/^#[^#\s]+$/.test(tag));
-    return bad ? "Tags start with #, such as #flashcards." : undefined;
+    return bad ? t("SETTINGS_VALIDATION_TAGS") : undefined;
 }
 
 export function separatorError(value: string, others: string[]): string | undefined {
-    if (value.trim().length === 0) return EMPTY;
-    if (others.includes(value)) return "Another card type already uses this.";
+    if (value.trim().length === 0) return t("SETTINGS_VALIDATION_EMPTY");
+    if (others.includes(value)) return t("SETTINGS_VALIDATION_SEPARATOR_CLASH");
     return undefined;
 }
 
@@ -43,7 +40,7 @@ const TIME = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
 export function startOfDayError(text: string): string | undefined {
     const ok = TIME.test(text.trim()) && parseStartOfDay(text) !== null;
-    return ok ? undefined : "Use 24-hour time, such as 04:00.";
+    return ok ? undefined : t("SETTINGS_VALIDATION_TIME");
 }
 
 /** Call only with text that passed startOfDayError. The scheduler reads exactly three parts. */
@@ -53,13 +50,13 @@ export function normalizeStartOfDay(text: string): string {
 }
 
 export function stepsError(text: string): string | undefined {
-    return parseFsrsSteps(text) === null ? "Use steps such as 1m 10m 1h 1d." : undefined;
+    return parseFsrsSteps(text) === null ? t("SETTINGS_VALIDATION_STEPS") : undefined;
 }
 
 export function weightsError(text: string, relearningSteps: string): string | undefined {
     const count = (parseFsrsSteps(relearningSteps) ?? []).length;
     const { error } = parseFsrsWeights(text, count);
-    return error === null ? undefined : `These are not FSRS parameters: ${error}`;
+    return error === null ? undefined : t("SETTINGS_VALIDATION_WEIGHTS", { error });
 }
 
 /** Keeps the stored weekday list safe when it is edited by the easy-days controls or data.json. */
@@ -72,16 +69,16 @@ export function normalizeEasyDays(days: readonly number[]): number[] {
 export function urlError(text: string): string | undefined {
     const value = text.trim();
     if (value === "" || /^https?:\/\//i.test(value)) return undefined;
-    return "Start with http:// or https://.";
+    return t("SETTINGS_VALIDATION_URL");
 }
 
 export function nonEmptyError(text: string): string | undefined {
-    return text.trim().length === 0 ? EMPTY : undefined;
+    return text.trim().length === 0 ? t("SETTINGS_VALIDATION_EMPTY") : undefined;
 }
 
 export function listEntryError(value: string, existing: readonly string[]): string | undefined {
-    if (value.trim().length === 0) return EMPTY;
-    if (existing.includes(value.trim())) return DUPLICATE;
+    if (value.trim().length === 0) return t("SETTINGS_VALIDATION_EMPTY");
+    if (existing.includes(value.trim())) return t("SETTINGS_VALIDATION_DUPLICATE");
     return undefined;
 }
 
@@ -94,17 +91,15 @@ export function isNegatedFolderPattern(pattern: string): boolean {
 export function skippedFolderError(value: string, existing: readonly string[]): string | undefined {
     const listError = listEntryError(value, existing);
     if (listError !== undefined) return listError;
-    if (isNegatedFolderPattern(value.trim()))
-        return "Patterns starting with ! would skip every other folder.";
+    if (isNegatedFolderPattern(value.trim())) return t("SETTINGS_VALIDATION_NEGATED_FOLDER");
     return undefined;
 }
 
 export function clozePatternError(value: string, existing: readonly string[]): string | undefined {
     const listError = listEntryError(value, existing);
     if (listError !== undefined) return listError;
-    if (!value.includes("answer")) return "A pattern needs the word answer where the answer goes.";
-    if (!isReadableClozePattern(value.trim()))
-        return "A pattern needs [123;;] where the cloze number goes and [;;hint] where the hint goes.";
+    if (!value.includes("answer")) return t("SETTINGS_VALIDATION_PATTERN_ANSWER");
+    if (!isReadableClozePattern(value.trim())) return t("SETTINGS_VALIDATION_PATTERN_PARTS");
     return undefined;
 }
 

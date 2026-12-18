@@ -1,6 +1,7 @@
 import type { SettingDefinitionAction, SettingDefinitionItem } from "obsidian";
 
 import { DISCUSSIONS_URL, DOCS_URL, ISSUES_URL, RELEASES_URL } from "src/data/product";
+import { t } from "src/lang/translate";
 import {
     deleteSchedules,
     importFromLegacyPlugin,
@@ -9,17 +10,19 @@ import {
 } from "src/settings/actions";
 import type { SettingsContext } from "src/settings/context";
 
-const NO_UNDO = "This can't be undone. Back up your vault first.";
-
-/** A row that asks first, then deletes the schedules named by `which` (and the tags, if that option is on). */
+/** A row that asks first (with `confirmTitle`), then deletes the schedules named by `which` (and the tags, if that option is on). */
 function deleteRow(
     ctx: SettingsContext,
     name: string,
+    confirmTitle: string,
     which: "all" | "notes" | "cards",
 ): SettingDefinitionAction {
     return {
         name,
-        action: () => ctx.confirm(name + "?", NO_UNDO, () => deleteSchedules(ctx, which)),
+        action: () =>
+            ctx.confirm(confirmTitle, t("SETTINGS_DATA_NO_UNDO"), () =>
+                deleteSchedules(ctx, which),
+            ),
     };
 }
 
@@ -36,11 +39,11 @@ export function dataGroup(ctx: SettingsContext): SettingDefinitionItem[] {
     return [
         {
             type: "group",
-            heading: "Data",
+            heading: t("SETTINGS_DATA_HEADING"),
             items: [
                 {
-                    name: "Review log folder",
-                    desc: "Every answer is logged here, one file per device and month, so sync never clashes.",
+                    name: t("SETTINGS_DATA_LOG_FOLDER_NAME"),
+                    desc: t("SETTINGS_DATA_LOG_FOLDER_DESC"),
                     control: {
                         type: "folder",
                         key: "reviewLogFolder",
@@ -48,32 +51,32 @@ export function dataGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                     },
                 },
                 {
-                    name: "Schedule on the card's last line",
-                    desc: "Keeps lists intact by writing the schedule on the same line.",
+                    name: t("SETTINGS_DATA_SAME_LINE_NAME"),
+                    desc: t("SETTINGS_DATA_SAME_LINE_DESC"),
                     control: { type: "toggle", key: "cardCommentOnSameLine" },
                 },
                 {
-                    name: "Hide schedules in a callout",
-                    desc: "New schedules go inside a folded callout instead of a comment.",
+                    name: t("SETTINGS_DATA_CALLOUT_NAME"),
+                    desc: t("SETTINGS_DATA_CALLOUT_DESC"),
                     control: { type: "toggle", key: "useCalloutsForSchedulingComments" },
                 },
                 {
-                    name: "Move existing schedules into callouts",
-                    desc: "Rewrites every note in the vault. Back up first.",
+                    name: t("SETTINGS_DATA_MOVE_NAME"),
+                    desc: t("SETTINGS_DATA_MOVE_DESC"),
                     action: () =>
                         ctx.confirm(
-                            "Move all schedules into callouts?",
-                            "This rewrites every note in your vault that holds a schedule. Make a backup first.",
+                            t("SETTINGS_DATA_MOVE_TITLE"),
+                            t("SETTINGS_DATA_MOVE_BODY"),
                             () => moveCommentsIntoCallouts(ctx),
                         ),
                 },
                 {
-                    name: "Import from Spaced Repetition",
-                    desc: "Copy settings from the Spaced Repetition plugin in this vault.",
+                    name: t("SETTINGS_DATA_IMPORT_NAME"),
+                    desc: t("SETTINGS_DATA_IMPORT_DESC"),
                     action: () =>
                         ctx.confirm(
-                            "Import from Spaced Repetition?",
-                            "Your options are replaced by its settings, including the algorithm. This can't be undone.",
+                            t("SETTINGS_DATA_IMPORT_TITLE"),
+                            t("SETTINGS_DATA_IMPORT_BODY"),
                             () => importFromLegacyPlugin(ctx),
                         ),
                 },
@@ -81,29 +84,44 @@ export function dataGroup(ctx: SettingsContext): SettingDefinitionItem[] {
         },
         {
             type: "group",
-            heading: "Delete schedules",
+            heading: t("SETTINGS_DATA_DELETE_HEADING"),
             items: [
                 {
-                    name: "Also remove tags",
-                    desc: "Remove the flashcard and review tags along with the schedules.",
+                    name: t("SETTINGS_DATA_REMOVE_TAGS_NAME"),
+                    desc: t("SETTINGS_DATA_REMOVE_TAGS_DESC"),
                     control: { type: "toggle", key: "deleteTagsOnSchedulingDataDeletion" },
                 },
-                deleteRow(ctx, "Delete all schedules", "all"),
-                deleteRow(ctx, "Delete note schedules", "notes"),
-                deleteRow(ctx, "Delete card schedules", "cards"),
+                deleteRow(
+                    ctx,
+                    t("SETTINGS_DATA_DELETE_ALL_NAME"),
+                    t("SETTINGS_DATA_DELETE_ALL_TITLE"),
+                    "all",
+                ),
+                deleteRow(
+                    ctx,
+                    t("SETTINGS_DATA_DELETE_NOTES_NAME"),
+                    t("SETTINGS_DATA_DELETE_NOTES_TITLE"),
+                    "notes",
+                ),
+                deleteRow(
+                    ctx,
+                    t("SETTINGS_DATA_DELETE_CARDS_NAME"),
+                    t("SETTINGS_DATA_DELETE_CARDS_TITLE"),
+                    "cards",
+                ),
             ],
         },
         {
             type: "group",
-            heading: "Reset",
+            heading: t("SETTINGS_DATA_RESET_HEADING"),
             items: [
                 {
-                    name: "Reset all settings",
-                    desc: "Go back to how a new install starts. Your cards and schedules stay.",
+                    name: t("SETTINGS_DATA_RESET_NAME"),
+                    desc: t("SETTINGS_DATA_RESET_DESC"),
                     action: () =>
                         ctx.confirm(
-                            "Reset all settings?",
-                            "Every option goes back to how a new install starts. Your notes, cards and review history are not touched.",
+                            t("SETTINGS_DATA_RESET_TITLE"),
+                            t("SETTINGS_DATA_RESET_BODY"),
                             () => resetAllSettings(ctx),
                         ),
                 },
@@ -111,28 +129,28 @@ export function dataGroup(ctx: SettingsContext): SettingDefinitionItem[] {
         },
         {
             type: "group",
-            heading: "Developer",
+            heading: t("SETTINGS_DATA_DEVELOPER_HEADING"),
             items: [
                 {
-                    name: "Log scheduling details",
-                    desc: "Writes extra details to the developer console after each scan.",
+                    name: t("SETTINGS_DATA_LOG_SCHEDULING_NAME"),
+                    desc: t("SETTINGS_DATA_LOG_SCHEDULING_DESC"),
                     control: { type: "toggle", key: "showSchedulingDebugMessages" },
                 },
                 {
-                    name: "Log parser details",
-                    desc: "Writes how each note is read to the developer console.",
+                    name: t("SETTINGS_DATA_LOG_PARSER_NAME"),
+                    desc: t("SETTINGS_DATA_LOG_PARSER_DESC"),
                     control: { type: "toggle", key: "showParserDebugMessages" },
                 },
             ],
         },
         {
             type: "group",
-            heading: "Help",
+            heading: t("SETTINGS_DATA_HELP_HEADING"),
             items: [
-                linkRow("Documentation", DOCS_URL),
-                linkRow("Report a problem", ISSUES_URL),
-                linkRow("Discussions", DISCUSSIONS_URL),
-                linkRow("Release notes", RELEASES_URL),
+                linkRow(t("SETTINGS_DATA_DOCS"), DOCS_URL),
+                linkRow(t("SETTINGS_DATA_REPORT"), ISSUES_URL),
+                linkRow(t("SETTINGS_DATA_DISCUSSIONS"), DISCUSSIONS_URL),
+                linkRow(t("SETTINGS_DATA_RELEASES"), RELEASES_URL),
             ],
         },
     ];

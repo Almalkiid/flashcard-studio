@@ -7,6 +7,7 @@ import type {
 } from "obsidian";
 
 import type { StudioSettings } from "src/data/settings-model";
+import { t } from "src/lang/translate";
 import { CardRegionsModal } from "src/settings/card-regions-modal";
 import type { SettingsContext } from "src/settings/context";
 import {
@@ -63,17 +64,15 @@ function regionsDescription(settings: StudioSettings): string {
     const end = settings.multilineCardEndMarker;
     if (start !== "") {
         if (end === "") {
-            return "Multi-line and cloze cards are found only after the first " + start + ".";
+            return t("SETTINGS_FORMATS_REGIONS_AFTER_START", { start });
         }
         if (end === start) {
-            return (
-                "Multi-line and cloze cards are found only between pairs of " + start + " lines."
-            );
+            return t("SETTINGS_FORMATS_REGIONS_PAIRS", { start });
         }
-        return "Multi-line and cloze cards are found only between " + start + " and " + end + ".";
+        return t("SETTINGS_FORMATS_REGIONS_BETWEEN", { start, end });
     }
-    if (end !== "") return "Multi-line and cloze cards end at a line with " + end + ".";
-    return "Off: cards are found anywhere in a note.";
+    if (end !== "") return t("SETTINGS_FORMATS_REGIONS_END_ONLY", { end });
+    return t("SETTINGS_FORMATS_REGIONS_OFF");
 }
 
 /** The row that opens the markers dialog. It is rebuilt on save, which is when its description changes. */
@@ -81,7 +80,7 @@ function cardRegionsRow(ctx: SettingsContext): SettingDefinitionAction {
     return bindKeys<SettingDefinitionAction>(
         ["multilineCardStartMarker", "multilineCardEndMarker"],
         {
-            name: "Card regions",
+            name: t("SETTINGS_FORMATS_REGIONS_NAME"),
             desc: regionsDescription(ctx.settings),
             aliases: ["region", "marker"],
             action: () =>
@@ -104,8 +103,8 @@ function cardRegionsRow(ctx: SettingsContext): SettingDefinitionAction {
 function clozePatternsPage(ctx: SettingsContext): SettingDefinitionPage {
     const list = bindKeys<SettingDefinitionList>(["clozePatterns"], {
         type: "list",
-        heading: "Patterns",
-        emptyState: "No cloze patterns: cloze cards are off.",
+        heading: t("SETTINGS_FORMATS_PATTERNS_HEADING"),
+        emptyState: t("SETTINGS_FORMATS_PATTERNS_EMPTY"),
         // A pattern stored twice shows once, and deleting it takes out every copy.
         items: distinctEntries(ctx.settings.clozePatterns).map((pattern) => ({
             name: pattern,
@@ -120,10 +119,10 @@ function clozePatternsPage(ctx: SettingsContext): SettingDefinitionPage {
             ctx.rebuild();
         },
         addItem: {
-            name: "Add pattern",
+            name: t("SETTINGS_FORMATS_PATTERN_ADD"),
             action: () =>
                 new TextPromptModal(ctx.app, {
-                    title: "Add a cloze pattern",
+                    title: t("SETTINGS_FORMATS_PATTERN_MODAL_TITLE"),
                     placeholder: "{{[123;;]answer[;;hint]}}",
                     check: (value) => clozePatternError(value, ctx.settings.clozePatterns),
                     onSubmit: async (value) => {
@@ -137,12 +136,14 @@ function clozePatternsPage(ctx: SettingsContext): SettingDefinitionPage {
 
     return {
         type: "page",
-        name: "Cloze patterns",
-        desc: "Write answer where the hidden text goes, [123;;] where the cloze number goes, and [;;hint] where an optional hint goes.",
+        name: t("SETTINGS_FORMATS_PATTERNS_NAME"),
+        desc: t("SETTINGS_FORMATS_PATTERNS_DESC"),
         displayValue: () => {
             const count = distinctEntries(ctx.settings.clozePatterns).length;
-            if (count === 0) return "None";
-            return count === 1 ? "1 pattern" : count + " patterns";
+            if (count === 0) return t("SETTINGS_NONE");
+            return count === 1
+                ? t("SETTINGS_FORMATS_PATTERN_ONE")
+                : t("SETTINGS_FORMATS_PATTERN_MANY", { count });
         },
         items: [list],
     };
@@ -153,36 +154,36 @@ export function cardFormatsGroup(ctx: SettingsContext): SettingDefinitionItem[] 
     return [
         {
             type: "group",
-            heading: "Card formats",
+            heading: t("SETTINGS_FORMATS_HEADING"),
             extraButtons: [restoreDefaultsButton(ctx, [...SEPARATOR_KEYS])],
             items: [
                 separatorRow(
                     ctx,
                     "singleLineCardSeparator",
-                    "One-line separator",
-                    "Between question and answer on one line, as in Question::Answer. Cards written with the old separator stop working.",
+                    t("SETTINGS_FORMATS_ONE_LINE_NAME"),
+                    t("SETTINGS_FORMATS_ONE_LINE_DESC"),
                 ),
                 separatorRow(
                     ctx,
                     "singleLineReversedCardSeparator",
-                    "Two-way one-line separator",
-                    "Same, but you're also asked the answer side.",
+                    t("SETTINGS_FORMATS_ONE_LINE_REVERSED_NAME"),
+                    t("SETTINGS_FORMATS_TWO_WAY_DESC"),
                 ),
                 separatorRow(
                     ctx,
                     "multilineCardSeparator",
-                    "Multi-line separator",
-                    "A line with only this, between question and answer.",
+                    t("SETTINGS_FORMATS_MULTI_NAME"),
+                    t("SETTINGS_FORMATS_MULTI_DESC"),
                 ),
                 separatorRow(
                     ctx,
                     "multilineReversedCardSeparator",
-                    "Two-way multi-line separator",
-                    "Same, but you're also asked the answer side.",
+                    t("SETTINGS_FORMATS_MULTI_REVERSED_NAME"),
+                    t("SETTINGS_FORMATS_TWO_WAY_DESC"),
                 ),
                 {
-                    name: "Callout card types",
-                    desc: "Callouts of these types are cards: the title asks, the body answers. Empty turns them off.",
+                    name: t("SETTINGS_FORMATS_CALLOUT_NAME"),
+                    desc: t("SETTINGS_FORMATS_CALLOUT_DESC"),
                     aliases: ["callout"],
                     control: {
                         type: "text",
@@ -191,8 +192,8 @@ export function cardFormatsGroup(ctx: SettingsContext): SettingDefinitionItem[] 
                     },
                 },
                 {
-                    name: "One line per cloze card",
-                    desc: "A cloze card shows only its own line, not the whole paragraph.",
+                    name: t("SETTINGS_FORMATS_ATOMIC_NAME"),
+                    desc: t("SETTINGS_FORMATS_ATOMIC_DESC"),
                     aliases: ["cloze"],
                     control: {
                         type: "toggle",
@@ -202,8 +203,8 @@ export function cardFormatsGroup(ctx: SettingsContext): SettingDefinitionItem[] 
                     },
                 },
                 {
-                    name: "Clozes in math",
-                    desc: "Use \\cloze{answer} inside $…$ and $$…$$ math.",
+                    name: t("SETTINGS_FORMATS_MATH_NAME"),
+                    desc: t("SETTINGS_FORMATS_MATH_DESC"),
                     aliases: ["latex", "mathjax"],
                     control: { type: "toggle", key: "latexClozes" },
                 },

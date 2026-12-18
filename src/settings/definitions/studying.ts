@@ -34,21 +34,17 @@ function answerLabelsPage(ctx: SettingsContext): SettingDefinitionPage {
     });
     return {
         type: "page",
-        name: "Answer button labels",
+        name: t("SETTINGS_STUDYING_LABELS_NAME"),
         displayValue: () => LABEL_KEYS.map((key) => ctx.settings[key]).join(", "),
         items: [
             {
                 type: "group",
                 extraButtons: [restoreDefaultsButton(ctx, [...LABEL_KEYS])],
                 items: [
-                    label(
-                        "flashcardAgainText",
-                        "Again",
-                        "Wording on the button, in menus and in commands.",
-                    ),
-                    label("flashcardHardText", "Hard"),
-                    label("flashcardGoodText", "Good"),
-                    label("flashcardEasyText", "Easy"),
+                    label("flashcardAgainText", t("AGAIN"), t("SETTINGS_STUDYING_LABELS_DESC")),
+                    label("flashcardHardText", t("HARD")),
+                    label("flashcardGoodText", t("GOOD")),
+                    label("flashcardEasyText", t("EASY")),
                 ],
             },
         ],
@@ -61,8 +57,8 @@ function answerLabelsPage(ctx: SettingsContext): SettingDefinitionPage {
  */
 function voiceRow(ctx: SettingsContext): SettingDefinition {
     return bindKeys<SettingDefinition>(["speechVoice"], {
-        name: "Voice",
-        desc: "Automatic picks a voice for Obsidian's language.",
+        name: t("SETTINGS_STUDYING_VOICE_NAME"),
+        desc: t("SETTINGS_STUDYING_VOICE_DESC"),
         render: (setting) => {
             const win = activeWindow;
             const synth = speechAvailable(win) ? win.speechSynthesis : null;
@@ -71,7 +67,7 @@ function voiceRow(ctx: SettingsContext): SettingDefinition {
                 const fill = () => {
                     const offered = [""];
                     dropdown.selectEl.empty();
-                    dropdown.addOption("", "Automatic");
+                    dropdown.addOption("", t("SETTINGS_STUDYING_VOICE_AUTOMATIC"));
                     for (const voice of synth?.getVoices() ?? []) {
                         dropdown.addOption(voice.voiceURI, `${voice.name} (${voice.lang})`);
                         offered.push(voice.voiceURI);
@@ -97,27 +93,29 @@ function voiceRow(ctx: SettingsContext): SettingDefinition {
 function readAloudPage(ctx: SettingsContext): SettingDefinitionPage {
     return {
         type: "page",
-        name: "Read aloud",
+        name: t("READ_ALOUD"),
         visible: () => speechAvailable(),
         displayValue: () =>
-            ctx.settings.readQuestionAloud || ctx.settings.readAnswerAloud ? "On" : "Off",
+            ctx.settings.readQuestionAloud || ctx.settings.readAnswerAloud
+                ? t("SETTINGS_ON")
+                : t("SETTINGS_OFF"),
         items: [
             {
                 type: "group",
                 items: [
                     {
-                        name: "Read the question",
-                        desc: "Speak the question when it shows. Uses your device's voices and works offline.",
+                        name: t("SETTINGS_STUDYING_READ_QUESTION_NAME"),
+                        desc: t("SETTINGS_STUDYING_READ_QUESTION_DESC"),
                         control: { type: "toggle", key: "readQuestionAloud" },
                     },
                     {
-                        name: "Read the answer",
-                        desc: "Pictures, code and math are skipped.",
+                        name: t("SETTINGS_STUDYING_READ_ANSWER_NAME"),
+                        desc: t("SETTINGS_STUDYING_READ_ANSWER_DESC"),
                         control: { type: "toggle", key: "readAnswerAloud" },
                     },
                     voiceRow(ctx),
                     {
-                        name: "Speed",
+                        name: t("SETTINGS_STUDYING_SPEED_NAME"),
                         control: {
                             type: "slider",
                             key: "speechRate",
@@ -137,20 +135,22 @@ function readAloudPage(ctx: SettingsContext): SettingDefinitionPage {
 function leechesPage(ctx: SettingsContext): SettingDefinitionPage {
     return {
         type: "page",
-        name: "Leeches",
-        desc: "Only cards scheduled with FSRS become leeches.",
+        name: t("SETTINGS_STUDYING_LEECHES_NAME"),
+        desc: t("SETTINGS_STUDYING_LEECHES_DESC"),
         displayValue: () => {
             const lapses = ctx.settings.leechThreshold;
-            if (lapses === 0) return "Off";
-            return lapses === 1 ? "After 1 lapse" : "After " + lapses + " lapses";
+            if (lapses === 0) return t("SETTINGS_OFF");
+            return lapses === 1
+                ? t("SETTINGS_STUDYING_LAPSE_ONE")
+                : t("SETTINGS_STUDYING_LAPSE_MANY", { count: lapses });
         },
         items: [
             {
                 type: "group",
                 items: [
                     {
-                        name: "Lapses to become a leech",
-                        desc: "0 turns leeches off. After that, every half as many lapses again.",
+                        name: t("SETTINGS_STUDYING_LAPSES_NAME"),
+                        desc: t("SETTINGS_STUDYING_LAPSES_DESC"),
                         control: {
                             type: "number",
                             key: "leechThreshold",
@@ -161,11 +161,14 @@ function leechesPage(ctx: SettingsContext): SettingDefinitionPage {
                         },
                     },
                     {
-                        name: "When a card becomes a leech",
+                        name: t("SETTINGS_STUDYING_LEECH_ACTION_NAME"),
                         control: {
                             type: "dropdown",
                             key: "leechAction",
-                            options: { suspend: "Mark it and suspend it", tag: "Mark it only" },
+                            options: {
+                                suspend: t("SETTINGS_STUDYING_LEECH_SUSPEND"),
+                                tag: t("SETTINGS_STUDYING_LEECH_TAG"),
+                            },
                         },
                     },
                 ],
@@ -178,14 +181,14 @@ function leechesPage(ctx: SettingsContext): SettingDefinitionPage {
 export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
     const rows: SettingGroupItem[] = [
         {
-            name: "Daily limits",
-            desc: "Cap new cards and reviews per day. Learning steps are never capped.",
+            name: t("SETTINGS_STUDYING_LIMITS_NAME"),
+            desc: t("SETTINGS_STUDYING_LIMITS_DESC"),
             aliases: ["limit", "anki"],
             control: { type: "toggle", key: "dailyLimitsEnabled" },
         },
         {
-            name: "New cards per day",
-            desc: "Across all decks.",
+            name: t("SETTINGS_STUDYING_NEW_NAME"),
+            desc: t("SETTINGS_STUDYING_ACROSS_DECKS"),
             control: {
                 type: "number",
                 key: "newCardsPerDay",
@@ -198,8 +201,8 @@ export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
-            name: "Reviews per day",
-            desc: "Across all decks.",
+            name: t("SETTINGS_STUDYING_REVIEWS_NAME"),
+            desc: t("SETTINGS_STUDYING_ACROSS_DECKS"),
             control: {
                 type: "number",
                 key: "reviewsPerDay",
@@ -212,54 +215,54 @@ export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
-            name: "Card order",
-            desc: "Which card comes next within a deck.",
+            name: t("SETTINGS_STUDYING_CARD_ORDER_NAME"),
+            desc: t("SETTINGS_STUDYING_CARD_ORDER_DESC"),
             control: {
                 type: "dropdown",
                 key: "flashcardCardOrder",
                 options: {
-                    DueFirstRandom: "Due cards first, shuffled",
-                    DueFirstSequential: "Due cards first, in order",
-                    NewFirstRandom: "New cards first, shuffled",
-                    NewFirstSequential: "New cards first, in order",
-                    EveryCardRandomDeckAndCard: "Any card from any deck",
+                    DueFirstRandom: t("SETTINGS_STUDYING_ORDER_DUE_SHUFFLED"),
+                    DueFirstSequential: t("SETTINGS_STUDYING_ORDER_DUE_IN_ORDER"),
+                    NewFirstRandom: t("SETTINGS_STUDYING_ORDER_NEW_SHUFFLED"),
+                    NewFirstSequential: t("SETTINGS_STUDYING_ORDER_NEW_IN_ORDER"),
+                    EveryCardRandomDeckAndCard: t("SETTINGS_STUDYING_ORDER_ANY"),
                 },
             },
         },
         {
-            name: "Review order",
-            desc: "Which due cards come first within a deck. Most at risk puts the cards you are likeliest to have forgotten at the front.",
+            name: t("SETTINGS_STUDYING_REVIEW_ORDER_NAME"),
+            desc: t("SETTINGS_STUDYING_REVIEW_ORDER_DESC"),
             control: {
                 type: "dropdown",
                 key: "reviewOrder",
                 options: {
-                    dueDate: "Due date",
-                    mostAtRisk: "Most at risk first",
+                    dueDate: t("SETTINGS_STUDYING_REVIEW_DUE_DATE"),
+                    mostAtRisk: t("SETTINGS_STUDYING_REVIEW_AT_RISK"),
                 },
             },
         },
         {
-            name: "Deck order",
-            desc: "Ignored when cards come from any deck.",
+            name: t("SETTINGS_STUDYING_DECK_ORDER_NAME"),
+            desc: t("SETTINGS_STUDYING_DECK_ORDER_DESC"),
             control: {
                 type: "dropdown",
                 key: "flashcardDeckOrder",
                 options: {
-                    PrevDeckComplete_Sequential: "One deck at a time, in order",
-                    PrevDeckComplete_Random: "One deck at a time, shuffled",
+                    PrevDeckComplete_Sequential: t("SETTINGS_STUDYING_DECK_IN_ORDER"),
+                    PrevDeckComplete_Random: t("SETTINGS_STUDYING_DECK_SHUFFLED"),
                 },
                 disabled: () => ctx.settings.flashcardCardOrder === "EveryCardRandomDeckAndCard",
             },
         },
         {
-            name: "Bury related cards",
-            desc: "After you answer a card, hide the other cards from the same text until tomorrow.",
+            name: t("SETTINGS_STUDYING_BURY_NAME"),
+            desc: t("SETTINGS_STUDYING_BURY_DESC"),
             aliases: ["sibling"],
             control: { type: "toggle", key: "burySiblingCards" },
         },
         {
-            name: "Learn ahead (minutes)",
-            desc: "When nothing else is due, show a card due within this many minutes. 0 always waits.",
+            name: t("SETTINGS_STUDYING_AHEAD_NAME"),
+            desc: t("SETTINGS_STUDYING_AHEAD_DESC"),
             visible: () => ctx.settings.algorithm === SchedulerKind.FSRS,
             control: {
                 type: "number",
@@ -271,33 +274,36 @@ export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
-            name: "Answer keys",
-            desc: "Which number keys answer a card.",
+            name: t("SETTINGS_STUDYING_KEYS_NAME"),
+            desc: t("SETTINGS_STUDYING_KEYS_DESC"),
             aliases: ["keyboard", "shortcut"],
             control: {
                 type: "dropdown",
                 key: "answerKeys",
                 options: {
-                    anki: "1 Again, 2 Hard, 3 Good, 4 Easy",
-                    original: "1 Hard, 2 Good, 3 Easy, 0 Reset",
+                    anki: t("SETTINGS_STUDYING_KEYS_ANKI"),
+                    original: t("SETTINGS_STUDYING_KEYS_ORIGINAL"),
                 },
             },
         },
         {
-            name: "Button delay",
-            desc: "Ignore extra presses for this long after you answer.",
+            name: t("SETTINGS_STUDYING_DELAY_NAME"),
+            desc: t("SETTINGS_STUDYING_DELAY_DESC"),
             control: {
                 type: "slider",
                 key: "reviewButtonDelay",
                 min: 0,
                 max: 5000,
                 step: 100,
-                displayFormat: (value) => (value === 0 ? "Off" : (value / 1000).toFixed(1) + " s"),
+                displayFormat: (value) =>
+                    value === 0
+                        ? t("SETTINGS_OFF")
+                        : t("SETTINGS_STUDYING_SECONDS", { value: (value / 1000).toFixed(1) }),
             },
         },
         {
-            name: "Type your answers",
-            desc: "Type the answer to short cards and fill in cloze blanks. Enter checks it.",
+            name: t("SETTINGS_STUDYING_TYPE_NAME"),
+            desc: t("SETTINGS_STUDYING_TYPE_DESC"),
             aliases: ["typing", "input"],
             control: { type: "toggle", key: "typeAnswers" },
         },
@@ -313,31 +319,31 @@ export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
-            name: "Ignore accents",
-            desc: "A typed answer matches with or without accents, so cafe matches café.",
+            name: t("SETTINGS_STUDYING_ACCENTS_NAME"),
+            desc: t("SETTINGS_STUDYING_ACCENTS_DESC"),
             control: { type: "toggle", key: "ignoreAccentsWhenTyping" },
         },
         {
-            name: "Shuffle choices",
-            desc: "Show multiple-choice options in a new order each time.",
+            name: t("SETTINGS_STUDYING_SHUFFLE_NAME"),
+            desc: t("SETTINGS_STUDYING_SHUFFLE_DESC"),
             aliases: ["multiple choice"],
             control: { type: "toggle", key: "shuffleChoices" },
         },
         {
-            name: "Blanks as input fields",
-            desc: "Show cloze blanks as fields you can type into.",
+            name: t("SETTINGS_STUDYING_BLANKS_NAME"),
+            desc: t("SETTINGS_STUDYING_BLANKS_DESC"),
             // Typing answers already turns every blank into a field, so there is nothing to choose while it is on.
             visible: () => !ctx.settings.typeAnswers,
             control: { type: "toggle", key: "convertClozePatternsToInputs" },
         },
         {
-            name: "Show intervals on buttons",
-            desc: "Each answer button shows when the card comes back.",
+            name: t("SETTINGS_STUDYING_INTERVALS_NAME"),
+            desc: t("SETTINGS_STUDYING_INTERVALS_DESC"),
             control: { type: "toggle", key: "showIntervalInReviewButtons" },
         },
         {
-            name: "Exam pass mark",
-            desc: "The score you aim for in practice exams.",
+            name: t("SETTINGS_STUDYING_PASS_NAME"),
+            desc: t("SETTINGS_STUDYING_PASS_DESC"),
             control: {
                 type: "slider",
                 key: "examPassPercent",
@@ -351,5 +357,5 @@ export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
         readAloudPage(ctx),
         leechesPage(ctx),
     ];
-    return [{ type: "group", heading: "Studying", items: rows }];
+    return [{ type: "group", heading: t("SETTINGS_STUDYING_HEADING"), items: rows }];
 }

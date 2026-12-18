@@ -2,6 +2,7 @@ import { Notice, Platform, type SettingDefinition, type SettingDefinitionItem } 
 
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
 import { linkedAnkiDeckNames, linkedDeckClash } from "src/import-export/export-collector";
+import { t } from "src/lang/translate";
 import type { SettingsContext } from "src/settings/context";
 import { bindKeys, removeEntry } from "src/settings/definitions/helpers";
 import { urlError } from "src/settings/validators";
@@ -13,7 +14,7 @@ import { ankiStatusText } from "src/ui/status-bar-model";
  */
 function statusRow(ctx: SettingsContext): SettingDefinition {
     return {
-        name: "Status",
+        name: t("SETTINGS_ANKI_STATUS_NAME"),
         visible: () => Platform.isDesktopApp,
         render: (setting) => {
             let stop: (() => void) | null = null;
@@ -32,9 +33,9 @@ function statusRow(ctx: SettingsContext): SettingDefinition {
                     stop = runner.onStatus(write);
                     return;
                 }
-                setting.setDesc("Anki sync is off.");
+                setting.setDesc(t("SETTINGS_ANKI_STATUS_OFF"));
                 setting.addButton((button) =>
-                    button.setButtonText("Check").onClick(async () => {
+                    button.setButtonText(t("SETTINGS_ANKI_CHECK_BUTTON")).onClick(async () => {
                         button.setDisabled(true);
                         try {
                             setting.setDesc(await ctx.plugin.checkAnkiConnection());
@@ -62,23 +63,23 @@ function statusRow(ctx: SettingsContext): SettingDefinition {
 /** The Anki profile this device syncs with, and a button to link the one open in Anki instead. */
 function profileRow(ctx: SettingsContext): SettingDefinition {
     return {
-        name: "Anki profile",
+        name: t("SETTINGS_ANKI_PROFILE_NAME"),
         visible: () => Platform.isDesktopApp,
         render: (setting) => {
             const show = async () => {
                 const profile = await ctx.plugin.ankiLinkedProfile();
                 setting.setDesc(
                     profile === null
-                        ? "Not linked yet. The first sync links the profile open in Anki."
-                        : `Cards sync with the Anki profile "${profile}".`,
+                        ? t("SETTINGS_ANKI_PROFILE_NOT_LINKED")
+                        : t("SETTINGS_ANKI_PROFILE_LINKED", { profile }),
                 );
             };
             void show();
             setting.addButton((button) =>
-                button.setButtonText("Use the open profile").onClick(() =>
+                button.setButtonText(t("SETTINGS_ANKI_PROFILE_USE_BUTTON")).onClick(() =>
                     ctx.confirm(
-                        "Use the profile open in Anki?",
-                        "From now on this vault syncs with the profile that is open in Anki. Its linked cards are added there on the next sync. The other profile is not changed.",
+                        t("SETTINGS_ANKI_PROFILE_USE_TITLE"),
+                        t("SETTINGS_ANKI_PROFILE_USE_BODY"),
                         async () => {
                             await ctx.plugin.linkOpenAnkiProfile();
                             // Linking started a new sync: draw every row again, the status line with it
@@ -98,8 +99,8 @@ function profileRow(ctx: SettingsContext): SettingDefinition {
  */
 function decksRow(ctx: SettingsContext): SettingDefinition {
     return bindKeys<SettingDefinition>(["ankiLinkedDecks"], {
-        name: "Decks to sync",
-        desc: "Each ticked deck syncs with the Anki deck of the same name, with its subdecks.",
+        name: t("SETTINGS_ANKI_DECKS_NAME"),
+        desc: t("SETTINGS_ANKI_DECKS_DESC"),
         visible: () => Platform.isDesktopApp,
         render: (setting) => {
             const list = setting.controlEl.createDiv({ cls: "fs-anki-sync-decks" });
@@ -112,7 +113,7 @@ function decksRow(ctx: SettingsContext): SettingDefinition {
                 : [];
             const linked = ctx.settings.ankiLinkedDecks;
             const shown = [...new Set([...decks, ...linked])].sort((a, b) => a.localeCompare(b));
-            if (shown.length === 0) list.createSpan({ text: "No decks yet." });
+            if (shown.length === 0) list.createSpan({ text: t("SETTINGS_ANKI_DECKS_NONE") });
             for (const path of shown) {
                 const label = list.createEl("label");
                 const box = label.createEl("input", { type: "checkbox" });
@@ -126,9 +127,7 @@ function decksRow(ctx: SettingsContext): SettingDefinition {
                     if (clash !== null) {
                         box.checked = false;
                         const [name] = linkedAnkiDeckNames([path], tags);
-                        new Notice(
-                            `"${clash}" already syncs with the Anki deck "${name}". Untick it first to sync "${path}" instead.`,
-                        );
+                        new Notice(t("SETTINGS_ANKI_DECKS_CLASH", { clash, name, path }));
                         return;
                     }
                     if (box.checked) {
@@ -149,21 +148,21 @@ export function ankiSyncGroup(ctx: SettingsContext): SettingDefinitionItem[] {
     return [
         {
             type: "group",
-            heading: "Anki sync",
+            heading: t("SETTINGS_ANKI_HEADING"),
             items: [
                 {
-                    name: "Anki sync runs on the desktop app",
+                    name: t("SETTINGS_ANKI_DESKTOP_ONLY"),
                     visible: () => !Platform.isDesktopApp,
                 },
                 {
-                    name: "Sync with Anki",
-                    desc: "Keeps the cards of the ticked decks the same in Anki, both ways, while Anki is open with the AnkiConnect add-on.",
+                    name: t("SETTINGS_ANKI_SYNC_NAME"),
+                    desc: t("SETTINGS_ANKI_SYNC_DESC"),
                     visible: desktop,
                     control: { type: "toggle", key: "ankiSyncEnabled" },
                 },
                 {
-                    name: "AnkiConnect address",
-                    desc: "Where AnkiConnect listens. Change it only if you changed it in AnkiConnect.",
+                    name: t("SETTINGS_ANKI_ADDRESS_NAME"),
+                    desc: t("SETTINGS_ANKI_ADDRESS_DESC"),
                     visible: desktop,
                     control: {
                         type: "text",

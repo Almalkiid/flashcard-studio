@@ -2,6 +2,7 @@ import { App, Notice, Platform, PluginSettingTab, SettingDefinitionItem } from "
 
 import { SettingsManager } from "src/data/stored-data";
 import { STUDIO_ICON } from "src/icons/studio-icon";
+import { t } from "src/lang/translate";
 import { errorMessage, reportFailure } from "src/settings/actions";
 import { readControl, SettingsEnv, StoredKey, writeControl } from "src/settings/adapters";
 import type { SettingsContext } from "src/settings/context";
@@ -134,13 +135,13 @@ export class StudioSettingTab extends PluginSettingTab {
                 this.host,
                 this.env,
                 (effect, error) => {
-                    new Notice("Couldn't apply the change: " + errorMessage(error));
+                    new Notice(t("SETTINGS_TAB_APPLY_FAILED", { message: errorMessage(error) }));
                     console.error("Couldn't apply the settings change", effect, error);
                 },
             );
         } catch (error) {
             // Not expected, as every effect is caught above; this keeps the save and the watchers safe regardless.
-            new Notice("Couldn't apply the change: " + errorMessage(error));
+            new Notice(t("SETTINGS_TAB_APPLY_FAILED", { message: errorMessage(error) }));
             console.error("Couldn't apply the settings change", error);
         }
         await this.save();
@@ -164,7 +165,7 @@ export class StudioSettingTab extends PluginSettingTab {
         try {
             await run;
         } catch (error) {
-            new Notice("Couldn't save: " + errorMessage(error));
+            new Notice(t("SETTINGS_TAB_SAVE_FAILED", { message: errorMessage(error) }));
             console.error("Couldn't save the settings", error);
         }
     }

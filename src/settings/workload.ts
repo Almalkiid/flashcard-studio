@@ -1,6 +1,7 @@
 import { clamp, computeDecayFactor, default_w as defaultWeights } from "ts-fsrs";
 
 import type { StudioSettings } from "src/data/settings-model";
+import { t } from "src/lang/translate";
 import {
     DEFAULT_RELEARNING_STEPS,
     parseFsrsSteps,
@@ -46,7 +47,7 @@ export function estimateDailyReviews(
 
 /** The number of cards in words: "1 card", "20 cards", "1,500 cards". */
 export function cardsText(count: number): string {
-    return count === 1 ? "1 card" : `${count.toLocaleString()} cards`;
+    return count === 1 ? t("HOME_ONE_CARD") : t("HOME_CARDS", { count: count.toLocaleString() });
 }
 
 /** The settings the estimate depends on. */
@@ -86,12 +87,19 @@ export function workloadText(
         const reviews = reviewsAt(target / 100);
         if (reviews === null) return [];
         const rounded = Math.round(reviews);
-        return [`At ${target}%: ${rounded === 0 ? "less than 1" : "about " + rounded}.`];
+        return [
+            rounded === 0
+                ? t("SETTINGS_WORKLOAD_AT_LESS", { target })
+                : t("SETTINGS_WORKLOAD_AT_ABOUT", { target, count: rounded }),
+        ];
     });
     const main = Math.round(now);
+    const cards = cardsText(stabilities.length);
     const reviewsADay =
         main === 0
-            ? "Less than 1 review a day"
-            : `About ${main === 1 ? "1 review" : `${main} reviews`} a day`;
-    return [`${reviewsADay} for your ${cardsText(stabilities.length)}.`, ...sentences].join(" ");
+            ? t("SETTINGS_WORKLOAD_LESS", { cards })
+            : main === 1
+              ? t("SETTINGS_WORKLOAD_ONE", { cards })
+              : t("SETTINGS_WORKLOAD_MANY", { count: main, cards });
+    return [reviewsADay, ...sentences].join(" ");
 }
