@@ -64,7 +64,7 @@ const zh: IBaseLocale = {
     // 通知
     SYNC_TIME_TAKEN: "扫描完成，用时 ${t} 毫秒",
     NOTE_HAS_IGNORED_TAG: "该笔记带有被排除在复习之外的标签（请查看设置中的 Tags to skip）。",
-    NOTE_IN_IGNORED_FOLDER: "此笔记位于被跳过的文件夹中。请在设置中检查 Skipped folders。",
+    NOTE_IN_IGNORED_FOLDER: "此笔记位于被跳过的文件夹中。请在设置中检查“跳过的文件夹”。",
     PLEASE_TAG_NOTE: "请先给此笔记添加一个复习标签。这些标签列在设置的 Review tags 中。",
     RESPONSE_RECEIVED: "评分已保存。",
     NO_DECK_EXISTS: "没有名为 ${deckName} 的牌组。",

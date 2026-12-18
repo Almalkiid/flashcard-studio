@@ -4031,6 +4031,7 @@ body.fs-reduced-bottom-fade-mask {
     letter-spacing: 0.1em;
     text-align: start;
     text-transform: uppercase;
+    white-space: nowrap;
     color: var(--fs-text-3);
     background: transparent;
   }

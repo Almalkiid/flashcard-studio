@@ -327,7 +327,7 @@ const de: IBaseLocale = {
     EXPORT_REVLOG_EMPTY: "Es gibt noch keinen Wiederholungsverlauf zum Exportieren.",
     CUSTOM_STUDY: "Individuell lernen",
     CUSTOM_STUDY_LIMITS_OFF:
-        "Die Tageslimits sind in den Einstellungen unter „Scheduling“ ausgeschaltet, daher gibt es nichts zu erhöhen.",
+        "Die Tageslimits sind in den Einstellungen unter „Zeitplanung“ ausgeschaltet, daher gibt es nichts zu erhöhen.",
     CUSTOM_STUDY_INCREASE_NEW: "Heutiges Limit für neue Karten erhöhen",
     CUSTOM_STUDY_INCREASE_NEW_DESC:
         "Erlaubt heute mehr neue Karten. Das wird morgen zurückgesetzt.",

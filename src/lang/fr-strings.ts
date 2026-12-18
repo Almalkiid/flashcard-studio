@@ -69,7 +69,7 @@ const fr: IBaseLocale = {
     NOTE_HAS_IGNORED_TAG:
         "La note porte une étiquette exclue de la révision (voir les paramètres).",
     NOTE_IN_IGNORED_FOLDER:
-        "Cette note se trouve dans un dossier ignoré. Vérifiez les «\u00a0Skipped folders\u00a0» dans les paramètres.",
+        "Cette note se trouve dans un dossier ignoré. Vérifiez les «\u00a0Dossiers ignorés\u00a0» dans les paramètres.",
     PLEASE_TAG_NOTE:
         "Donnez d'abord à cette note l'une de vos étiquettes de révision. Elles sont listées dans les paramètres.",
     RESPONSE_RECEIVED: "Évaluation enregistrée.",

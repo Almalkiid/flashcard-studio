@@ -66,7 +66,7 @@ const pt: IBaseLocale = {
     SYNC_TIME_TAKEN: "Varredura concluída em ${t} ms",
     NOTE_HAS_IGNORED_TAG: "A nota tem uma etiqueta excluída da revisão (veja as configurações).",
     NOTE_IN_IGNORED_FOLDER:
-        'Esta nota está em uma pasta ignorada. Veja "Skipped folders" nas configurações.',
+        'Esta nota está em uma pasta ignorada. Veja "Pastas ignoradas" nas configurações.',
     PLEASE_TAG_NOTE:
         "Adicione primeiro uma das suas etiquetas de revisão a esta nota. Elas estão listadas nas configurações.",
     RESPONSE_RECEIVED: "Avaliação salva.",
