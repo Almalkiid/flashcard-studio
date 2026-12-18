@@ -370,6 +370,9 @@
         letter-spacing: 0.1em;
         text-align: start;
         text-transform: uppercase;
+        /* A heading stays on one line. Where a script has no spaces (Japanese, Chinese), a cell may otherwise break
+           between any two characters, and the narrow number columns then show one character per line */
+        white-space: nowrap;
         color: var(--fs-text-3);
         background: transparent;
     }
