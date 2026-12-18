@@ -16,6 +16,11 @@ const context: FieldConversionContext = {
 const convert = (html: string, plainText = false): string =>
     fieldToMarkdown(html, context, plainText);
 
+test("only a math cloze hint can lose its plain-text wrapper, never its answer", () => {
+    const formula = "\\({{c1::\\text{Width #1}{} }} + {{c2::x::\\text{A &amp; B}{} }}\\)";
+    expect(convert(formula)).toBe("${{c1::\\text{Width #1}{} }} + {{c2::x::A & B}}$");
+});
+
 describe("findMediaReferences", () => {
     test("finds images, sounds, audio and video, with any quotes", () => {
         const html =

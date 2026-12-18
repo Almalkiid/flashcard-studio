@@ -71,7 +71,7 @@ export function splitClozes(text: string, latexClozes = false): Piece[] | null {
         } else if (open.length > 0 && text.startsWith("}}", i)) {
             flush();
             const closed = open.pop();
-            if (closed.hint !== null && closed.firstSpan >= 0) {
+            if (closed && closed.hint !== null && closed.firstSpan >= 0) {
                 (pieces[closed.firstSpan] as ClozeSpan).hint = closed.hint;
             }
             i += 2;
@@ -102,25 +102,34 @@ export function overlappingLabel(ids: number[]): string {
     return letters.join("");
 }
 
+// Restrict both transformations to the second :: of a cloze. The answer may itself
+// contain a TeX text group or a matrix, and must pass through unchanged.
+const MATH_HINT = /(\{\{c\d+::(?:(?!\{\{c|\}\}|::)[\s\S])*::)((?:(?!\{\{c|\}\})[\s\S])+)(?=\}\})/g;
+
 // Anki displays hints inside a formula as bare TeX. Keep plain labels such as "Width #1"
 // in text mode. Do this only when rendering the field, after computing the note identity.
 // The empty group distinguishes our wrapper on import. The space keeps Anki's closing
 // braces separate from the final TeX brace.
 export function renderMathHints(tex: string): string {
     if (!tex.includes("{{c") || !/[&#]/.test(tex)) return tex;
-    return tex.replace(
-        /(\{\{c\d+::(?:(?!\{\{c|\}\}|::)[\s\S])*::)([^{}\\_^]+)(?=\}\})/g,
-        (raw, prefix: string, hint: string) =>
-            /[&#]/.test(hint) ? prefix + "\\text{" + hint + "}{} " : raw,
+    return tex.replace(MATH_HINT, (raw, prefix: string, hint: string) =>
+        /[&#]/.test(hint) && !/[{}\\_^]/.test(hint) ? prefix + "\\text{" + hint + "}{} " : raw,
     );
+}
+
+/** Undo the presentation wrapper before sync compares fields or the importer reads clozes. */
+export function restoreMathHints(tex: string): string {
+    if (!tex.includes("{{c") || !/[&#]/.test(tex)) return tex;
+    return tex.replace(MATH_HINT, (raw, prefix: string, hint: string) => {
+        const wrapped = /^\\text\{([^{}\\_^]+)\}\{\} $/.exec(hint);
+        return wrapped && /[&#]/.test(wrapped[1]) ? prefix + wrapped[1] : raw;
+    });
 }
 
 /** Include an empty hint when needed so a following TeX group is never consumed as a hint. */
 export function asMathCloze(piece: ClozeSpan, label: string | null): string {
     const number = label === null ? "" : `[${label}]`;
-    const wrapped = /^\\text\{([^{}\\_^]+)\}\{\} $/.exec(piece.hint);
-    const hint = wrapped && /[&#]/.test(wrapped[1]) ? wrapped[1] : piece.hint;
-    return `\\cloze${number}{${piece.text}}{${hint}}`;
+    return `\\cloze${number}{${piece.text}}{${piece.hint}}`;
 }
 
 /**

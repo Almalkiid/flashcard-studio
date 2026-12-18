@@ -11,11 +11,17 @@ on:
             - "src/scheduling/review/review-session.ts"
             - "src/settings/definitions/**"
             - "src/math/**"
+            - "src/occlusion/**"
+            - "src/anki-sync/**"
+            - "src/import-export/**"
             - "tests/e2e/specs/desktop.e2e.ts"
             - "tests/e2e/specs/exam.e2e.ts"
             - "tests/e2e/specs/settings.e2e.ts"
             - "tests/e2e/specs/image-cloze.e2e.ts"
             - "tests/e2e/specs/smart-study.e2e.ts"
+            - "tests/e2e/specs/anki-sync.e2e.ts"
+            - "tests/e2e/specs/card-syntax-latex.e2e.ts"
+            - "tests/e2e/specs/smoke.e2e.ts"
 
 permissions:
     contents: read
@@ -24,6 +30,10 @@ jobs:
     study:
         runs-on: ubuntu-latest
         timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                suite: [cards, navigation]
         steps:
             - uses: actions/checkout@v7
               with:
@@ -39,15 +49,17 @@ jobs:
             - name: Exercise the plugin with disposable desktop and mobile vaults
               env:
                   WDIO_MAX_INSTANCES: "1"
+                  SUITE: ${{ matrix.suite }}
               run: |
                   node esbuild.config.mjs production
                   node tests/e2e/stage-plugin.mjs
-                  xvfb-run -a pnpm exec wdio run ./wdio.conf.mts \
-                    --spec ./tests/e2e/specs/smoke.e2e.ts \
-                    --spec ./tests/e2e/specs/smart-study.e2e.ts \
-                    --spec ./tests/e2e/specs/image-cloze.e2e.ts \
-                    --spec ./tests/e2e/specs/card-syntax-latex.e2e.ts \
-                    --spec ./tests/e2e/specs/settings.e2e.ts \
-                    --spec ./tests/e2e/specs/desktop.e2e.ts \
-                    --spec ./tests/e2e/specs/exam.e2e.ts \
-                    --spec ./tests/e2e/specs/anki-sync.e2e.ts
+                  if [[ "$SUITE" == cards ]]; then
+                    specs=(image-cloze card-syntax-latex anki-sync smart-study smoke)
+                  else
+                    specs=(settings desktop exam)
+                  fi
+                  args=()
+                  for spec in "${specs[@]}"; do
+                    args+=(--spec "./tests/e2e/specs/$spec.e2e.ts")
+                  done
+                  xvfb-run -a pnpm exec wdio run ./wdio.conf.mts "${args[@]}"

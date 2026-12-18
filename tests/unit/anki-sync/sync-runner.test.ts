@@ -53,6 +53,11 @@ const noteWithGuid = (fake: FakeAnki, guid: string): FakeNote => {
 describe("SyncRunner pass", () => {
     test.each([
         ["$x=\\cloze{2}{root}$ and ==answer==", "$x=\\cloze[2]{2}{root}$ and ==1;;answer=="],
+        [
+            "$x=\\cloze{2}{Width #1}$ and ==answer==",
+            "$x=\\cloze[2]{2}{Width #1}$ and ==1;;answer==",
+        ],
+        ["$x=\\cloze{2}{A & B}$ and ==answer==", "$x=\\cloze[2]{2}{A & B}$ and ==1;;answer=="],
         ["==Country== $\\cloze{2}$", "==1;;Country== $\\cloze[2]{2}{}$"],
     ])(
         "a mixed math cloze keeps its ordinals after a pull and stays quiet after restart: %s",
