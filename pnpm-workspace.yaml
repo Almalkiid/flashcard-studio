@@ -24,6 +24,8 @@ minimumReleaseAgeExclude:
     - basic-ftp@6.2.1
     - shell-quote@1.11.0
     - handlebars@4.7.10
+    - "@isaacs/nonrecursive-glob-match@1.1.8"
+    - minimatch@11.0.18
 
 onlyBuiltDependencies:
     - "."
@@ -31,6 +33,11 @@ onlyBuiltDependencies:
 overrides:
     basic-ftp@<=6.2.0: ^6.2.1
     cross-spawn@<6.0.6: ^6.0.6
+    fflate@>=0.8.0 <0.8.4: 0.8.4
+    # These validator and glob versions support the minimatch 11 API.
+    eslint-plugin-json-schema-validator@5.1.0: 5.5.1
+    glob@10.5.0: 14.0.7
+    minimatch@>=7.0.0 <11.0.14: 11.0.18
     moment@>=2.29.2 <2.31.0: ^2.31.0
     serialize-javascript@<=7.0.2: ^7.0.3
     serialize-javascript@>=5.0.0 <7.0.5: ^7.0.5
