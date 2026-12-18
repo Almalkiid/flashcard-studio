@@ -1,6 +1,7 @@
 import type { SettingDefinitionItem } from "obsidian";
 
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { t } from "src/lang/translate";
 import type { SettingsContext } from "src/settings/context";
 import { wholeNumberError } from "src/settings/validators";
 
@@ -11,15 +12,15 @@ export function remindersGroup(ctx: SettingsContext): SettingDefinitionItem[] {
     return [
         {
             type: "group",
-            heading: "Reminders",
+            heading: t("SETTINGS_REMINDERS_HEADING"),
             items: [
                 {
-                    name: "Review reminders",
-                    desc: "Check for due cards now and then, and remind you.",
+                    name: t("SETTINGS_REMINDERS_ENABLE_NAME"),
+                    desc: t("SETTINGS_REMINDERS_ENABLE_DESC"),
                     control: { type: "toggle", key: "enableReviewReminders" },
                 },
                 {
-                    name: "Check every (minutes)",
+                    name: t("SETTINGS_REMINDERS_INTERVAL_NAME"),
                     control: {
                         type: "number",
                         key: "reviewReminderIntervalMinutes",
@@ -31,29 +32,29 @@ export function remindersGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                     },
                 },
                 {
-                    name: "Check at startup",
+                    name: t("SETTINGS_REMINDERS_STARTUP_NAME"),
                     control: { type: "toggle", key: "reviewReminderCheckOnStartup", disabled: off },
                 },
                 {
-                    name: "Reminder text",
-                    desc: "Empty uses the built-in message.",
+                    name: t("SETTINGS_REMINDERS_TEXT_NAME"),
+                    desc: t("SETTINGS_REMINDERS_TEXT_DESC"),
                     control: { type: "text", key: "reviewReminderMessage", disabled: off },
                 },
                 {
-                    name: "Open the review",
+                    name: t("SETTINGS_REMINDERS_OPEN_NAME"),
                     control: { type: "toggle", key: "reviewReminderAutoOpen", disabled: off },
                 },
                 {
-                    name: "Show a notice",
+                    name: t("SETTINGS_REMINDERS_NOTICE_NAME"),
                     control: { type: "toggle", key: "reviewReminderShowNotice", disabled: off },
                 },
                 {
-                    name: "Play a sound",
+                    name: t("SETTINGS_REMINDERS_SOUND_NAME"),
                     visible: onComputer,
                     control: { type: "toggle", key: "reviewReminderPlaySound", disabled: off },
                 },
                 {
-                    name: "Bounce the dock icon",
+                    name: t("SETTINGS_REMINDERS_DOCK_NAME"),
                     visible: onComputer,
                     control: { type: "toggle", key: "reviewReminderBounceDock", disabled: off },
                 },

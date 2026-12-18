@@ -1,6 +1,8 @@
 import "src/settings/settings.css";
 import { App, ButtonComponent, Modal, Setting } from "obsidian";
 
+import { t } from "src/lang/translate";
+
 export interface TextPromptOptions {
     title: string;
     placeholder: string;
@@ -53,11 +55,11 @@ export class TextPromptModal extends Modal {
             .addButton((button) => {
                 this.addButton = button;
                 button
-                    .setButtonText("Add")
+                    .setButtonText(t("SETTINGS_ADD"))
                     .setCta()
                     .onClick(() => void this.submit());
             })
-            .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
+            .addButton((button) => button.setButtonText(t("CANCEL")).onClick(() => this.close()));
         this.refreshAdd();
         input.focus();
     }

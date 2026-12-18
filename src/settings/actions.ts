@@ -2,6 +2,7 @@ import { Notice } from "obsidian";
 
 import { DataStore } from "src/data/data-store/store";
 import { importLegacySettings } from "src/data/legacy-settings-migration";
+import { t } from "src/lang/translate";
 import type { StoredKey } from "src/settings/adapters";
 import type { SettingsContext } from "src/settings/context";
 import { resetSettingsInPlace } from "src/settings/fresh-defaults";
@@ -14,7 +15,7 @@ export function errorMessage(error: unknown): string {
 
 /** Says that an action did not finish and why, in a notice and in the console; for a task nobody awaits. */
 export function reportFailure(error: unknown): void {
-    new Notice("Couldn't finish: " + errorMessage(error));
+    new Notice(t("SETTINGS_ACTION_FAILED", { message: errorMessage(error) }));
     console.error("Couldn't finish the action", error);
 }
 
@@ -26,7 +27,7 @@ export async function resetAllSettings(ctx: SettingsContext): Promise<void> {
     const changed = resetSettingsInPlace(ctx.settings);
     await ctx.commit(changed);
     ctx.rebuild();
-    new Notice("Settings reset.");
+    new Notice(t("SETTINGS_ACTION_RESET_DONE"));
 }
 
 /**
@@ -82,7 +83,7 @@ export async function moveCommentsIntoCallouts(_ctx: SettingsContext): Promise<v
     const skipped = await DataStore.instance.fileModifier.migrateCommentsToCallouts();
     new Notice(
         skipped
-            ? `Schedules moved. ${skipped} stayed where they were, in a table or a list.`
-            : "Schedules moved.",
+            ? t("SETTINGS_ACTION_MOVED_SKIPPED", { count: skipped })
+            : t("SETTINGS_ACTION_MOVED"),
     );
 }

@@ -1,6 +1,8 @@
 import "src/settings/settings.css";
 import { App, ButtonComponent, Modal, Setting } from "obsidian";
 
+import { t } from "src/lang/translate";
+
 /** Edits the start and end marker of card regions. Any pair works, the same marker twice included, and empty means off. */
 export class CardRegionsModal extends Modal {
     private saving = false;
@@ -17,31 +19,36 @@ export class CardRegionsModal extends Modal {
     }
 
     onOpen(): void {
-        this.setTitle("Card regions");
+        this.setTitle(t("SETTINGS_FORMATS_REGIONS_NAME"));
         const { contentEl } = this;
         contentEl.empty();
 
         contentEl.createEl("p", {
-            text: "Cards outside the markers stop being found, and their schedules stay in the note until you add the markers around them.",
+            text: t("SETTINGS_FORMATS_REGIONS_MODAL_NOTE"),
         });
         const startInput = this.addField(
-            "Start marker",
+            t("SETTINGS_FORMATS_REGIONS_START"),
             "+++",
             this.start,
             (value) => (this.start = value),
         );
-        this.addField("End marker", "---", this.end, (value) => (this.end = value));
+        this.addField(
+            t("SETTINGS_FORMATS_REGIONS_END"),
+            "---",
+            this.end,
+            (value) => (this.end = value),
+        );
         this.errorEl = contentEl.createDiv({ cls: "fs-text-prompt-error" });
 
         new Setting(contentEl)
             .addButton((button) => {
                 this.saveButton = button;
                 button
-                    .setButtonText("Save")
+                    .setButtonText(t("SAVE"))
                     .setCta()
                     .onClick(() => void this.submit());
             })
-            .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
+            .addButton((button) => button.setButtonText(t("CANCEL")).onClick(() => this.close()));
         startInput.focus();
     }
 

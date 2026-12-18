@@ -69,7 +69,7 @@ const fr: IBaseLocale = {
     NOTE_HAS_IGNORED_TAG:
         "La note porte une étiquette exclue de la révision (voir les paramètres).",
     NOTE_IN_IGNORED_FOLDER:
-        "Cette note se trouve dans un dossier ignoré. Vérifiez les «\u00a0Skipped folders\u00a0» dans les paramètres.",
+        "Cette note se trouve dans un dossier ignoré. Vérifiez les «\u00a0Dossiers ignorés\u00a0» dans les paramètres.",
     PLEASE_TAG_NOTE:
         "Donnez d'abord à cette note l'une de vos étiquettes de révision. Elles sont listées dans les paramètres.",
     RESPONSE_RECEIVED: "Évaluation enregistrée.",
@@ -1173,6 +1173,426 @@ const fr: IBaseLocale = {
         "${count} note(s) sont supprimées dans Anki, avec leur historique de révision. Impossible de défaire ici.",
     ANKI_CONFIRM_DELETE_IN_OBSIDIAN:
         "${count} carte(s) sont supprimées de vos notes, avec leurs planifications. Impossible de défaire ici.",
+    SETTINGS_ON: "Activé",
+    SETTINGS_OFF: "Désactivé",
+    SETTINGS_NONE: "Aucun",
+    SETTINGS_RESTORE_DEFAULTS: "Rétablir les valeurs par défaut",
+    SETTINGS_RESTORE_TITLE: "Rétablir les valeurs par défaut\u00a0?",
+    SETTINGS_RESTORE_BODY: "Ces options reviennent à leur état d'une nouvelle installation.",
+    SETTINGS_SOURCES_NEGATED_WARNING: "Commence par !\u00a0: ignore tous les autres dossiers",
+    SETTINGS_SOURCES_FOLDERS_HEADING: "Dossiers et motifs",
+    SETTINGS_SOURCES_FOLDERS_EMPTY: "Aucun dossier n'est ignoré.",
+    SETTINGS_SOURCES_FOLDER_ADD: "Ajouter un dossier",
+    SETTINGS_SOURCES_FOLDER_MODAL_TITLE: "Ignorer un dossier",
+    SETTINGS_SOURCES_FOLDER_PLACEHOLDER: "Templates ou **/*.excalidraw.md",
+    SETTINGS_SOURCES_SKIPPED_NAME: "Dossiers ignorés",
+    SETTINGS_SOURCES_SKIPPED_DESC:
+        "Dossiers, ou motifs comme **/*.excalidraw.md, qui ne sont jamais analysés à la recherche de cartes ou de notes.",
+    SETTINGS_SOURCES_FOLDER_ONE: "1 dossier",
+    SETTINGS_SOURCES_FOLDER_MANY: "${count} dossiers",
+    SETTINGS_SOURCES_TAGS_NAME: "Étiquettes des cartes mémoire",
+    SETTINGS_SOURCES_TAGS_DESC:
+        "Les notes portant l'une de ces étiquettes contiennent des cartes mémoire. Séparez les étiquettes par des espaces.",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_NAME: "Utiliser les dossiers comme paquets",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_DESC:
+        "Chaque dossier devient un paquet, à la place de l'étiquette.",
+    SETTINGS_TAGS_TO_SKIP: "Étiquettes à ignorer",
+    SETTINGS_SOURCES_TAGS_SKIP_DESC:
+        "Les notes portant l'une de ces étiquettes ne produisent jamais de cartes mémoire.",
+    SETTINGS_NOTE_REVIEW_HEADING: "Révision des notes",
+    SETTINGS_NOTE_REVIEW_TAGS_NAME: "Étiquettes de révision",
+    SETTINGS_NOTE_REVIEW_TAGS_DESC:
+        "Les notes portant l'une de ces étiquettes entrent dans la révision des notes.",
+    SETTINGS_NOTE_REVIEW_TAGS_SKIP_DESC:
+        "Les notes portant l'une de ces étiquettes restent hors de la révision des notes.",
+    SETTINGS_NOTE_REVIEW_DATE_NAME: "Format de date",
+    SETTINGS_NOTE_REVIEW_DATE_DESC:
+        "Comment les dates d'échéance s'affichent dans le volet de révision, au format Moment.js.",
+    SETTINGS_NOTE_REVIEW_NEXT_NAME: "Ouvrir la note suivante",
+    SETTINGS_NOTE_REVIEW_NEXT_DESC:
+        "Après l'évaluation d'une note, ouvre la prochaine note à réviser.",
+    SETTINGS_NOTE_REVIEW_RANDOM_NAME: "Ordre aléatoire",
+    SETTINGS_NOTE_REVIEW_RANDOM_DESC:
+        "Choisit les notes à réviser au hasard plutôt que selon leur nombre de liens.",
+    SETTINGS_NOTE_REVIEW_STARTUP_NAME: "Volet de révision au démarrage",
+    SETTINGS_NOTE_REVIEW_STARTUP_DESC:
+        "Ouvre le volet de révision des notes au démarrage d'Obsidian.",
+    SETTINGS_NOTE_REVIEW_DAYS_NAME: "Jours affichés dans le volet",
+    SETTINGS_NOTE_REVIEW_DAYS_DESC:
+        "Les notes à réviser plus tard que cela n'apparaissent pas dans le volet.",
+    SETTINGS_REMINDERS_HEADING: "Rappels",
+    SETTINGS_REMINDERS_ENABLE_NAME: "Rappels de révision",
+    SETTINGS_REMINDERS_ENABLE_DESC:
+        "Vérifie de temps en temps s'il y a des cartes à réviser et vous le rappelle.",
+    SETTINGS_REMINDERS_INTERVAL_NAME: "Vérifier toutes les (minutes)",
+    SETTINGS_REMINDERS_STARTUP_NAME: "Vérifier au démarrage",
+    SETTINGS_REMINDERS_TEXT_NAME: "Texte du rappel",
+    SETTINGS_REMINDERS_TEXT_DESC: "Laissez vide pour utiliser le message par défaut.",
+    SETTINGS_REMINDERS_OPEN_NAME: "Ouvrir la révision",
+    SETTINGS_REMINDERS_NOTICE_NAME: "Afficher une notification",
+    SETTINGS_REMINDERS_SOUND_NAME: "Jouer un son",
+    SETTINGS_REMINDERS_DOCK_NAME: "Faire rebondir l'icône du Dock",
+    SETTINGS_DATA_NO_UNDO: "Cette action est irréversible. Sauvegardez d'abord votre coffre.",
+    SETTINGS_DATA_DELETE_ALL_NAME: "Effacer toutes les planifications",
+    SETTINGS_DATA_DELETE_ALL_TITLE: "Effacer toutes les planifications\u00a0?",
+    SETTINGS_DATA_DELETE_NOTES_NAME: "Effacer les planifications des notes",
+    SETTINGS_DATA_DELETE_NOTES_TITLE: "Effacer les planifications des notes\u00a0?",
+    SETTINGS_DATA_DELETE_CARDS_NAME: "Effacer les planifications des cartes",
+    SETTINGS_DATA_DELETE_CARDS_TITLE: "Effacer les planifications des cartes\u00a0?",
+    SETTINGS_DATA_HEADING: "Données",
+    SETTINGS_DATA_LOG_FOLDER_NAME: "Dossier du journal de révision",
+    SETTINGS_DATA_LOG_FOLDER_DESC:
+        "Chaque réponse y est consignée, dans un fichier par appareil et par mois, pour que la synchronisation n'entre jamais en conflit.",
+    SETTINGS_DATA_SAME_LINE_NAME: "Planification sur la dernière ligne de la carte",
+    SETTINGS_DATA_SAME_LINE_DESC:
+        "Préserve les listes en écrivant la planification sur la même ligne.",
+    SETTINGS_DATA_CALLOUT_NAME: "Masquer les planifications dans un encadré",
+    SETTINGS_DATA_CALLOUT_DESC:
+        "Les nouvelles planifications vont dans un encadré replié plutôt que dans un commentaire.",
+    SETTINGS_DATA_MOVE_NAME: "Déplacer les planifications existantes dans des encadrés",
+    SETTINGS_DATA_MOVE_DESC: "Réécrit toutes les notes du coffre. Faites d'abord une sauvegarde.",
+    SETTINGS_DATA_MOVE_TITLE: "Déplacer toutes les planifications dans des encadrés\u00a0?",
+    SETTINGS_DATA_MOVE_BODY:
+        "Cela réécrit chaque note de votre coffre qui contient une planification. Faites d'abord une sauvegarde.",
+    SETTINGS_DATA_IMPORT_NAME: "Importer depuis Spaced Repetition",
+    SETTINGS_DATA_IMPORT_DESC:
+        "Copie les paramètres de l'extension Spaced Repetition de ce coffre.",
+    SETTINGS_DATA_IMPORT_TITLE: "Importer depuis Spaced Repetition\u00a0?",
+    SETTINGS_DATA_IMPORT_BODY:
+        "Vos options sont remplacées par ses paramètres, y compris l'algorithme. Cette action est irréversible.",
+    SETTINGS_DATA_DELETE_HEADING: "Effacer les planifications",
+    SETTINGS_DATA_REMOVE_TAGS_NAME: "Retirer aussi les étiquettes",
+    SETTINGS_DATA_REMOVE_TAGS_DESC:
+        "Retire les étiquettes de cartes mémoire et de révision en même temps que les planifications.",
+    SETTINGS_DATA_RESET_HEADING: "Réinitialisation",
+    SETTINGS_DATA_RESET_NAME: "Réinitialiser tous les paramètres",
+    SETTINGS_DATA_RESET_DESC:
+        "Revient à l'état d'une nouvelle installation. Vos cartes et planifications sont conservées.",
+    SETTINGS_DATA_RESET_TITLE: "Réinitialiser tous les paramètres\u00a0?",
+    SETTINGS_DATA_RESET_BODY:
+        "Chaque option revient à l'état d'une nouvelle installation. Vos notes, cartes et votre historique de révision ne sont pas touchés.",
+    SETTINGS_DATA_DEVELOPER_HEADING: "Développeur",
+    SETTINGS_DATA_LOG_SCHEDULING_NAME: "Journaliser les détails de planification",
+    SETTINGS_DATA_LOG_SCHEDULING_DESC:
+        "Écrit des détails supplémentaires dans la console de développement après chaque analyse.",
+    SETTINGS_DATA_LOG_PARSER_NAME: "Journaliser les détails de l'analyseur",
+    SETTINGS_DATA_LOG_PARSER_DESC:
+        "Écrit dans la console de développement la manière dont chaque note est lue.",
+    SETTINGS_DATA_HELP_HEADING: "Aide",
+    SETTINGS_DATA_DOCS: "Documentation",
+    SETTINGS_DATA_REPORT: "Signaler un problème",
+    SETTINGS_DATA_DISCUSSIONS: "Discussions",
+    SETTINGS_DATA_RELEASES: "Notes de version",
+    SETTINGS_DISPLAY_STATUS_BAR_NAME: "Barre d'état",
+    SETTINGS_DISPLAY_STATUS_ITEMS_NAME: "Éléments de la barre d'état",
+    SETTINGS_DISPLAY_STATUS_ITEMS_DESC:
+        "Affiche les compteurs de l'extension dans la barre d'état.",
+    SETTINGS_DISPLAY_DUE_CARDS_NAME: "Cartes à réviser",
+    SETTINGS_DISPLAY_DUE_NOTES_NAME: "Notes à réviser",
+    SETTINGS_DISPLAY_UPDATE_NAME: "Avis de mise à jour",
+    SETTINGS_DISPLAY_UPDATE_DESC: "Vérifie sur GitHub si une version plus récente existe.",
+    SETTINGS_DISPLAY_LOOK_NAME: "Apparence",
+    SETTINGS_DISPLAY_LOOK_DESC:
+        "Studio est le design complet\u00a0; Classic garde l'apparence simple.",
+    SETTINGS_DISPLAY_LOOK_STUDIO: "Studio",
+    SETTINGS_DISPLAY_LOOK_CLASSIC: "Classic",
+    SETTINGS_DISPLAY_DESKTOP_NAME: "Disposition bureau",
+    SETTINGS_DISPLAY_DESKTOP_DESC:
+        "Ouvre Studio dans un onglet complet avec barre latérale et tableau de bord.",
+    SETTINGS_DISPLAY_NAME_NAME: "Votre nom",
+    SETTINGS_DISPLAY_NAME_DESC: "Utilisé dans le message d'accueil de l'écran d'accueil.",
+    SETTINGS_DISPLAY_TAB_NAME: "Ouvrir dans un onglet",
+    SETTINGS_DISPLAY_TAB_DESC:
+        "Ouvre la révision dans un onglet plutôt que dans une fenêtre contextuelle.",
+    SETTINGS_DISPLAY_HEIGHT_NAME: "Hauteur de la fenêtre",
+    SETTINGS_DISPLAY_HEIGHT_DESC: "Taille de la fenêtre contextuelle de révision.",
+    SETTINGS_DISPLAY_WIDTH_NAME: "Largeur de la fenêtre",
+    SETTINGS_DISPLAY_CONTEXT_NAME: "Afficher l'origine d'une carte",
+    SETTINGS_DISPLAY_CONTEXT_DESC:
+        "Le titre de la note et les titres de section au-dessus de chaque carte.",
+    SETTINGS_DISPLAY_EXPAND_NAME: "Déplier les paquets",
+    SETTINGS_DISPLAY_EXPAND_DESC:
+        "Les listes de paquets s'affichent avec tous les sous-paquets ouverts.",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_NAME:
+        "Masquer les commentaires de planification pendant la modification",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_DESC:
+        "L'aperçu en direct masque les commentaires <!--SR:...-->, sauf sur la ligne que vous modifiez.",
+    SETTINGS_DISPLAY_HOTKEYS_NAME: "Raccourcis personnalisés",
+    SETTINGS_DISPLAY_HOTKEYS_DESC:
+        "Répondez avec vos propres raccourcis de la liste des raccourcis d'Obsidian plutôt qu'avec les touches numériques.",
+    SETTINGS_DISPLAY_RATE_MENU_NAME: "Évaluer les notes depuis le menu du fichier",
+    SETTINGS_DISPLAY_DELETE_MENU_NAME: "Effacer les planifications depuis le menu du fichier",
+    SETTINGS_DISPLAY_DELETE_BUTTON_NAME: "Bouton de suppression sur les cartes",
+    SETTINGS_DISPLAY_HEADING: "Affichage",
+    SETTINGS_AI_HEADING: "Cartes IA",
+    SETTINGS_AI_PROVIDER_NAME: "Fournisseur",
+    SETTINGS_AI_PROVIDER_XAI: "xAI (Grok)",
+    SETTINGS_AI_PROVIDER_OPENROUTER: "OpenRouter (de nombreux modèles, une seule clé)",
+    SETTINGS_AI_PROVIDER_COMPATIBLE: "Serveur compatible (comme Ollama)",
+    SETTINGS_AI_MODEL_NAME: "Modèle",
+    SETTINGS_AI_MODEL_DESC: "Le nom exact du modèle.",
+    SETTINGS_AI_SERVER_NAME: "Adresse du serveur",
+    SETTINGS_AI_SERVER_DESC: "Jusqu'à /chat/completions, non compris.",
+    SETTINGS_AI_KEY_NAME: "Clé API",
+    SETTINGS_AI_KEY_DESC:
+        "Choisissez ou ajoutez une clé dans le stockage secret d'Obsidian. Un serveur local n'en a généralement pas besoin.",
+    SETTINGS_ANKI_STATUS_NAME: "État",
+    SETTINGS_ANKI_STATUS_OFF: "La synchronisation Anki est désactivée.",
+    SETTINGS_ANKI_CHECK_BUTTON: "Vérifier",
+    SETTINGS_ANKI_PROFILE_NAME: "Profil Anki",
+    SETTINGS_ANKI_PROFILE_NOT_LINKED:
+        "Pas encore lié. La première synchronisation lie le profil ouvert dans Anki.",
+    SETTINGS_ANKI_PROFILE_LINKED:
+        "Les cartes se synchronisent avec le profil Anki «\u00a0${profile}\u00a0».",
+    SETTINGS_ANKI_PROFILE_USE_BUTTON: "Utiliser le profil ouvert",
+    SETTINGS_ANKI_PROFILE_USE_TITLE: "Utiliser le profil ouvert dans Anki\u00a0?",
+    SETTINGS_ANKI_PROFILE_USE_BODY:
+        "Désormais, ce coffre se synchronise avec le profil ouvert dans Anki. Ses cartes liées y sont ajoutées à la prochaine synchronisation. L'autre profil n'est pas modifié.",
+    SETTINGS_ANKI_DECKS_NAME: "Paquets à synchroniser",
+    SETTINGS_ANKI_DECKS_DESC:
+        "Chaque paquet coché se synchronise avec le paquet Anki du même nom, sous-paquets compris.",
+    SETTINGS_ANKI_DECKS_NONE: "Aucun paquet pour le moment.",
+    SETTINGS_ANKI_DECKS_CLASH:
+        "«\u00a0${clash}\u00a0» se synchronise déjà avec le paquet Anki «\u00a0${name}\u00a0». Décochez-le d'abord pour synchroniser «\u00a0${path}\u00a0» à la place.",
+    SETTINGS_ANKI_HEADING: "Synchronisation Anki",
+    SETTINGS_ANKI_DESKTOP_ONLY: "La synchronisation Anki fonctionne dans l'application de bureau",
+    SETTINGS_ANKI_SYNC_NAME: "Synchroniser avec Anki",
+    SETTINGS_ANKI_SYNC_DESC:
+        "Garde les cartes des paquets cochés identiques dans Anki, dans les deux sens, tant qu'Anki est ouvert avec le module AnkiConnect.",
+    SETTINGS_ANKI_ADDRESS_NAME: "Adresse d'AnkiConnect",
+    SETTINGS_ANKI_ADDRESS_DESC:
+        "L'adresse sur laquelle AnkiConnect écoute. Ne la modifiez que si vous l'avez modifiée dans AnkiConnect.",
+    SETTINGS_FORMATS_REGIONS_AFTER_START:
+        "Les cartes multilignes et à trous ne sont trouvées qu'après le premier ${start}.",
+    SETTINGS_FORMATS_REGIONS_PAIRS:
+        "Les cartes multilignes et à trous ne sont trouvées qu'entre des paires de lignes ${start}.",
+    SETTINGS_FORMATS_REGIONS_BETWEEN:
+        "Les cartes multilignes et à trous ne sont trouvées qu'entre ${start} et ${end}.",
+    SETTINGS_FORMATS_REGIONS_END_ONLY:
+        "Les cartes multilignes et à trous se terminent à une ligne contenant ${end}.",
+    SETTINGS_FORMATS_REGIONS_OFF:
+        "Désactivé\u00a0: les cartes sont trouvées n'importe où dans une note.",
+    SETTINGS_FORMATS_REGIONS_NAME: "Zones des cartes",
+    SETTINGS_FORMATS_PATTERNS_HEADING: "Motifs",
+    SETTINGS_FORMATS_PATTERNS_EMPTY:
+        "Aucun motif à trous\u00a0: les cartes à trous sont désactivées.",
+    SETTINGS_FORMATS_PATTERN_ADD: "Ajouter un motif",
+    SETTINGS_FORMATS_PATTERN_MODAL_TITLE: "Ajouter un motif à trous",
+    SETTINGS_FORMATS_PATTERNS_NAME: "Motifs à trous",
+    SETTINGS_FORMATS_PATTERNS_DESC:
+        "Écrivez answer à l'endroit du texte masqué, [123;;] à l'endroit du numéro du trou et [;;hint] à l'endroit d'un indice facultatif.",
+    SETTINGS_FORMATS_PATTERN_ONE: "1 motif",
+    SETTINGS_FORMATS_PATTERN_MANY: "${count} motifs",
+    SETTINGS_FORMATS_HEADING: "Formats des cartes",
+    SETTINGS_FORMATS_ONE_LINE_NAME: "Séparateur sur une ligne",
+    SETTINGS_FORMATS_ONE_LINE_DESC:
+        "Entre la question et la réponse sur une même ligne, comme dans Question::Answer. Les cartes écrites avec l'ancien séparateur cessent de fonctionner.",
+    SETTINGS_FORMATS_ONE_LINE_REVERSED_NAME: "Séparateur bidirectionnel sur une ligne",
+    SETTINGS_FORMATS_TWO_WAY_DESC: "Pareil, mais on vous interroge aussi sur le côté réponse.",
+    SETTINGS_FORMATS_MULTI_NAME: "Séparateur multiligne",
+    SETTINGS_FORMATS_MULTI_DESC:
+        "Une ligne contenant uniquement ceci, entre la question et la réponse.",
+    SETTINGS_FORMATS_MULTI_REVERSED_NAME: "Séparateur bidirectionnel multiligne",
+    SETTINGS_FORMATS_CALLOUT_NAME: "Types d'encadrés-cartes",
+    SETTINGS_FORMATS_CALLOUT_DESC:
+        "Les encadrés de ces types sont des cartes\u00a0: le titre pose la question, le corps répond. Vide, ils sont désactivés.",
+    SETTINGS_FORMATS_ATOMIC_NAME: "Une ligne par carte à trous",
+    SETTINGS_FORMATS_ATOMIC_DESC:
+        "Une carte à trous n'affiche que sa propre ligne, pas tout le paragraphe.",
+    SETTINGS_FORMATS_MATH_NAME: "Trous dans les formules",
+    SETTINGS_FORMATS_MATH_DESC: "Utilisez \\cloze{answer} dans les formules $…$ et $$…$$.",
+    SETTINGS_FORMATS_REGIONS_MODAL_NOTE:
+        "Les cartes situées hors des repères ne sont plus trouvées, et leurs planifications restent dans la note tant que vous n'ajoutez pas les repères autour d'elles.",
+    SETTINGS_FORMATS_REGIONS_START: "Repère de début",
+    SETTINGS_FORMATS_REGIONS_END: "Repère de fin",
+    SETTINGS_ADD: "Ajouter",
+    SETTINGS_STUDYING_LABELS_NAME: "Libellés des boutons de réponse",
+    SETTINGS_STUDYING_LABELS_DESC:
+        "Texte affiché sur le bouton, dans les menus et dans les commandes.",
+    SETTINGS_STUDYING_VOICE_NAME: "Voix",
+    SETTINGS_STUDYING_VOICE_DESC: "Automatique choisit une voix pour la langue d'Obsidian.",
+    SETTINGS_STUDYING_VOICE_AUTOMATIC: "Automatique",
+    SETTINGS_STUDYING_READ_QUESTION_NAME: "Lire la question",
+    SETTINGS_STUDYING_READ_QUESTION_DESC:
+        "Lit la question à voix haute dès qu'elle s'affiche. Utilise les voix de votre appareil et fonctionne hors ligne.",
+    SETTINGS_STUDYING_READ_ANSWER_NAME: "Lire la réponse",
+    SETTINGS_STUDYING_READ_ANSWER_DESC: "Les images, le code et les formules sont ignorés.",
+    SETTINGS_STUDYING_SPEED_NAME: "Vitesse",
+    SETTINGS_STUDYING_LEECHES_NAME: "Sangsues",
+    SETTINGS_STUDYING_LEECHES_DESC:
+        "Seules les cartes planifiées avec FSRS deviennent des sangsues.",
+    SETTINGS_STUDYING_LAPSE_ONE: "Après 1 oubli",
+    SETTINGS_STUDYING_LAPSE_MANY: "Après ${count} oublis",
+    SETTINGS_STUDYING_LAPSES_NAME: "Oublis avant de devenir une sangsue",
+    SETTINGS_STUDYING_LAPSES_DESC:
+        "0 désactive les sangsues. Ensuite, de nouveau après moitié moins d'oublis à chaque fois.",
+    SETTINGS_STUDYING_LEECH_ACTION_NAME: "Quand une carte devient une sangsue",
+    SETTINGS_STUDYING_LEECH_SUSPEND: "La marquer et la suspendre",
+    SETTINGS_STUDYING_LEECH_TAG: "La marquer seulement",
+    SETTINGS_STUDYING_HEADING: "Étude",
+    SETTINGS_STUDYING_LIMITS_NAME: "Limites quotidiennes",
+    SETTINGS_STUDYING_LIMITS_DESC:
+        "Limite les nouvelles cartes et les révisions par jour. Les étapes d'apprentissage ne sont jamais limitées.",
+    SETTINGS_STUDYING_NEW_NAME: "Nouvelles cartes par jour",
+    SETTINGS_STUDYING_ACROSS_DECKS: "Pour tous les paquets.",
+    SETTINGS_STUDYING_REVIEWS_NAME: "Révisions par jour",
+    SETTINGS_STUDYING_CARD_ORDER_NAME: "Ordre des cartes",
+    SETTINGS_STUDYING_CARD_ORDER_DESC: "Quelle carte vient ensuite dans un paquet.",
+    SETTINGS_STUDYING_ORDER_DUE_SHUFFLED: "Cartes à réviser d'abord, mélangées",
+    SETTINGS_STUDYING_ORDER_DUE_IN_ORDER: "Cartes à réviser d'abord, dans l'ordre",
+    SETTINGS_STUDYING_ORDER_NEW_SHUFFLED: "Nouvelles cartes d'abord, mélangées",
+    SETTINGS_STUDYING_ORDER_NEW_IN_ORDER: "Nouvelles cartes d'abord, dans l'ordre",
+    SETTINGS_STUDYING_ORDER_ANY: "N'importe quelle carte de n'importe quel paquet",
+    SETTINGS_STUDYING_REVIEW_ORDER_NAME: "Ordre de révision",
+    SETTINGS_STUDYING_REVIEW_ORDER_DESC:
+        "Quelles cartes à réviser passent en premier dans un paquet. «\u00a0Les plus à risque d'abord\u00a0» place en tête les cartes que vous avez le plus probablement oubliées.",
+    SETTINGS_STUDYING_REVIEW_DUE_DATE: "Date d'échéance",
+    SETTINGS_STUDYING_REVIEW_AT_RISK: "Les plus à risque d'abord",
+    SETTINGS_STUDYING_DECK_ORDER_NAME: "Ordre des paquets",
+    SETTINGS_STUDYING_DECK_ORDER_DESC:
+        "Ignoré lorsque les cartes viennent de n'importe quel paquet.",
+    SETTINGS_STUDYING_DECK_IN_ORDER: "Un paquet à la fois, dans l'ordre",
+    SETTINGS_STUDYING_DECK_SHUFFLED: "Un paquet à la fois, mélangés",
+    SETTINGS_STUDYING_BURY_NAME: "Enfouir les cartes liées",
+    SETTINGS_STUDYING_BURY_DESC:
+        "Après une réponse, masque jusqu'à demain les autres cartes issues du même texte.",
+    SETTINGS_STUDYING_AHEAD_NAME: "Apprentissage anticipé (minutes)",
+    SETTINGS_STUDYING_AHEAD_DESC:
+        "Quand rien d'autre n'est à réviser, affiche une carte due dans ce nombre de minutes. 0 attend toujours.",
+    SETTINGS_STUDYING_KEYS_NAME: "Touches de réponse",
+    SETTINGS_STUDYING_KEYS_DESC: "Quelles touches numériques répondent à une carte.",
+    SETTINGS_STUDYING_KEYS_ANKI: "1 À revoir, 2 Difficile, 3 Correct, 4 Facile",
+    SETTINGS_STUDYING_KEYS_ORIGINAL: "1 Difficile, 2 Correct, 3 Facile, 0 Réinitialiser",
+    SETTINGS_STUDYING_DELAY_NAME: "Délai des boutons",
+    SETTINGS_STUDYING_DELAY_DESC:
+        "Ignore les appuis supplémentaires pendant ce temps après votre réponse.",
+    SETTINGS_STUDYING_SECONDS: "${value}\u00a0s",
+    SETTINGS_STUDYING_TYPE_NAME: "Saisir vos réponses",
+    SETTINGS_STUDYING_TYPE_DESC:
+        "Saisissez la réponse des cartes courtes et remplissez les trous des textes à trous. Entrée la vérifie.",
+    SETTINGS_STUDYING_ACCENTS_NAME: "Ignorer les accents",
+    SETTINGS_STUDYING_ACCENTS_DESC:
+        "Une réponse saisie est acceptée avec ou sans accents, donc cafe correspond à café.",
+    SETTINGS_STUDYING_SHUFFLE_NAME: "Mélanger les choix",
+    SETTINGS_STUDYING_SHUFFLE_DESC:
+        "Affiche les options des questions à choix multiples dans un nouvel ordre à chaque fois.",
+    SETTINGS_STUDYING_BLANKS_NAME: "Trous comme champs de saisie",
+    SETTINGS_STUDYING_BLANKS_DESC:
+        "Affiche les trous des textes à trous sous forme de champs où l'on peut écrire.",
+    SETTINGS_STUDYING_INTERVALS_NAME: "Afficher les intervalles sur les boutons",
+    SETTINGS_STUDYING_INTERVALS_DESC: "Chaque bouton de réponse indique quand la carte reviendra.",
+    SETTINGS_STUDYING_PASS_NAME: "Note de réussite de l'examen",
+    SETTINGS_STUDYING_PASS_DESC: "Le score que vous visez aux examens blancs.",
+    SETTINGS_SCHEDULING_STEPS_NOTICE:
+        "Les étapes d'un jour ou plus fonctionnent mieux comme révisions normales.",
+    SETTINGS_SCHEDULING_CONVERTED_NOTICE: "Converti en 21 paramètres de FSRS-6.",
+    SETTINGS_SCHEDULING_ALGORITHM_NAME: "Algorithme",
+    SETTINGS_SCHEDULING_ALGORITHM_DESC:
+        "FSRS apprend à quel point vous retenez. La révision des notes utilise toujours SM-2.",
+    SETTINGS_OPTION_RECOMMENDED: "${name} (recommandé)",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_TITLE: "Passer à FSRS\u00a0?",
+    SETTINGS_SCHEDULING_SWITCH_SM2_TITLE: "Passer à SM-2\u00a0?",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_BODY:
+        "Chaque carte garde sa date d'échéance. À votre prochaine réponse sur une carte, sa planification est écrite au format FSRS.",
+    SETTINGS_SCHEDULING_SWITCH_SM2_BODY:
+        "Chaque carte garde sa date d'échéance. À votre prochaine réponse sur une carte, sa planification est écrite au format SM-2 et ses données de mémoire FSRS sont supprimées.",
+    SETTINGS_SCHEDULING_VERSION_NAME: "Version de FSRS",
+    SETTINGS_SCHEDULING_VERSION_DESC:
+        "FSRS-7 utilise ses paramètres par défaut. Les paramètres personnalisés et l'optimisation s'appliquent à FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Passer à FSRS-7\u00a0?",
+    SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Passer à FSRS-6\u00a0?",
+    SETTINGS_SCHEDULING_SWITCH_7_BODY:
+        "Chaque carte garde sa date d'échéance. À partir de sa prochaine réponse, une nouvelle carte, ou une carte dont tout l'historique de révision figure dans le journal de révision, est planifiée avec FSRS-7. Les autres cartes restent sur FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_6_BODY:
+        "Chaque carte garde sa date d'échéance. À partir de sa prochaine réponse, chaque carte est planifiée avec FSRS-6.",
+    SETTINGS_SCHEDULING_WORKLOAD_NAME: "Charge de travail attendue",
+    SETTINGS_SCHEDULING_WORKLOAD_MORE: "Révisez plus de cartes pour voir une estimation.",
+    SETTINGS_SCHEDULING_WORKLOAD_FAILED: "Impossible d'estimer la charge de travail.",
+    SETTINGS_SCHEDULING_OPTIMIZE_NAME: "Optimiser les paramètres",
+    SETTINGS_SCHEDULING_OPTIMIZE_DESC:
+        "Ajuste FSRS à vos propres révisions. Nécessite au moins ${count} révisions.",
+    SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Paramètres FSRS mis à jour.",
+    SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS avancé",
+    SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Par défaut",
+    SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Personnalisé",
+    SETTINGS_SCHEDULING_LEARNING_NAME: "Étapes d'apprentissage",
+    SETTINGS_SCHEDULING_LEARNING_DESC:
+        "Délais avant qu'une nouvelle carte soit acquise, par exemple 1m 10m. Vide, FSRS décide.",
+    SETTINGS_SCHEDULING_RELEARNING_NAME: "Étapes de réapprentissage",
+    SETTINGS_SCHEDULING_RELEARNING_DESC: "Délais après un oubli de carte, par exemple 10m.",
+    SETTINGS_SCHEDULING_FUZZ_NAME: "Étaler les échéances",
+    SETTINGS_SCHEDULING_FUZZ_DESC:
+        "Fait varier un peu les longs intervalles pour que les cartes apprises ensemble ne soient pas toutes à réviser le même jour.",
+    SETTINGS_SCHEDULING_BALANCE_NAME: "Équilibrer les échéances",
+    SETTINGS_SCHEDULING_BALANCE_DESC:
+        "Privilégie les jours plus calmes dans la fenêtre d'étalement de FSRS. Désactivé, FSRS reste inchangé.",
+    SETTINGS_SCHEDULING_PARAMETERS_NAME: "Paramètres personnalisés",
+    SETTINGS_SCHEDULING_PARAMETERS_DESC:
+        "Collez 17, 19 ou 21 nombres, ou laissez vide pour les valeurs par défaut. L'optimisation le remplit.",
+    SETTINGS_SCHEDULING_DAY_SUNDAY: "Dimanche",
+    SETTINGS_SCHEDULING_DAY_MONDAY: "Lundi",
+    SETTINGS_SCHEDULING_DAY_TUESDAY: "Mardi",
+    SETTINGS_SCHEDULING_DAY_WEDNESDAY: "Mercredi",
+    SETTINGS_SCHEDULING_DAY_THURSDAY: "Jeudi",
+    SETTINGS_SCHEDULING_DAY_FRIDAY: "Vendredi",
+    SETTINGS_SCHEDULING_DAY_SATURDAY: "Samedi",
+    SETTINGS_SCHEDULING_EASY_NAME: "Jours calmes",
+    SETTINGS_SCHEDULING_EASY_DESC:
+        "Choisissez les jours de la semaine avec moins de révisions lorsque l'équilibrage de charge FSRS est activé.",
+    SETTINGS_SCHEDULING_EASY_COUNT: "${count} jours",
+    SETTINGS_SCHEDULING_SM2_DISPLAY: "Facilité initiale ${value}\u00a0%",
+    SETTINGS_SCHEDULING_EASE_NAME: "Facilité initiale (%)",
+    SETTINGS_SCHEDULING_EASE_DESC: "Facilité d'une nouvelle note. Au moins 130.",
+    SETTINGS_SCHEDULING_LINK_NAME: "Part des notes liées",
+    SETTINGS_SCHEDULING_LINK_DESC:
+        "Dans quelle mesure la facilité des notes liées compte dans la facilité d'une nouvelle note.",
+    SETTINGS_SCHEDULING_HARD_NAME: "Intervalle «\u00a0Difficile\u00a0»",
+    SETTINGS_SCHEDULING_HARD_DESC:
+        "Une réponse «\u00a0Difficile\u00a0» multiplie l'intervalle par cette valeur.",
+    SETTINGS_SCHEDULING_BONUS_NAME: "Bonus «\u00a0Facile\u00a0» (%)",
+    SETTINGS_SCHEDULING_BONUS_DESC:
+        "De combien l'intervalle «\u00a0Facile\u00a0» dépasse celui de «\u00a0Correct\u00a0». Au moins 100.",
+    SETTINGS_SCHEDULING_LOAD_NAME: "Équilibrage de charge",
+    SETTINGS_SCHEDULING_LOAD_DESC:
+        "Décale légèrement les échéances pour que chaque jour compte à peu près autant de révisions.",
+    SETTINGS_SCHEDULING_HEADING: "Planification",
+    SETTINGS_SCHEDULING_RETENTION_NAME: "Rétention souhaitée (%)",
+    SETTINGS_SCHEDULING_RETENTION_DESC:
+        "Probabilité de vous souvenir encore d'une carte quand elle arrive à échéance. Plus c'est élevé, plus il y a de révisions.",
+    SETTINGS_SCHEDULING_DAY_START_NAME: "Le jour suivant commence à",
+    SETTINGS_SCHEDULING_DAY_START_DESC:
+        "Quand les cartes de demain deviennent à réviser, au format 24 heures, par exemple 04:00.",
+    SETTINGS_SCHEDULING_MAX_NAME: "Intervalle maximal (jours)",
+    SETTINGS_SCHEDULING_MAX_DESC: "Aucune carte n'attend plus longtemps que cela.",
+    SETTINGS_VALIDATION_EMPTY: "Ne peut pas être vide.",
+    SETTINGS_VALIDATION_DUPLICATE: "Déjà dans la liste.",
+    SETTINGS_VALIDATION_WHOLE_NUMBER: "Utilisez un nombre entier.",
+    SETTINGS_VALIDATION_NUMBER_RANGE: "Utilisez un nombre de ${min} à ${max}.",
+    SETTINGS_VALIDATION_VALUE_RANGE: "Utilisez une valeur de ${min} à ${max}.",
+    SETTINGS_VALIDATION_TAGS: "Les étiquettes commencent par #, par exemple #flashcards.",
+    SETTINGS_VALIDATION_SEPARATOR_CLASH: "Un autre type de carte l'utilise déjà.",
+    SETTINGS_VALIDATION_TIME: "Utilisez le format 24 heures, par exemple 04:00.",
+    SETTINGS_VALIDATION_STEPS: "Utilisez des étapes comme 1m 10m 1h 1d.",
+    SETTINGS_VALIDATION_WEIGHTS: "Ce ne sont pas des paramètres FSRS\u00a0: ${error}",
+    SETTINGS_VALIDATION_URL: "Commencez par http:// ou https://.",
+    SETTINGS_VALIDATION_NEGATED_FOLDER:
+        "Les motifs commençant par ! ignoreraient tous les autres dossiers.",
+    SETTINGS_VALIDATION_PATTERN_ANSWER:
+        "Un motif a besoin du mot answer à l'endroit de la réponse.",
+    SETTINGS_VALIDATION_PATTERN_PARTS:
+        "Un motif a besoin de [123;;] à l'endroit du numéro du trou et de [;;hint] à l'endroit de l'indice.",
+    SETTINGS_ACTION_FAILED: "Impossible de terminer\u00a0: ${message}",
+    SETTINGS_ACTION_RESET_DONE: "Paramètres réinitialisés.",
+    SETTINGS_ACTION_MOVED_SKIPPED:
+        "Planifications déplacées. ${count} sont restées en place, dans un tableau ou une liste.",
+    SETTINGS_ACTION_MOVED: "Planifications déplacées.",
+    SETTINGS_TAB_APPLY_FAILED: "Impossible d'appliquer la modification\u00a0: ${message}",
+    SETTINGS_TAB_SAVE_FAILED: "Impossible d'enregistrer\u00a0: ${message}",
+    SETTINGS_WORKLOAD_AT_LESS: "À ${target}\u00a0%\u00a0: moins de 1.",
+    SETTINGS_WORKLOAD_AT_ABOUT: "À ${target}\u00a0%\u00a0: environ ${count}.",
+    SETTINGS_WORKLOAD_LESS: "Moins de 1 révision par jour pour vos ${cards}.",
+    SETTINGS_WORKLOAD_ONE: "Environ 1 révision par jour pour vos ${cards}.",
+    SETTINGS_WORKLOAD_MANY: "Environ ${count} révisions par jour pour vos ${cards}.",
 };
 
 export default fr;
