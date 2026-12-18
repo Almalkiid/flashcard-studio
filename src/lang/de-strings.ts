@@ -1172,6 +1172,416 @@ const de: IBaseLocale = {
         "${count} Notiz(en) werden in Anki samt Wiederholungsverlauf gelöscht. Das lässt sich hier nicht rückgängig machen.",
     ANKI_CONFIRM_DELETE_IN_OBSIDIAN:
         "${count} Karte(n) werden samt Zeitplänen aus deinen Notizen gelöscht. Das lässt sich hier nicht rückgängig machen.",
+    SETTINGS_ON: "An",
+    SETTINGS_OFF: "Aus",
+    SETTINGS_NONE: "Keine",
+    SETTINGS_RESTORE_DEFAULTS: "Standardwerte wiederherstellen",
+    SETTINGS_RESTORE_TITLE: "Standardwerte wiederherstellen?",
+    SETTINGS_RESTORE_BODY:
+        "Diese Optionen werden auf den Stand einer Neuinstallation zurückgesetzt.",
+    SETTINGS_SOURCES_NEGATED_WARNING: "Beginnt mit !: überspringt jeden anderen Ordner",
+    SETTINGS_SOURCES_FOLDERS_HEADING: "Ordner und Muster",
+    SETTINGS_SOURCES_FOLDERS_EMPTY: "Es werden keine Ordner übersprungen.",
+    SETTINGS_SOURCES_FOLDER_ADD: "Ordner hinzufügen",
+    SETTINGS_SOURCES_FOLDER_MODAL_TITLE: "Ordner überspringen",
+    SETTINGS_SOURCES_FOLDER_PLACEHOLDER: "Templates oder **/*.excalidraw.md",
+    SETTINGS_SOURCES_SKIPPED_NAME: "Übersprungene Ordner",
+    SETTINGS_SOURCES_SKIPPED_DESC:
+        "Ordner oder Muster wie **/*.excalidraw.md, die nie nach Karten oder Notizen durchsucht werden.",
+    SETTINGS_SOURCES_FOLDER_ONE: "1 Ordner",
+    SETTINGS_SOURCES_FOLDER_MANY: "${count} Ordner",
+    SETTINGS_SOURCES_TAGS_NAME: "Karteikarten-Tags",
+    SETTINGS_SOURCES_TAGS_DESC:
+        "Notizen mit einem dieser Tags enthalten Karteikarten. Trenne Tags mit Leerzeichen.",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_NAME: "Ordner als Stapel verwenden",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_DESC: "Jeder Ordner wird zu einem Stapel, statt des Tags.",
+    SETTINGS_TAGS_TO_SKIP: "Tags zum Überspringen",
+    SETTINGS_SOURCES_TAGS_SKIP_DESC:
+        "Aus Notizen mit einem dieser Tags entstehen nie Karteikarten.",
+    SETTINGS_NOTE_REVIEW_HEADING: "Notizwiederholung",
+    SETTINGS_NOTE_REVIEW_TAGS_NAME: "Wiederholungs-Tags",
+    SETTINGS_NOTE_REVIEW_TAGS_DESC:
+        "Notizen mit einem dieser Tags kommen in die Notizwiederholung.",
+    SETTINGS_NOTE_REVIEW_TAGS_SKIP_DESC:
+        "Notizen mit einem dieser Tags bleiben aus der Notizwiederholung draußen.",
+    SETTINGS_NOTE_REVIEW_DATE_NAME: "Datumsformat",
+    SETTINGS_NOTE_REVIEW_DATE_DESC:
+        "Wie Fälligkeitsdaten im Wiederholungsbereich erscheinen, als Moment.js-Format.",
+    SETTINGS_NOTE_REVIEW_NEXT_NAME: "Nächste Notiz öffnen",
+    SETTINGS_NOTE_REVIEW_NEXT_DESC:
+        "Nach dem Bewerten einer Notiz wird die nächste fällige geöffnet.",
+    SETTINGS_NOTE_REVIEW_RANDOM_NAME: "Zufällige Reihenfolge",
+    SETTINGS_NOTE_REVIEW_RANDOM_DESC:
+        "Fällige Notizen zufällig auswählen, statt nach ihrer Verlinkung.",
+    SETTINGS_NOTE_REVIEW_STARTUP_NAME: "Wiederholungsbereich beim Start",
+    SETTINGS_NOTE_REVIEW_STARTUP_DESC:
+        "Den Bereich der Notizwiederholung öffnen, wenn Obsidian startet.",
+    SETTINGS_NOTE_REVIEW_DAYS_NAME: "Im Bereich angezeigte Tage",
+    SETTINGS_NOTE_REVIEW_DAYS_DESC:
+        "Notizen, die später fällig sind, werden im Bereich nicht angezeigt.",
+    SETTINGS_REMINDERS_HEADING: "Erinnerungen",
+    SETTINGS_REMINDERS_ENABLE_NAME: "Wiederholungserinnerungen",
+    SETTINGS_REMINDERS_ENABLE_DESC:
+        "Prüft hin und wieder, ob Karten fällig sind, und erinnert dich daran.",
+    SETTINGS_REMINDERS_INTERVAL_NAME: "Prüfen alle (Minuten)",
+    SETTINGS_REMINDERS_STARTUP_NAME: "Beim Start prüfen",
+    SETTINGS_REMINDERS_TEXT_NAME: "Erinnerungstext",
+    SETTINGS_REMINDERS_TEXT_DESC: "Leer lassen, um die Standardmeldung zu verwenden.",
+    SETTINGS_REMINDERS_OPEN_NAME: "Die Wiederholung öffnen",
+    SETTINGS_REMINDERS_NOTICE_NAME: "Hinweis anzeigen",
+    SETTINGS_REMINDERS_SOUND_NAME: "Ton abspielen",
+    SETTINGS_REMINDERS_DOCK_NAME: "Dock-Symbol hüpfen lassen",
+    SETTINGS_DATA_NO_UNDO: "Das lässt sich nicht rückgängig machen. Sichere zuerst deinen Vault.",
+    SETTINGS_DATA_DELETE_ALL_NAME: "Alle Zeitpläne löschen",
+    SETTINGS_DATA_DELETE_ALL_TITLE: "Alle Zeitpläne löschen?",
+    SETTINGS_DATA_DELETE_NOTES_NAME: "Zeitpläne der Notizen löschen",
+    SETTINGS_DATA_DELETE_NOTES_TITLE: "Zeitpläne der Notizen löschen?",
+    SETTINGS_DATA_DELETE_CARDS_NAME: "Zeitpläne der Karten löschen",
+    SETTINGS_DATA_DELETE_CARDS_TITLE: "Zeitpläne der Karten löschen?",
+    SETTINGS_DATA_HEADING: "Daten",
+    SETTINGS_DATA_LOG_FOLDER_NAME: "Ordner für das Wiederholungsprotokoll",
+    SETTINGS_DATA_LOG_FOLDER_DESC:
+        "Jede Antwort wird hier protokolliert, eine Datei pro Gerät und Monat, damit die Synchronisierung nie in Konflikt gerät.",
+    SETTINGS_DATA_SAME_LINE_NAME: "Zeitplan in die letzte Zeile der Karte schreiben",
+    SETTINGS_DATA_SAME_LINE_DESC:
+        "Hält Listen intakt, indem der Zeitplan in dieselbe Zeile geschrieben wird.",
+    SETTINGS_DATA_CALLOUT_NAME: "Zeitpläne in einem Callout verstecken",
+    SETTINGS_DATA_CALLOUT_DESC:
+        "Neue Zeitpläne stehen in einem eingeklappten Callout statt in einem Kommentar.",
+    SETTINGS_DATA_MOVE_NAME: "Vorhandene Zeitpläne in Callouts verschieben",
+    SETTINGS_DATA_MOVE_DESC: "Schreibt jede Notiz im Vault um. Sichere vorher.",
+    SETTINGS_DATA_MOVE_TITLE: "Alle Zeitpläne in Callouts verschieben?",
+    SETTINGS_DATA_MOVE_BODY:
+        "Dabei wird jede Notiz in deinem Vault umgeschrieben, die einen Zeitplan enthält. Erstelle vorher ein Backup.",
+    SETTINGS_DATA_IMPORT_NAME: "Aus Spaced Repetition importieren",
+    SETTINGS_DATA_IMPORT_DESC:
+        "Einstellungen vom Plugin Spaced Repetition in diesem Vault übernehmen.",
+    SETTINGS_DATA_IMPORT_TITLE: "Aus Spaced Repetition importieren?",
+    SETTINGS_DATA_IMPORT_BODY:
+        "Deine Optionen werden durch dessen Einstellungen ersetzt, einschließlich des Algorithmus. Das lässt sich nicht rückgängig machen.",
+    SETTINGS_DATA_DELETE_HEADING: "Zeitpläne löschen",
+    SETTINGS_DATA_REMOVE_TAGS_NAME: "Auch Tags entfernen",
+    SETTINGS_DATA_REMOVE_TAGS_DESC:
+        "Die Karteikarten- und Wiederholungs-Tags zusammen mit den Zeitplänen entfernen.",
+    SETTINGS_DATA_RESET_HEADING: "Zurücksetzen",
+    SETTINGS_DATA_RESET_NAME: "Alle Einstellungen zurücksetzen",
+    SETTINGS_DATA_RESET_DESC:
+        "Zurück zum Stand einer Neuinstallation. Deine Karten und Zeitpläne bleiben erhalten.",
+    SETTINGS_DATA_RESET_TITLE: "Alle Einstellungen zurücksetzen?",
+    SETTINGS_DATA_RESET_BODY:
+        "Jede Option wird auf den Stand einer Neuinstallation zurückgesetzt. Deine Notizen, Karten und dein Wiederholungsverlauf bleiben unberührt.",
+    SETTINGS_DATA_DEVELOPER_HEADING: "Entwickler",
+    SETTINGS_DATA_LOG_SCHEDULING_NAME: "Details zur Planung protokollieren",
+    SETTINGS_DATA_LOG_SCHEDULING_DESC:
+        "Schreibt nach jedem Scan zusätzliche Details in die Entwicklerkonsole.",
+    SETTINGS_DATA_LOG_PARSER_NAME: "Parser-Details protokollieren",
+    SETTINGS_DATA_LOG_PARSER_DESC:
+        "Schreibt in die Entwicklerkonsole, wie jede Notiz gelesen wird.",
+    SETTINGS_DATA_HELP_HEADING: "Hilfe",
+    SETTINGS_DATA_DOCS: "Dokumentation",
+    SETTINGS_DATA_REPORT: "Problem melden",
+    SETTINGS_DATA_DISCUSSIONS: "Diskussionen",
+    SETTINGS_DATA_RELEASES: "Versionshinweise",
+    SETTINGS_DISPLAY_STATUS_BAR_NAME: "Statusleiste",
+    SETTINGS_DISPLAY_STATUS_ITEMS_NAME: "Elemente der Statusleiste",
+    SETTINGS_DISPLAY_STATUS_ITEMS_DESC: "Die Zähler des Plugins in der Statusleiste anzeigen.",
+    SETTINGS_DISPLAY_DUE_CARDS_NAME: "Fällige Karten",
+    SETTINGS_DISPLAY_DUE_NOTES_NAME: "Fällige Notizen",
+    SETTINGS_DISPLAY_UPDATE_NAME: "Update-Hinweis",
+    SETTINGS_DISPLAY_UPDATE_DESC: "Prüft auf GitHub, ob es eine neuere Version gibt.",
+    SETTINGS_DISPLAY_LOOK_NAME: "Aussehen",
+    SETTINGS_DISPLAY_LOOK_DESC: "Studio ist das volle Design; Classic behält die schlichte Optik.",
+    SETTINGS_DISPLAY_LOOK_STUDIO: "Studio",
+    SETTINGS_DISPLAY_LOOK_CLASSIC: "Classic",
+    SETTINGS_DISPLAY_DESKTOP_NAME: "Desktop-Layout",
+    SETTINGS_DISPLAY_DESKTOP_DESC:
+        "Studio als vollständigen Tab mit Seitenleiste und Dashboard öffnen.",
+    SETTINGS_DISPLAY_NAME_NAME: "Dein Name",
+    SETTINGS_DISPLAY_NAME_DESC: "Wird in der Begrüßung auf dem Startbildschirm verwendet.",
+    SETTINGS_DISPLAY_TAB_NAME: "In einem Tab öffnen",
+    SETTINGS_DISPLAY_TAB_DESC: "Die Wiederholung in einem Tab statt in einem Popup-Fenster öffnen.",
+    SETTINGS_DISPLAY_HEIGHT_NAME: "Fensterhöhe",
+    SETTINGS_DISPLAY_HEIGHT_DESC: "Größe des Popup-Fensters für die Wiederholung.",
+    SETTINGS_DISPLAY_WIDTH_NAME: "Fensterbreite",
+    SETTINGS_DISPLAY_CONTEXT_NAME: "Herkunft einer Karte anzeigen",
+    SETTINGS_DISPLAY_CONTEXT_DESC: "Der Titel der Notiz und die Überschriften über jeder Karte.",
+    SETTINGS_DISPLAY_EXPAND_NAME: "Stapel aufklappen",
+    SETTINGS_DISPLAY_EXPAND_DESC: "In Stapellisten sind alle Unterstapel zunächst geöffnet.",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_NAME: "Zeitplan-Kommentare beim Bearbeiten ausblenden",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_DESC:
+        "Live Preview blendet die <!--SR:...-->-Kommentare aus, außer in der Zeile, die du gerade bearbeitest.",
+    SETTINGS_DISPLAY_HOTKEYS_NAME: "Eigene Hotkeys",
+    SETTINGS_DISPLAY_HOTKEYS_DESC:
+        "Mit eigenen Hotkeys aus der Hotkey-Liste von Obsidian antworten, statt mit den Zifferntasten.",
+    SETTINGS_DISPLAY_RATE_MENU_NAME: "Notizen über das Dateimenü bewerten",
+    SETTINGS_DISPLAY_DELETE_MENU_NAME: "Zeitpläne über das Dateimenü löschen",
+    SETTINGS_DISPLAY_DELETE_BUTTON_NAME: "Löschen-Button auf Karten",
+    SETTINGS_DISPLAY_HEADING: "Anzeige",
+    SETTINGS_AI_HEADING: "KI-Karten",
+    SETTINGS_AI_PROVIDER_NAME: "Anbieter",
+    SETTINGS_AI_PROVIDER_XAI: "xAI (Grok)",
+    SETTINGS_AI_PROVIDER_OPENROUTER: "OpenRouter (viele Modelle, ein Schlüssel)",
+    SETTINGS_AI_PROVIDER_COMPATIBLE: "Kompatibler Server (z. B. Ollama)",
+    SETTINGS_AI_MODEL_NAME: "Modell",
+    SETTINGS_AI_MODEL_DESC: "Der genaue Modellname.",
+    SETTINGS_AI_SERVER_NAME: "Serveradresse",
+    SETTINGS_AI_SERVER_DESC: "Bis vor /chat/completions, ohne diesen Teil.",
+    SETTINGS_AI_KEY_NAME: "API-Schlüssel",
+    SETTINGS_AI_KEY_DESC:
+        "Wähle einen Schlüssel im geheimen Speicher von Obsidian aus oder füge einen hinzu. Ein lokaler Server braucht meist keinen.",
+    SETTINGS_ANKI_STATUS_NAME: "Status",
+    SETTINGS_ANKI_STATUS_OFF: "Die Anki-Synchronisierung ist aus.",
+    SETTINGS_ANKI_CHECK_BUTTON: "Prüfen",
+    SETTINGS_ANKI_PROFILE_NAME: "Anki-Profil",
+    SETTINGS_ANKI_PROFILE_NOT_LINKED:
+        "Noch nicht verknüpft. Die erste Synchronisierung verknüpft das in Anki geöffnete Profil.",
+    SETTINGS_ANKI_PROFILE_LINKED:
+        "Die Karten werden mit dem Anki-Profil „${profile}“ synchronisiert.",
+    SETTINGS_ANKI_PROFILE_USE_BUTTON: "Das geöffnete Profil verwenden",
+    SETTINGS_ANKI_PROFILE_USE_TITLE: "Das in Anki geöffnete Profil verwenden?",
+    SETTINGS_ANKI_PROFILE_USE_BODY:
+        "Ab jetzt wird dieser Vault mit dem Profil synchronisiert, das in Anki geöffnet ist. Seine verknüpften Karten werden dort bei der nächsten Synchronisierung hinzugefügt. Das andere Profil bleibt unverändert.",
+    SETTINGS_ANKI_DECKS_NAME: "Zu synchronisierende Stapel",
+    SETTINGS_ANKI_DECKS_DESC:
+        "Jeder angehakte Stapel wird mit dem gleichnamigen Anki-Stapel samt Unterstapeln synchronisiert.",
+    SETTINGS_ANKI_DECKS_NONE: "Noch keine Stapel.",
+    SETTINGS_ANKI_DECKS_CLASH:
+        "„${clash}“ wird bereits mit dem Anki-Stapel „${name}“ synchronisiert. Entferne zuerst dessen Haken, um stattdessen „${path}“ zu synchronisieren.",
+    SETTINGS_ANKI_HEADING: "Anki-Synchronisierung",
+    SETTINGS_ANKI_DESKTOP_ONLY: "Die Anki-Synchronisierung läuft in der Desktop-App",
+    SETTINGS_ANKI_SYNC_NAME: "Mit Anki synchronisieren",
+    SETTINGS_ANKI_SYNC_DESC:
+        "Hält die Karten der angehakten Stapel in Anki in beide Richtungen gleich, solange Anki mit dem AnkiConnect-Add-on geöffnet ist.",
+    SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect-Adresse",
+    SETTINGS_ANKI_ADDRESS_DESC:
+        "Wo AnkiConnect lauscht. Ändere sie nur, wenn du sie auch in AnkiConnect geändert hast.",
+    SETTINGS_FORMATS_REGIONS_AFTER_START:
+        "Mehrzeilige Karten und Lückentext-Karten werden nur nach dem ersten ${start} gefunden.",
+    SETTINGS_FORMATS_REGIONS_PAIRS:
+        "Mehrzeilige Karten und Lückentext-Karten werden nur zwischen Paaren von ${start}-Zeilen gefunden.",
+    SETTINGS_FORMATS_REGIONS_BETWEEN:
+        "Mehrzeilige Karten und Lückentext-Karten werden nur zwischen ${start} und ${end} gefunden.",
+    SETTINGS_FORMATS_REGIONS_END_ONLY:
+        "Mehrzeilige Karten und Lückentext-Karten enden in einer Zeile mit ${end}.",
+    SETTINGS_FORMATS_REGIONS_OFF: "Aus: Karten werden überall in einer Notiz gefunden.",
+    SETTINGS_FORMATS_REGIONS_NAME: "Kartenbereiche",
+    SETTINGS_FORMATS_PATTERNS_HEADING: "Muster",
+    SETTINGS_FORMATS_PATTERNS_EMPTY: "Keine Lückentext-Muster: Lückentext-Karten sind aus.",
+    SETTINGS_FORMATS_PATTERN_ADD: "Muster hinzufügen",
+    SETTINGS_FORMATS_PATTERN_MODAL_TITLE: "Lückentext-Muster hinzufügen",
+    SETTINGS_FORMATS_PATTERNS_NAME: "Lückentext-Muster",
+    SETTINGS_FORMATS_PATTERNS_DESC:
+        "Schreibe answer an die Stelle des verdeckten Texts, [123;;] an die Stelle der Lückennummer und [;;hint] an die Stelle eines optionalen Hinweises.",
+    SETTINGS_FORMATS_PATTERN_ONE: "1 Muster",
+    SETTINGS_FORMATS_PATTERN_MANY: "${count} Muster",
+    SETTINGS_FORMATS_HEADING: "Kartenformate",
+    SETTINGS_FORMATS_ONE_LINE_NAME: "Trennzeichen für einzeilige Karten",
+    SETTINGS_FORMATS_ONE_LINE_DESC:
+        "Zwischen Frage und Antwort in einer Zeile, wie in Question::Answer. Mit dem alten Trennzeichen geschriebene Karten funktionieren nicht mehr.",
+    SETTINGS_FORMATS_ONE_LINE_REVERSED_NAME: "Trennzeichen für beidseitige einzeilige Karten",
+    SETTINGS_FORMATS_TWO_WAY_DESC: "Dasselbe, aber du wirst auch zur Antwortseite abgefragt.",
+    SETTINGS_FORMATS_MULTI_NAME: "Trennzeichen für mehrzeilige Karten",
+    SETTINGS_FORMATS_MULTI_DESC: "Eine Zeile, die nur dies enthält, zwischen Frage und Antwort.",
+    SETTINGS_FORMATS_MULTI_REVERSED_NAME: "Trennzeichen für beidseitige mehrzeilige Karten",
+    SETTINGS_FORMATS_CALLOUT_NAME: "Callout-Typen für Karten",
+    SETTINGS_FORMATS_CALLOUT_DESC:
+        "Callouts dieser Typen sind Karten: Der Titel fragt, der Inhalt antwortet. Leer schaltet sie aus.",
+    SETTINGS_FORMATS_ATOMIC_NAME: "Eine Zeile pro Lückentext-Karte",
+    SETTINGS_FORMATS_ATOMIC_DESC:
+        "Eine Lückentext-Karte zeigt nur ihre eigene Zeile, nicht den ganzen Absatz.",
+    SETTINGS_FORMATS_MATH_NAME: "Lücken in Formeln",
+    SETTINGS_FORMATS_MATH_DESC: "Verwende \\cloze{answer} innerhalb von $…$ und $$…$$ in Formeln.",
+    SETTINGS_FORMATS_REGIONS_MODAL_NOTE:
+        "Karten außerhalb der Markierungen werden nicht mehr gefunden, und ihre Zeitpläne bleiben in der Notiz, bis du die Markierungen um sie herum setzt.",
+    SETTINGS_FORMATS_REGIONS_START: "Startmarkierung",
+    SETTINGS_FORMATS_REGIONS_END: "Endmarkierung",
+    SETTINGS_ADD: "Hinzufügen",
+    SETTINGS_STUDYING_LABELS_NAME: "Beschriftung der Antwort-Buttons",
+    SETTINGS_STUDYING_LABELS_DESC: "Wortlaut auf dem Button, in Menüs und in Befehlen.",
+    SETTINGS_STUDYING_VOICE_NAME: "Stimme",
+    SETTINGS_STUDYING_VOICE_DESC: "Automatisch wählt eine Stimme für die Sprache von Obsidian.",
+    SETTINGS_STUDYING_VOICE_AUTOMATIC: "Automatisch",
+    SETTINGS_STUDYING_READ_QUESTION_NAME: "Frage vorlesen",
+    SETTINGS_STUDYING_READ_QUESTION_DESC:
+        "Die Frage sprechen, sobald sie erscheint. Nutzt die Stimmen deines Geräts und funktioniert offline.",
+    SETTINGS_STUDYING_READ_ANSWER_NAME: "Antwort vorlesen",
+    SETTINGS_STUDYING_READ_ANSWER_DESC: "Bilder, Code und Formeln werden übersprungen.",
+    SETTINGS_STUDYING_SPEED_NAME: "Tempo",
+    SETTINGS_STUDYING_LEECHES_NAME: "Lernbremsen",
+    SETTINGS_STUDYING_LEECHES_DESC: "Nur mit FSRS geplante Karten werden zu Lernbremsen.",
+    SETTINGS_STUDYING_LAPSE_ONE: "Nach 1 Vergessen",
+    SETTINGS_STUDYING_LAPSE_MANY: "Nach ${count}-mal Vergessen",
+    SETTINGS_STUDYING_LAPSES_NAME: "Vergessen bis zur Lernbremse",
+    SETTINGS_STUDYING_LAPSES_DESC:
+        "0 schaltet Lernbremsen aus. Danach erneut nach jeweils halb so vielen Malen Vergessen.",
+    SETTINGS_STUDYING_LEECH_ACTION_NAME: "Wenn eine Karte zur Lernbremse wird",
+    SETTINGS_STUDYING_LEECH_SUSPEND: "Markieren und aussetzen",
+    SETTINGS_STUDYING_LEECH_TAG: "Nur markieren",
+    SETTINGS_STUDYING_HEADING: "Lernen",
+    SETTINGS_STUDYING_LIMITS_NAME: "Tageslimits",
+    SETTINGS_STUDYING_LIMITS_DESC:
+        "Begrenze neue Karten und Wiederholungen pro Tag. Lernschritte werden nie begrenzt.",
+    SETTINGS_STUDYING_NEW_NAME: "Neue Karten pro Tag",
+    SETTINGS_STUDYING_ACROSS_DECKS: "Über alle Stapel hinweg.",
+    SETTINGS_STUDYING_REVIEWS_NAME: "Wiederholungen pro Tag",
+    SETTINGS_STUDYING_CARD_ORDER_NAME: "Kartenreihenfolge",
+    SETTINGS_STUDYING_CARD_ORDER_DESC: "Welche Karte innerhalb eines Stapels als Nächstes kommt.",
+    SETTINGS_STUDYING_ORDER_DUE_SHUFFLED: "Fällige Karten zuerst, gemischt",
+    SETTINGS_STUDYING_ORDER_DUE_IN_ORDER: "Fällige Karten zuerst, der Reihe nach",
+    SETTINGS_STUDYING_ORDER_NEW_SHUFFLED: "Neue Karten zuerst, gemischt",
+    SETTINGS_STUDYING_ORDER_NEW_IN_ORDER: "Neue Karten zuerst, der Reihe nach",
+    SETTINGS_STUDYING_ORDER_ANY: "Beliebige Karte aus beliebigem Stapel",
+    SETTINGS_STUDYING_REVIEW_ORDER_NAME: "Wiederholungsreihenfolge",
+    SETTINGS_STUDYING_REVIEW_ORDER_DESC:
+        "Welche fälligen Karten innerhalb eines Stapels zuerst kommen. „Am stärksten gefährdet“ stellt die Karten nach vorn, die du am ehesten vergessen hast.",
+    SETTINGS_STUDYING_REVIEW_DUE_DATE: "Fälligkeitsdatum",
+    SETTINGS_STUDYING_REVIEW_AT_RISK: "Am stärksten gefährdete zuerst",
+    SETTINGS_STUDYING_DECK_ORDER_NAME: "Stapelreihenfolge",
+    SETTINGS_STUDYING_DECK_ORDER_DESC:
+        "Wird ignoriert, wenn die Karten aus beliebigen Stapeln kommen.",
+    SETTINGS_STUDYING_DECK_IN_ORDER: "Ein Stapel nach dem anderen, der Reihe nach",
+    SETTINGS_STUDYING_DECK_SHUFFLED: "Ein Stapel nach dem anderen, gemischt",
+    SETTINGS_STUDYING_BURY_NAME: "Verwandte Karten zurückstellen",
+    SETTINGS_STUDYING_BURY_DESC:
+        "Nach dem Beantworten einer Karte werden die anderen Karten desselben Texts bis morgen ausgeblendet.",
+    SETTINGS_STUDYING_AHEAD_NAME: "Vorauslernen (Minuten)",
+    SETTINGS_STUDYING_AHEAD_DESC:
+        "Wenn nichts anderes fällig ist, wird eine Karte gezeigt, die innerhalb dieser Minuten fällig wird. 0 wartet immer.",
+    SETTINGS_STUDYING_KEYS_NAME: "Antworttasten",
+    SETTINGS_STUDYING_KEYS_DESC: "Welche Zifferntasten eine Karte beantworten.",
+    SETTINGS_STUDYING_KEYS_ANKI: "1 Nochmal, 2 Schwer, 3 Gut, 4 Einfach",
+    SETTINGS_STUDYING_KEYS_ORIGINAL: "1 Schwer, 2 Gut, 3 Einfach, 0 Zurücksetzen",
+    SETTINGS_STUDYING_DELAY_NAME: "Button-Verzögerung",
+    SETTINGS_STUDYING_DELAY_DESC:
+        "Zusätzliche Tastendrücke werden nach deiner Antwort so lange ignoriert.",
+    SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TYPE_NAME: "Antworten tippen",
+    SETTINGS_STUDYING_TYPE_DESC:
+        "Bei kurzen Karten die Antwort tippen und Lücken in Lückentexten ausfüllen. Mit Enter wird geprüft.",
+    SETTINGS_STUDYING_ACCENTS_NAME: "Akzente ignorieren",
+    SETTINGS_STUDYING_ACCENTS_DESC:
+        "Eine getippte Antwort zählt mit oder ohne Akzente, sodass cafe zu café passt.",
+    SETTINGS_STUDYING_SHUFFLE_NAME: "Auswahlmöglichkeiten mischen",
+    SETTINGS_STUDYING_SHUFFLE_DESC:
+        "Die Optionen bei Multiple-Choice jedes Mal in neuer Reihenfolge zeigen.",
+    SETTINGS_STUDYING_BLANKS_NAME: "Lücken als Eingabefelder",
+    SETTINGS_STUDYING_BLANKS_DESC:
+        "Lücken in Lückentexten als Felder zeigen, in die du tippen kannst.",
+    SETTINGS_STUDYING_INTERVALS_NAME: "Intervalle auf den Buttons anzeigen",
+    SETTINGS_STUDYING_INTERVALS_DESC: "Jeder Antwort-Button zeigt, wann die Karte wiederkommt.",
+    SETTINGS_STUDYING_PASS_NAME: "Bestehensgrenze der Prüfung",
+    SETTINGS_STUDYING_PASS_DESC: "Das Ergebnis, das du in Übungsprüfungen anstrebst.",
+    SETTINGS_SCHEDULING_STEPS_NOTICE:
+        "Schritte von einem Tag oder mehr funktionieren besser als normale Wiederholungen.",
+    SETTINGS_SCHEDULING_CONVERTED_NOTICE: "In die 21 Parameter von FSRS-6 umgewandelt.",
+    SETTINGS_SCHEDULING_ALGORITHM_NAME: "Algorithmus",
+    SETTINGS_SCHEDULING_ALGORITHM_DESC:
+        "FSRS lernt, wie gut du dich erinnerst. Die Notizwiederholung nutzt immer SM-2.",
+    SETTINGS_OPTION_RECOMMENDED: "${name} (empfohlen)",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_TITLE: "Zu FSRS wechseln?",
+    SETTINGS_SCHEDULING_SWITCH_SM2_TITLE: "Zu SM-2 wechseln?",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_BODY:
+        "Jede Karte behält ihr Fälligkeitsdatum. Wenn du eine Karte das nächste Mal beantwortest, wird ihr Zeitplan im FSRS-Format geschrieben.",
+    SETTINGS_SCHEDULING_SWITCH_SM2_BODY:
+        "Jede Karte behält ihr Fälligkeitsdatum. Wenn du eine Karte das nächste Mal beantwortest, wird ihr Zeitplan im SM-2-Format geschrieben und ihre FSRS-Gedächtnisdaten werden verworfen.",
+    SETTINGS_SCHEDULING_VERSION_NAME: "FSRS-Version",
+    SETTINGS_SCHEDULING_VERSION_DESC:
+        "FSRS-7 verwendet seine Standardparameter. Eigene Parameter und „Optimieren“ gelten für FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Zu FSRS-7 wechseln?",
+    SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Zu FSRS-6 wechseln?",
+    SETTINGS_SCHEDULING_SWITCH_7_BODY:
+        "Jede Karte behält ihr Fälligkeitsdatum. Ab ihrer nächsten Antwort wird eine neue Karte oder eine Karte, deren gesamter Wiederholungsverlauf im Wiederholungsprotokoll steht, mit FSRS-7 geplant. Andere Karten bleiben bei FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_6_BODY:
+        "Jede Karte behält ihr Fälligkeitsdatum. Ab ihrer nächsten Antwort wird jede Karte mit FSRS-6 geplant.",
+    SETTINGS_SCHEDULING_WORKLOAD_NAME: "Erwartete Arbeitslast",
+    SETTINGS_SCHEDULING_WORKLOAD_MORE: "Wiederhole mehr Karten, um eine Schätzung zu sehen.",
+    SETTINGS_SCHEDULING_WORKLOAD_FAILED: "Die Arbeitslast konnte nicht geschätzt werden.",
+    SETTINGS_SCHEDULING_OPTIMIZE_NAME: "Parameter optimieren",
+    SETTINGS_SCHEDULING_OPTIMIZE_DESC:
+        "FSRS an deine eigenen Wiederholungen anpassen. Braucht mindestens ${count} Wiederholungen.",
+    SETTINGS_SCHEDULING_OPTIMIZE_DONE: "FSRS-Parameter aktualisiert.",
+    SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS für Fortgeschrittene",
+    SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Standard",
+    SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Eigene",
+    SETTINGS_SCHEDULING_LEARNING_NAME: "Lernschritte",
+    SETTINGS_SCHEDULING_LEARNING_DESC:
+        "Wartezeiten, bevor eine neue Karte abgeschlossen ist, z. B. 1m 10m. Leer lässt FSRS entscheiden.",
+    SETTINGS_SCHEDULING_RELEARNING_NAME: "Neulernschritte",
+    SETTINGS_SCHEDULING_RELEARNING_DESC:
+        "Wartezeiten, nachdem du eine Karte vergessen hast, z. B. 10m.",
+    SETTINGS_SCHEDULING_FUZZ_NAME: "Fälligkeitsdaten streuen",
+    SETTINGS_SCHEDULING_FUZZ_DESC:
+        "Lange Intervalle leicht variieren, damit Karten, die du zusammen gelernt hast, nicht alle am selben Tag fällig werden.",
+    SETTINGS_SCHEDULING_BALANCE_NAME: "Fälligkeitsdaten ausgleichen",
+    SETTINGS_SCHEDULING_BALANCE_DESC:
+        "Ruhigere Tage innerhalb des Streufensters von FSRS bevorzugen. Aus lässt FSRS unverändert.",
+    SETTINGS_SCHEDULING_PARAMETERS_NAME: "Eigene Parameter",
+    SETTINGS_SCHEDULING_PARAMETERS_DESC:
+        "Füge 17, 19 oder 21 Zahlen ein oder lass das Feld für die Standardwerte leer. „Optimieren“ füllt es aus.",
+    SETTINGS_SCHEDULING_DAY_SUNDAY: "Sonntag",
+    SETTINGS_SCHEDULING_DAY_MONDAY: "Montag",
+    SETTINGS_SCHEDULING_DAY_TUESDAY: "Dienstag",
+    SETTINGS_SCHEDULING_DAY_WEDNESDAY: "Mittwoch",
+    SETTINGS_SCHEDULING_DAY_THURSDAY: "Donnerstag",
+    SETTINGS_SCHEDULING_DAY_FRIDAY: "Freitag",
+    SETTINGS_SCHEDULING_DAY_SATURDAY: "Samstag",
+    SETTINGS_SCHEDULING_EASY_NAME: "Ruhige Tage",
+    SETTINGS_SCHEDULING_EASY_DESC:
+        "Wähle Wochentage mit weniger Wiederholungen, wenn der FSRS-Lastenausgleich an ist.",
+    SETTINGS_SCHEDULING_EASY_COUNT: "${count} Tage",
+    SETTINGS_SCHEDULING_SM2_DISPLAY: "Start-Ease ${value} %",
+    SETTINGS_SCHEDULING_EASE_NAME: "Start-Ease (%)",
+    SETTINGS_SCHEDULING_EASE_DESC: "Ease einer neuen Notiz. Mindestens 130.",
+    SETTINGS_SCHEDULING_LINK_NAME: "Anteil verlinkter Notizen",
+    SETTINGS_SCHEDULING_LINK_DESC:
+        "Wie stark die Ease verlinkter Notizen in die Ease einer neuen Notiz einfließt.",
+    SETTINGS_SCHEDULING_HARD_NAME: "Intervall bei „Schwer“",
+    SETTINGS_SCHEDULING_HARD_DESC:
+        "Eine Antwort mit „Schwer“ multipliziert das Intervall mit diesem Wert.",
+    SETTINGS_SCHEDULING_BONUS_NAME: "Bonus bei „Einfach“ (%)",
+    SETTINGS_SCHEDULING_BONUS_DESC:
+        "Um wie viel länger ein Intervall bei „Einfach“ als bei „Gut“ ist. Mindestens 100.",
+    SETTINGS_SCHEDULING_LOAD_NAME: "Lastenausgleich",
+    SETTINGS_SCHEDULING_LOAD_DESC:
+        "Fälligkeitsdaten leicht verschieben, damit jeder Tag etwa gleich viele Wiederholungen hat.",
+    SETTINGS_SCHEDULING_HEADING: "Zeitplanung",
+    SETTINGS_SCHEDULING_RETENTION_NAME: "Gewünschte Erinnerungsquote (%)",
+    SETTINGS_SCHEDULING_RETENTION_DESC:
+        "Wahrscheinlichkeit, dass du dich an eine Karte noch erinnerst, wenn sie fällig wird. Höher bedeutet mehr Wiederholungen.",
+    SETTINGS_SCHEDULING_DAY_START_NAME: "Nächster Tag beginnt um",
+    SETTINGS_SCHEDULING_DAY_START_DESC:
+        "Wann die Karten von morgen fällig werden, im 24-Stunden-Format wie 04:00.",
+    SETTINGS_SCHEDULING_MAX_NAME: "Maximales Intervall (Tage)",
+    SETTINGS_SCHEDULING_MAX_DESC: "Keine Karte wartet länger als das.",
+    SETTINGS_VALIDATION_EMPTY: "Darf nicht leer sein.",
+    SETTINGS_VALIDATION_DUPLICATE: "Steht schon in der Liste.",
+    SETTINGS_VALIDATION_WHOLE_NUMBER: "Verwende eine ganze Zahl.",
+    SETTINGS_VALIDATION_NUMBER_RANGE: "Verwende eine Zahl von ${min} bis ${max}.",
+    SETTINGS_VALIDATION_VALUE_RANGE: "Verwende einen Wert von ${min} bis ${max}.",
+    SETTINGS_VALIDATION_TAGS: "Tags beginnen mit #, zum Beispiel #flashcards.",
+    SETTINGS_VALIDATION_SEPARATOR_CLASH: "Ein anderer Kartentyp verwendet das schon.",
+    SETTINGS_VALIDATION_TIME: "Verwende das 24-Stunden-Format, zum Beispiel 04:00.",
+    SETTINGS_VALIDATION_STEPS: "Verwende Schritte wie 1m 10m 1h 1d.",
+    SETTINGS_VALIDATION_WEIGHTS: "Das sind keine FSRS-Parameter: ${error}",
+    SETTINGS_VALIDATION_URL: "Beginne mit http:// oder https://.",
+    SETTINGS_VALIDATION_NEGATED_FOLDER:
+        "Muster, die mit ! beginnen, würden jeden anderen Ordner überspringen.",
+    SETTINGS_VALIDATION_PATTERN_ANSWER:
+        "Ein Muster braucht das Wort answer an der Stelle der Antwort.",
+    SETTINGS_VALIDATION_PATTERN_PARTS:
+        "Ein Muster braucht [123;;] an der Stelle der Lückennummer und [;;hint] an der Stelle des Hinweises.",
+    SETTINGS_ACTION_FAILED: "Nicht abgeschlossen: ${message}",
+    SETTINGS_ACTION_RESET_DONE: "Einstellungen zurückgesetzt.",
+    SETTINGS_ACTION_MOVED_SKIPPED:
+        "Zeitpläne verschoben. ${count} blieben, wo sie waren, in einer Tabelle oder Liste.",
+    SETTINGS_ACTION_MOVED: "Zeitpläne verschoben.",
+    SETTINGS_TAB_APPLY_FAILED: "Die Änderung konnte nicht angewendet werden: ${message}",
+    SETTINGS_TAB_SAVE_FAILED: "Speichern nicht möglich: ${message}",
+    SETTINGS_WORKLOAD_AT_LESS: "Bei ${target} %: weniger als 1.",
+    SETTINGS_WORKLOAD_AT_ABOUT: "Bei ${target} %: etwa ${count}.",
+    SETTINGS_WORKLOAD_LESS: "Weniger als 1 Wiederholung pro Tag für deine ${cards}.",
+    SETTINGS_WORKLOAD_ONE: "Etwa 1 Wiederholung pro Tag für deine ${cards}.",
+    SETTINGS_WORKLOAD_MANY: "Etwa ${count} Wiederholungen pro Tag für deine ${cards}.",
 };
 
 export default de;
