@@ -276,7 +276,57 @@ test("an SM-2 vault receives the Anki interval and ease as well as past answers"
     expect(ReviewLogStore.parseFile(host.texts.get(history))).toHaveLength(4);
 });
 
-test.each([{ type: 1, queue: 1 }, { odid: 10 }, { due: 1_700_000_000 }, { ord: 2 }])(
+test.each([
+    [SchedulerKind.FSRS, false],
+    [SchedulerKind.FSRS, true],
+    [SchedulerKind.SM2, false],
+    [SchedulerKind.SM2, true],
+] as const)(
+    "overdue reviews survive transfer to a newer Anki collection (%s, legacy=%s)",
+    async (scheduler, legacy) => {
+        const collection = Collection.open(apkg, SQL);
+        // Anki rebases review days relative to the receiving collection's creation date.
+        // Moving day zero forward 1025 days changes day 20 to -1005, still 2024-03-20.
+        collection.data.col.crt += 1025 * 86400;
+        for (const card of collection.data.cards) {
+            if (card.type === 2) card.due -= 1025;
+        }
+        const current = await collection.toUint8Array(SQL);
+        const bytes = legacy ? toLegacyLayout(current) : current;
+        const host = new FakeHost();
+        const preview = await run(host, true, scheduler, bytes);
+        expect(host.texts.size).toBe(0);
+        expect(preview.migration).toMatchObject({
+            schedules: 3,
+            reviews: 4,
+            suspended: 1,
+            unsupported: 1, // Only the fixture's custom three-field Vocab template.
+        });
+        expect((await run(host, false, scheduler, bytes)).migration).toEqual(preview.migration);
+        const original = new FakeHost();
+        await run(original, false, scheduler, legacy ? toLegacyLayout(apkg) : apkg);
+        expect(host.texts).toEqual(original.texts);
+        const basic = host.texts
+            .get(path)
+            .split("\n\n")
+            .find((q) => q.includes("hola"));
+        const [first] = readSchedules(basic);
+        expect(first.dueDate.format("YYYY-MM-DD")).toBe("2024-03-20");
+        expect(ReviewLogStore.parseFile(host.texts.get(history))).toHaveLength(4);
+        const saved = new Map(host.texts);
+        expect((await run(host, false, scheduler, bytes)).cards).toBe(0);
+        expect(host.texts).toEqual(saved);
+    },
+);
+
+test.each([
+    { type: 1, queue: 1 },
+    { odid: 10 },
+    { due: 1_700_000_000 },
+    { due: -1_700_000_000 },
+    { due: -1.5 },
+    { ord: 2 },
+])(
     "unsupported schedules import as content only, without misplacing history %p",
     async (change) => {
         const host = new FakeHost();

@@ -213,10 +213,12 @@ export function migrateProgress(
         let segment =
             scheduler === SchedulerKind.FSRS ? FSRS_EMPTY_SCHEDULE_COMMENT : "!2000-01-01,0,0";
         if (card.type === 2) {
+            // Review due days are relative to this collection's day zero. Anki
+            // can rebase an overdue card to a negative day in a newer collection.
             if (
                 !study.dayZero ||
-                !isCount(card.due) ||
-                card.due > 365000 ||
+                !Number.isSafeInteger(card.due) ||
+                Math.abs(card.due) > 365000 ||
                 card.ivl < 1 ||
                 card.ivl > 365000
             )
