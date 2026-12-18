@@ -277,6 +277,16 @@ function clozeInCardSyntax(
             if (type === ClozeTypeEnum.CLASSIC && single) numberOf = (span) => String(span.ids[0]);
             else if (type === ClozeTypeEnum.OVERLAPPING)
                 numberOf = (span) => overlappingLabel(span.ids);
+            // Simple prose and math blanks are numbered by pattern, not by position in the
+            // sentence. Preserve those ordinals explicitly even when the formula comes first.
+            else if (
+                type === ClozeTypeEnum.SIMPLE &&
+                single &&
+                spans.some((span) => span.inMath) &&
+                spans.some((span) => !span.inMath) &&
+                spans.every((span) => span.ids[0] > 0 && span.ids[0] <= spans.length)
+            )
+                numberOf = (span) => String(span.ids[0]);
             else if (
                 type === ClozeTypeEnum.SIMPLE &&
                 single &&

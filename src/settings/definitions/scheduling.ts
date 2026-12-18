@@ -9,6 +9,7 @@ import type {
 import { Notice } from "obsidian";
 
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
+import { t } from "src/lang/translate";
 import {
     formatFsrsWeights,
     hasStepOfADayOrMore,
@@ -33,8 +34,6 @@ import { WorkloadMemory, workloadText } from "src/settings/workload";
 import { FsrsOptimizerModal } from "src/ui/obsidian-ui-components/modals/fsrs-optimizer-modal";
 import { collectStatsCards, currentDayKeyFn } from "src/ui/statistics-view/stats-data";
 
-const STEPS_NOTICE = "Steps of a day or more work better as regular reviews.";
-
 /** Says so when the typed steps have a step of a day or more and the steps stored so far had none. */
 function stepsNotice(
     key: "fsrsLearningSteps" | "fsrsRelearningSteps",
@@ -43,7 +42,7 @@ function stepsNotice(
         // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the control hands over the text as typed
         const typed = hasStepOfADayOrMore(parseFsrsSteps(String(raw)) ?? []);
         const stored = hasStepOfADayOrMore(parseFsrsSteps(settings[key]) ?? []);
-        return typed && !stored ? STEPS_NOTICE : undefined;
+        return typed && !stored ? t("SETTINGS_SCHEDULING_STEPS_NOTICE") : undefined;
     };
 }
 
@@ -78,7 +77,7 @@ export const schedulingNotices: Partial<
         const before = previous === undefined ? settings.fsrsWeights : String(previous);
         return olderParameterCount(before, settings.fsrsRelearningSteps) === count
             ? undefined
-            : "Converted to the 21 parameters of FSRS-6.";
+            : t("SETTINGS_SCHEDULING_CONVERTED_NOTICE");
     },
 };
 
@@ -93,13 +92,16 @@ const onFsrs = (ctx: SettingsContext) => () => ctx.settings.algorithm === Schedu
  */
 function algorithmRow(ctx: SettingsContext): SettingDefinition {
     return bindKeys<SettingDefinition>(["algorithm"], {
-        name: "Algorithm",
-        desc: "FSRS learns how well you remember. Note review always uses SM-2.",
+        name: t("SETTINGS_SCHEDULING_ALGORITHM_NAME"),
+        desc: t("SETTINGS_SCHEDULING_ALGORITHM_DESC"),
         aliases: ["fsrs", "sm-2", "sm2"],
         render: (setting: Setting) => {
             setting.addDropdown((dropdown) => {
                 dropdown
-                    .addOption(SchedulerKind.FSRS, "FSRS (recommended)")
+                    .addOption(
+                        SchedulerKind.FSRS,
+                        t("SETTINGS_OPTION_RECOMMENDED", { name: "FSRS" }),
+                    )
                     .addOption(SchedulerKind.SM2, "SM-2")
                     .setValue(ctx.settings.algorithm)
                     .onChange((value) => {
@@ -109,10 +111,12 @@ function algorithmRow(ctx: SettingsContext): SettingDefinition {
                         dropdown.setValue(ctx.settings.algorithm);
                         const toFsrs = chosen === SchedulerKind.FSRS;
                         ctx.confirm(
-                            toFsrs ? "Switch to FSRS?" : "Switch to SM-2?",
                             toFsrs
-                                ? "Each card keeps its due date. The next time you answer a card, its schedule is written in the FSRS format."
-                                : "Each card keeps its due date. The next time you answer a card, its schedule is written in the SM-2 format and its FSRS memory data is dropped.",
+                                ? t("SETTINGS_SCHEDULING_SWITCH_FSRS_TITLE")
+                                : t("SETTINGS_SCHEDULING_SWITCH_SM2_TITLE"),
+                            toFsrs
+                                ? t("SETTINGS_SCHEDULING_SWITCH_FSRS_BODY")
+                                : t("SETTINGS_SCHEDULING_SWITCH_SM2_BODY"),
                             async () => {
                                 ctx.settings.algorithm = chosen;
                                 await ctx.commit(["algorithm"]);
@@ -132,14 +136,14 @@ function algorithmRow(ctx: SettingsContext): SettingDefinition {
  */
 function fsrsVersionRow(ctx: SettingsContext): SettingDefinition {
     return bindKeys<SettingDefinition>(["fsrsVersion"], {
-        name: "FSRS version",
-        desc: "Optimize parameters can calibrate FSRS-7 recall or fit FSRS-6 weights. Custom parameters apply to FSRS-6.",
+        name: t("SETTINGS_SCHEDULING_VERSION_NAME"),
+        desc: t("SETTINGS_SCHEDULING_VERSION_DESC"),
         aliases: ["fsrs-7", "fsrs7", "fsrs-6", "fsrs6", "version"],
         visible: onFsrs(ctx),
         render: (setting: Setting) => {
             setting.addDropdown((dropdown) => {
                 dropdown
-                    .addOption("7", "FSRS-7 (recommended)")
+                    .addOption("7", t("SETTINGS_OPTION_RECOMMENDED", { name: "FSRS-7" }))
                     .addOption("6", "FSRS-6")
                     .setValue(String(ctx.settings.fsrsVersion))
                     .onChange((value) => {
@@ -147,10 +151,12 @@ function fsrsVersionRow(ctx: SettingsContext): SettingDefinition {
                         if (chosen === ctx.settings.fsrsVersion) return;
                         dropdown.setValue(String(ctx.settings.fsrsVersion));
                         ctx.confirm(
-                            chosen === 7 ? "Switch to FSRS-7?" : "Switch to FSRS-6?",
                             chosen === 7
-                                ? "Each card keeps its due date. From its next answer, a new card, or a card whose whole review history is in the review log, is scheduled with FSRS-7. Other cards stay on FSRS-6."
-                                : "Each card keeps its due date. From its next answer, every card is scheduled with FSRS-6.",
+                                ? t("SETTINGS_SCHEDULING_SWITCH_7_TITLE")
+                                : t("SETTINGS_SCHEDULING_SWITCH_6_TITLE"),
+                            chosen === 7
+                                ? t("SETTINGS_SCHEDULING_SWITCH_7_BODY")
+                                : t("SETTINGS_SCHEDULING_SWITCH_6_BODY"),
                             async () => {
                                 ctx.settings.fsrsVersion = chosen;
                                 await ctx.commit(["fsrsVersion"]);
@@ -185,7 +191,7 @@ function fsrsMemories(ctx: SettingsContext): WorkloadMemory[] {
  */
 function workloadRow(ctx: SettingsContext): SettingDefinitionRender {
     return {
-        name: "Expected workload",
+        name: t("SETTINGS_SCHEDULING_WORKLOAD_NAME"),
         visible: onFsrs(ctx),
         render: (setting: Setting) => {
             let memories: WorkloadMemory[] | undefined;
@@ -195,11 +201,11 @@ function workloadRow(ctx: SettingsContext): SettingDefinitionRender {
                     memories ??= fsrsMemories(ctx);
                     setting.setDesc(
                         workloadText(memories, ctx.settings) ??
-                            "Review more cards to see an estimate.",
+                            t("SETTINGS_SCHEDULING_WORKLOAD_MORE"),
                     );
                 } catch (error) {
                     console.error("Couldn't estimate the workload", error);
-                    setting.setDesc("Couldn't estimate the workload.");
+                    setting.setDesc(t("SETTINGS_SCHEDULING_WORKLOAD_FAILED"));
                 }
             };
             show();
@@ -220,9 +226,8 @@ function workloadRow(ctx: SettingsContext): SettingDefinitionRender {
 /** Fits the FSRS parameters to the person's own reviews, in the optimizer dialog. */
 function optimizeRow(ctx: SettingsContext): SettingDefinition {
     return bindKeys<SettingDefinition>(["fsrsWeights", "fsrs7Calibration"], {
-        name: "Optimize parameters",
-        desc:
-            "Fit FSRS to your own reviews. Needs at least " + MIN_REVIEWS_TO_OPTIMIZE + " reviews.",
+        name: t("SETTINGS_SCHEDULING_OPTIMIZE_NAME"),
+        desc: t("SETTINGS_SCHEDULING_OPTIMIZE_DESC", { count: MIN_REVIEWS_TO_OPTIMIZE }),
         aliases: ["optimizer", "weights"],
         visible: onFsrs(ctx),
         action: () =>
@@ -234,7 +239,7 @@ function optimizeRow(ctx: SettingsContext): SettingDefinition {
                     await ctx.commit(["fsrsWeights"]);
                     // The Advanced FSRS entry says whether the parameters are the defaults.
                     ctx.rebuild();
-                    new Notice("FSRS parameters updated.");
+                    new Notice(t("SETTINGS_SCHEDULING_OPTIMIZE_DONE"));
                 },
                 async (factor) => {
                     if (factor === 1) delete ctx.settings.fsrs7Calibration;
@@ -242,7 +247,9 @@ function optimizeRow(ctx: SettingsContext): SettingDefinition {
                     await ctx.commit(["fsrs7Calibration"]);
                     ctx.rebuild();
                     new Notice(
-                        factor === 1 ? "FSRS-7 calibration reset." : "FSRS-7 calibration applied.",
+                        factor === 1
+                            ? t("SETTINGS_SCHEDULING_CALIBRATION_RESET")
+                            : t("SETTINGS_SCHEDULING_CALIBRATION_APPLIED"),
                     );
                 },
             ).open(),
@@ -253,9 +260,12 @@ function optimizeRow(ctx: SettingsContext): SettingDefinition {
 function advancedFsrsPage(ctx: SettingsContext): SettingDefinitionPage {
     return {
         type: "page",
-        name: "Advanced FSRS",
+        name: t("SETTINGS_SCHEDULING_ADVANCED_NAME"),
         visible: onFsrs(ctx),
-        displayValue: () => (ctx.settings.fsrsWeights === "" ? "Default" : "Custom"),
+        displayValue: () =>
+            ctx.settings.fsrsWeights === ""
+                ? t("SETTINGS_SCHEDULING_ADVANCED_DEFAULT")
+                : t("SETTINGS_SCHEDULING_ADVANCED_CUSTOM"),
         items: [
             {
                 type: "group",
@@ -270,28 +280,28 @@ function advancedFsrsPage(ctx: SettingsContext): SettingDefinitionPage {
                 ],
                 items: [
                     {
-                        name: "Learning steps",
-                        desc: "Waits before a new card graduates, such as 1m 10m. Empty lets FSRS decide.",
+                        name: t("SETTINGS_SCHEDULING_LEARNING_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_LEARNING_DESC"),
                         control: { type: "text", key: "fsrsLearningSteps", validate: stepsError },
                     },
                     {
-                        name: "Relearning steps",
-                        desc: "Waits after you forget a card, such as 10m.",
+                        name: t("SETTINGS_SCHEDULING_RELEARNING_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_RELEARNING_DESC"),
                         control: { type: "text", key: "fsrsRelearningSteps", validate: stepsError },
                     },
                     {
-                        name: "Spread out due dates",
-                        desc: "Vary long intervals a little so cards learned together don't all come due the same day.",
+                        name: t("SETTINGS_SCHEDULING_FUZZ_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_FUZZ_DESC"),
                         control: { type: "toggle", key: "fsrsEnableFuzz" },
                     },
                     {
-                        name: "Balance due dates",
-                        desc: "Prefer quieter days inside FSRS's fuzz window. Off leaves FSRS unchanged.",
+                        name: t("SETTINGS_SCHEDULING_BALANCE_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_BALANCE_DESC"),
                         control: { type: "toggle", key: "fsrsLoadBalance" },
                     },
                     {
-                        name: "Custom parameters",
-                        desc: "Paste 17, 19 or 21 numbers, or leave empty for the defaults. Optimize fills this in.",
+                        name: t("SETTINGS_SCHEDULING_PARAMETERS_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_PARAMETERS_DESC"),
                         control: {
                             type: "textarea",
                             key: "fsrsWeights",
@@ -306,23 +316,30 @@ function advancedFsrsPage(ctx: SettingsContext): SettingDefinitionPage {
     };
 }
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 /** Weekdays whose candidate weights are reduced while FSRS load balancing is on. */
 function easyDaysPage(ctx: SettingsContext): SettingDefinitionPage {
+    const weekdays = [
+        t("SETTINGS_SCHEDULING_DAY_SUNDAY"),
+        t("SETTINGS_SCHEDULING_DAY_MONDAY"),
+        t("SETTINGS_SCHEDULING_DAY_TUESDAY"),
+        t("SETTINGS_SCHEDULING_DAY_WEDNESDAY"),
+        t("SETTINGS_SCHEDULING_DAY_THURSDAY"),
+        t("SETTINGS_SCHEDULING_DAY_FRIDAY"),
+        t("SETTINGS_SCHEDULING_DAY_SATURDAY"),
+    ];
     return bindKeys<SettingDefinitionPage>(["fsrsEasyDays"], {
         type: "page",
-        name: "Easy days",
-        desc: "Choose weekdays with fewer reviews when FSRS load balancing is on.",
+        name: t("SETTINGS_SCHEDULING_EASY_NAME"),
+        desc: t("SETTINGS_SCHEDULING_EASY_DESC"),
         visible: onFsrs(ctx),
         displayValue: () =>
             ctx.settings.fsrsEasyDays.length === 0
-                ? "None"
-                : `${ctx.settings.fsrsEasyDays.length} days`,
+                ? t("SETTINGS_NONE")
+                : t("SETTINGS_SCHEDULING_EASY_COUNT", { count: ctx.settings.fsrsEasyDays.length }),
         items: [
             {
                 type: "group",
-                items: WEEKDAYS.map((name, day) => ({
+                items: weekdays.map((name, day) => ({
                     name,
                     render: (setting: Setting) => {
                         setting.addToggle((toggle) => {
@@ -353,7 +370,7 @@ function sm2Page(ctx: SettingsContext): SettingDefinitionPage {
         type: "page",
         name: "SM-2",
         visible: () => ctx.settings.algorithm === SchedulerKind.SM2,
-        displayValue: () => "Starting ease " + ctx.settings.baseEase + "%",
+        displayValue: () => t("SETTINGS_SCHEDULING_SM2_DISPLAY", { value: ctx.settings.baseEase }),
         items: [
             {
                 type: "group",
@@ -368,8 +385,8 @@ function sm2Page(ctx: SettingsContext): SettingDefinitionPage {
                 ],
                 items: [
                     {
-                        name: "Starting ease (%)",
-                        desc: "Ease of a new note. At least 130.",
+                        name: t("SETTINGS_SCHEDULING_EASE_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_EASE_DESC"),
                         control: {
                             type: "number",
                             key: "baseEase",
@@ -380,8 +397,8 @@ function sm2Page(ctx: SettingsContext): SettingDefinitionPage {
                         },
                     },
                     {
-                        name: "Linked notes' share",
-                        desc: "How much the ease of linked notes counts toward a new note's ease.",
+                        name: t("SETTINGS_SCHEDULING_LINK_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_LINK_DESC"),
                         control: {
                             type: "slider",
                             key: "maxLinkFactor",
@@ -392,8 +409,8 @@ function sm2Page(ctx: SettingsContext): SettingDefinitionPage {
                         },
                     },
                     {
-                        name: "Hard interval",
-                        desc: "A Hard answer multiplies the interval by this.",
+                        name: t("SETTINGS_SCHEDULING_HARD_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_HARD_DESC"),
                         control: {
                             type: "slider",
                             key: "lapsesIntervalChange",
@@ -404,8 +421,8 @@ function sm2Page(ctx: SettingsContext): SettingDefinitionPage {
                         },
                     },
                     {
-                        name: "Easy bonus (%)",
-                        desc: "How much longer an Easy interval is than Good. At least 100.",
+                        name: t("SETTINGS_SCHEDULING_BONUS_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_BONUS_DESC"),
                         control: {
                             type: "number",
                             key: "easyBonus",
@@ -416,8 +433,8 @@ function sm2Page(ctx: SettingsContext): SettingDefinitionPage {
                         },
                     },
                     {
-                        name: "Load balance",
-                        desc: "Nudge due dates so each day has about the same number of reviews.",
+                        name: t("SETTINGS_SCHEDULING_LOAD_NAME"),
+                        desc: t("SETTINGS_SCHEDULING_LOAD_DESC"),
                         control: { type: "toggle", key: "loadBalance" },
                     },
                 ],
@@ -432,8 +449,8 @@ export function schedulingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
         algorithmRow(ctx),
         fsrsVersionRow(ctx),
         {
-            name: "Desired retention (%)",
-            desc: "Chance you still remember a card when it comes due. Higher means more reviews.",
+            name: t("SETTINGS_SCHEDULING_RETENTION_NAME"),
+            desc: t("SETTINGS_SCHEDULING_RETENTION_DESC"),
             aliases: ["retention", "memory"],
             visible: onFsrs(ctx),
             control: {
@@ -450,14 +467,14 @@ export function schedulingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
         workloadRow(ctx),
         optimizeRow(ctx),
         {
-            name: "Next day starts at",
-            desc: "When tomorrow's cards become due, in 24-hour time such as 04:00.",
+            name: t("SETTINGS_SCHEDULING_DAY_START_NAME"),
+            desc: t("SETTINGS_SCHEDULING_DAY_START_DESC"),
             aliases: ["midnight", "day"],
             control: { type: "text", key: "startOfDay", validate: startOfDayError },
         },
         {
-            name: "Maximum interval (days)",
-            desc: "No card waits longer than this.",
+            name: t("SETTINGS_SCHEDULING_MAX_NAME"),
+            desc: t("SETTINGS_SCHEDULING_MAX_DESC"),
             control: {
                 type: "number",
                 key: "maximumInterval",
@@ -471,5 +488,5 @@ export function schedulingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
         easyDaysPage(ctx),
         sm2Page(ctx),
     ];
-    return [{ type: "group", heading: "Scheduling", items: rows }];
+    return [{ type: "group", heading: t("SETTINGS_SCHEDULING_HEADING"), items: rows }];
 }

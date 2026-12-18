@@ -24,7 +24,7 @@ import { MigrationSummary } from "src/import-export/anki-progress";
 import { AnkiImportError, AnkiNote } from "src/import-export/anki-types";
 import { BasicStyle } from "src/import-export/card-builder";
 import { joinPath } from "src/import-export/deck-note";
-import { summariseImport } from "src/import-export/format-result";
+import { countOf, summariseImport } from "src/import-export/format-result";
 import { IMPORTABLE_EXTENSIONS, ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
 import { heldLabel, HeldNote, heldNotes, settleHeld } from "src/import-export/settle-held";
 import { loadSql } from "src/import-export/sql-loader";
@@ -145,10 +145,8 @@ export class AnkiImportModal extends Modal {
             );
 
         this.progressSetting = new Setting(contentEl)
-            .setName("Import review progress")
-            .setDesc(
-                "Preview compatible due dates, flags, suspensions and past answers. Existing cards stay unchanged.",
-            )
+            .setName(t("ANKI_PROGRESS_IMPORT"))
+            .setDesc(t("ANKI_PROGRESS_IMPORT_DESC"))
             .addToggle((toggle) =>
                 toggle.setValue(false).onChange((value) => {
                     this.includeProgress = value;
@@ -218,7 +216,9 @@ export class AnkiImportModal extends Modal {
         );
         this.progressSetting?.settingEl.toggle(isPackage);
         this.importButton?.setButtonText(
-            isPackage && this.includeProgress ? "Preview import" : t("ANKI_IMPORT_BUTTON"),
+            isPackage && this.includeProgress
+                ? t("ANKI_PROGRESS_PREVIEW")
+                : t("ANKI_IMPORT_BUTTON"),
         );
         this.importButton?.setDisabled(
             this.running || (this.chosenFile === null && this.vaultFile === ""),
@@ -411,29 +411,25 @@ export class AnkiImportModal extends Modal {
 function progressReport(summary: MigrationSummary, verified: boolean): string[] {
     const { schedules, reviews, estimated, suspended, unsupported, omittedRows } = summary;
     const lines = [
-        (verified ? "Verified" : "Ready to import") +
-            " · " +
-            schedules +
-            " due dates · " +
-            reviews +
-            " past answers · " +
-            suspended +
-            " suspended cards",
+        t(verified ? "ANKI_PROGRESS_VERIFIED" : "ANKI_PROGRESS_READY", {
+            schedules,
+            reviews,
+            suspended,
+        }),
     ];
     if (estimated)
         lines.push(
-            "Estimated memory or ease values on " +
-                estimated +
-                " cards. Their due dates are preserved.",
+            t("ANKI_PROGRESS_ESTIMATED", {
+                cards: countOf(estimated, "ANKI_UNIT_CARDS"),
+            }),
         );
     if (unsupported)
         lines.push(
-            "Content only for " +
-                unsupported +
-                " cards with unsupported schedules or templates, including learning or filtered cards.",
+            t("ANKI_PROGRESS_IMPORT_UNSUPPORTED", {
+                cards: countOf(unsupported, "ANKI_UNIT_CARDS"),
+            }),
         );
-    if (omittedRows)
-        lines.push("History rows excluded (manual, invalid or unsupported): " + omittedRows);
+    if (omittedRows) lines.push(t("ANKI_PROGRESS_IMPORT_OMITTED", { count: omittedRows }));
     return lines;
 }
 
@@ -452,21 +448,24 @@ class ProgressPreview extends Modal {
 
     onOpen(): void {
         this.modalEl.addClass("fs-anki-modal");
-        this.setTitle("Review import");
+        this.setTitle(t("ANKI_PROGRESS_TITLE"));
         this.contentEl.createEl("p", {
             text: this.name + " → " + (this.folder || "/"),
             cls: "fs-anki-result-headline",
         });
         const list = this.contentEl.createEl("ul", { cls: "fs-anki-result-details" });
         for (const line of [
-            this.result.cards + " notes in " + this.result.decks + " decks",
+            t("ANKI_PROGRESS_NOTES", {
+                notes: countOf(this.result.cards, "ANKI_UNIT_NOTES"),
+                decks: countOf(this.result.decks, "ANKI_UNIT_DECKS"),
+            }),
             ...progressReport(this.result.migration, false),
             ...summariseImport({ ...this.result, cards: 0, hasClozes: false }, this.folder, false)
                 .details,
         ])
             list.createEl("li", { text: line });
         this.contentEl.createEl("p", {
-            text: "No files changed yet. Back up your vault before importing. Media files are checked during import.",
+            text: t("ANKI_PROGRESS_BACKUP"),
             cls: "fs-anki-intro",
         });
         const buttons = this.contentEl.createDiv({ cls: "fs-anki-buttons" });

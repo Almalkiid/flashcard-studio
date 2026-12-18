@@ -15,6 +15,266 @@ const es: IBaseLocale = {
     SMART_CONFIDENCE: "Confianza",
     SMART_SURE: "Seguro",
     SMART_UNSURE: "Inseguro",
+
+    SMART_PLAN_LOADING: "Leyendo las tarjetas y los resultados recientes…",
+    SMART_PLAN_MINUTES: "Minutos",
+    SMART_PLAN_EXAM_DATE: "Fecha del examen (opcional)",
+    SMART_PLAN_BACKUP_OPEN: "Abrir una copia del progreso de una aplicación complementaria",
+    SMART_PLAN_BACKUP_USE: "Usar copia de seguridad de Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "Quitar copia",
+    SMART_PLAN_CONCEPTS: "Conceptos",
+    SMART_PLAN_SEARCH: "Buscar un concepto",
+    SMART_PLAN_HOW: "Cómo funciona el plan",
+    SMART_PLAN_EVIDENCE:
+        "El recuerdo se calcula con el primer repaso de cada tarjeta por día de estudio durante los últimos 30 días. Las pruebas cuentan una sola vez cada pregunta que hayas respondido en los últimos 50 exámenes o en la copia seleccionada. Se excluyen las preguntas autoevaluadas. Estos datos orientan la práctica y no predicen tu nota.",
+    SMART_PLAN_GROUPS:
+        "Los encabezados agrupan las tarjetas de cada nota. Define fs-concept y fs-prerequisites en las propiedades de la nota para vincular conceptos por nombre. Las notas relacionadas usan los enlaces existentes de Obsidian. Las copias de las aplicaciones complementarias solo se vinculan a conceptos con un nombre exacto e inequívoco en la bóveda. Los datos se conservan en memoria hasta que cierres esta ventana.",
+    SMART_PLAN_CHECK_TITLE: "Prueba · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Este concepto no tiene preguntas aptas para el examen.",
+    SMART_PLAN_EXAM_FAILED: "No se pudo abrir el examen.",
+    SMART_PLAN_NO_CONCEPTS: "No hay conceptos que coincidan.",
+    SMART_PLAN_RECALL: "Recuerdo",
+    SMART_PLAN_FIRST: "Primeros intentos",
+    SMART_PLAN_MISSES: "Errores con confianza",
+    SMART_PLAN_CHECK: "Evaluar concepto",
+    SMART_PLAN_MOVED: "La nota de origen se ha movido. Vuelve a abrir esta ventana.",
+    SMART_PLAN_PREREQUISITES: "Requisitos previos",
+    SMART_PLAN_RELATED: "Notas relacionadas",
+    SMART_PLAN_ALL_DECKS: "Se muestran todos los mazos para encontrar este concepto.",
+    SMART_PLAN_MORE: "Mostrar más",
+    SMART_PLAN_MATCHED:
+        "Se han vinculado ${matched} de ${total} respuestas de la copia a conceptos de la bóveda.",
+    SMART_PLAN_SKIPPED: "Tarjetas omitidas por ambigüedad · ${count}.",
+    SMART_PLAN_CROSS_DECK: "Los resultados incluyen otros mazos con el mismo concepto.",
+    SMART_PLAN_INVALID:
+        "Elige un número entero de minutos entre 1 y 1440 y una fecha a partir de hoy.",
+    SMART_PLAN_SUMMARY: "Pendientes ${due} · Nuevas ${newCount} · Unos ${minutes} min",
+    SMART_PLAN_START: "Iniciar repaso",
+    SMART_PLAN_REVIEW_FAILED: "No se pudo iniciar el repaso.",
+    SMART_PLAN_PACE:
+        "Sin ver ${unseen} · Intenta ver ${pace} tarjetas nuevas al día hasta el examen.",
+    SMART_PLAN_SHORTFALL:
+        "El plan no alcanza el ritmo necesario para hoy. Comprueba el tiempo, los límites diarios y los ajustes de tarjetas relacionadas.",
+    SMART_PLAN_LEFT:
+        "Tarjetas pendientes fuera de esta sesión · ${count}. Se mantienen sus fechas de vencimiento.",
+    SMART_PLAN_TIMED: "Estimación basada en los tiempos de respuesta recientes.",
+    SMART_PLAN_UNTIMED: "Estimación de 10 segundos por respuesta.",
+    SMART_PLAN_NOTE:
+        "Las repeticiones de aprendizaje pueden alargar la sesión. Los repasos actualizan la programación.",
+    SMART_PLAN_LARGE: "Elige una copia de seguridad de hasta 25 MB.",
+    SMART_PLAN_EMPTY: "Esta copia no contiene respuestas completas.",
+    SMART_PLAN_BACKUP_ERROR:
+        "No se pudo leer la copia. Elige una copia de seguridad JSON válida de la versión 1.",
+    SMART_PLAN_FAILED:
+        "No se pudo preparar el plan. Comprueba la bóveda y vuelve a abrir esta ventana.",
+    SMART_PLAN_MISCONCEPTION: "Comprueba si hay un malentendido",
+    SMART_PLAN_DIFFERENT: "Prueba con otra pregunta",
+    SMART_PLAN_SOURCE: "Vuelve a consultar la fuente",
+    SMART_PLAN_FIRST_TRY: "Haz la primera prueba",
+    SMART_PLAN_LATER: "Repite la prueba otro día",
+    SMART_PLAN_DELAYED: "Aciertos en preguntas distintas con un día de diferencia",
+    SMART_PLAN_WEAK: "Requisito previo de un concepto por reforzar · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "Elige hasta ${limit} páginas consecutivas entre la 1 y la ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "La página ${page} no tiene texto legible. Elige otras páginas o aplica primero el reconocimiento óptico de caracteres (OCR).",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Demasiado texto. Elige menos páginas.",
+    STUDY_HELP_PDF_PAGE: "Página ${page}",
+    STUDY_HELP_PDF_SIZE: "Este PDF supera los 100 MB. Extrae primero un capítulo más corto.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Elige hasta ${limit} páginas consecutivas contando la portada como página 1. El texto se extrae en este dispositivo. Revísalo antes de enviar nada a la IA.",
+    STUDY_HELP_PDF_FIRST: "Primera página",
+    STUDY_HELP_PDF_LAST: "Última página",
+    STUDY_HELP_PDF_PREVIEW: "Vista previa del texto",
+    STUDY_HELP_PDF_INVALID:
+        "Elige entre 1 y ${limit} páginas consecutivas a partir de la página 1 o de una posterior.",
+    STUDY_HELP_PDF_READING: "Leyendo páginas…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "No se pudo leer el PDF. Comprueba que se abre y que no tiene contraseña.",
+    STUDY_HELP_PDF_REVIEW:
+        "Revisa el texto extraído, en especial las fórmulas y las columnas. Al pulsar «${generate}» se envían este texto y tus instrucciones. El PDF se queda en tu dispositivo.",
+    STUDY_HELP_PDF_NOTE:
+        "Las tarjetas aprobadas se guardarán en una nota nueva junto al PDF, con un enlace a la primera página seleccionada.",
+    STUDY_HELP_AI_CHANGED:
+        "La configuración de la IA ha cambiado. Comprueba el destino antes del envío.",
+    STUDY_HELP_EXPLAIN: "Explicar la respuesta",
+    STUDY_HELP_CONTRAST: "Comparar conceptos similares",
+    STUDY_HELP_PRACTISE: "Practicar con un caso nuevo",
+    STUDY_HELP_IMPROVE: "Mejorar esta tarjeta",
+    STUDY_HELP_SETUP: "Configura un proveedor en «${settings}» antes de usar el tutor.",
+    STUDY_HELP_DESTINATION:
+        "Al pulsar «${ask}», solo se envían el texto de abajo y la tarea elegida a ${provider} · ${model}. Los cambios que hagas aquí no modifican la tarjeta.",
+    STUDY_HELP_FOCUS: "¿Qué te ha resultado difícil? (opcional)",
+    STUDY_HELP_TASK: "Tarea del tutor",
+    STUDY_HELP_ASK: "Preguntar",
+    STUDY_HELP_BOTH: "Incluye tanto la pregunta como la respuesta.",
+    STUDY_HELP_WAIT: "Esperando respuesta…",
+    STUDY_HELP_SOLUTION: "Mostrar la solución paso a paso",
+    STUDY_HELP_CHECK:
+        "Contrasta las explicaciones con tu fuente. La tarjeta no se calificará ni cambiará de fecha de repaso.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "La configuración de la IA ha cambiado. Vuelve a abrir el tutor para comprobar el destino.",
+    STUDY_HELP_TRUNCATED: "La respuesta se cortó.",
+    STUDY_HELP_CHECKING: "Comprobando tarjetas…",
+    STUDY_HELP_HISTORY: "No se pudo leer parte del historial. Es posible que falten sugerencias.",
+    STUDY_HELP_RETRY:
+        "No se pudieron comprobar las tarjetas. Vuelve a abrir «Mejorar tarjetas» para intentarlo de nuevo.",
+    STUDY_HELP_SUMMARY:
+        "Las sugerencias se basan en tus tarjetas, los repasos de los últimos 30 días y hasta ${limit} exámenes recientes. No se modifica nada automáticamente.",
+    STUDY_HELP_EMPTY: "No hay sugerencias de mejora por ahora.",
+    STUDY_HELP_FILTER: "Filtrar sugerencias",
+    STUDY_HELP_ALL: "Todas las sugerencias (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} de ${total}",
+    STUDY_HELP_COMPARE: "Comparar fuentes",
+    STUDY_HELP_REVIEW: "Revisar fuente",
+    STUDY_HELP_OPEN_ERROR: "No se pudo abrir la nota de origen. Comprueba si se ha movido.",
+    STUDY_HELP_CONFLICT: "Respuestas diferentes",
+    STUDY_HELP_CONFUSION: "Errores repetidos",
+    STUDY_HELP_MISSED: "Tarjetas difíciles",
+    STUDY_HELP_DUPLICATE: "Posibles duplicados",
+    STUDY_HELP_SPLIT: "Respuestas largas",
+    STUDY_HELP_ITEMS: "La respuesta incluye una lista de ${count} elementos.",
+    STUDY_HELP_CHARACTERS: "La respuesta tiene ${count} caracteres.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Prueba a crear una pregunta por elemento. Conserva la lista original como resumen.",
+    STUDY_HELP_LONG_ADVICE:
+        "Prueba a dejar un solo dato en el reverso y a pasar la explicación a la nota.",
+    STUDY_HELP_REPEATED: "Diste la respuesta incorrecta «${answer}» en ${count} exámenes.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "Añade una pregunta de comparación. ¿Qué pista permite descartar esta respuesta?",
+    STUDY_HELP_AGAIN: "Elegiste «${again}» en ${count} repasos en 30 días.",
+    STUDY_HELP_LEECH: "Tarjeta marcada como sanguijuela.",
+    STUDY_HELP_CUE:
+        "Añade una pista que distinga este concepto o repasa primero los conocimientos previos necesarios.",
+    STUDY_HELP_MATCH: "Coinciden tanto la pregunta como la respuesta.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Comprueba ambas fuentes antes de retirar una copia. Las tarjetas pueden tener historiales distintos.",
+    STUDY_HELP_DIFFERENT:
+        "Estas tarjetas plantean la misma pregunta, pero tienen distintos reversos.",
+    STUDY_HELP_CONTEXT_ADVICE:
+        "Compara las respuestas y añade a cada pregunta el contexto que falta.",
+
+    STUDY_SHARE_RECEIVE: "Recibir aquí",
+    STUDY_SHARE_EMPTY: "Aún no hay transferencias para este dispositivo.",
+    STUDY_SHARE_FILE: "Archivo de transferencia",
+    STUDY_SHARE_PREVIEW: "Vista previa de la transferencia",
+    STUDY_SHARE_SEND: "Enviar una copia",
+    STUDY_SHARE_FIRST: "Primero cierra el examen en curso para guardar el progreso.",
+    STUDY_SHARE_PRIVATE:
+        "Usa solo una bóveda privada. El archivo contiene el título, las opciones y las respuestas escritas en texto sin formato. El código indica el destino, pero no cifra el archivo. Continúa en un solo dispositivo y elimina el archivo tras la transferencia.",
+    STUDY_SHARE_PAUSED: "Examen en pausa",
+    STUDY_SHARE_OTHER: "Código del otro dispositivo",
+    STUDY_SHARE_SAVE: "Guardar la transferencia en la bóveda",
+    STUDY_SHARE_ENTER: "Introduce el código del otro dispositivo.",
+    STUDY_SHARE_CHANGED: "Este intento ha cambiado. Vuelve a abrir el diálogo de transferencia.",
+    STUDY_SHARE_LARGE: "Esta transferencia supera los 2 MB.",
+    STUDY_SHARE_UNTIMED: "Sin límite de tiempo",
+    STUDY_SHARE_COPY:
+        "Se creará una copia local con la corrección por IA desactivada. El original se queda en el otro dispositivo. No entregues ambas copias.",
+    STUDY_SHARE_RESULTS: "Importar y ver resultados",
+    STUDY_SHARE_RESUME: "Importar y continuar",
+    STUDY_SHARE_SUBMITTED: "Este examen ya se ha entregado.",
+    STUDY_SHARE_STALE: "La transferencia ha cambiado. Vuelve a ver la vista previa.",
+    STUDY_SHARE_NEWER: "Hay una transferencia más reciente. Abre la última.",
+    STUDY_SHARE_LOAD: "No se pudieron cargar tus notas y exámenes guardados.",
+    STUDY_SHARE_DEVICE:
+        "El código de este dispositivo es ${device}. Espera a que se sincronice la bóveda antes de continuar. El tiempo del examen sigue corriendo.",
+    STUDY_SHARE_SAVED:
+        "Se guardó ${path}. Tras la sincronización, ejecuta el mismo comando en el otro dispositivo.",
+    STUDY_SHARE_STATUS: "${answered} de ${total} respondidas · Guardado el ${date}",
+    STUDY_SHARE_DEADLINE: "Fecha límite ${date}",
+    STUDY_SHARE_ENTER_VALID: "Introduce el código que aparece en el otro dispositivo.",
+    STUDY_SHARE_INVALID_EXAM: "Transferencia de examen no válida o incompleta.",
+    STUDY_SHARE_WRONG_DEVICE: "Esta transferencia es para otro dispositivo.",
+    STUDY_SHARE_EXAM_TITLE: "Examen transferido",
+    STUDY_SHARE_MISSING_CARD:
+        "Falta una tarjeta, hay varias coincidencias o la tarjeta ha cambiado. Sincroniza tus notas e inténtalo de nuevo.",
+    STUDY_SHARE_CONTENTS:
+        "El paquete contiene un nombre y preguntas y respuestas de una sola línea. Las tarjetas reversibles generan dos preguntas. Se excluyen los datos privados de repaso, enlaces, archivos multimedia, formatos especiales y tarjetas suspendidas.",
+    STUDY_SHARE_IMPORT: "Importar un paquete",
+    STUDY_SHARE_PACK_FILE: "Archivo del paquete de mazos",
+    STUDY_SHARE_PREVIEW_IMPORT: "Vista previa de la importación",
+    STUDY_SHARE_EXPORT: "Exportar un mazo y sus submazos",
+    STUDY_SHARE_NO_DECK: "Aún no hay mazos para exportar.",
+    STUDY_SHARE_DECK: "Mazo para exportar",
+    STUDY_SHARE_CHOOSE: "Elegir un mazo",
+    STUDY_SHARE_PUBLIC: "Nombre público del paquete",
+    STUDY_SHARE_PREVIEW_EXPORT: "Vista previa de la exportación",
+    STUDY_SHARE_SELECT: "Elige el mazo que quieres compartir.",
+    STUDY_SHARE_REVIEW: "Revisar todas las preguntas y respuestas",
+    STUDY_SHARE_REDUCE: "Elige un mazo más pequeño. El límite por paquete es de 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Guardar el paquete en la bóveda",
+    STUDY_SHARE_DECK_CHANGED: "El mazo ha cambiado. Comprueba de nuevo la vista previa.",
+    STUDY_SHARE_PACK_LIMIT: "Este paquete supera los 2 MB.",
+    STUDY_SHARE_CREATE: "Crear una nota",
+    STUDY_SHARE_PACK_CHANGED:
+        "El paquete o la bóveda han cambiado. Comprueba de nuevo la vista previa.",
+    STUDY_SHARE_DECK_LOAD: "No se pudieron cargar tus mazos.",
+    STUDY_SHARE_PLACE:
+        "Coloca un archivo ${suffix} en cualquier lugar de esta bóveda y vuelve a ejecutar el comando.",
+    STUDY_SHARE_COUNT: "${count} tarjetas. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Origen ${deck}, incluidos los submazos. Se omitieron ${skipped} tarjetas duplicadas o incompatibles. Comprueba si hay texto privado. El archivo queda en tu bóveda y puede sincronizarse con otros dispositivos.",
+    STUDY_SHARE_PACK_SAVED: "Paquete guardado en ${path}",
+    STUDY_SHARE_DUPLICATES:
+        "Se omitieron ${skipped} duplicados. Se creará ${path} sin historial de repaso.",
+    STUDY_SHARE_ANKI:
+        "Este mazo está vinculado a Anki. Sus tarjetas pueden sincronizarse automáticamente.",
+    STUDY_SHARE_IMPORTED: "Se importaron ${count} tarjetas en ${path}",
+    STUDY_SHARE_NAME:
+        "Usa hasta 50 letras, números, espacios, guiones o guiones bajos para el nombre del paquete.",
+    STUDY_SHARE_EMPTY_PACK: "Este mazo no contiene tarjetas de texto sin formato compatibles.",
+    STUDY_SHARE_MAX_CARDS: "Elige un mazo más pequeño con un máximo de 1.000 tarjetas.",
+    STUDY_SHARE_OVERSIZE: "Este paquete de mazos es demasiado grande.",
+    STUDY_SHARE_INVALID_PACK: "Paquete no válido o versión no compatible.",
+    STUDY_SHARE_ALL_DUPLICATES: "Todas las tarjetas de este paquete ya están en tu bóveda.",
+    STUDY_SHARE_TAG: "Elige primero una etiqueta de tarjetas en los ajustes.",
+    STUDY_SHARE_PLAIN: "La tarjeta ${number} no es una pregunta y respuesta de texto sin formato.",
+    STUDY_SHARE_WRITE: "No se puede escribir la tarjeta ${number}. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Ruta de transferencia no válida.",
+    STUDY_SHARE_EXISTS: "El destino ya existe. No se hizo ningún cambio.",
+    STUDY_SHARE_INVALID_JSON: "Archivo de transferencia no válido. Revisa el formato JSON.",
+    STUDY_SHARE_FAILED: "No se pudo completar la transferencia.",
+    STUDY_SHARE_ALREADY_HERE:
+        "Ya hay aquí un examen abierto o guardado con la misma hora de inicio.",
+
+    ANKI_PROGRESS_EXPORT: "Incluir el progreso de repaso",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Solo para uso personal. Incluye las fechas de vencimiento y tu historial privado de respuestas de las tarjetas compatibles. Desactiva esta opción para compartir un mazo.",
+    ANKI_PROGRESS_INCLUDED:
+        "Datos incluidos · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "Se ha exportado el contenido de ${cards} sin el progreso porque no se pudieron asociar con seguridad el estado, las máscaras de imagen o los identificadores de las tarjetas.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Registros del historial excluidos: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Para ${cards}, la exportación conserva la estabilidad de FSRS-7 al 90 % de probabilidad de recuerdo y la dificultad, pero omite las dos huellas de memoria.",
+    ANKI_PROGRESS_IMPORT: "Importar el progreso de repaso",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Consulta las fechas de vencimiento, las banderas, las suspensiones y las respuestas anteriores que se pueden importar. Las tarjetas existentes no cambiarán.",
+    ANKI_PROGRESS_PREVIEW: "Vista previa de la importación",
+    ANKI_PROGRESS_VERIFIED:
+        "Datos verificados · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews} · Tarjetas suspendidas ${suspended}",
+    ANKI_PROGRESS_READY:
+        "Listo para importar · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews} · Tarjetas suspendidas ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Se han estimado valores de memoria o facilidad para ${cards}. Se conservan las fechas de vencimiento.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Solo se importa el contenido de ${cards} con calendarios o plantillas incompatibles, incluidas las tarjetas en aprendizaje o en mazos filtrados.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Registros del historial excluidos (manuales, no válidos o incompatibles): ${count}",
+    ANKI_PROGRESS_TITLE: "Revisar la importación",
+    ANKI_PROGRESS_NOTES: "${notes} en ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Todavía no se ha modificado ningún archivo. Haz una copia de seguridad de tu bóveda antes de importar. Los archivos multimedia se comprueban durante la importación.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "El historial de repasos de ${path} podría estar incompleto. Restaura la copia de seguridad anterior a la importación antes de volver a intentarlo. Un reintento normal omite las tarjetas que ya se añadieron.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Elige una carpeta válida para el registro de repasos.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Se encontró un registro de repasos inesperado en ${path}",
+    ANKI_PROGRESS_CONFLICT: "Hay un conflicto en el historial de repasos de ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "No se pudo verificar el historial de repasos de ${path}",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "No se pudo verificar la importación. Revisa la nota del mazo en ${path}.",
+
     CRAM_MODE: "Repaso intensivo de todo",
     REVIEW_MODE: "Programadas",
     DECKS: "Mazos",
@@ -325,6 +585,34 @@ const es: IBaseLocale = {
         "Tus parámetros actuales ya se ajustan a tu historial igual de bien o mejor, así que no hay nada que aplicar.",
     OPTIMIZER_APPLY: "Aplicar",
     OPTIMIZER_ERROR: "Falló la optimización: ${reason}",
+    CALIBRATION_TITLE: "Calibración del recuerdo con FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "La calibración se realiza en este dispositivo y se aplica a todos los mazos. Se necesitan al menos ${min} repasos, cada uno al menos 12 horas después de la respuesta anterior a la misma tarjeta. El 20 % de los repasos más recientes sirve para comprobar el resultado.",
+    CALIBRATION_DEFAULT: "Curva de recuerdo predeterminada",
+    CALIBRATION_PERSONAL: "Exponente personalizado de la curva de recuerdo ${factor}",
+    CALIBRATION_CHECK: "Comprobar cuánto recuerdo",
+    CALIBRATION_RESET: "Restablecer calibración",
+    CALIBRATION_FSRS6_TITLE: "Parámetros de FSRS-6",
+    CALIBRATION_FSRS6_DESC:
+        "El optimizador que aparece a continuación solo afecta a las tarjetas que usan FSRS-6.",
+    CALIBRATION_RUNNING:
+        "Comprobando las predicciones de recuerdo de FSRS-7 con los repasos posteriores…",
+    CALIBRATION_SPARSE:
+        "Solo ${count} de los ${min} repasos necesarios se hicieron al menos 12 horas después de la respuesta anterior a la misma tarjeta. Sigue repasando e inténtalo más adelante.",
+    CALIBRATION_UNBALANCED:
+        "Para comparar los dos periodos de forma fiable, hacen falta más tarjetas o fechas distintas, aciertos o errores en los repasos de cada periodo.",
+    CALIBRATION_SUMMARY:
+        "Se usaron los primeros ${training} repasos para el ajuste y los ${heldOut} posteriores para comprobar el resultado.",
+    CALIBRATION_OBSERVED:
+        "En los repasos posteriores recordaste el ${observed} de las tarjetas. La curva actual predecía de media un ${current} y la propuesta, un ${proposed}.",
+    CALIBRATION_LOSS:
+        "Log loss (cuanto menor, mejor) · Actual ${current} · Propuesta ${proposed} · Predeterminada ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "Los repasos posteriores no muestran una mejora clara. Tu configuración se mantiene sin cambios.",
+    CALIBRATION_SHORTER:
+        "Cambiar el exponente de la curva de recuerdo de ${from} a ${to} suele acortar los intervalos futuros de FSRS-7 en todos los mazos. Las fechas de vencimiento ya fijadas se mantienen.",
+    CALIBRATION_LONGER:
+        "Cambiar el exponente de la curva de recuerdo de ${from} a ${to} suele alargar los intervalos futuros de FSRS-7 en todos los mazos. Las fechas de vencimiento ya fijadas se mantienen.",
     EXPORT_REVLOG_CSV: "Exportar el registro de repasos para el optimizador de FSRS (CSV)",
     EXPORT_REVLOG_DONE: "Se exportaron ${count} repasos a ${path}.",
     EXPORT_REVLOG_EMPTY: "Todavía no hay historial de repasos para exportar.",
@@ -1165,6 +1453,417 @@ const es: IBaseLocale = {
         "${count} nota(s) se eliminan en Anki, con su historial de repasos. Aquí no se puede deshacer.",
     ANKI_CONFIRM_DELETE_IN_OBSIDIAN:
         "${count} tarjeta(s) se eliminan de tus notas, con sus programaciones. Aquí no se puede deshacer.",
+
+    // Settings tab
+    SETTINGS_ON: "Activado",
+    SETTINGS_OFF: "Desactivado",
+    SETTINGS_NONE: "Ninguno",
+    SETTINGS_RESTORE_DEFAULTS: "Restaurar valores predeterminados",
+    SETTINGS_RESTORE_TITLE: "¿Restaurar valores predeterminados?",
+    SETTINGS_RESTORE_BODY: "Estas opciones vuelven a como empieza una instalación nueva.",
+    SETTINGS_SOURCES_NEGATED_WARNING: "Empieza con !: omite todas las demás carpetas",
+    SETTINGS_SOURCES_FOLDERS_HEADING: "Carpetas y patrones",
+    SETTINGS_SOURCES_FOLDERS_EMPTY: "No se omite ninguna carpeta.",
+    SETTINGS_SOURCES_FOLDER_ADD: "Añadir carpeta",
+    SETTINGS_SOURCES_FOLDER_MODAL_TITLE: "Omitir una carpeta",
+    SETTINGS_SOURCES_FOLDER_PLACEHOLDER: "Plantillas o **/*.excalidraw.md",
+    SETTINGS_SOURCES_SKIPPED_NAME: "Carpetas omitidas",
+    SETTINGS_SOURCES_SKIPPED_DESC:
+        "Carpetas, o patrones como **/*.excalidraw.md, que nunca se analizan en busca de tarjetas o notas.",
+    SETTINGS_SOURCES_FOLDER_ONE: "1 carpeta",
+    SETTINGS_SOURCES_FOLDER_MANY: "${count} carpetas",
+    SETTINGS_SOURCES_TAGS_NAME: "Etiquetas de tarjetas",
+    SETTINGS_SOURCES_TAGS_DESC:
+        "Las notas con cualquiera de estas etiquetas contienen tarjetas. Separa las etiquetas con espacios.",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_NAME: "Usar carpetas como mazos",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_DESC:
+        "Cada carpeta pasa a ser un mazo, en lugar de la etiqueta.",
+    SETTINGS_TAGS_TO_SKIP: "Etiquetas que omitir",
+    SETTINGS_SOURCES_TAGS_SKIP_DESC:
+        "Las notas con cualquiera de estas etiquetas nunca generan tarjetas.",
+    SETTINGS_NOTE_REVIEW_HEADING: "Repaso de notas",
+    SETTINGS_NOTE_REVIEW_TAGS_NAME: "Etiquetas de repaso",
+    SETTINGS_NOTE_REVIEW_TAGS_DESC:
+        "Las notas con cualquiera de estas etiquetas entran en el repaso de notas.",
+    SETTINGS_NOTE_REVIEW_TAGS_SKIP_DESC:
+        "Las notas con cualquiera de estas etiquetas quedan fuera del repaso de notas.",
+    SETTINGS_NOTE_REVIEW_DATE_NAME: "Formato de fecha",
+    SETTINGS_NOTE_REVIEW_DATE_DESC:
+        "Cómo se muestran las fechas de repaso en el panel de repaso, como formato de Moment.js.",
+    SETTINGS_NOTE_REVIEW_NEXT_NAME: "Abrir la siguiente nota",
+    SETTINGS_NOTE_REVIEW_NEXT_DESC: "Al valorar una nota, abre la siguiente pendiente.",
+    SETTINGS_NOTE_REVIEW_RANDOM_NAME: "Orden aleatorio",
+    SETTINGS_NOTE_REVIEW_RANDOM_DESC:
+        "Elige las notas pendientes al azar, en lugar de por su número de enlaces.",
+    SETTINGS_NOTE_REVIEW_STARTUP_NAME: "Panel de repaso al iniciar",
+    SETTINGS_NOTE_REVIEW_STARTUP_DESC: "Abre el panel de repaso de notas al iniciar Obsidian.",
+    SETTINGS_NOTE_REVIEW_DAYS_NAME: "Días que se muestran en el panel",
+    SETTINGS_NOTE_REVIEW_DAYS_DESC:
+        "Las notas que vencen más tarde que esto no aparecen en el panel.",
+    SETTINGS_REMINDERS_HEADING: "Recordatorios",
+    SETTINGS_REMINDERS_ENABLE_NAME: "Recordatorios de repaso",
+    SETTINGS_REMINDERS_ENABLE_DESC:
+        "Comprueba de vez en cuando si hay tarjetas pendientes y te avisa.",
+    SETTINGS_REMINDERS_INTERVAL_NAME: "Comprobar cada (minutos)",
+    SETTINGS_REMINDERS_STARTUP_NAME: "Comprobar al iniciar",
+    SETTINGS_REMINDERS_TEXT_NAME: "Texto del recordatorio",
+    SETTINGS_REMINDERS_TEXT_DESC: "Si lo dejas vacío, se usa el mensaje predeterminado.",
+    SETTINGS_REMINDERS_OPEN_NAME: "Abrir el repaso",
+    SETTINGS_REMINDERS_NOTICE_NAME: "Mostrar un aviso",
+    SETTINGS_REMINDERS_SOUND_NAME: "Reproducir un sonido",
+    SETTINGS_REMINDERS_DOCK_NAME: "Hacer saltar el icono del Dock",
+    SETTINGS_DATA_NO_UNDO: "No se puede deshacer. Haz antes una copia de seguridad de tu bóveda.",
+    SETTINGS_DATA_DELETE_ALL_NAME: "Borrar todas las programaciones",
+    SETTINGS_DATA_DELETE_ALL_TITLE: "¿Borrar todas las programaciones?",
+    SETTINGS_DATA_DELETE_NOTES_NAME: "Borrar las programaciones de notas",
+    SETTINGS_DATA_DELETE_NOTES_TITLE: "¿Borrar las programaciones de notas?",
+    SETTINGS_DATA_DELETE_CARDS_NAME: "Borrar las programaciones de tarjetas",
+    SETTINGS_DATA_DELETE_CARDS_TITLE: "¿Borrar las programaciones de tarjetas?",
+    SETTINGS_DATA_HEADING: "Datos",
+    SETTINGS_DATA_LOG_FOLDER_NAME: "Carpeta del registro de repasos",
+    SETTINGS_DATA_LOG_FOLDER_DESC:
+        "Cada respuesta se registra aquí, con un archivo por dispositivo y mes, para que la sincronización no genere conflictos.",
+    SETTINGS_DATA_SAME_LINE_NAME: "Programación en la última línea de la tarjeta",
+    SETTINGS_DATA_SAME_LINE_DESC:
+        "Mantiene intactas las listas al escribir la programación en la misma línea.",
+    SETTINGS_DATA_CALLOUT_NAME: "Ocultar programaciones en un callout",
+    SETTINGS_DATA_CALLOUT_DESC:
+        "Las programaciones nuevas van dentro de un callout plegado, en lugar de un comentario.",
+    SETTINGS_DATA_MOVE_NAME: "Mover las programaciones existentes a callouts",
+    SETTINGS_DATA_MOVE_DESC:
+        "Reescribe todas las notas de la bóveda. Haz antes una copia de seguridad.",
+    SETTINGS_DATA_MOVE_TITLE: "¿Mover todas las programaciones a callouts?",
+    SETTINGS_DATA_MOVE_BODY:
+        "Esto reescribe todas las notas de tu bóveda que tienen una programación. Haz antes una copia de seguridad.",
+    SETTINGS_DATA_IMPORT_NAME: "Importar desde Spaced Repetition",
+    SETTINGS_DATA_IMPORT_DESC: "Copia los ajustes del plugin Spaced Repetition de esta bóveda.",
+    SETTINGS_DATA_IMPORT_TITLE: "¿Importar desde Spaced Repetition?",
+    SETTINGS_DATA_IMPORT_BODY:
+        "Tus opciones se sustituyen por sus ajustes, incluido el algoritmo. No se puede deshacer.",
+    SETTINGS_DATA_DELETE_HEADING: "Borrar programaciones",
+    SETTINGS_DATA_REMOVE_TAGS_NAME: "Quitar también las etiquetas",
+    SETTINGS_DATA_REMOVE_TAGS_DESC:
+        "Quita las etiquetas de tarjetas y de repaso junto con las programaciones.",
+    SETTINGS_DATA_RESET_HEADING: "Restablecer",
+    SETTINGS_DATA_RESET_NAME: "Restablecer todos los ajustes",
+    SETTINGS_DATA_RESET_DESC:
+        "Vuelve a como empieza una instalación nueva. Tus tarjetas y programaciones se conservan.",
+    SETTINGS_DATA_RESET_TITLE: "¿Restablecer todos los ajustes?",
+    SETTINGS_DATA_RESET_BODY:
+        "Todas las opciones vuelven a como empieza una instalación nueva. Tus notas, tarjetas e historial de repasos no se tocan.",
+    SETTINGS_DATA_DEVELOPER_HEADING: "Desarrollador",
+    SETTINGS_DATA_LOG_SCHEDULING_NAME: "Registrar detalles de la programación",
+    SETTINGS_DATA_LOG_SCHEDULING_DESC:
+        "Escribe detalles adicionales en la consola de desarrollo tras cada análisis.",
+    SETTINGS_DATA_LOG_PARSER_NAME: "Registrar detalles del analizador",
+    SETTINGS_DATA_LOG_PARSER_DESC: "Escribe en la consola de desarrollo cómo se lee cada nota.",
+    SETTINGS_DATA_HELP_HEADING: "Ayuda",
+    SETTINGS_DATA_DOCS: "Documentación",
+    SETTINGS_DATA_REPORT: "Informar de un problema",
+    SETTINGS_DATA_DISCUSSIONS: "Debates",
+    SETTINGS_DATA_RELEASES: "Notas de la versión",
+    SETTINGS_DISPLAY_STATUS_BAR_NAME: "Barra de estado",
+    SETTINGS_DISPLAY_STATUS_ITEMS_NAME: "Elementos de la barra de estado",
+    SETTINGS_DISPLAY_STATUS_ITEMS_DESC: "Muestra los contadores del plugin en la barra de estado.",
+    SETTINGS_DISPLAY_DUE_CARDS_NAME: "Tarjetas pendientes",
+    SETTINGS_DISPLAY_DUE_NOTES_NAME: "Notas pendientes",
+    SETTINGS_DISPLAY_UPDATE_NAME: "Aviso de actualización",
+    SETTINGS_DISPLAY_UPDATE_DESC: "Busca en GitHub una versión más reciente.",
+    SETTINGS_DISPLAY_LOOK_NAME: "Aspecto",
+    SETTINGS_DISPLAY_LOOK_DESC:
+        "Studio es el diseño completo; Clásico mantiene el aspecto sencillo.",
+    SETTINGS_DISPLAY_LOOK_STUDIO: "Studio",
+    SETTINGS_DISPLAY_LOOK_CLASSIC: "Clásico",
+    SETTINGS_DISPLAY_DESKTOP_NAME: "Diseño de escritorio",
+    SETTINGS_DISPLAY_DESKTOP_DESC:
+        "Abre Studio como una pestaña completa con barra lateral y panel.",
+    SETTINGS_DISPLAY_NAME_NAME: "Tu nombre",
+    SETTINGS_DISPLAY_NAME_DESC: "Se usa en el saludo de la pantalla de inicio.",
+    SETTINGS_DISPLAY_TAB_NAME: "Abrir en una pestaña",
+    SETTINGS_DISPLAY_TAB_DESC: "Abre el repaso en una pestaña en lugar de una ventana emergente.",
+    SETTINGS_DISPLAY_HEIGHT_NAME: "Alto de la ventana",
+    SETTINGS_DISPLAY_HEIGHT_DESC: "Tamaño de la ventana emergente de repaso.",
+    SETTINGS_DISPLAY_WIDTH_NAME: "Ancho de la ventana",
+    SETTINGS_DISPLAY_CONTEXT_NAME: "Mostrar de dónde viene una tarjeta",
+    SETTINGS_DISPLAY_CONTEXT_DESC: "El título de la nota y los encabezados sobre cada tarjeta.",
+    SETTINGS_DISPLAY_EXPAND_NAME: "Expandir mazos",
+    SETTINGS_DISPLAY_EXPAND_DESC: "Las listas de mazos empiezan con todos los submazos abiertos.",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_NAME: "Ocultar comentarios de programación al editar",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_DESC:
+        "La vista previa en vivo oculta los comentarios <!--SR:...-->, salvo en la línea que estás editando.",
+    SETTINGS_DISPLAY_HOTKEYS_NAME: "Atajos personalizados",
+    SETTINGS_DISPLAY_HOTKEYS_DESC:
+        "Responde con tus propios atajos de la lista de atajos de Obsidian, en lugar de las teclas numéricas.",
+    SETTINGS_DISPLAY_RATE_MENU_NAME: "Valorar notas desde el menú del archivo",
+    SETTINGS_DISPLAY_DELETE_MENU_NAME: "Borrar programaciones desde el menú del archivo",
+    SETTINGS_DISPLAY_DELETE_BUTTON_NAME: "Botón de borrar en las tarjetas",
+    SETTINGS_DISPLAY_HEADING: "Pantalla",
+    SETTINGS_AI_HEADING: "Tarjetas con IA",
+    SETTINGS_AI_PROVIDER_NAME: "Proveedor",
+    SETTINGS_AI_PROVIDER_XAI: "xAI (Grok)",
+    SETTINGS_AI_PROVIDER_OPENROUTER: "OpenRouter (muchos modelos, una sola clave)",
+    SETTINGS_AI_PROVIDER_COMPATIBLE: "Servidor compatible (como Ollama)",
+    SETTINGS_AI_MODEL_NAME: "Modelo",
+    SETTINGS_AI_MODEL_DESC: "El nombre exacto del modelo.",
+    SETTINGS_AI_SERVER_NAME: "Dirección del servidor",
+    SETTINGS_AI_SERVER_DESC: "Hasta /chat/completions, sin incluirlo.",
+    SETTINGS_AI_KEY_NAME: "Clave de API",
+    SETTINGS_AI_KEY_DESC:
+        "Elige o añade una clave en el almacén de secretos de Obsidian. Un servidor local normalmente no necesita ninguna.",
+    SETTINGS_ANKI_STATUS_NAME: "Estado",
+    SETTINGS_ANKI_STATUS_OFF: "La sincronización con Anki está desactivada.",
+    SETTINGS_ANKI_CHECK_BUTTON: "Comprobar",
+    SETTINGS_ANKI_PROFILE_NAME: "Perfil de Anki",
+    SETTINGS_ANKI_PROFILE_NOT_LINKED:
+        "Aún sin vincular. La primera sincronización vincula el perfil abierto en Anki.",
+    SETTINGS_ANKI_PROFILE_LINKED: 'Las tarjetas se sincronizan con el perfil de Anki "${profile}".',
+    SETTINGS_ANKI_PROFILE_USE_BUTTON: "Usar el perfil abierto",
+    SETTINGS_ANKI_PROFILE_USE_TITLE: "¿Usar el perfil abierto en Anki?",
+    SETTINGS_ANKI_PROFILE_USE_BODY:
+        "A partir de ahora esta bóveda se sincroniza con el perfil que está abierto en Anki. Sus tarjetas vinculadas se añaden allí en la próxima sincronización. El otro perfil no se modifica.",
+    SETTINGS_ANKI_DECKS_NAME: "Mazos que sincronizar",
+    SETTINGS_ANKI_DECKS_DESC:
+        "Cada mazo marcado se sincroniza con el mazo de Anki del mismo nombre, con sus submazos.",
+    SETTINGS_ANKI_DECKS_NONE: "Aún no hay mazos.",
+    SETTINGS_ANKI_DECKS_CLASH:
+        '"${clash}" ya se sincroniza con el mazo de Anki "${name}". Desmárcalo primero para sincronizar "${path}" en su lugar.',
+    SETTINGS_ANKI_HEADING: "Sincronización con Anki",
+    SETTINGS_ANKI_DESKTOP_ONLY:
+        "La sincronización con Anki funciona en la aplicación de escritorio",
+    SETTINGS_ANKI_SYNC_NAME: "Sincronizar con Anki",
+    SETTINGS_ANKI_SYNC_DESC:
+        "Mantiene iguales en Anki las tarjetas de los mazos marcados, en ambos sentidos, mientras Anki está abierto con el complemento AnkiConnect.",
+    SETTINGS_ANKI_ADDRESS_NAME: "Dirección de AnkiConnect",
+    SETTINGS_ANKI_ADDRESS_DESC:
+        "Dónde escucha AnkiConnect. Cámbiala solo si la cambiaste en AnkiConnect.",
+    SETTINGS_FORMATS_REGIONS_AFTER_START:
+        "Las tarjetas de varias líneas y de texto con huecos solo se encuentran después del primer ${start}.",
+    SETTINGS_FORMATS_REGIONS_PAIRS:
+        "Las tarjetas de varias líneas y de texto con huecos solo se encuentran entre pares de líneas ${start}.",
+    SETTINGS_FORMATS_REGIONS_BETWEEN:
+        "Las tarjetas de varias líneas y de texto con huecos solo se encuentran entre ${start} y ${end}.",
+    SETTINGS_FORMATS_REGIONS_END_ONLY:
+        "Las tarjetas de varias líneas y de texto con huecos terminan en una línea con ${end}.",
+    SETTINGS_FORMATS_REGIONS_OFF:
+        "Desactivado: las tarjetas se encuentran en cualquier parte de una nota.",
+    SETTINGS_FORMATS_REGIONS_NAME: "Regiones de tarjetas",
+    SETTINGS_FORMATS_PATTERNS_HEADING: "Patrones",
+    SETTINGS_FORMATS_PATTERNS_EMPTY:
+        "Sin patrones de texto con huecos: las tarjetas con huecos están desactivadas.",
+    SETTINGS_FORMATS_PATTERN_ADD: "Añadir patrón",
+    SETTINGS_FORMATS_PATTERN_MODAL_TITLE: "Añadir un patrón de texto con huecos",
+    SETTINGS_FORMATS_PATTERNS_NAME: "Patrones de texto con huecos",
+    SETTINGS_FORMATS_PATTERNS_DESC:
+        "Escribe answer donde va el texto oculto, [123;;] donde va el número del hueco y [;;hint] donde va una pista opcional.",
+    SETTINGS_FORMATS_PATTERN_ONE: "1 patrón",
+    SETTINGS_FORMATS_PATTERN_MANY: "${count} patrones",
+    SETTINGS_FORMATS_HEADING: "Formatos de tarjeta",
+    SETTINGS_FORMATS_ONE_LINE_NAME: "Separador de una línea",
+    SETTINGS_FORMATS_ONE_LINE_DESC:
+        "Entre pregunta y respuesta en una sola línea, como en Question::Answer. Las tarjetas escritas con el separador anterior dejan de funcionar.",
+    SETTINGS_FORMATS_ONE_LINE_REVERSED_NAME: "Separador de una línea en ambos sentidos",
+    SETTINGS_FORMATS_TWO_WAY_DESC: "Igual, pero también te pregunta por el lado de la respuesta.",
+    SETTINGS_FORMATS_MULTI_NAME: "Separador de varias líneas",
+    SETTINGS_FORMATS_MULTI_DESC: "Una línea con solo esto, entre la pregunta y la respuesta.",
+    SETTINGS_FORMATS_MULTI_REVERSED_NAME: "Separador de varias líneas en ambos sentidos",
+    SETTINGS_FORMATS_CALLOUT_NAME: "Tipos de callout como tarjeta",
+    SETTINGS_FORMATS_CALLOUT_DESC:
+        "Los callouts de estos tipos son tarjetas: el título pregunta y el cuerpo responde. Vacío los desactiva.",
+    SETTINGS_FORMATS_ATOMIC_NAME: "Una línea por tarjeta con huecos",
+    SETTINGS_FORMATS_ATOMIC_DESC:
+        "Una tarjeta con huecos muestra solo su propia línea, no todo el párrafo.",
+    SETTINGS_FORMATS_MATH_NAME: "Huecos en fórmulas",
+    SETTINGS_FORMATS_MATH_DESC: "Usa \\cloze{answer} dentro de fórmulas $…$ y $$…$$.",
+    SETTINGS_FORMATS_REGIONS_MODAL_NOTE:
+        "Las tarjetas fuera de los marcadores dejan de encontrarse, y sus programaciones se quedan en la nota hasta que añadas los marcadores a su alrededor.",
+    SETTINGS_FORMATS_REGIONS_START: "Marcador de inicio",
+    SETTINGS_FORMATS_REGIONS_END: "Marcador de fin",
+    SETTINGS_ADD: "Añadir",
+    SETTINGS_STUDYING_LABELS_NAME: "Etiquetas de los botones de respuesta",
+    SETTINGS_STUDYING_LABELS_DESC: "El texto del botón, de los menús y de los comandos.",
+    SETTINGS_STUDYING_VOICE_NAME: "Voz",
+    SETTINGS_STUDYING_VOICE_DESC: "Automática elige una voz según el idioma de Obsidian.",
+    SETTINGS_STUDYING_VOICE_AUTOMATIC: "Automática",
+    SETTINGS_STUDYING_READ_QUESTION_NAME: "Leer la pregunta",
+    SETTINGS_STUDYING_READ_QUESTION_DESC:
+        "Dice la pregunta en voz alta al mostrarla. Usa las voces de tu dispositivo y funciona sin conexión.",
+    SETTINGS_STUDYING_READ_ANSWER_NAME: "Leer la respuesta",
+    SETTINGS_STUDYING_READ_ANSWER_DESC: "Se omiten imágenes, código y fórmulas.",
+    SETTINGS_STUDYING_SPEED_NAME: "Velocidad",
+    SETTINGS_STUDYING_LEECHES_NAME: "Sanguijuelas",
+    SETTINGS_STUDYING_LEECHES_DESC:
+        "Solo las tarjetas programadas con FSRS pueden ser sanguijuelas.",
+    SETTINGS_STUDYING_LAPSE_ONE: "Tras 1 fallo",
+    SETTINGS_STUDYING_LAPSE_MANY: "Tras ${count} fallos",
+    SETTINGS_STUDYING_LAPSES_NAME: "Fallos para ser sanguijuela",
+    SETTINGS_STUDYING_LAPSES_DESC:
+        "0 desactiva las sanguijuelas. Después, se repite cada vez que se alcanza la mitad de esos fallos.",
+    SETTINGS_STUDYING_LEECH_ACTION_NAME: "Cuando una tarjeta se vuelve sanguijuela",
+    SETTINGS_STUDYING_LEECH_SUSPEND: "Marcarla y suspenderla",
+    SETTINGS_STUDYING_LEECH_TAG: "Solo marcarla",
+    SETTINGS_STUDYING_HEADING: "Estudio",
+    SETTINGS_STUDYING_LIMITS_NAME: "Límites diarios",
+    SETTINGS_STUDYING_LIMITS_DESC:
+        "Limita las tarjetas nuevas y los repasos por día. Los pasos de aprendizaje nunca se limitan.",
+    SETTINGS_STUDYING_NEW_NAME: "Tarjetas nuevas por día",
+    SETTINGS_STUDYING_ACROSS_DECKS: "En todos los mazos.",
+    SETTINGS_STUDYING_REVIEWS_NAME: "Repasos por día",
+    SETTINGS_STUDYING_CARD_ORDER_NAME: "Orden de las tarjetas",
+    SETTINGS_STUDYING_CARD_ORDER_DESC: "Qué tarjeta sigue dentro de un mazo.",
+    SETTINGS_STUDYING_ORDER_DUE_SHUFFLED: "Primero las pendientes, mezcladas",
+    SETTINGS_STUDYING_ORDER_DUE_IN_ORDER: "Primero las pendientes, en orden",
+    SETTINGS_STUDYING_ORDER_NEW_SHUFFLED: "Primero las nuevas, mezcladas",
+    SETTINGS_STUDYING_ORDER_NEW_IN_ORDER: "Primero las nuevas, en orden",
+    SETTINGS_STUDYING_ORDER_ANY: "Cualquier tarjeta de cualquier mazo",
+    SETTINGS_STUDYING_REVIEW_ORDER_NAME: "Orden de repaso",
+    SETTINGS_STUDYING_REVIEW_ORDER_DESC:
+        "Qué tarjetas pendientes van primero dentro de un mazo. «Más en riesgo» pone al principio las tarjetas que probablemente más hayas olvidado.",
+    SETTINGS_STUDYING_REVIEW_DUE_DATE: "Fecha de vencimiento",
+    SETTINGS_STUDYING_REVIEW_AT_RISK: "Primero las más en riesgo",
+    SETTINGS_STUDYING_DECK_ORDER_NAME: "Orden de los mazos",
+    SETTINGS_STUDYING_DECK_ORDER_DESC: "Se ignora cuando las tarjetas vienen de cualquier mazo.",
+    SETTINGS_STUDYING_DECK_IN_ORDER: "Un mazo a la vez, en orden",
+    SETTINGS_STUDYING_DECK_SHUFFLED: "Un mazo a la vez, mezclados",
+    SETTINGS_STUDYING_BURY_NAME: "Enterrar tarjetas relacionadas",
+    SETTINGS_STUDYING_BURY_DESC:
+        "Tras responder una tarjeta, oculta hasta mañana las demás tarjetas del mismo texto.",
+    SETTINGS_STUDYING_AHEAD_NAME: "Adelantar aprendizaje (minutos)",
+    SETTINGS_STUDYING_AHEAD_DESC:
+        "Cuando no hay nada más pendiente, muestra una tarjeta que venza en estos minutos. 0 siempre espera.",
+    SETTINGS_STUDYING_KEYS_NAME: "Teclas de respuesta",
+    SETTINGS_STUDYING_KEYS_DESC: "Qué teclas numéricas responden una tarjeta.",
+    SETTINGS_STUDYING_KEYS_ANKI: "1 Otra vez, 2 Difícil, 3 Bien, 4 Fácil",
+    SETTINGS_STUDYING_KEYS_ORIGINAL: "1 Difícil, 2 Bien, 3 Fácil, 0 Reiniciar",
+    SETTINGS_STUDYING_DELAY_NAME: "Retraso de los botones",
+    SETTINGS_STUDYING_DELAY_DESC:
+        "Ignora las pulsaciones extra durante este tiempo tras responder.",
+    SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TYPE_NAME: "Escribir las respuestas",
+    SETTINGS_STUDYING_TYPE_DESC:
+        "Escribe la respuesta de las tarjetas cortas y rellena los huecos. Intro la comprueba.",
+    SETTINGS_STUDYING_ACCENTS_NAME: "Ignorar acentos",
+    SETTINGS_STUDYING_ACCENTS_DESC:
+        "Una respuesta escrita coincide con o sin acentos, así que cafe coincide con café.",
+    SETTINGS_STUDYING_SHUFFLE_NAME: "Mezclar las opciones",
+    SETTINGS_STUDYING_SHUFFLE_DESC:
+        "Muestra las opciones de respuesta múltiple en un orden distinto cada vez.",
+    SETTINGS_STUDYING_BLANKS_NAME: "Huecos como campos de entrada",
+    SETTINGS_STUDYING_BLANKS_DESC: "Muestra los huecos como campos donde puedes escribir.",
+    SETTINGS_STUDYING_INTERVALS_NAME: "Mostrar intervalos en los botones",
+    SETTINGS_STUDYING_INTERVALS_DESC: "Cada botón de respuesta muestra cuándo vuelve la tarjeta.",
+    SETTINGS_STUDYING_PASS_NAME: "Nota de aprobado del examen",
+    SETTINGS_STUDYING_PASS_DESC: "La puntuación que buscas en los exámenes de práctica.",
+    SETTINGS_SCHEDULING_STEPS_NOTICE:
+        "Los pasos de un día o más funcionan mejor como repasos normales.",
+    SETTINGS_SCHEDULING_CONVERTED_NOTICE: "Convertido a los 21 parámetros de FSRS-6.",
+    SETTINGS_SCHEDULING_ALGORITHM_NAME: "Algoritmo",
+    SETTINGS_SCHEDULING_ALGORITHM_DESC:
+        "FSRS aprende lo bien que recuerdas. El repaso de notas siempre usa SM-2.",
+    SETTINGS_OPTION_RECOMMENDED: "${name} (recomendado)",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_TITLE: "¿Cambiar a FSRS?",
+    SETTINGS_SCHEDULING_SWITCH_SM2_TITLE: "¿Cambiar a SM-2?",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_BODY:
+        "Cada tarjeta conserva su fecha de vencimiento. La próxima vez que respondas una tarjeta, su programación se escribe en el formato de FSRS.",
+    SETTINGS_SCHEDULING_SWITCH_SM2_BODY:
+        "Cada tarjeta conserva su fecha de vencimiento. La próxima vez que respondas una tarjeta, su programación se escribe en el formato de SM-2 y se descartan sus datos de memoria de FSRS.",
+    SETTINGS_SCHEDULING_VERSION_NAME: "Versión de FSRS",
+    SETTINGS_SCHEDULING_VERSION_DESC:
+        "Con «Optimizar parámetros» puedes calibrar la probabilidad de recuerdo de FSRS-7 o ajustar los pesos de FSRS-6. Los parámetros personalizados se aplican a FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_7_TITLE: "¿Cambiar a FSRS-7?",
+    SETTINGS_SCHEDULING_SWITCH_6_TITLE: "¿Cambiar a FSRS-6?",
+    SETTINGS_SCHEDULING_SWITCH_7_BODY:
+        "Cada tarjeta conserva su fecha de vencimiento. Desde su próxima respuesta, una tarjeta nueva, o una cuyo historial completo de repasos está en el registro de repasos, se programa con FSRS-7. Las demás tarjetas siguen con FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_6_BODY:
+        "Cada tarjeta conserva su fecha de vencimiento. Desde su próxima respuesta, todas las tarjetas se programan con FSRS-6.",
+    SETTINGS_SCHEDULING_WORKLOAD_NAME: "Carga prevista",
+    SETTINGS_SCHEDULING_WORKLOAD_MORE: "Repasa más tarjetas para ver una estimación.",
+    SETTINGS_SCHEDULING_WORKLOAD_FAILED: "No se pudo estimar la carga.",
+    SETTINGS_SCHEDULING_OPTIMIZE_NAME: "Optimizar parámetros",
+    SETTINGS_SCHEDULING_OPTIMIZE_DESC:
+        "Ajusta FSRS a tus propios repasos. Necesita al menos ${count} repasos.",
+    SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Parámetros de FSRS actualizados.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Se ha restablecido la calibración de FSRS-7.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Se ha aplicado la calibración de FSRS-7.",
+    SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS avanzado",
+    SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Predeterminado",
+    SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Personalizado",
+    SETTINGS_SCHEDULING_LEARNING_NAME: "Pasos de aprendizaje",
+    SETTINGS_SCHEDULING_LEARNING_DESC:
+        "Esperas antes de que una tarjeta nueva se gradúe, como 1m 10m. Vacío deja decidir a FSRS.",
+    SETTINGS_SCHEDULING_RELEARNING_NAME: "Pasos de reaprendizaje",
+    SETTINGS_SCHEDULING_RELEARNING_DESC: "Esperas tras olvidar una tarjeta, como 10m.",
+    SETTINGS_SCHEDULING_FUZZ_NAME: "Dispersar fechas de vencimiento",
+    SETTINGS_SCHEDULING_FUZZ_DESC:
+        "Varía un poco los intervalos largos para que las tarjetas aprendidas juntas no venzan todas el mismo día.",
+    SETTINGS_SCHEDULING_BALANCE_NAME: "Equilibrar fechas de vencimiento",
+    SETTINGS_SCHEDULING_BALANCE_DESC:
+        "Prefiere los días más tranquilos dentro de la ventana de dispersión de FSRS. Desactivado deja FSRS sin cambios.",
+    SETTINGS_SCHEDULING_PARAMETERS_NAME: "Parámetros personalizados",
+    SETTINGS_SCHEDULING_PARAMETERS_DESC:
+        "Pega 17, 19 o 21 números, o déjalo vacío para usar los predeterminados. Optimizar lo rellena.",
+    SETTINGS_SCHEDULING_DAY_SUNDAY: "Domingo",
+    SETTINGS_SCHEDULING_DAY_MONDAY: "Lunes",
+    SETTINGS_SCHEDULING_DAY_TUESDAY: "Martes",
+    SETTINGS_SCHEDULING_DAY_WEDNESDAY: "Miércoles",
+    SETTINGS_SCHEDULING_DAY_THURSDAY: "Jueves",
+    SETTINGS_SCHEDULING_DAY_FRIDAY: "Viernes",
+    SETTINGS_SCHEDULING_DAY_SATURDAY: "Sábado",
+    SETTINGS_SCHEDULING_EASY_NAME: "Días tranquilos",
+    SETTINGS_SCHEDULING_EASY_DESC:
+        "Elige los días de la semana con menos repasos cuando el equilibrio de carga de FSRS está activado.",
+    SETTINGS_SCHEDULING_EASY_COUNT: "${count} días",
+    SETTINGS_SCHEDULING_SM2_DISPLAY: "Facilidad inicial ${value}%",
+    SETTINGS_SCHEDULING_EASE_NAME: "Facilidad inicial (%)",
+    SETTINGS_SCHEDULING_EASE_DESC: "Facilidad de una nota nueva. Mínimo 130.",
+    SETTINGS_SCHEDULING_LINK_NAME: "Peso de las notas enlazadas",
+    SETTINGS_SCHEDULING_LINK_DESC:
+        "Cuánto cuenta la facilidad de las notas enlazadas en la facilidad de una nota nueva.",
+    SETTINGS_SCHEDULING_HARD_NAME: "Intervalo de Difícil",
+    SETTINGS_SCHEDULING_HARD_DESC: "Una respuesta Difícil multiplica el intervalo por esto.",
+    SETTINGS_SCHEDULING_BONUS_NAME: "Bonificación de Fácil (%)",
+    SETTINGS_SCHEDULING_BONUS_DESC:
+        "Cuánto más largo es un intervalo Fácil que uno Bien. Mínimo 100.",
+    SETTINGS_SCHEDULING_LOAD_NAME: "Equilibrio de carga",
+    SETTINGS_SCHEDULING_LOAD_DESC:
+        "Ajusta las fechas de vencimiento para que cada día tenga más o menos el mismo número de repasos.",
+    SETTINGS_SCHEDULING_HEADING: "Programación",
+    SETTINGS_SCHEDULING_RETENTION_NAME: "Retención deseada (%)",
+    SETTINGS_SCHEDULING_RETENTION_DESC:
+        "Probabilidad de que aún recuerdes una tarjeta cuando vence. Más alta significa más repasos.",
+    SETTINGS_SCHEDULING_DAY_START_NAME: "El día siguiente empieza a las",
+    SETTINGS_SCHEDULING_DAY_START_DESC:
+        "Cuándo vencen las tarjetas de mañana, en formato de 24 horas como 04:00.",
+    SETTINGS_SCHEDULING_MAX_NAME: "Intervalo máximo (días)",
+    SETTINGS_SCHEDULING_MAX_DESC: "Ninguna tarjeta espera más que esto.",
+    SETTINGS_VALIDATION_EMPTY: "No puede estar vacío.",
+    SETTINGS_VALIDATION_DUPLICATE: "Ya está en la lista.",
+    SETTINGS_VALIDATION_WHOLE_NUMBER: "Usa un número entero.",
+    SETTINGS_VALIDATION_NUMBER_RANGE: "Usa un número de ${min} a ${max}.",
+    SETTINGS_VALIDATION_VALUE_RANGE: "Usa un valor de ${min} a ${max}.",
+    SETTINGS_VALIDATION_TAGS: "Las etiquetas empiezan con #, como #flashcards.",
+    SETTINGS_VALIDATION_SEPARATOR_CLASH: "Otro tipo de tarjeta ya usa esto.",
+    SETTINGS_VALIDATION_TIME: "Usa el formato de 24 horas, como 04:00.",
+    SETTINGS_VALIDATION_STEPS: "Usa pasos como 1m 10m 1h 1d.",
+    SETTINGS_VALIDATION_WEIGHTS: "Estos no son parámetros de FSRS: ${error}",
+    SETTINGS_VALIDATION_URL: "Empieza con http:// o https://.",
+    SETTINGS_VALIDATION_NEGATED_FOLDER:
+        "Los patrones que empiezan con ! omitirían todas las demás carpetas.",
+    SETTINGS_VALIDATION_PATTERN_ANSWER:
+        "Un patrón necesita la palabra answer donde va la respuesta.",
+    SETTINGS_VALIDATION_PATTERN_PARTS:
+        "Un patrón necesita [123;;] donde va el número del hueco y [;;hint] donde va la pista.",
+    SETTINGS_ACTION_FAILED: "No se pudo completar: ${message}",
+    SETTINGS_ACTION_RESET_DONE: "Ajustes restablecidos.",
+    SETTINGS_ACTION_MOVED_SKIPPED:
+        "Programaciones movidas. ${count} se quedaron donde estaban, en una tabla o una lista.",
+    SETTINGS_ACTION_MOVED: "Programaciones movidas.",
+    SETTINGS_TAB_APPLY_FAILED: "No se pudo aplicar el cambio: ${message}",
+    SETTINGS_TAB_SAVE_FAILED: "No se pudo guardar: ${message}",
+    SETTINGS_WORKLOAD_AT_LESS: "Con ${target}%: menos de 1.",
+    SETTINGS_WORKLOAD_AT_ABOUT: "Con ${target}%: unos ${count}.",
+    SETTINGS_WORKLOAD_LESS: "Menos de 1 repaso al día para tus ${cards}.",
+    SETTINGS_WORKLOAD_ONE: "Aproximadamente 1 repaso al día para tus ${cards}.",
+    SETTINGS_WORKLOAD_MANY: "Unos ${count} repasos al día para tus ${cards}.",
 };
 
 export default es;

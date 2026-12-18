@@ -678,7 +678,7 @@ describe("desktop interface", function () {
                     inner.bottom <= outer.bottom + 1;
                 const home = document.querySelector(".fs-desktop-home");
                 const decks = document.querySelector<HTMLElement>(".fs-desktop-home .fs-dh-decks");
-                const table = decks?.querySelector<HTMLElement>(".fs-dh-table");
+                const table = decks?.querySelector<HTMLElement>(".fs-dh-table") ?? null;
                 const pane =
                     document.querySelector(".fs-tab-view")?.getBoundingClientRect().width ?? 0;
                 if (home === null || decks === null || table === null) return null;

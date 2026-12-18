@@ -1,3 +1,4 @@
+import { t } from "src/lang/translate";
 import { diffDays } from "src/stats/day-keys";
 
 export interface Candidate {
@@ -98,19 +99,19 @@ export function assess(topic: Topic): void {
     if (e.recentMiss) {
         topic.priority = 4;
         topic.advice =
-            e.confidentErrors > 0 ? "Check a possible misconception" : "Try a different question";
+            e.confidentErrors > 0 ? t("SMART_PLAN_MISCONCEPTION") : t("SMART_PLAN_DIFFERENT");
     } else if (reviews >= 3 && recallHits / reviews < 0.8) {
         topic.priority = 3;
-        topic.advice = "Revisit the source";
+        topic.advice = t("SMART_PLAN_SOURCE");
     } else if (!e.attempts) {
         topic.priority = 2;
-        topic.advice = "Check for the first time";
+        topic.advice = t("SMART_PLAN_FIRST_TRY");
     } else if (!e.delayed) {
         topic.priority = 1;
-        topic.advice = "Check again on a later day";
+        topic.advice = t("SMART_PLAN_LATER");
     } else {
         topic.priority = 0;
-        topic.advice = "Recalled on distinct checks a day apart";
+        topic.advice = t("SMART_PLAN_DELAYED");
     }
 }
 

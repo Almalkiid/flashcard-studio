@@ -1,6 +1,7 @@
 import type { Card } from "src/data/data-structures/card/flashcard";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import type { ExamResult } from "src/exam/exam";
+import { t } from "src/lang/translate";
 import { cardKey, placeKey } from "src/scheduling/custom-study";
 import type { DailyLimits } from "src/scheduling/daily-limits";
 import { isReviewCard } from "src/scheduling/schedule/fsrs-state";
@@ -168,7 +169,7 @@ export function snapshot(input: StudyInput) {
     for (const key of boost) {
         const topic = topics.get(key);
         topic.priority += 2;
-        topic.advice = "Prerequisite of a weak concept · " + topic.advice;
+        topic.advice = t("SMART_PLAN_WEAK", { advice: topic.advice });
     }
     const candidates: Candidate[] = [];
     let ambiguous = 0;

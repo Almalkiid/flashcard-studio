@@ -6,6 +6,7 @@ import { draftKey, draftStatus, ExamDraft, startFromDraft } from "src/exam/exam-
 import { acceptExamDraft, unfinishedExams } from "src/exam/exam-draft-store";
 import { MAX_TRANSFER_BYTES, receiveExam, transferText } from "src/exam/exam-handoff";
 import { hasExamResult } from "src/exam/exam-store";
+import { t } from "src/lang/translate";
 import { createExchangeFile, exchangeButton } from "src/sharing/files";
 import type FlashcardStudioPlugin from "src/studio-plugin";
 
@@ -20,70 +21,71 @@ class ExamHandoffModal extends Modal {
     }
 
     onOpen(): void {
-        this.setTitle("Transfer an unfinished exam");
+        this.setTitle(t("SMART_HANDOFF"));
         const { contentEl, app } = this;
         contentEl.classList.add("fs-exam-field");
         const device = getDeviceId(app);
         contentEl.createEl("p", {
-            text: `This device’s code is ${device}. Wait for your vault to sync before resuming. The exam clock keeps running.`,
+            text: t("STUDY_SHARE_DEVICE", { device }),
         });
         const files = app.vault
             .getFiles()
             .filter((file) => file.name.endsWith(`-${device}${SUFFIX}`))
             .sort((a, b) => b.name.localeCompare(a.name));
-        contentEl.createEl("h3", { text: "Receive here" });
-        if (!files.length) contentEl.createEl("p", { text: "No transfers for this device yet." });
+        contentEl.createEl("h3", { text: t("STUDY_SHARE_RECEIVE") });
+        if (!files.length) contentEl.createEl("p", { text: t("STUDY_SHARE_EMPTY") });
         else {
             const selection = contentEl.createEl("select", {
-                attr: { "aria-label": "Transfer file" },
+                attr: { "aria-label": t("STUDY_SHARE_FILE") },
             });
             for (const file of files) selection.createEl("option", { text: file.path });
-            exchangeButton(contentEl, "Preview transfer", () =>
+            exchangeButton(contentEl, t("STUDY_SHARE_PREVIEW"), () =>
                 this.preview(files[selection.selectedIndex], device),
             );
         }
-        contentEl.createEl("h3", { text: "Send a copy" });
+        contentEl.createEl("h3", { text: t("STUDY_SHARE_SEND") });
         if (!this.drafts.length) {
             contentEl.createEl("p", {
-                text: "Close an unfinished exam first to save its progress.",
+                text: t("STUDY_SHARE_FIRST"),
             });
             return;
         }
         contentEl.createEl("p", {
-            text: "Use only a private vault. The transfer includes the title, choices and typed answers in plain text. The code routes it but does not encrypt it. Continue on just one device and remove the file after transfer.",
+            text: t("STUDY_SHARE_PRIVATE"),
         });
-        const selection = contentEl.createEl("select", { attr: { "aria-label": "Paused exam" } });
+        const selection = contentEl.createEl("select", {
+            attr: { "aria-label": t("STUDY_SHARE_PAUSED") },
+        });
         for (const draft of this.drafts)
             selection.createEl("option", {
                 text: `${draft.setup.title} · ${new Date(draft.savedMs).toLocaleString()}`,
             });
         const target = contentEl.createEl("input", {
             attr: {
-                placeholder: "Other device code",
-                "aria-label": "Other device code",
+                placeholder: t("STUDY_SHARE_OTHER"),
+                "aria-label": t("STUDY_SHARE_OTHER"),
                 type: "text",
                 autocapitalize: "none",
             },
         });
-        exchangeButton(contentEl, "Save transfer in vault", async () => {
+        exchangeButton(contentEl, t("STUDY_SHARE_SAVE"), async () => {
             const draft = this.drafts[selection.selectedIndex];
             const recipient = target.value.trim().toLowerCase();
-            if (recipient === device) throw new Error("Enter your other device’s code.");
+            if (recipient === device) throw new Error(t("STUDY_SHARE_ENTER"));
             const fresh = (await unfinishedExams(this.plugin)).find((d) => d.id === draft.id);
             if (!fresh || draftKey(fresh) !== draftKey(draft))
-                throw new Error("This attempt changed. Reopen the transfer dialog.");
+                throw new Error(t("STUDY_SHARE_CHANGED"));
             const text = transferText(fresh, recipient);
-            if (new Blob([text]).size > MAX_TRANSFER_BYTES)
-                throw new Error("This transfer exceeds 2 MB.");
+            if (new Blob([text]).size > MAX_TRANSFER_BYTES) throw new Error(t("STUDY_SHARE_LARGE"));
             const path = `Flashcard Studio/Transfers/${fresh.startedMs}-${fresh.savedMs}-${recipient}${SUFFIX}`;
             await createExchangeFile(app.vault, path, text);
             this.close();
-            new Notice(`Saved ${path}. Run the same command on your other device after syncing.`);
+            new Notice(t("STUDY_SHARE_SAVED", { path }));
         });
     }
 
     private async preview(file: TFile, device: string): Promise<void> {
-        if (file.stat.size > MAX_TRANSFER_BYTES) throw new Error("This transfer exceeds 2 MB.");
+        if (file.stat.size > MAX_TRANSFER_BYTES) throw new Error(t("STUDY_SHARE_LARGE"));
         const text = await this.app.vault.read(file);
         const { plugin, contentEl } = this;
         const read = () =>
@@ -98,26 +100,32 @@ class ExamHandoffModal extends Modal {
         contentEl.empty();
         contentEl.createEl("h3", { text: draft.setup.title });
         contentEl.createEl("p", {
-            text: `${status.answered} of ${status.total} answered · Saved ${new Date(draft.savedMs).toLocaleString()}`,
+            text: t("STUDY_SHARE_STATUS", {
+                answered: status.answered,
+                total: status.total,
+                date: new Date(draft.savedMs).toLocaleString(),
+            }),
         });
         contentEl.createEl("p", {
             text:
                 draft.deadlineMs === null
-                    ? "No time limit"
-                    : `Deadline ${new Date(draft.deadlineMs).toLocaleString()}`,
+                    ? t("STUDY_SHARE_UNTIMED")
+                    : t("STUDY_SHARE_DEADLINE", {
+                          date: new Date(draft.deadlineMs).toLocaleString(),
+                      }),
         });
         contentEl.createEl("p", {
-            text: "This creates a local copy with AI grading off. The original stays on the other device. Do not submit both copies.",
+            text: t("STUDY_SHARE_COPY"),
         });
         exchangeButton(
             contentEl,
-            status.timeUp ? "Import and see results" : "Import and resume",
+            status.timeUp ? t("STUDY_SHARE_RESULTS") : t("STUDY_SHARE_RESUME"),
             async () => {
                 await plugin.dataManager.sync();
                 if (await hasExamResult(this.app, draft.startedMs))
-                    throw new Error("This exam has already been submitted.");
+                    throw new Error(t("STUDY_SHARE_SUBMITTED"));
                 if ((await this.app.vault.read(file)) !== text)
-                    throw new Error("The transfer has changed. Preview it again.");
+                    throw new Error(t("STUDY_SHARE_STALE"));
                 if (
                     this.app.vault
                         .getFiles()
@@ -128,7 +136,7 @@ class ExamHandoffModal extends Modal {
                                 Number(f.name.split("-")[1]) > draft.savedMs,
                         )
                 )
-                    throw new Error("A newer transfer is available. Open the latest one.");
+                    throw new Error(t("STUDY_SHARE_NEWER"));
                 const copy = read();
                 await acceptExamDraft(plugin, copy);
                 this.close();
@@ -143,6 +151,6 @@ export async function openExamHandoff(plugin: FlashcardStudioPlugin): Promise<vo
         await plugin.dataManager.sync();
         new ExamHandoffModal(plugin, await unfinishedExams(plugin)).open();
     } catch {
-        new Notice("Could not load your notes and saved exams.");
+        new Notice(t("STUDY_SHARE_LOAD"));
     }
 }

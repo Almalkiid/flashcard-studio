@@ -45,9 +45,7 @@ export async function readPdfPages(
     cancelled: () => boolean,
 ): Promise<string> {
     if (!validRange(range) || range.last > pdf.numPages) {
-        throw new RangeError(
-            `Choose up to ${PAGE_LIMIT} consecutive pages within pages 1–${pdf.numPages}.`,
-        );
+        throw new RangeError(t("STUDY_HELP_PDF_RANGE", { limit: PAGE_LIMIT, total: pdf.numPages }));
     }
     const pages: string[] = [];
     let used = 0;
@@ -62,13 +60,10 @@ export async function readPdfPages(
                 .map((item) => item.str + (item.hasEOL ? "\n" : " "))
                 .join("")
                 .trim();
-            if (!text)
-                throw new RangeError(
-                    `Page ${n} has no readable text. Choose a different range or run OCR first.`,
-                );
+            if (!text) throw new RangeError(t("STUDY_HELP_PDF_OCR", { page: n }));
             used += text.length;
-            if (used > CHARACTER_LIMIT) throw new RangeError("Too much text. Choose fewer pages.");
-            pages.push(`[Page ${n}]\n${text}`);
+            if (used > CHARACTER_LIMIT) throw new RangeError(t("STUDY_HELP_PDF_TEXT_LIMIT"));
+            pages.push(`[${t("STUDY_HELP_PDF_PAGE", { page: n })}]\n${text}`);
         } finally {
             page.cleanup();
         }
@@ -92,11 +87,11 @@ class PdfStudyModal extends Modal {
         const form = this.contentEl.createDiv({ cls: "fs-ai-form" });
         form.createDiv({ text: this.file.name });
         if (this.file.stat.size > MAX_FILE_BYTES) {
-            form.createDiv({ text: "This PDF exceeds 100 MB. Extract a smaller chapter first." });
+            form.createDiv({ text: t("STUDY_HELP_PDF_SIZE") });
             return;
         }
         form.createDiv({
-            text: `Choose up to ${PAGE_LIMIT} consecutive pages, counting the cover as page 1. Text is extracted on this device. Review it before sending anything to AI.`,
+            text: t("STUDY_HELP_PDF_INSTRUCTIONS", { limit: PAGE_LIMIT }),
         });
         const pages = form.createDiv({ cls: "fs-tutor-controls" });
         const pageInput = (name: string) => {
@@ -106,8 +101,8 @@ class PdfStudyModal extends Modal {
                 attr: { type: "number", min: "1", value: "1", step: "1" },
             });
         };
-        const first = pageInput("First page");
-        const last = pageInput("Last page");
+        const first = pageInput(t("STUDY_HELP_PDF_FIRST"));
+        const last = pageInput(t("STUDY_HELP_PDF_LAST"));
         first.addEventListener("change", () => {
             if (last.valueAsNumber < first.valueAsNumber) last.value = first.value;
         });
@@ -116,18 +111,19 @@ class PdfStudyModal extends Modal {
         actions
             .createEl("button", { cls: "fs-ai-ghost", text: t("AI_CANCEL") })
             .addEventListener("click", () => this.close());
-        const next = actions.createEl("button", { cls: "fs-primary-button", text: "Preview text" });
+        const next = actions.createEl("button", {
+            cls: "fs-primary-button",
+            text: t("STUDY_HELP_PDF_PREVIEW"),
+        });
         next.addEventListener("click", () => {
             if (next.disabled || this.closed) return;
             const range = { first: first.valueAsNumber, last: last.valueAsNumber };
             if (!validRange(range)) {
-                status.setText(
-                    `Choose 1–${PAGE_LIMIT} consecutive pages, starting from page 1 or higher.`,
-                );
+                status.setText(t("STUDY_HELP_PDF_INVALID", { limit: PAGE_LIMIT }));
                 return;
             }
             next.disabled = first.disabled = last.disabled = true;
-            status.setText("Reading pages…");
+            status.setText(t("STUDY_HELP_PDF_READING"));
             void this.preview(range).then((error) => {
                 if (this.closed) return;
                 status.setText(error);
@@ -156,9 +152,7 @@ class PdfStudyModal extends Modal {
             new GenerateCardsModal(this.plugin, this.file, text, true, range).open();
             return "";
         } catch (error) {
-            return error instanceof RangeError
-                ? error.message
-                : "Could not read this PDF. Check that it opens and is not password protected.";
+            return error instanceof RangeError ? error.message : t("STUDY_HELP_PDF_READ_ERROR");
         }
     }
 

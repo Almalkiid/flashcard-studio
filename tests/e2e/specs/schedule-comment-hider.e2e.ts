@@ -78,9 +78,11 @@ async function waitShown(has: string[], hasNot: string[], why: string): Promise<
     );
 }
 
-function noteText(): Promise<string> {
-    return browser.executeObsidian(async ({ app }, file) => {
-        return app.vault.read(app.vault.getFileByPath(file)!);
+async function noteText(): Promise<string> {
+    return browser.executeObsidian(({ app }, file) => {
+        const note = app.vault.getFileByPath(file);
+        if (note === null) throw new Error("Missing note: " + file);
+        return app.vault.read(note);
     }, NOTE);
 }
 

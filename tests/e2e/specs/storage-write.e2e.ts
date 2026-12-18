@@ -28,6 +28,7 @@ describe("note writes", function () {
         const before = noteOnDisk();
         await browser.executeObsidian(async ({ app }, notePath) => {
             const file = app.vault.getFileByPath(notePath);
+            if (file === null) throw new Error("Missing note: " + notePath);
             await app.vault.process(file, (text) => text + "\nwritten by process\n");
         }, NOTE);
         await browser.waitUntil(() => noteOnDisk() === before + "\nwritten by process\n");
@@ -37,6 +38,7 @@ describe("note writes", function () {
         const before = noteOnDisk();
         const outcome = await browser.executeObsidian(async ({ app }, notePath) => {
             const file = app.vault.getFileByPath(notePath);
+            if (file === null) throw new Error("Missing note: " + notePath);
             let modified = 0;
             const ref = app.vault.on("modify", () => modified++);
             let rejected = "";

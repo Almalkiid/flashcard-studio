@@ -1,6 +1,7 @@
 import type { ExtraButtonComponent, SettingDefinitionItem } from "obsidian";
 
 import type { StudioSettings } from "src/data/settings-model";
+import { t } from "src/lang/translate";
 import { StoredKey, storedKeysOf } from "src/settings/adapters";
 import type { SettingsContext } from "src/settings/context";
 import { freshInstallSettings } from "src/settings/fresh-defaults";
@@ -60,18 +61,14 @@ export function restoreDefaultsButton(
     return (button) => {
         button
             .setIcon("rotate-ccw")
-            .setTooltip("Restore defaults")
+            .setTooltip(t("SETTINGS_RESTORE_DEFAULTS"))
             .onClick(() => {
-                ctx.confirm(
-                    "Restore defaults?",
-                    "These options go back to how a new install starts.",
-                    async () => {
-                        const fresh = freshInstallSettings();
-                        for (const key of keys) copyKey(ctx.settings, fresh, key);
-                        await ctx.commit(keys);
-                        ctx.rebuild();
-                    },
-                );
+                ctx.confirm(t("SETTINGS_RESTORE_TITLE"), t("SETTINGS_RESTORE_BODY"), async () => {
+                    const fresh = freshInstallSettings();
+                    for (const key of keys) copyKey(ctx.settings, fresh, key);
+                    await ctx.commit(keys);
+                    ctx.rebuild();
+                });
             });
     };
 }

@@ -1,5 +1,6 @@
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { cloneDefaultSettings } from "src/data/settings-model";
+import { setLocale, t } from "src/lang/translate";
 import { optimizeParameters } from "src/scheduling/optimizer/optimize";
 import { FsrsOptimizerModal } from "src/ui/obsidian-ui-components/modals/fsrs-optimizer-modal";
 
@@ -42,7 +43,10 @@ jest.mock("obsidian", () => {
             this.settingEl.appendChild(buttonEl);
             const button = {
                 buttonEl,
-                setButtonText: () => button,
+                setButtonText: (label: string) => {
+                    buttonEl.textContent = label;
+                    return button;
+                },
                 setCta: () => button,
                 setClass: (cls: string) => (buttonEl.classList.add(cls), button),
                 setDisabled: (disabled: boolean) => ((buttonEl.disabled = disabled), button),
@@ -159,6 +163,43 @@ describe("FSRS-7 in the optimizer dialog", () => {
         const button = (cls: string) => modal.contentEl.querySelector<HTMLButtonElement>("." + cls);
         return { modal, button, apply };
     }
+
+    afterEach(() => setLocale("en"));
+
+    test.each([
+        "ar",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "id",
+        "it",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "tr",
+        "vi",
+        "zh",
+        "zh-tw",
+    ])("the calibration controls and validation follow Obsidian's %s locale", async (locale) => {
+        setLocale(locale);
+        const { modal, button, apply } = openCalibration([], 1.15);
+        expect(modal.contentEl.textContent).toContain(t("CALIBRATION_TITLE"));
+        expect(modal.contentEl.textContent).toContain(t("CALIBRATION_DESCRIPTION", { min: 400 }));
+        expect(button("fs-calibration-reset").textContent).toBe(t("CALIBRATION_RESET"));
+        const check = button("fs-calibration-run");
+        expect(check.textContent).toBe(t("CALIBRATION_CHECK"));
+        if (locale !== "en") expect(check.textContent).not.toBe("Check my recall");
+        check.click();
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(modal.contentEl.textContent).toContain(
+            t("CALIBRATION_SPARSE", { count: 0, min: 400 }),
+        );
+        expect(modal.contentEl.textContent).not.toContain("${");
+        expect(apply).not.toHaveBeenCalled();
+        modal.close();
+    });
 
     test("checking a sparse log explains eligibility without offering to save", async () => {
         const { modal, button, apply } = openCalibration([]);

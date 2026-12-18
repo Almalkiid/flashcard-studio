@@ -1,5 +1,6 @@
 import { getDeviceId } from "src/data/review-log/device-id";
 import { draftKey, draftText, ExamDraft, readDraft, unfinishedDrafts } from "src/exam/exam-draft";
+import { t } from "src/lang/translate";
 import type FlashcardStudioPlugin from "src/studio-plugin";
 
 /**
@@ -212,7 +213,7 @@ export async function acceptExamDraft(
             live.has(draft.id) ||
             slot.desired !== null
         ) {
-            throw new Error("An exam with the same start time is already open or saved here.");
+            throw new Error(t("STUDY_SHARE_ALREADY_HERE"));
         }
         await plugin.app.vault.adapter.write(path, draftText(draft));
     });

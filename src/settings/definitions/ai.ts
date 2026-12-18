@@ -25,28 +25,28 @@ export function aiGroup(ctx: SettingsContext): SettingDefinitionItem[] {
     return [
         {
             type: "group",
-            heading: "AI cards",
+            heading: t("SETTINGS_AI_HEADING"),
             items: [
                 {
-                    name: "Provider",
+                    name: t("SETTINGS_AI_PROVIDER_NAME"),
                     control: {
                         type: "dropdown",
                         key: "aiProvider",
                         options: {
-                            anthropic: "Anthropic",
-                            openai: "OpenAI",
-                            gemini: "Gemini",
-                            deepseek: "DeepSeek",
-                            mistral: "Mistral",
-                            xai: "xAI (Grok)",
-                            openrouter: "OpenRouter (many models, one key)",
-                            "openai-compatible": "Compatible server (such as Ollama)",
+                            anthropic: t("AI_PROVIDER_ANTHROPIC"),
+                            openai: t("AI_PROVIDER_OPENAI"),
+                            gemini: t("AI_PROVIDER_GEMINI"),
+                            deepseek: t("AI_PROVIDER_DEEPSEEK"),
+                            mistral: t("AI_PROVIDER_MISTRAL"),
+                            xai: t("SETTINGS_AI_PROVIDER_XAI"),
+                            openrouter: t("SETTINGS_AI_PROVIDER_OPENROUTER"),
+                            "openai-compatible": t("SETTINGS_AI_PROVIDER_COMPATIBLE"),
                         },
                     },
                 },
                 {
-                    name: "Model",
-                    desc: "The exact model name.",
+                    name: t("SETTINGS_AI_MODEL_NAME"),
+                    desc: t("SETTINGS_AI_MODEL_DESC"),
                     // Changing the provider resets the model and redraws the tab, so the provider read here is current.
                     control: {
                         type: "text",
@@ -55,8 +55,8 @@ export function aiGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                     },
                 },
                 {
-                    name: "Server address",
-                    desc: "Up to, but not including, /chat/completions.",
+                    name: t("SETTINGS_AI_SERVER_NAME"),
+                    desc: t("SETTINGS_AI_SERVER_DESC"),
                     visible: () => ctx.settings.aiProvider === "openai-compatible",
                     control: {
                         type: "text",
@@ -67,8 +67,8 @@ export function aiGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                 },
                 // What is stored is the secret's name in Obsidian's storage, never the key itself.
                 bindKeys(["aiKeySecret"], {
-                    name: "API key",
-                    desc: "Pick or add a key in Obsidian's secret storage. A local server usually needs none.",
+                    name: t("SETTINGS_AI_KEY_NAME"),
+                    desc: t("SETTINGS_AI_KEY_DESC"),
                     render: (setting) => {
                         setting.addComponent((el) =>
                             new SecretComponent(ctx.app, el)

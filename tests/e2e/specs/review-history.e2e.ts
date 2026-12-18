@@ -34,6 +34,7 @@ function readNote(): string {
 async function reviewLogFolder(): Promise<string> {
     return browser.executeObsidian(({ app }, id) => {
         const plugin = (app as unknown as AppWithPlugins).plugins.plugins[id];
+        if (plugin === undefined) throw new Error("Missing plugin: " + id);
         return plugin.dataManager.data.settings.reviewLogFolder as string;
     }, pluginId);
 }
@@ -58,6 +59,7 @@ async function setSetting(key: string, value: unknown): Promise<void> {
     await browser.executeObsidian(
         async ({ app }, id, settingKey, settingValue) => {
             const plugin = (app as unknown as AppWithPlugins).plugins.plugins[id];
+            if (plugin === undefined) throw new Error("Missing plugin: " + id);
             plugin.dataManager.data.settings[settingKey] = settingValue;
             await plugin.dataManager.settingsManager.save();
         },
@@ -186,7 +188,8 @@ describe("review history and card actions", function () {
         await browser.waitUntil(() => /id=[0-9a-z]{6}/.test(readNote()), {
             timeoutMsg: "the note never got a card id",
         });
-        const cardId = /id=([0-9a-z]{6})/.exec(readNote())[1];
+        const cardId = /id=([0-9a-z]{6})/.exec(readNote())?.[1];
+        if (!cardId) throw new Error("The note lost its card id");
 
         await browser.waitUntil(async () => (await readLogLines()).length === 1, {
             timeoutMsg: "the review log never got exactly one entry",
@@ -292,8 +295,10 @@ describe("review history and card actions", function () {
         expect(logPath).not.toEqual("");
 
         await browser.executeObsidian(async ({ app }, filePath) => {
+            const file = app.vault.getFileByPath(filePath);
+            if (file === null) throw new Error("Missing review log: " + filePath);
             const leaf = app.workspace.getLeaf(true);
-            await leaf.openFile(app.vault.getFileByPath(filePath), { state: { mode: "preview" } });
+            await leaf.openFile(file, { state: { mode: "preview" } });
         }, logPath);
         await browser
             .$(".markdown-reading-view .fs-review-log-table")
@@ -301,6 +306,7 @@ describe("review history and card actions", function () {
 
         const tags = await browser.executeObsidian(({ app }, filePath) => {
             const file = app.vault.getFileByPath(filePath);
+            if (file === null) throw new Error("Missing review log: " + filePath);
             return app.metadataCache.getFileCache(file)?.tags ?? null;
         }, logPath);
         expect(tags).toBeNull();

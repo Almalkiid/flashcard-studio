@@ -1,24 +1,25 @@
 import type { SettingDefinitionItem, SettingDefinitionList, SettingDefinitionPage } from "obsidian";
 
+import { t } from "src/lang/translate";
 import type { SettingsContext } from "src/settings/context";
 import { bindKeys, distinctEntries, removeEntry } from "src/settings/definitions/helpers";
 import { TextPromptModal } from "src/settings/text-prompt-modal";
 import { isNegatedFolderPattern, skippedFolderError, tagListError } from "src/settings/validators";
 
-const NEGATED_WARNING = "Starts with !: skips every other folder";
-
 /** The skipped folders and patterns as a list to add to and delete from, shown on their own page. */
 function skippedFoldersPage(ctx: SettingsContext): SettingDefinitionPage {
     const list = bindKeys<SettingDefinitionList>(["noteFoldersToIgnore"], {
         type: "list",
-        heading: "Folders and patterns",
-        emptyState: "No folders are skipped.",
+        heading: t("SETTINGS_SOURCES_FOLDERS_HEADING"),
+        emptyState: t("SETTINGS_SOURCES_FOLDERS_EMPTY"),
         // A folder stored twice shows once, and deleting it takes out every copy.
         // An entry that starts with ! can only have been saved by an earlier version: it is shown, flagged, so it can
         // be deleted, and never changed for the person.
         items: distinctEntries(ctx.settings.noteFoldersToIgnore).map((entry) => ({
             name: entry,
-            ...(isNegatedFolderPattern(entry) ? { desc: NEGATED_WARNING } : {}),
+            ...(isNegatedFolderPattern(entry)
+                ? { desc: t("SETTINGS_SOURCES_NEGATED_WARNING") }
+                : {}),
             searchable: false,
         })),
         onDelete: (index) => {
@@ -30,11 +31,11 @@ function skippedFoldersPage(ctx: SettingsContext): SettingDefinitionPage {
             ctx.rebuild();
         },
         addItem: {
-            name: "Add folder",
+            name: t("SETTINGS_SOURCES_FOLDER_ADD"),
             action: () =>
                 new TextPromptModal(ctx.app, {
-                    title: "Skip a folder",
-                    placeholder: "Templates or **/*.excalidraw.md",
+                    title: t("SETTINGS_SOURCES_FOLDER_MODAL_TITLE"),
+                    placeholder: t("SETTINGS_SOURCES_FOLDER_PLACEHOLDER"),
                     check: (value) => skippedFolderError(value, ctx.settings.noteFoldersToIgnore),
                     onSubmit: async (value) => {
                         ctx.settings.noteFoldersToIgnore.push(value.trim());
@@ -47,14 +48,16 @@ function skippedFoldersPage(ctx: SettingsContext): SettingDefinitionPage {
 
     return {
         type: "page",
-        name: "Skipped folders",
-        desc: "Folders, or patterns such as **/*.excalidraw.md, that are never scanned for cards or notes.",
+        name: t("SETTINGS_SOURCES_SKIPPED_NAME"),
+        desc: t("SETTINGS_SOURCES_SKIPPED_DESC"),
         status: () =>
             ctx.settings.noteFoldersToIgnore.some(isNegatedFolderPattern) ? "warning" : null,
         displayValue: () => {
             const count = distinctEntries(ctx.settings.noteFoldersToIgnore).length;
-            if (count === 0) return "None";
-            return count === 1 ? "1 folder" : count + " folders";
+            if (count === 0) return t("SETTINGS_NONE");
+            return count === 1
+                ? t("SETTINGS_SOURCES_FOLDER_ONE")
+                : t("SETTINGS_SOURCES_FOLDER_MANY", { count });
         },
         items: [list],
     };
@@ -67,8 +70,8 @@ export function sourcesGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             type: "group",
             items: [
                 {
-                    name: "Flashcard tags",
-                    desc: "Notes with any of these tags hold flashcards. Separate tags with spaces.",
+                    name: t("SETTINGS_SOURCES_TAGS_NAME"),
+                    desc: t("SETTINGS_SOURCES_TAGS_DESC"),
                     aliases: ["tag", "deck"],
                     control: {
                         type: "text",
@@ -78,14 +81,14 @@ export function sourcesGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                     },
                 },
                 {
-                    name: "Use folders as decks",
-                    desc: "Each folder becomes a deck, instead of the tag.",
+                    name: t("SETTINGS_SOURCES_FOLDERS_AS_DECKS_NAME"),
+                    desc: t("SETTINGS_SOURCES_FOLDERS_AS_DECKS_DESC"),
                     aliases: ["folder"],
                     control: { type: "toggle", key: "convertFoldersToDecks" },
                 },
                 {
-                    name: "Tags to skip",
-                    desc: "Notes with any of these tags never make flashcards.",
+                    name: t("SETTINGS_TAGS_TO_SKIP"),
+                    desc: t("SETTINGS_SOURCES_TAGS_SKIP_DESC"),
                     aliases: ["ignore", "exclude"],
                     control: {
                         type: "text",

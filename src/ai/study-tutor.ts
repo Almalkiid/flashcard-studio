@@ -17,17 +17,17 @@ import type FlashcardStudioPlugin from "src/studio-plugin";
 
 const SOLUTION_MARKER = "[[SOLUTION]]";
 const MODES = {
-    explain: ["Explain the answer", "Explain the key idea simply. Give one short worked example."],
+    explain: ["STUDY_HELP_EXPLAIN", "Explain the key idea simply. Give one short worked example."],
     contrast: [
-        "Compare similar ideas",
+        "STUDY_HELP_CONTRAST",
         "Contrast the answer with a commonly confused alternative. Explain how to distinguish them.",
     ],
     apply: [
-        "Practise a new scenario",
+        "STUDY_HELP_PRACTISE",
         `Write one fresh application question about this idea, followed by ${SOLUTION_MARKER} on its own line, then a worked solution. Keep the solution entirely after this marker.`,
     ],
     repair: [
-        "Improve this card",
+        "STUDY_HELP_IMPROVE",
         "Identify any ambiguity or overload. Suggest one clearer question and answer per fact, preserving the original meaning.",
     ],
 } as const;
@@ -73,11 +73,15 @@ export class StudyTutor extends Modal {
         const ai = aiSettingsOf(settings);
         const secret = settings.aiKeySecret;
         if (aiSetupProblem(ai, readAiKey(this.app, settings.aiKeySecret))) {
-            form.createDiv({ text: "Set up a provider in AI cards before using the tutor." });
+            form.createDiv({ text: t("STUDY_HELP_SETUP", { settings: t("SETTINGS_AI_HEADING") }) });
             return;
         }
         form.createDiv({
-            text: `Only the text below and your selected task go to ${aiProviderLabel(ai)} · ${ai.model} when you press Ask. Edits here do not change the card.`,
+            text: t("STUDY_HELP_DESTINATION", {
+                provider: aiProviderLabel(ai),
+                model: ai.model,
+                ask: t("STUDY_HELP_ASK"),
+            }),
         });
         if (aiUsesInsecureHttp(ai))
             form.createDiv({ cls: "fs-ai-error", text: t("AI_WARN_INSECURE_URL") });
@@ -93,12 +97,15 @@ export class StudyTutor extends Modal {
         };
         const question = field(t("AI_FIELD_FRONT"), stripScheduleComments(this.question));
         const answer = field(t("AI_FIELD_BACK"), stripScheduleComments(this.answer));
-        const focus = field("What did you find difficult? (optional)", "");
+        const focus = field(t("STUDY_HELP_FOCUS"), "");
         const controls = form.createDiv({ cls: "fs-tutor-controls" });
-        const mode = controls.createEl("select", { attr: { "aria-label": "Tutor task" } });
+        const mode = controls.createEl("select", { attr: { "aria-label": t("STUDY_HELP_TASK") } });
         for (const [value, [text]] of Object.entries(MODES))
-            mode.createEl("option", { text, value });
-        const ask = controls.createEl("button", { cls: "fs-primary-button", text: "Ask" });
+            mode.createEl("option", { text: t(text), value });
+        const ask = controls.createEl("button", {
+            cls: "fs-primary-button",
+            text: t("STUDY_HELP_ASK"),
+        });
         const result = form.createDiv({
             cls: "fs-tutor-response",
             attr: { role: "status", dir: "auto" },
@@ -107,7 +114,7 @@ export class StudyTutor extends Modal {
         ask.addEventListener("click", () => {
             if (!this.active || ask.disabled) return;
             if (!question.value.trim() || !answer.value.trim()) {
-                result.setText("Include both the question and the answer.");
+                result.setText(t("STUDY_HELP_BOTH"));
                 return;
             }
             const task = mode.value as Mode;
@@ -115,7 +122,7 @@ export class StudyTutor extends Modal {
             inputs.forEach((el) => {
                 el.disabled = true;
             });
-            result.setText("Waiting for a reply…");
+            result.setText(t("STUDY_HELP_WAIT"));
             void this.send(ai, secret, prompt).then((text) => {
                 if (!this.active) return;
                 inputs.forEach((el) => {
@@ -126,14 +133,14 @@ export class StudyTutor extends Modal {
                 if (split > 0 && text.slice(split + SOLUTION_MARKER.length).trim()) {
                     result.setText(text.slice(0, split).trim());
                     const solution = result.createEl("details");
-                    solution.createEl("summary", { text: "Show worked solution" });
+                    solution.createEl("summary", { text: t("STUDY_HELP_SOLUTION") });
                     solution.createDiv({ text: text.slice(split + SOLUTION_MARKER.length).trim() });
                 } else result.setText(text);
             });
         });
         form.createDiv({
             cls: "fs-ai-note",
-            text: "Check explanations against your source. This will not grade or reschedule the card.",
+            text: t("STUDY_HELP_CHECK"),
         });
     }
 
@@ -145,7 +152,7 @@ export class StudyTutor extends Modal {
             current.aiModel !== ai.model ||
             current.aiKeySecret !== secret
         ) {
-            return "The AI settings changed. Reopen the tutor to check the destination.";
+            return t("STUDY_HELP_TUTOR_CHANGED");
         }
         try {
             const key = readAiKey(this.app, secret);
@@ -157,7 +164,7 @@ export class StudyTutor extends Modal {
                 60_000,
             );
             if (!reply.text.trim()) return t("AI_ERR_SHAPE");
-            return reply.truncated ? reply.text + "\n\nThe reply was cut short." : reply.text;
+            return reply.truncated ? reply.text + "\n\n" + t("STUDY_HELP_TRUNCATED") : reply.text;
         } catch (error) {
             return error instanceof AiError ? error.message : t("AI_ERR_SHAPE");
         }

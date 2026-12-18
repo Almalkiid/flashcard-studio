@@ -1,5 +1,7 @@
 import { Notice, TFile, Vault } from "obsidian";
 
+import { t } from "src/lang/translate";
+
 /** Write a new vault file, failing on collisions. Names are validated by the caller. */
 export async function createExchangeFile(vault: Vault, path: string, text: string): Promise<TFile> {
     if (
@@ -7,14 +9,13 @@ export async function createExchangeFile(vault: Vault, path: string, text: strin
         path.includes("\\") ||
         path.split("/").some((part) => !part || part === "." || part === "..")
     )
-        throw new Error("Invalid transfer path.");
+        throw new Error(t("STUDY_SHARE_INVALID_PATH"));
     let current = "";
     for (const part of path.split("/").slice(0, -1)) {
         current = current ? `${current}/${part}` : part;
         if (!vault.getFolderByPath(current)) await vault.createFolder(current);
     }
-    if (vault.getAbstractFileByPath(path))
-        throw new Error("The destination already exists. No changes were made.");
+    if (vault.getAbstractFileByPath(path)) throw new Error(t("STUDY_SHARE_EXISTS"));
     return vault.create(path, text);
 }
 
@@ -31,10 +32,10 @@ export function exchangeButton(parent: HTMLElement, label: string, run: () => Pr
             .catch((error: unknown) => {
                 new Notice(
                     error instanceof SyntaxError
-                        ? "Invalid transfer file. Check the JSON format."
+                        ? t("STUDY_SHARE_INVALID_JSON")
                         : error instanceof Error
                           ? error.message
-                          : "Could not finish the transfer.",
+                          : t("STUDY_SHARE_FAILED"),
                 );
             })
             .finally(() => {

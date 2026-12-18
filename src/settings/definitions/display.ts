@@ -1,5 +1,6 @@
 import type { SettingDefinitionItem, SettingDefinitionPage, SettingGroupItem } from "obsidian";
 
+import { t } from "src/lang/translate";
 import { reviewOpensInTab } from "src/settings/adapters";
 import type { SettingsContext } from "src/settings/context";
 import { desktopTabWanted } from "src/ui/obsidian-ui-components/content-container/desktop/desktop-shell";
@@ -9,28 +10,28 @@ function statusBarPage(ctx: SettingsContext): SettingDefinitionPage {
     const off = () => !ctx.settings.showStatusBar;
     return {
         type: "page",
-        name: "Status bar",
-        displayValue: () => (ctx.settings.showStatusBar ? "On" : "Off"),
+        name: t("SETTINGS_DISPLAY_STATUS_BAR_NAME"),
+        displayValue: () => (ctx.settings.showStatusBar ? t("SETTINGS_ON") : t("SETTINGS_OFF")),
         items: [
             {
                 type: "group",
                 items: [
                     {
-                        name: "Status bar items",
-                        desc: "Show the plugin's counters in the status bar.",
+                        name: t("SETTINGS_DISPLAY_STATUS_ITEMS_NAME"),
+                        desc: t("SETTINGS_DISPLAY_STATUS_ITEMS_DESC"),
                         control: { type: "toggle", key: "showStatusBar" },
                     },
                     {
-                        name: "Due cards",
+                        name: t("SETTINGS_DISPLAY_DUE_CARDS_NAME"),
                         control: { type: "toggle", key: "showCardStatusBarItem", disabled: off },
                     },
                     {
-                        name: "Due notes",
+                        name: t("SETTINGS_DISPLAY_DUE_NOTES_NAME"),
                         control: { type: "toggle", key: "showNoteStatusBarItem", disabled: off },
                     },
                     {
-                        name: "Update notice",
-                        desc: "Checks GitHub for a newer release.",
+                        name: t("SETTINGS_DISPLAY_UPDATE_NAME"),
+                        desc: t("SETTINGS_DISPLAY_UPDATE_DESC"),
                         control: {
                             type: "toggle",
                             key: "showUpdateAvailableStatusBarItem",
@@ -61,18 +62,21 @@ export function displayGroup(ctx: SettingsContext): SettingDefinitionItem[] {
     });
     const rows: SettingGroupItem[] = [
         {
-            name: "Look",
-            desc: "Studio is the full design; Classic keeps the plain look.",
+            name: t("SETTINGS_DISPLAY_LOOK_NAME"),
+            desc: t("SETTINGS_DISPLAY_LOOK_DESC"),
             aliases: ["theme", "style"],
             control: {
                 type: "dropdown",
                 key: "reviewLook",
-                options: { studio: "Studio", classic: "Classic" },
+                options: {
+                    studio: t("SETTINGS_DISPLAY_LOOK_STUDIO"),
+                    classic: t("SETTINGS_DISPLAY_LOOK_CLASSIC"),
+                },
             },
         },
         {
-            name: "Desktop layout",
-            desc: "Open Studio as a full tab with a sidebar and dashboard.",
+            name: t("SETTINGS_DISPLAY_DESKTOP_NAME"),
+            desc: t("SETTINGS_DISPLAY_DESKTOP_DESC"),
             visible: () => !ctx.env.isMobile,
             control: {
                 type: "toggle",
@@ -81,40 +85,40 @@ export function displayGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
-            name: "Your name",
-            desc: "Used in the greeting on the home screen.",
+            name: t("SETTINGS_DISPLAY_NAME_NAME"),
+            desc: t("SETTINGS_DISPLAY_NAME_DESC"),
             control: { type: "text", key: "learnerName" },
         },
         {
-            name: "Open in a tab",
-            desc: "Open the review in a tab instead of a pop-up window.",
+            name: t("SETTINGS_DISPLAY_TAB_NAME"),
+            desc: t("SETTINGS_DISPLAY_TAB_DESC"),
             aliases: ["modal", "window"],
             // The desktop layout already opens the review as a tab, so there is nothing to choose then.
             visible: () => !desktopTabWanted(ctx.settings, ctx.env.isMobile),
             control: { type: "toggle", key: "openInTab" },
         },
-        size("windowHeight", "Window height", "Size of the pop-up review window."),
-        size("windowWidth", "Window width"),
+        size("windowHeight", t("SETTINGS_DISPLAY_HEIGHT_NAME"), t("SETTINGS_DISPLAY_HEIGHT_DESC")),
+        size("windowWidth", t("SETTINGS_DISPLAY_WIDTH_NAME")),
         {
-            name: "Show where a card comes from",
-            desc: "The note title and headings above each card.",
+            name: t("SETTINGS_DISPLAY_CONTEXT_NAME"),
+            desc: t("SETTINGS_DISPLAY_CONTEXT_DESC"),
             aliases: ["breadcrumb"],
             control: { type: "toggle", key: "showContextInCards" },
         },
         {
-            name: "Expand decks",
-            desc: "Deck lists start with every subdeck open.",
+            name: t("SETTINGS_DISPLAY_EXPAND_NAME"),
+            desc: t("SETTINGS_DISPLAY_EXPAND_DESC"),
             control: { type: "toggle", key: "initiallyExpandAllSubdecksInTree" },
         },
         {
-            name: "Hide schedule comments while editing",
-            desc: "Live Preview hides the <!--SR:...--> comments, except on the line you are editing.",
+            name: t("SETTINGS_DISPLAY_HIDE_COMMENTS_NAME"),
+            desc: t("SETTINGS_DISPLAY_HIDE_COMMENTS_DESC"),
             aliases: ["scheduling comment", "html comment"],
             control: { type: "toggle", key: "hideScheduleCommentsWhileEditing" },
         },
         {
-            name: "Custom hotkeys",
-            desc: "Answer with your own hotkeys from Obsidian's hotkey list instead of the number keys.",
+            name: t("SETTINGS_DISPLAY_HOTKEYS_NAME"),
+            desc: t("SETTINGS_DISPLAY_HOTKEYS_DESC"),
             aliases: ["shortcut"],
             control: {
                 type: "toggle",
@@ -123,18 +127,18 @@ export function displayGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
-            name: "Rate notes from the file menu",
+            name: t("SETTINGS_DISPLAY_RATE_MENU_NAME"),
             control: { type: "toggle", key: "showFileMenuReviewOptions" },
         },
         {
-            name: "Delete schedules from the file menu",
+            name: t("SETTINGS_DISPLAY_DELETE_MENU_NAME"),
             control: { type: "toggle", key: "showDeleteButtonInFileMenu" },
         },
         {
-            name: "Delete button on cards",
+            name: t("SETTINGS_DISPLAY_DELETE_BUTTON_NAME"),
             control: { type: "toggle", key: "showDeleteButtonInCardView" },
         },
         statusBarPage(ctx),
     ];
-    return [{ type: "group", heading: "Display", items: rows }];
+    return [{ type: "group", heading: t("SETTINGS_DISPLAY_HEADING"), items: rows }];
 }

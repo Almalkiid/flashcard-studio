@@ -1,6 +1,7 @@
 import type { SettingDefinitionItem } from "obsidian";
 
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import { t } from "src/lang/translate";
 import type { SettingsContext } from "src/settings/context";
 import { nonEmptyError, tagListError, wholeNumberError } from "src/settings/validators";
 
@@ -9,11 +10,11 @@ export function noteReviewGroup(_ctx: SettingsContext): SettingDefinitionItem[] 
     return [
         {
             type: "group",
-            heading: "Note review",
+            heading: t("SETTINGS_NOTE_REVIEW_HEADING"),
             items: [
                 {
-                    name: "Review tags",
-                    desc: "Notes with any of these tags join note review.",
+                    name: t("SETTINGS_NOTE_REVIEW_TAGS_NAME"),
+                    desc: t("SETTINGS_NOTE_REVIEW_TAGS_DESC"),
                     control: {
                         type: "text",
                         key: "tagsToReview",
@@ -22,13 +23,13 @@ export function noteReviewGroup(_ctx: SettingsContext): SettingDefinitionItem[] 
                     },
                 },
                 {
-                    name: "Tags to skip",
-                    desc: "Notes with any of these tags stay out of note review.",
+                    name: t("SETTINGS_TAGS_TO_SKIP"),
+                    desc: t("SETTINGS_NOTE_REVIEW_TAGS_SKIP_DESC"),
                     control: { type: "text", key: "noteTagsToIgnore", validate: tagListError },
                 },
                 {
-                    name: "Date format",
-                    desc: "How due dates show in the review pane, as a Moment.js format.",
+                    name: t("SETTINGS_NOTE_REVIEW_DATE_NAME"),
+                    desc: t("SETTINGS_NOTE_REVIEW_DATE_DESC"),
                     control: {
                         type: "text",
                         key: "preferredDateFormatForNoteReviewQueue",
@@ -37,23 +38,23 @@ export function noteReviewGroup(_ctx: SettingsContext): SettingDefinitionItem[] 
                     },
                 },
                 {
-                    name: "Open the next note",
-                    desc: "After you rate a note, open the next one due.",
+                    name: t("SETTINGS_NOTE_REVIEW_NEXT_NAME"),
+                    desc: t("SETTINGS_NOTE_REVIEW_NEXT_DESC"),
                     control: { type: "toggle", key: "autoNextNote" },
                 },
                 {
-                    name: "Random order",
-                    desc: "Pick due notes at random instead of by how linked they are.",
+                    name: t("SETTINGS_NOTE_REVIEW_RANDOM_NAME"),
+                    desc: t("SETTINGS_NOTE_REVIEW_RANDOM_DESC"),
                     control: { type: "toggle", key: "openRandomNote" },
                 },
                 {
-                    name: "Review pane at startup",
-                    desc: "Open the note review pane when Obsidian starts.",
+                    name: t("SETTINGS_NOTE_REVIEW_STARTUP_NAME"),
+                    desc: t("SETTINGS_NOTE_REVIEW_STARTUP_DESC"),
                     control: { type: "toggle", key: "enableNoteReviewPaneOnStartup" },
                 },
                 {
-                    name: "Days shown in the pane",
-                    desc: "Notes due later than this are left out of the pane.",
+                    name: t("SETTINGS_NOTE_REVIEW_DAYS_NAME"),
+                    desc: t("SETTINGS_NOTE_REVIEW_DAYS_DESC"),
                     control: {
                         type: "number",
                         key: "maxNDaysNotesReviewQueue",

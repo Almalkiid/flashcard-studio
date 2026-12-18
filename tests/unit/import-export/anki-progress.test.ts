@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { Collection, RevlogRow } from "ankipack";
+import { Collection, Deck, Note, Notetype, Package, RevlogRow } from "ankipack";
 import type { SqlJsStatic } from "sql.js";
 
 import { parseCommentMeta } from "src/data/card-meta";
@@ -8,6 +8,7 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import { importNotes, ImportOptions } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
 import { writeImportedReviews } from "src/import-export/anki-progress";
+import { formatGuidComment } from "src/import-export/guid-comment";
 import { loadSql } from "src/import-export/sql-loader";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
@@ -106,6 +107,103 @@ test("the old package path never loads or writes review metadata", async () => {
     expect(host.texts.get(path)).not.toContain("<!--SR:");
     expect(host.texts.has(history)).toBe(false);
 });
+
+test.each([false, true])(
+    "mixed import preserves edited schedules and device logs (progress=%s)",
+    async (progress) => {
+        const host = new FakeHost();
+        const pack = await openAnkiPackage(apkg, SQL, true);
+        const context = { host, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" };
+        await importNotes(
+            pack.notes.filter((note) => note.guid === "guid-hola"),
+            pack,
+            {
+                ...opts,
+                migration: {
+                    scheduler: SchedulerKind.FSRS,
+                    preview: false,
+                    logFolder: folder,
+                    foldersAsDecks: false,
+                },
+            },
+            context,
+        );
+        const previous = host.texts.get(path).replace("2024-03-20", "2032-03-25");
+        host.texts.set(path, previous);
+        const edited = previous.match(/<!--SR:.*?-->/)[0];
+        expect(edited).toContain("2032-03-25");
+        const oldHistory = host.texts.get(history);
+        const ownFile = "Study log/2024-03 mac-p001.md";
+        const deviceLog = oldHistory.replace("anki-import", "mac-p001");
+        host.texts.set(ownFile, deviceLog);
+        if (progress) await run(host);
+        else {
+            const plain = await openAnkiPackage(apkg, SQL);
+            await importNotes(plain.notes, plain, opts, context);
+        }
+        expect(host.texts.get(path)).toContain(edited);
+        expect(host.texts.get(path).split(formatGuidComment("guid-hola"))).toHaveLength(2);
+        expect(host.texts.get(ownFile)).toBe(deviceLog);
+        expect(host.texts.get(history).startsWith(oldHistory)).toBe(true);
+        expect(ReviewLogStore.parseFile(host.texts.get(history))).toHaveLength(progress ? 4 : 2);
+    },
+);
+
+test("a surviving schedule id prevents reimport even after the separate Anki comment is lost", async () => {
+    const host = new FakeHost();
+    await run(host);
+    host.texts.set(path, host.texts.get(path).replace(formatGuidComment("guid-hola"), ""));
+    const before = new Map(host.texts);
+    for (const preview of [true, false]) {
+        expect(await run(host, preview)).toMatchObject({
+            duplicates: 6,
+            cards: 0,
+            migration: { schedules: 0, reviews: 0 },
+        });
+        expect(host.texts).toEqual(before);
+    }
+});
+
+test.each([
+    ["{{Back}}", "{{Front}}"],
+    ["{{Front}}", "{{Front}}"],
+    ["{{Front}}{{Back}}", "{{Back}}"],
+])(
+    "custom template %s → %s never transfers a schedule onto a different prompt",
+    async (questionFormat, answerFormat) => {
+        const notetype = new Notetype({
+            name: "Custom",
+            fields: [{ name: "Front" }, { name: "Back" }],
+            templates: [{ name: "Custom", questionFormat, answerFormat }],
+        });
+        const deck = new Deck({ name: "Spanish" });
+        deck.addNote(new Note({ notetype, fields: ["hola", "hello"], guid: "custom" }));
+        const original = new Package();
+        original.addDeck(deck);
+        const collection = Collection.open(await original.toUint8Array(SQL), SQL);
+        Object.assign(collection.data.cards[0], {
+            type: 2,
+            queue: 2,
+            due: 30,
+            ivl: 8,
+            reps: 6,
+            factor: 2300,
+        });
+        const host = new FakeHost();
+        const imported = await run(
+            host,
+            false,
+            SchedulerKind.FSRS,
+            await collection.toUint8Array(SQL),
+        );
+        expect(imported).toMatchObject({
+            cards: 1,
+            migration: { schedules: 0, unsupported: 1, reviews: 0 },
+        });
+        expect(host.texts.get(path)).not.toContain("<!--SR:");
+        expect(host.texts.get(path)).toContain("hola");
+    },
+);
 
 test("a migration preview runs the import checks without touching notes, logs or media", async () => {
     const host = new FakeHost();
@@ -253,4 +351,42 @@ test("a rejected log write cannot be reported as verified", async () => {
     host.createText = (p, text) =>
         save(p, p === history ? ReviewLogStore.header("anki-import") : text);
     await expect(run(host)).rejects.toThrow("Could not verify review history");
+});
+
+test.each([false, true])(
+    "a transient log write failure is retried once without duplicates (already saved=%s)",
+    async (saved) => {
+        const host = new FakeHost();
+        const create = host.createText.bind(host);
+        let fail = true;
+        host.createText = async (p, text) => {
+            if (p === history && fail) {
+                fail = false;
+                if (saved) await create(p, text);
+                throw new Error("Temporary write failure");
+            }
+            await create(p, text);
+        };
+        expect((await run(host)).migration.reviews).toBe(4);
+        const rows = ReviewLogStore.parseFile(host.texts.get(history));
+        expect(rows).toHaveLength(4);
+        expect(new Set(rows.map((r) => r.t)).size).toBe(4);
+    },
+);
+
+test("persistent log write failure stops the batch and explains how to recover the missing history", async () => {
+    const host = new FakeHost();
+    const create = host.createText.bind(host);
+    let failed = 0;
+    host.createText = async (p, text) => {
+        if (p === history) {
+            failed++;
+            throw new Error("Disk full");
+        }
+        await create(p, text);
+    };
+    await expect(run(host)).rejects.toThrow(/Spanish\.md.*backup.*Disk full/);
+    expect(failed).toBe(2);
+    expect(host.texts.has(history)).toBe(false);
+    expect(host.texts.has("Test/Spanish/Verbs/Verbs.md")).toBe(false);
 });

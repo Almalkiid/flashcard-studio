@@ -165,7 +165,8 @@ function listToHtml(items: ListItem[], context: HtmlContext): string {
     const open: { indent: number; ordered: boolean }[] = [];
     const closeTo = (indent: number): void => {
         while (open.length > 0 && open[open.length - 1].indent > indent) {
-            const list = open.pop();
+            const list = open[open.length - 1];
+            open.pop();
             html += `</li></${list.ordered ? "ol" : "ul"}>`;
         }
     };
@@ -242,7 +243,7 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const fence = /^\s*(```|~~~)/.exec(line);
-
+        const heading = /^\s*(#{1,6})\s+(\S[\s\S]*)$/.exec(line);
         if (fence !== null) {
             endParagraph();
             const code: string[] = [];
@@ -250,9 +251,8 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
             while (i < lines.length && !lines[i].trimStart().startsWith(fence[1]))
                 code.push(lines[i++]);
             pushBlock(`<pre><code>${escapeHtmlText(code.join("\n"))}</code></pre>`);
-        } else if (/^\s*#{1,6}\s+\S/.test(line)) {
+        } else if (heading !== null) {
             endParagraph();
-            const heading = /^\s*(#{1,6})\s+(.*)$/.exec(line);
             pushBlock(
                 `<h${heading[1].length}>${inlineToHtml(heading[2], context)}</h${heading[1].length}>`,
             );
@@ -262,8 +262,9 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
         } else if (LIST_LINE.test(line)) {
             endParagraph();
             const items: ListItem[] = [];
-            for (; i < lines.length && LIST_LINE.test(lines[i]); i++) {
+            for (; i < lines.length; i++) {
                 const item = LIST_LINE.exec(lines[i]);
+                if (item === null) break;
                 items.push({
                     indent: item[1].replace(/\t/g, "    ").length,
                     ordered: /^\d/.test(item[2]),

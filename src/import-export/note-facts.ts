@@ -47,6 +47,7 @@ export class NoteFactsCache {
         vault: FactsVault,
         flashcardTag: string,
         onProgress?: (done: number, total: number) => void,
+        onUncachedText?: (text: string) => void,
     ): Promise<{
         facts: NoteFacts[];
         vaultGuids: Set<string>;
@@ -69,6 +70,7 @@ export class NoteFactsCache {
             // A note that cannot be read rejects the whole read, as a skipped one would drop its guids; the cache
             // is replaced only below, so the next read starts from what it had and tries the note again
             const text = await vault.readText(path);
+            onUncachedText?.(text);
             reads++;
             const line = findDeckLine(text);
             next.set(path, {

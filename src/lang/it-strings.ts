@@ -15,6 +15,266 @@ const it: IBaseLocale = {
     SMART_CONFIDENCE: "Sicurezza",
     SMART_SURE: "Sicuro",
     SMART_UNSURE: "Incerto",
+
+    SMART_PLAN_LOADING: "Lettura delle carte e dei risultati recenti…",
+    SMART_PLAN_MINUTES: "Minuti",
+    SMART_PLAN_EXAM_DATE: "Data dell'esame (facoltativa)",
+    SMART_PLAN_BACKUP_OPEN: "Apri un backup dei progressi da un'app collegata",
+    SMART_PLAN_BACKUP_USE: "Usa un backup di Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "Rimuovi il backup",
+    SMART_PLAN_CONCEPTS: "Concetti",
+    SMART_PLAN_SEARCH: "Cerca un concetto",
+    SMART_PLAN_HOW: "Come funziona il piano",
+    SMART_PLAN_EVIDENCE:
+        "Il richiamo considera il primo ripasso di ogni carta per ciascun giorno di studio negli ultimi 30 giorni. Le verifiche contano una sola volta ogni domanda a cui hai risposto negli ultimi 50 esami o nel backup selezionato. Sono escluse le domande con autovalutazione. Questi dati ti aiutano a esercitarti senza prevedere il voto d'esame.",
+    SMART_PLAN_GROUPS:
+        "I titoli raggruppano le carte in ogni nota. Imposta fs-concept e fs-prerequisites nelle proprietà della nota per collegare i concetti per nome. Le note correlate si basano sui collegamenti esistenti in Obsidian. I backup delle app collegate usano solo i nomi dei concetti che corrispondono esattamente e senza ambiguità nel vault. I dati restano in memoria solo finché questa finestra è aperta.",
+    SMART_PLAN_CHECK_TITLE: "Verifica · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Questo concetto non ha domande adatte all'esame.",
+    SMART_PLAN_EXAM_FAILED: "Impossibile aprire l'esame.",
+    SMART_PLAN_NO_CONCEPTS: "Nessun concetto corrispondente.",
+    SMART_PLAN_RECALL: "Richiamo",
+    SMART_PLAN_FIRST: "Primi tentativi",
+    SMART_PLAN_MISSES: "Errori con risposta sicura",
+    SMART_PLAN_CHECK: "Verifica il concetto",
+    SMART_PLAN_MOVED: "La nota di origine è stata spostata. Riapri questa finestra.",
+    SMART_PLAN_PREREQUISITES: "Prerequisiti",
+    SMART_PLAN_RELATED: "Note correlate",
+    SMART_PLAN_ALL_DECKS: "Sono visibili tutti i mazzi per trovare questo concetto.",
+    SMART_PLAN_MORE: "Mostra altro",
+    SMART_PLAN_MATCHED:
+        "Risposte del backup associate a concetti nel vault · ${matched} su ${total}.",
+    SMART_PLAN_SKIPPED: "Carte ignorate per ambiguità · ${count}.",
+    SMART_PLAN_CROSS_DECK:
+        "I risultati includono gli altri mazzi in cui compare lo stesso concetto.",
+    SMART_PLAN_INVALID:
+        "Scegli un numero intero di minuti da 1 a 1.440 e una data a partire da oggi.",
+    SMART_PLAN_SUMMARY: "Da ripassare ${due} · Nuove ${newCount} · Circa ${minutes} min",
+    SMART_PLAN_START: "Inizia il ripasso",
+    SMART_PLAN_REVIEW_FAILED: "Impossibile avviare il ripasso.",
+    SMART_PLAN_PACE:
+        "Carte mai viste ${unseen} · Punta a ${pace} carte nuove al giorno prima dell'esame.",
+    SMART_PLAN_SHORTFALL:
+        "Il piano non basta a raggiungere l'obiettivo di oggi. Controlla il tempo, i limiti giornalieri e le impostazioni delle carte correlate.",
+    SMART_PLAN_LEFT:
+        "Carte da ripassare escluse da questa sessione · ${count}. Le scadenze restano invariate.",
+    SMART_PLAN_TIMED: "Stima basata sui tempi di risposta recenti.",
+    SMART_PLAN_UNTIMED: "Stima basata su 10 secondi per risposta.",
+    SMART_PLAN_NOTE:
+        "Le ripetizioni in fase di apprendimento possono richiedere più tempo. I ripassi aggiornano la programmazione.",
+    SMART_PLAN_LARGE: "Scegli un backup di massimo 25 MB.",
+    SMART_PLAN_EMPTY: "Questo backup non contiene risposte complete.",
+    SMART_PLAN_BACKUP_ERROR:
+        "Impossibile leggere il backup. Scegli un backup JSON valido di versione 1.",
+    SMART_PLAN_FAILED:
+        "Impossibile preparare il piano. Controlla il vault e riapri questa finestra.",
+    SMART_PLAN_MISCONCEPTION: "Verifica un possibile equivoco",
+    SMART_PLAN_DIFFERENT: "Prova una domanda diversa",
+    SMART_PLAN_SOURCE: "Rivedi la fonte",
+    SMART_PLAN_FIRST_TRY: "Fai la prima verifica",
+    SMART_PLAN_LATER: "Ripeti la verifica un altro giorno",
+    SMART_PLAN_DELAYED: "Risposte corrette a domande diverse a un giorno di distanza",
+    SMART_PLAN_WEAK: "Prerequisito di un concetto da rafforzare · ${advice}",
+
+    STUDY_HELP_PDF_RANGE:
+        "Scegli fino a ${limit} pagine consecutive tra pagina 1 e pagina ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "La pagina ${page} non contiene testo leggibile. Scegli altre pagine o esegui prima il riconoscimento ottico dei caratteri (OCR).",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Testo troppo lungo. Scegli meno pagine.",
+    STUDY_HELP_PDF_PAGE: "Pagina ${page}",
+    STUDY_HELP_PDF_SIZE: "Questo PDF supera i 100 MB. Estrai prima un capitolo più breve.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Scegli fino a ${limit} pagine consecutive, contando la copertina come pagina 1. Il testo viene estratto su questo dispositivo. Controllalo prima di inviare dati all’IA.",
+    STUDY_HELP_PDF_FIRST: "Prima pagina",
+    STUDY_HELP_PDF_LAST: "Ultima pagina",
+    STUDY_HELP_PDF_PREVIEW: "Anteprima del testo",
+    STUDY_HELP_PDF_INVALID:
+        "Scegli da 1 a ${limit} pagine consecutive a partire dalla pagina 1 o da una successiva.",
+    STUDY_HELP_PDF_READING: "Lettura delle pagine…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "Impossibile leggere il PDF. Verifica che si apra e che non sia protetto da password.",
+    STUDY_HELP_PDF_REVIEW:
+        "Controlla il testo estratto, soprattutto le formule e le colonne. Con «${generate}» invii questo testo e le tue istruzioni. Il PDF resta sul tuo dispositivo.",
+    STUDY_HELP_PDF_NOTE:
+        "Le carte approvate verranno salvate in una nuova nota accanto al PDF, con un collegamento alla prima pagina selezionata.",
+    STUDY_HELP_AI_CHANGED:
+        "Le impostazioni dell’IA sono cambiate. Controlla la destinazione prima dell’invio.",
+    STUDY_HELP_EXPLAIN: "Spiega la risposta",
+    STUDY_HELP_CONTRAST: "Confronta concetti simili",
+    STUDY_HELP_PRACTISE: "Esercitati con un nuovo scenario",
+    STUDY_HELP_IMPROVE: "Migliora questa carta",
+    STUDY_HELP_SETUP: "Configura un fornitore in «${settings}» prima di usare il tutor.",
+    STUDY_HELP_DESTINATION:
+        "Quando premi «${ask}», a ${provider} · ${model} vengono inviati solo il testo qui sotto e il compito scelto. Le modifiche fatte qui non cambiano la carta.",
+    STUDY_HELP_FOCUS: "Che cosa hai trovato difficile? (facoltativo)",
+    STUDY_HELP_TASK: "Compito del tutor",
+    STUDY_HELP_ASK: "Chiedi",
+    STUDY_HELP_BOTH: "Inserisci sia la domanda sia la risposta.",
+    STUDY_HELP_WAIT: "In attesa di una risposta…",
+    STUDY_HELP_SOLUTION: "Mostra la soluzione passo passo",
+    STUDY_HELP_CHECK:
+        "Verifica le spiegazioni sulla fonte originale. La carta non verrà valutata e la data del prossimo ripasso resterà invariata.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "Le impostazioni dell’IA sono cambiate. Riapri il tutor per controllare la destinazione.",
+    STUDY_HELP_TRUNCATED: "La risposta è stata interrotta.",
+    STUDY_HELP_CHECKING: "Controllo delle carte…",
+    STUDY_HELP_HISTORY:
+        "Non è stato possibile leggere parte della cronologia. I suggerimenti potrebbero essere incompleti.",
+    STUDY_HELP_RETRY:
+        "Impossibile controllare le carte. Riapri «Correzione delle carte» per riprovare.",
+    STUDY_HELP_SUMMARY:
+        "I suggerimenti si basano sulle tue carte, sui ripassi degli ultimi 30 giorni e su un massimo di ${limit} esami recenti. Non vengono apportate modifiche automatiche.",
+    STUDY_HELP_EMPTY: "Nessuna correzione da suggerire al momento.",
+    STUDY_HELP_FILTER: "Filtra i suggerimenti",
+    STUDY_HELP_ALL: "Tutti i suggerimenti (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} di ${total}",
+    STUDY_HELP_COMPARE: "Confronta le fonti",
+    STUDY_HELP_REVIEW: "Controlla la fonte",
+    STUDY_HELP_OPEN_ERROR: "Impossibile aprire la nota di origine. Verifica se è stata spostata.",
+    STUDY_HELP_CONFLICT: "Risposte diverse",
+    STUDY_HELP_CONFUSION: "Errori ripetuti",
+    STUDY_HELP_MISSED: "Carte difficili",
+    STUDY_HELP_DUPLICATE: "Possibili duplicati",
+    STUDY_HELP_SPLIT: "Risposte lunghe",
+    STUDY_HELP_ITEMS: "La risposta contiene un elenco di ${count} voci.",
+    STUDY_HELP_CHARACTERS: "La risposta contiene ${count} caratteri.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Prova a creare una domanda per ogni voce. Conserva l’elenco originale come riepilogo.",
+    STUDY_HELP_LONG_ADVICE:
+        "Prova a lasciare una sola informazione sul retro e a spostare la spiegazione nella nota.",
+    STUDY_HELP_REPEATED: "Hai dato la risposta sbagliata «${answer}» in ${count} esami.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "Aggiungi una domanda di confronto. Quale indizio esclude questa risposta?",
+    STUDY_HELP_AGAIN: "Hai scelto «${again}» in ${count} ripassi negli ultimi 30 giorni.",
+    STUDY_HELP_LEECH: "Carta contrassegnata come sanguisuga.",
+    STUDY_HELP_CUE:
+        "Aggiungi un indizio che distingua questo concetto oppure ripassa prima ciò che serve per capirlo.",
+    STUDY_HELP_MATCH: "La domanda e la risposta coincidono.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Controlla entrambe le fonti prima di mettere da parte una copia. Le carte potrebbero avere cronologie diverse.",
+    STUDY_HELP_DIFFERENT:
+        "Queste carte pongono la stessa domanda ma hanno risposte diverse sul retro.",
+    STUDY_HELP_CONTEXT_ADVICE:
+        "Confronta le risposte e aggiungi a ogni domanda il contesto mancante.",
+
+    STUDY_SHARE_RECEIVE: "Ricevi qui",
+    STUDY_SHARE_EMPTY: "Nessun trasferimento per questo dispositivo.",
+    STUDY_SHARE_FILE: "File di trasferimento",
+    STUDY_SHARE_PREVIEW: "Anteprima del trasferimento",
+    STUDY_SHARE_SEND: "Invia una copia",
+    STUDY_SHARE_FIRST: "Prima chiudi l’esame in corso per salvare i progressi.",
+    STUDY_SHARE_PRIVATE:
+        "Usa solo un vault privato. Il file contiene titolo, scelte e risposte digitate in chiaro. Il codice indica la destinazione ma non cifra il file. Continua su un solo dispositivo ed elimina il file dopo il trasferimento.",
+    STUDY_SHARE_PAUSED: "Esame in pausa",
+    STUDY_SHARE_OTHER: "Codice dell’altro dispositivo",
+    STUDY_SHARE_SAVE: "Salva il trasferimento nel vault",
+    STUDY_SHARE_ENTER: "Inserisci il codice dell’altro dispositivo.",
+    STUDY_SHARE_CHANGED: "Questo tentativo è cambiato. Riapri la finestra di trasferimento.",
+    STUDY_SHARE_LARGE: "Questo trasferimento supera i 2 MB.",
+    STUDY_SHARE_UNTIMED: "Nessun limite di tempo",
+    STUDY_SHARE_COPY:
+        "Verrà creata una copia locale con correzione IA disattivata. L’originale resta sull’altro dispositivo. Non consegnare entrambe le copie.",
+    STUDY_SHARE_RESULTS: "Importa e vedi i risultati",
+    STUDY_SHARE_RESUME: "Importa e riprendi",
+    STUDY_SHARE_SUBMITTED: "Questo esame è già stato consegnato.",
+    STUDY_SHARE_STALE: "Il trasferimento è cambiato. Controlla di nuovo l’anteprima.",
+    STUDY_SHARE_NEWER: "È disponibile un trasferimento più recente. Apri l’ultimo.",
+    STUDY_SHARE_LOAD: "Impossibile caricare note ed esami salvati.",
+    STUDY_SHARE_DEVICE:
+        "Il codice del dispositivo è ${device}. Attendi che il vault si sincronizzi prima di riprendere. Il tempo dell’esame continua a scorrere.",
+    STUDY_SHARE_SAVED:
+        "Salvato in ${path}. Dopo la sincronizzazione esegui lo stesso comando sull’altro dispositivo.",
+    STUDY_SHARE_STATUS: "${answered} risposte su ${total} · Salvataggio del ${date}",
+    STUDY_SHARE_DEADLINE: "Scadenza ${date}",
+    STUDY_SHARE_ENTER_VALID: "Inserisci il codice mostrato sull’altro dispositivo.",
+    STUDY_SHARE_INVALID_EXAM: "Trasferimento dell’esame non valido o incompleto.",
+    STUDY_SHARE_WRONG_DEVICE: "Il trasferimento è destinato a un altro dispositivo.",
+    STUDY_SHARE_EXAM_TITLE: "Esame trasferito",
+    STUDY_SHARE_MISSING_CARD:
+        "Una carta manca, ha più corrispondenze o è cambiata. Sincronizza le note e riprova.",
+    STUDY_SHARE_CONTENTS:
+        "I pacchetti contengono un nome e domande e risposte di una riga ciascuna. Le carte reversibili diventano due domande. Sono esclusi i dati privati di ripasso, i link, i contenuti multimediali, i formati speciali e le carte sospese.",
+    STUDY_SHARE_IMPORT: "Importa un pacchetto",
+    STUDY_SHARE_PACK_FILE: "File del pacchetto di mazzi",
+    STUDY_SHARE_PREVIEW_IMPORT: "Anteprima dell’importazione",
+    STUDY_SHARE_EXPORT: "Esporta un mazzo e i suoi sottomazzi",
+    STUDY_SHARE_NO_DECK: "Non ci sono ancora mazzi da esportare.",
+    STUDY_SHARE_DECK: "Mazzo da esportare",
+    STUDY_SHARE_CHOOSE: "Scegli un mazzo",
+    STUDY_SHARE_PUBLIC: "Nome pubblico del pacchetto",
+    STUDY_SHARE_PREVIEW_EXPORT: "Anteprima dell’esportazione",
+    STUDY_SHARE_SELECT: "Scegli il mazzo da condividere.",
+    STUDY_SHARE_REVIEW: "Controlla tutte le domande e le risposte",
+    STUDY_SHARE_REDUCE: "Scegli un mazzo più piccolo. Il limite per pacchetto è di 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Salva il pacchetto nel vault",
+    STUDY_SHARE_DECK_CHANGED: "Il mazzo è cambiato. Controlla di nuovo l’anteprima.",
+    STUDY_SHARE_PACK_LIMIT: "Questo pacchetto supera i 2 MB.",
+    STUDY_SHARE_CREATE: "Crea una nota",
+    STUDY_SHARE_PACK_CHANGED: "Il pacchetto o il vault è cambiato. Controlla di nuovo l’anteprima.",
+    STUDY_SHARE_DECK_LOAD: "Impossibile caricare i mazzi.",
+    STUDY_SHARE_PLACE:
+        "Metti un file ${suffix} in qualsiasi punto di questo vault, poi riapri il comando.",
+    STUDY_SHARE_COUNT: "${count} carte. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Origine ${deck}, inclusi i sottomazzi. Saltate ${skipped} carte duplicate o non supportate. Verifica che non ci siano testi privati. Il file rimane nel vault e può sincronizzarsi con altri dispositivi.",
+    STUDY_SHARE_PACK_SAVED: "Pacchetto salvato in ${path}",
+    STUDY_SHARE_DUPLICATES:
+        "Saltati ${skipped} duplicati. Verrà creato ${path} senza cronologia di ripasso.",
+    STUDY_SHARE_ANKI:
+        "Questo mazzo è collegato ad Anki. Le carte potrebbero sincronizzarsi automaticamente.",
+    STUDY_SHARE_IMPORTED: "Importate ${count} carte in ${path}",
+    STUDY_SHARE_NAME:
+        "Per il nome del pacchetto usa fino a 50 lettere, cifre, spazi, trattini o trattini bassi.",
+    STUDY_SHARE_EMPTY_PACK: "Il mazzo non contiene carte di testo semplice adatte.",
+    STUDY_SHARE_MAX_CARDS: "Scegli un mazzo più piccolo con un massimo di 1.000 carte.",
+    STUDY_SHARE_OVERSIZE: "Il pacchetto di mazzi è troppo grande.",
+    STUDY_SHARE_INVALID_PACK: "Pacchetto di mazzi non valido o versione non supportata.",
+    STUDY_SHARE_ALL_DUPLICATES: "Tutte le carte del pacchetto sono già nel vault.",
+    STUDY_SHARE_TAG: "Scegli prima un tag per le flashcard nelle impostazioni.",
+    STUDY_SHARE_PLAIN: "La carta ${number} non è una domanda con risposta in testo semplice.",
+    STUDY_SHARE_WRITE: "Impossibile scrivere la carta ${number}. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Percorso di trasferimento non valido.",
+    STUDY_SHARE_EXISTS: "La destinazione esiste già. Nessuna modifica effettuata.",
+    STUDY_SHARE_INVALID_JSON: "File di trasferimento non valido. Controlla il formato JSON.",
+    STUDY_SHARE_FAILED: "Impossibile completare il trasferimento.",
+    STUDY_SHARE_ALREADY_HERE: "Qui è già aperto o salvato un esame con la stessa ora di inizio.",
+
+    ANKI_PROGRESS_EXPORT: "Includi i progressi di ripasso",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Solo per uso personale. Include le date di scadenza e la cronologia privata delle risposte per le carte supportate. Lascia disattivata questa opzione per condividere un mazzo.",
+    ANKI_PROGRESS_INCLUDED: "Dati inclusi · Scadenze ${schedules} · Risposte precedenti ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "Esportazione senza progressi per ${cards} perché non è stato possibile associare con certezza lo stato, le maschere delle immagini o gli ID delle carte.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Voci della cronologia escluse: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Per ${cards}, l’esportazione conserva la stabilità di FSRS-7 con probabilità di ricordo del 90% e la difficoltà, ma omette le due tracce di memoria.",
+    ANKI_PROGRESS_IMPORT: "Importa i progressi di ripasso",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Visualizza in anteprima le scadenze, i contrassegni, le sospensioni e le risposte precedenti compatibili. Le carte esistenti restano invariate.",
+    ANKI_PROGRESS_PREVIEW: "Anteprima dell’importazione",
+    ANKI_PROGRESS_VERIFIED:
+        "Dati verificati · Scadenze ${schedules} · Risposte precedenti ${reviews} · Carte sospese ${suspended}",
+    ANKI_PROGRESS_READY:
+        "Pronto per l’importazione · Scadenze ${schedules} · Risposte precedenti ${reviews} · Carte sospese ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Valori di memoria o facilità stimati per ${cards}. Le scadenze restano invariate.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Per ${cards} con pianificazione o modelli non supportati si importa solo il contenuto. Sono incluse le carte in apprendimento o nei mazzi filtrati.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Voci della cronologia escluse (manuali, non valide o non supportate): ${count}",
+    ANKI_PROGRESS_TITLE: "Verifica l’importazione",
+    ANKI_PROGRESS_NOTES: "In totale ${notes} in ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Nessun file è stato ancora modificato. Esegui un backup del vault prima di importare. I file multimediali vengono controllati durante l’importazione.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "La cronologia dei ripassi per ${path} potrebbe essere incompleta. Prima di riprovare, ripristina il backup eseguito prima dell’importazione. Un normale tentativo di reimportazione ignora le carte già aggiunte.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Scegli una cartella valida per il registro dei ripassi.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Registro dei ripassi imprevisto in ${path}",
+    ANKI_PROGRESS_CONFLICT: "Conflitto nella cronologia dei ripassi in ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "Impossibile verificare la cronologia dei ripassi in ${path}",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "Verifica dell’importazione non riuscita. Controlla la nota del mazzo in ${path}.",
+
     CRAM_MODE: "Ripasso intensivo",
     REVIEW_MODE: "Programmate",
     DECKS: "Mazzi",
@@ -330,6 +590,32 @@ const it: IBaseLocale = {
         "I parametri attuali si adattano già alla tua cronologia altrettanto bene o meglio, quindi non c'è nulla da applicare.",
     OPTIMIZER_APPLY: "Applica",
     OPTIMIZER_ERROR: "Ottimizzazione non riuscita: ${reason}",
+    CALIBRATION_TITLE: "Calibrazione della probabilità di ricordo con FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "La calibrazione avviene su questo dispositivo e vale per tutti i mazzi. Servono almeno ${min} ripassi, ciascuno a distanza di almeno 12 ore dalla risposta precedente alla stessa carta. Il 20% dei ripassi più recenti serve a verificare il risultato.",
+    CALIBRATION_DEFAULT: "Curva di ricordo predefinita",
+    CALIBRATION_PERSONAL: "Esponente personalizzato della curva di ricordo ${factor}",
+    CALIBRATION_CHECK: "Verifica quanto ricordo",
+    CALIBRATION_RESET: "Reimposta calibrazione",
+    CALIBRATION_FSRS6_TITLE: "Parametri di FSRS-6",
+    CALIBRATION_FSRS6_DESC: "L'ottimizzatore qui sotto agisce solo sulle carte che usano FSRS-6.",
+    CALIBRATION_RUNNING: "Verifica delle previsioni di FSRS-7 sui ripassi successivi…",
+    CALIBRATION_SPARSE:
+        "Solo ${count} dei ${min} ripassi richiesti sono avvenuti almeno 12 ore dopo la risposta precedente alla stessa carta. Continua a ripassare e riprova più avanti.",
+    CALIBRATION_UNBALANCED:
+        "Per un confronto affidabile tra i due periodi servono più carte o date distinte, risposte corrette o errori nei ripassi di ciascun periodo.",
+    CALIBRATION_SUMMARY:
+        "Calibrazione sui primi ${training} ripassi. Verifica sui ${heldOut} ripassi successivi.",
+    CALIBRATION_OBSERVED:
+        "Nei ripassi successivi la percentuale di carte ricordate è stata pari a ${observed}. La previsione media era pari a ${current} con la curva attuale e a ${proposed} con quella proposta.",
+    CALIBRATION_LOSS:
+        "Log loss (più è bassa, meglio è) · Attuale ${current} · Proposta ${proposed} · Predefinita ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "I ripassi successivi non mostrano un miglioramento evidente. Le impostazioni restano invariate.",
+    CALIBRATION_SHORTER:
+        "Portare l'esponente della curva di ricordo da ${from} a ${to} in genere accorcia gli intervalli futuri di FSRS-7 in tutti i mazzi. Le scadenze già fissate restano invariate.",
+    CALIBRATION_LONGER:
+        "Portare l'esponente della curva di ricordo da ${from} a ${to} in genere allunga gli intervalli futuri di FSRS-7 in tutti i mazzi. Le scadenze già fissate restano invariate.",
     EXPORT_REVLOG_CSV: "Esporta il registro dei ripassi per l'ottimizzatore FSRS (CSV)",
     EXPORT_REVLOG_DONE: "Esportati ${count} ripassi in ${path}.",
     EXPORT_REVLOG_EMPTY: "Non c'è ancora una cronologia dei ripassi da esportare.",
@@ -1173,6 +1459,409 @@ const it: IBaseLocale = {
         "${count} nota/e vengono eliminate in Anki, insieme alla loro cronologia dei ripassi. L'operazione non si può annullare da qui.",
     ANKI_CONFIRM_DELETE_IN_OBSIDIAN:
         "${count} carta/e vengono eliminate dalle tue note, insieme alla loro programmazione. L'operazione non si può annullare da qui.",
+    SETTINGS_ON: "Attivo",
+    SETTINGS_OFF: "Disattivo",
+    SETTINGS_NONE: "Nessuno",
+    SETTINGS_RESTORE_DEFAULTS: "Ripristina predefiniti",
+    SETTINGS_RESTORE_TITLE: "Ripristinare i predefiniti?",
+    SETTINGS_RESTORE_BODY: "Queste opzioni tornano a come si presenta una nuova installazione.",
+    SETTINGS_SOURCES_NEGATED_WARNING: "Inizia con !: salta ogni altra cartella",
+    SETTINGS_SOURCES_FOLDERS_HEADING: "Cartelle e pattern",
+    SETTINGS_SOURCES_FOLDERS_EMPTY: "Nessuna cartella viene saltata.",
+    SETTINGS_SOURCES_FOLDER_ADD: "Aggiungi cartella",
+    SETTINGS_SOURCES_FOLDER_MODAL_TITLE: "Salta una cartella",
+    SETTINGS_SOURCES_FOLDER_PLACEHOLDER: "Templates o **/*.excalidraw.md",
+    SETTINGS_SOURCES_SKIPPED_NAME: "Cartelle saltate",
+    SETTINGS_SOURCES_SKIPPED_DESC:
+        "Cartelle, o pattern come **/*.excalidraw.md, che non vengono mai analizzate in cerca di carte o note.",
+    SETTINGS_SOURCES_FOLDER_ONE: "1 cartella",
+    SETTINGS_SOURCES_FOLDER_MANY: "${count} cartelle",
+    SETTINGS_SOURCES_TAGS_NAME: "Tag delle flashcard",
+    SETTINGS_SOURCES_TAGS_DESC:
+        "Le note con uno di questi tag contengono flashcard. Separa i tag con spazi.",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_NAME: "Usa le cartelle come mazzi",
+    SETTINGS_SOURCES_FOLDERS_AS_DECKS_DESC: "Ogni cartella diventa un mazzo, al posto del tag.",
+    SETTINGS_TAGS_TO_SKIP: "Tag da saltare",
+    SETTINGS_SOURCES_TAGS_SKIP_DESC: "Le note con uno di questi tag non producono mai flashcard.",
+    SETTINGS_NOTE_REVIEW_HEADING: "Ripasso delle note",
+    SETTINGS_NOTE_REVIEW_TAGS_NAME: "Tag di ripasso",
+    SETTINGS_NOTE_REVIEW_TAGS_DESC: "Le note con uno di questi tag entrano nel ripasso delle note.",
+    SETTINGS_NOTE_REVIEW_TAGS_SKIP_DESC:
+        "Le note con uno di questi tag restano fuori dal ripasso delle note.",
+    SETTINGS_NOTE_REVIEW_DATE_NAME: "Formato data",
+    SETTINGS_NOTE_REVIEW_DATE_DESC:
+        "Come appaiono le scadenze nel pannello di ripasso, come formato Moment.js.",
+    SETTINGS_NOTE_REVIEW_NEXT_NAME: "Apri la nota successiva",
+    SETTINGS_NOTE_REVIEW_NEXT_DESC: "Dopo aver valutato una nota, apri la prossima in scadenza.",
+    SETTINGS_NOTE_REVIEW_RANDOM_NAME: "Ordine casuale",
+    SETTINGS_NOTE_REVIEW_RANDOM_DESC:
+        "Scegli le note in scadenza a caso invece che in base ai collegamenti.",
+    SETTINGS_NOTE_REVIEW_STARTUP_NAME: "Pannello di ripasso all'avvio",
+    SETTINGS_NOTE_REVIEW_STARTUP_DESC:
+        "Apri il pannello del ripasso delle note all'avvio di Obsidian.",
+    SETTINGS_NOTE_REVIEW_DAYS_NAME: "Giorni mostrati nel pannello",
+    SETTINGS_NOTE_REVIEW_DAYS_DESC: "Le note con scadenza successiva non compaiono nel pannello.",
+    SETTINGS_REMINDERS_HEADING: "Promemoria",
+    SETTINGS_REMINDERS_ENABLE_NAME: "Promemoria di ripasso",
+    SETTINGS_REMINDERS_ENABLE_DESC:
+        "Controlla ogni tanto se ci sono carte in scadenza e te lo ricorda.",
+    SETTINGS_REMINDERS_INTERVAL_NAME: "Controlla ogni (minuti)",
+    SETTINGS_REMINDERS_STARTUP_NAME: "Controlla all'avvio",
+    SETTINGS_REMINDERS_TEXT_NAME: "Testo del promemoria",
+    SETTINGS_REMINDERS_TEXT_DESC: "Se vuoto, usa il messaggio predefinito.",
+    SETTINGS_REMINDERS_OPEN_NAME: "Apri il ripasso",
+    SETTINGS_REMINDERS_NOTICE_NAME: "Mostra una notifica",
+    SETTINGS_REMINDERS_SOUND_NAME: "Riproduci un suono",
+    SETTINGS_REMINDERS_DOCK_NAME: "Fai rimbalzare l'icona nel Dock",
+    SETTINGS_DATA_NO_UNDO: "Non si può annullare. Fai prima un backup del vault.",
+    SETTINGS_DATA_DELETE_ALL_NAME: "Cancella tutte le programmazioni",
+    SETTINGS_DATA_DELETE_ALL_TITLE: "Cancellare tutte le programmazioni?",
+    SETTINGS_DATA_DELETE_NOTES_NAME: "Cancella le programmazioni delle note",
+    SETTINGS_DATA_DELETE_NOTES_TITLE: "Cancellare le programmazioni delle note?",
+    SETTINGS_DATA_DELETE_CARDS_NAME: "Cancella le programmazioni delle carte",
+    SETTINGS_DATA_DELETE_CARDS_TITLE: "Cancellare le programmazioni delle carte?",
+    SETTINGS_DATA_HEADING: "Dati",
+    SETTINGS_DATA_LOG_FOLDER_NAME: "Cartella del registro dei ripassi",
+    SETTINGS_DATA_LOG_FOLDER_DESC:
+        "Ogni risposta viene registrata qui, un file per dispositivo e per mese, così la sincronizzazione non va mai in conflitto.",
+    SETTINGS_DATA_SAME_LINE_NAME: "Programmazione sull'ultima riga della carta",
+    SETTINGS_DATA_SAME_LINE_DESC:
+        "Mantiene intatti gli elenchi scrivendo la programmazione sulla stessa riga.",
+    SETTINGS_DATA_CALLOUT_NAME: "Nascondi le programmazioni in un callout",
+    SETTINGS_DATA_CALLOUT_DESC:
+        "Le nuove programmazioni vanno in un callout compresso invece che in un commento.",
+    SETTINGS_DATA_MOVE_NAME: "Sposta le programmazioni esistenti nei callout",
+    SETTINGS_DATA_MOVE_DESC: "Riscrive ogni nota del vault. Fai prima un backup.",
+    SETTINGS_DATA_MOVE_TITLE: "Spostare tutte le programmazioni nei callout?",
+    SETTINGS_DATA_MOVE_BODY:
+        "Verrà riscritta ogni nota del vault che contiene una programmazione. Fai prima un backup.",
+    SETTINGS_DATA_IMPORT_NAME: "Importa da Spaced Repetition",
+    SETTINGS_DATA_IMPORT_DESC:
+        "Copia le impostazioni del plugin Spaced Repetition presente in questo vault.",
+    SETTINGS_DATA_IMPORT_TITLE: "Importare da Spaced Repetition?",
+    SETTINGS_DATA_IMPORT_BODY:
+        "Le tue opzioni vengono sostituite dalle sue impostazioni, algoritmo compreso. Non si può annullare.",
+    SETTINGS_DATA_DELETE_HEADING: "Cancella programmazioni",
+    SETTINGS_DATA_REMOVE_TAGS_NAME: "Rimuovi anche i tag",
+    SETTINGS_DATA_REMOVE_TAGS_DESC:
+        "Rimuove i tag delle flashcard e del ripasso insieme alle programmazioni.",
+    SETTINGS_DATA_RESET_HEADING: "Reimposta",
+    SETTINGS_DATA_RESET_NAME: "Reimposta tutte le impostazioni",
+    SETTINGS_DATA_RESET_DESC:
+        "Torna a come si presenta una nuova installazione. Le tue carte e programmazioni restano.",
+    SETTINGS_DATA_RESET_TITLE: "Reimpostare tutte le impostazioni?",
+    SETTINGS_DATA_RESET_BODY:
+        "Ogni opzione torna a come si presenta una nuova installazione. Le tue note, le carte e la cronologia dei ripassi non vengono toccate.",
+    SETTINGS_DATA_DEVELOPER_HEADING: "Sviluppatore",
+    SETTINGS_DATA_LOG_SCHEDULING_NAME: "Registra i dettagli della programmazione",
+    SETTINGS_DATA_LOG_SCHEDULING_DESC:
+        "Scrive dettagli aggiuntivi nella console per sviluppatori dopo ogni scansione.",
+    SETTINGS_DATA_LOG_PARSER_NAME: "Registra i dettagli del parser",
+    SETTINGS_DATA_LOG_PARSER_DESC:
+        "Scrive nella console per sviluppatori come viene letta ogni nota.",
+    SETTINGS_DATA_HELP_HEADING: "Aiuto",
+    SETTINGS_DATA_DOCS: "Documentazione",
+    SETTINGS_DATA_REPORT: "Segnala un problema",
+    SETTINGS_DATA_DISCUSSIONS: "Discussioni",
+    SETTINGS_DATA_RELEASES: "Note di rilascio",
+    SETTINGS_DISPLAY_STATUS_BAR_NAME: "Barra di stato",
+    SETTINGS_DISPLAY_STATUS_ITEMS_NAME: "Elementi della barra di stato",
+    SETTINGS_DISPLAY_STATUS_ITEMS_DESC: "Mostra i contatori del plugin nella barra di stato.",
+    SETTINGS_DISPLAY_DUE_CARDS_NAME: "Carte in scadenza",
+    SETTINGS_DISPLAY_DUE_NOTES_NAME: "Note in scadenza",
+    SETTINGS_DISPLAY_UPDATE_NAME: "Avviso di aggiornamento",
+    SETTINGS_DISPLAY_UPDATE_DESC: "Controlla su GitHub se c'è una versione più recente.",
+    SETTINGS_DISPLAY_LOOK_NAME: "Aspetto",
+    SETTINGS_DISPLAY_LOOK_DESC: "Studio è il design completo; Classic mantiene l'aspetto semplice.",
+    SETTINGS_DISPLAY_LOOK_STUDIO: "Studio",
+    SETTINGS_DISPLAY_LOOK_CLASSIC: "Classic",
+    SETTINGS_DISPLAY_DESKTOP_NAME: "Layout desktop",
+    SETTINGS_DISPLAY_DESKTOP_DESC:
+        "Apri Studio in una scheda intera con barra laterale e dashboard.",
+    SETTINGS_DISPLAY_NAME_NAME: "Il tuo nome",
+    SETTINGS_DISPLAY_NAME_DESC: "Usato nel saluto della schermata iniziale.",
+    SETTINGS_DISPLAY_TAB_NAME: "Apri in una scheda",
+    SETTINGS_DISPLAY_TAB_DESC: "Apri il ripasso in una scheda invece che in una finestra popup.",
+    SETTINGS_DISPLAY_HEIGHT_NAME: "Altezza della finestra",
+    SETTINGS_DISPLAY_HEIGHT_DESC: "Dimensioni della finestra popup del ripasso.",
+    SETTINGS_DISPLAY_WIDTH_NAME: "Larghezza della finestra",
+    SETTINGS_DISPLAY_CONTEXT_NAME: "Mostra da dove viene una carta",
+    SETTINGS_DISPLAY_CONTEXT_DESC: "Il titolo della nota e le intestazioni sopra ogni carta.",
+    SETTINGS_DISPLAY_EXPAND_NAME: "Espandi i mazzi",
+    SETTINGS_DISPLAY_EXPAND_DESC: "Gli elenchi di mazzi si aprono con tutti i sottomazzi espansi.",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_NAME:
+        "Nascondi i commenti di programmazione durante la modifica",
+    SETTINGS_DISPLAY_HIDE_COMMENTS_DESC:
+        "Live Preview nasconde i commenti <!--SR:...-->, tranne sulla riga che stai modificando.",
+    SETTINGS_DISPLAY_HOTKEYS_NAME: "Scorciatoie personalizzate",
+    SETTINGS_DISPLAY_HOTKEYS_DESC:
+        "Rispondi con le tue scorciatoie dell'elenco di Obsidian invece che con i tasti numerici.",
+    SETTINGS_DISPLAY_RATE_MENU_NAME: "Valuta le note dal menu del file",
+    SETTINGS_DISPLAY_DELETE_MENU_NAME: "Cancella le programmazioni dal menu del file",
+    SETTINGS_DISPLAY_DELETE_BUTTON_NAME: "Pulsante di cancellazione sulle carte",
+    SETTINGS_DISPLAY_HEADING: "Visualizzazione",
+    SETTINGS_AI_HEADING: "Carte con IA",
+    SETTINGS_AI_PROVIDER_NAME: "Provider",
+    SETTINGS_AI_PROVIDER_XAI: "xAI (Grok)",
+    SETTINGS_AI_PROVIDER_OPENROUTER: "OpenRouter (molti modelli, una sola chiave)",
+    SETTINGS_AI_PROVIDER_COMPATIBLE: "Server compatibile (come Ollama)",
+    SETTINGS_AI_MODEL_NAME: "Modello",
+    SETTINGS_AI_MODEL_DESC: "Il nome esatto del modello.",
+    SETTINGS_AI_SERVER_NAME: "Indirizzo del server",
+    SETTINGS_AI_SERVER_DESC: "Fino a /chat/completions, escluso.",
+    SETTINGS_AI_KEY_NAME: "Chiave API",
+    SETTINGS_AI_KEY_DESC:
+        "Scegli o aggiungi una chiave nell'archivio segreto di Obsidian. Un server locale di solito non ne ha bisogno.",
+    SETTINGS_ANKI_STATUS_NAME: "Stato",
+    SETTINGS_ANKI_STATUS_OFF: "La sincronizzazione con Anki è disattivata.",
+    SETTINGS_ANKI_CHECK_BUTTON: "Verifica",
+    SETTINGS_ANKI_PROFILE_NAME: "Profilo Anki",
+    SETTINGS_ANKI_PROFILE_NOT_LINKED:
+        "Non ancora collegato. La prima sincronizzazione collega il profilo aperto in Anki.",
+    SETTINGS_ANKI_PROFILE_LINKED: 'Le carte si sincronizzano con il profilo Anki "${profile}".',
+    SETTINGS_ANKI_PROFILE_USE_BUTTON: "Usa il profilo aperto",
+    SETTINGS_ANKI_PROFILE_USE_TITLE: "Usare il profilo aperto in Anki?",
+    SETTINGS_ANKI_PROFILE_USE_BODY:
+        "D'ora in poi questo vault si sincronizza con il profilo aperto in Anki. Le sue carte collegate vi vengono aggiunte alla prossima sincronizzazione. L'altro profilo non viene modificato.",
+    SETTINGS_ANKI_DECKS_NAME: "Mazzi da sincronizzare",
+    SETTINGS_ANKI_DECKS_DESC:
+        "Ogni mazzo selezionato si sincronizza con il mazzo Anki dello stesso nome, sottomazzi compresi.",
+    SETTINGS_ANKI_DECKS_NONE: "Ancora nessun mazzo.",
+    SETTINGS_ANKI_DECKS_CLASH:
+        '"${clash}" si sincronizza già con il mazzo Anki "${name}". Deselezionalo prima per sincronizzare invece "${path}".',
+    SETTINGS_ANKI_HEADING: "Sincronizzazione con Anki",
+    SETTINGS_ANKI_DESKTOP_ONLY: "La sincronizzazione con Anki funziona nell'app desktop",
+    SETTINGS_ANKI_SYNC_NAME: "Sincronizza con Anki",
+    SETTINGS_ANKI_SYNC_DESC:
+        "Mantiene uguali in Anki le carte dei mazzi selezionati, in entrambe le direzioni, finché Anki è aperto con il componente aggiuntivo AnkiConnect.",
+    SETTINGS_ANKI_ADDRESS_NAME: "Indirizzo di AnkiConnect",
+    SETTINGS_ANKI_ADDRESS_DESC:
+        "Dove ascolta AnkiConnect. Cambialo solo se l'hai cambiato anche in AnkiConnect.",
+    SETTINGS_FORMATS_REGIONS_AFTER_START:
+        "Le carte multilinea e cloze si trovano solo dopo il primo ${start}.",
+    SETTINGS_FORMATS_REGIONS_PAIRS:
+        "Le carte multilinea e cloze si trovano solo tra coppie di righe ${start}.",
+    SETTINGS_FORMATS_REGIONS_BETWEEN:
+        "Le carte multilinea e cloze si trovano solo tra ${start} e ${end}.",
+    SETTINGS_FORMATS_REGIONS_END_ONLY:
+        "Le carte multilinea e cloze terminano a una riga con ${end}.",
+    SETTINGS_FORMATS_REGIONS_OFF: "Disattivo: le carte si trovano ovunque in una nota.",
+    SETTINGS_FORMATS_REGIONS_NAME: "Aree delle carte",
+    SETTINGS_FORMATS_PATTERNS_HEADING: "Pattern",
+    SETTINGS_FORMATS_PATTERNS_EMPTY: "Nessun pattern cloze: le carte cloze sono disattivate.",
+    SETTINGS_FORMATS_PATTERN_ADD: "Aggiungi pattern",
+    SETTINGS_FORMATS_PATTERN_MODAL_TITLE: "Aggiungi un pattern cloze",
+    SETTINGS_FORMATS_PATTERNS_NAME: "Pattern cloze",
+    SETTINGS_FORMATS_PATTERNS_DESC:
+        "Scrivi answer dove va il testo nascosto, [123;;] dove va il numero del cloze e [;;hint] dove va un suggerimento facoltativo.",
+    SETTINGS_FORMATS_PATTERN_ONE: "1 pattern",
+    SETTINGS_FORMATS_PATTERN_MANY: "${count} pattern",
+    SETTINGS_FORMATS_HEADING: "Formati delle carte",
+    SETTINGS_FORMATS_ONE_LINE_NAME: "Separatore su una riga",
+    SETTINGS_FORMATS_ONE_LINE_DESC:
+        "Tra domanda e risposta sulla stessa riga, come in Question::Answer. Le carte scritte con il vecchio separatore smettono di funzionare.",
+    SETTINGS_FORMATS_ONE_LINE_REVERSED_NAME: "Separatore bidirezionale su una riga",
+    SETTINGS_FORMATS_TWO_WAY_DESC: "Uguale, ma ti viene chiesto anche il lato della risposta.",
+    SETTINGS_FORMATS_MULTI_NAME: "Separatore multilinea",
+    SETTINGS_FORMATS_MULTI_DESC: "Una riga con solo questo, tra domanda e risposta.",
+    SETTINGS_FORMATS_MULTI_REVERSED_NAME: "Separatore bidirezionale multilinea",
+    SETTINGS_FORMATS_CALLOUT_NAME: "Tipi di callout come carte",
+    SETTINGS_FORMATS_CALLOUT_DESC:
+        "I callout di questi tipi sono carte: il titolo chiede, il corpo risponde. Se vuoto, sono disattivati.",
+    SETTINGS_FORMATS_ATOMIC_NAME: "Una riga per carta cloze",
+    SETTINGS_FORMATS_ATOMIC_DESC:
+        "Una carta cloze mostra solo la propria riga, non l'intero paragrafo.",
+    SETTINGS_FORMATS_MATH_NAME: "Cloze nelle formule",
+    SETTINGS_FORMATS_MATH_DESC: "Usa \\cloze{answer} dentro le formule $…$ e $$…$$.",
+    SETTINGS_FORMATS_REGIONS_MODAL_NOTE:
+        "Le carte fuori dai marcatori non vengono più trovate e le loro programmazioni restano nella nota finché non aggiungi i marcatori attorno a esse.",
+    SETTINGS_FORMATS_REGIONS_START: "Marcatore di inizio",
+    SETTINGS_FORMATS_REGIONS_END: "Marcatore di fine",
+    SETTINGS_ADD: "Aggiungi",
+    SETTINGS_STUDYING_LABELS_NAME: "Etichette dei pulsanti di risposta",
+    SETTINGS_STUDYING_LABELS_DESC: "Testo sul pulsante, nei menu e nei comandi.",
+    SETTINGS_STUDYING_VOICE_NAME: "Voce",
+    SETTINGS_STUDYING_VOICE_DESC: "Automatica sceglie una voce per la lingua di Obsidian.",
+    SETTINGS_STUDYING_VOICE_AUTOMATIC: "Automatica",
+    SETTINGS_STUDYING_READ_QUESTION_NAME: "Leggi la domanda",
+    SETTINGS_STUDYING_READ_QUESTION_DESC:
+        "Pronuncia la domanda quando compare. Usa le voci del tuo dispositivo e funziona offline.",
+    SETTINGS_STUDYING_READ_ANSWER_NAME: "Leggi la risposta",
+    SETTINGS_STUDYING_READ_ANSWER_DESC: "Immagini, codice e formule vengono saltati.",
+    SETTINGS_STUDYING_SPEED_NAME: "Velocità",
+    SETTINGS_STUDYING_LEECHES_NAME: "Sanguisughe",
+    SETTINGS_STUDYING_LEECHES_DESC: "Solo le carte programmate con FSRS diventano sanguisughe.",
+    SETTINGS_STUDYING_LAPSE_ONE: "Dopo 1 dimenticanza",
+    SETTINGS_STUDYING_LAPSE_MANY: "Dopo ${count} dimenticanze",
+    SETTINGS_STUDYING_LAPSES_NAME: "Dimenticanze per diventare una sanguisuga",
+    SETTINGS_STUDYING_LAPSES_DESC:
+        "0 disattiva le sanguisughe. Dopo di che, di nuovo ogni metà delle dimenticanze.",
+    SETTINGS_STUDYING_LEECH_ACTION_NAME: "Quando una carta diventa una sanguisuga",
+    SETTINGS_STUDYING_LEECH_SUSPEND: "Contrassegnala e sospendila",
+    SETTINGS_STUDYING_LEECH_TAG: "Solo contrassegnala",
+    SETTINGS_STUDYING_HEADING: "Studio",
+    SETTINGS_STUDYING_LIMITS_NAME: "Limiti giornalieri",
+    SETTINGS_STUDYING_LIMITS_DESC:
+        "Limita le carte nuove e i ripassi al giorno. I passaggi di apprendimento non hanno mai limiti.",
+    SETTINGS_STUDYING_NEW_NAME: "Carte nuove al giorno",
+    SETTINGS_STUDYING_ACROSS_DECKS: "In tutti i mazzi.",
+    SETTINGS_STUDYING_REVIEWS_NAME: "Ripassi al giorno",
+    SETTINGS_STUDYING_CARD_ORDER_NAME: "Ordine delle carte",
+    SETTINGS_STUDYING_CARD_ORDER_DESC: "Quale carta viene dopo all'interno di un mazzo.",
+    SETTINGS_STUDYING_ORDER_DUE_SHUFFLED: "Prima le carte in scadenza, mescolate",
+    SETTINGS_STUDYING_ORDER_DUE_IN_ORDER: "Prima le carte in scadenza, in ordine",
+    SETTINGS_STUDYING_ORDER_NEW_SHUFFLED: "Prima le carte nuove, mescolate",
+    SETTINGS_STUDYING_ORDER_NEW_IN_ORDER: "Prima le carte nuove, in ordine",
+    SETTINGS_STUDYING_ORDER_ANY: "Qualsiasi carta di qualsiasi mazzo",
+    SETTINGS_STUDYING_REVIEW_ORDER_NAME: "Ordine di ripasso",
+    SETTINGS_STUDYING_REVIEW_ORDER_DESC:
+        'Quali carte in scadenza vengono per prime all\'interno di un mazzo. "Prima le più a rischio" mette in testa le carte che hai più probabilità di aver dimenticato.',
+    SETTINGS_STUDYING_REVIEW_DUE_DATE: "Data di scadenza",
+    SETTINGS_STUDYING_REVIEW_AT_RISK: "Prima le più a rischio",
+    SETTINGS_STUDYING_DECK_ORDER_NAME: "Ordine dei mazzi",
+    SETTINGS_STUDYING_DECK_ORDER_DESC: "Ignorato quando le carte arrivano da qualsiasi mazzo.",
+    SETTINGS_STUDYING_DECK_IN_ORDER: "Un mazzo alla volta, in ordine",
+    SETTINGS_STUDYING_DECK_SHUFFLED: "Un mazzo alla volta, mescolati",
+    SETTINGS_STUDYING_BURY_NAME: "Seppellisci le carte correlate",
+    SETTINGS_STUDYING_BURY_DESC:
+        "Dopo aver risposto a una carta, nasconde fino a domani le altre carte dello stesso testo.",
+    SETTINGS_STUDYING_AHEAD_NAME: "Apprendimento anticipato (minuti)",
+    SETTINGS_STUDYING_AHEAD_DESC:
+        "Quando nient'altro è in scadenza, mostra una carta in scadenza entro questi minuti. 0 aspetta sempre.",
+    SETTINGS_STUDYING_KEYS_NAME: "Tasti di risposta",
+    SETTINGS_STUDYING_KEYS_DESC: "Quali tasti numerici rispondono a una carta.",
+    SETTINGS_STUDYING_KEYS_ANKI: "1 Ripeti, 2 Difficile, 3 Buono, 4 Facile",
+    SETTINGS_STUDYING_KEYS_ORIGINAL: "1 Difficile, 2 Buono, 3 Facile, 0 Reimposta",
+    SETTINGS_STUDYING_DELAY_NAME: "Ritardo dei pulsanti",
+    SETTINGS_STUDYING_DELAY_DESC:
+        "Ignora le pressioni extra per questo tempo dopo la tua risposta.",
+    SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TYPE_NAME: "Scrivi le risposte",
+    SETTINGS_STUDYING_TYPE_DESC:
+        "Scrivi la risposta delle carte brevi e compila gli spazi dei cloze. Invio la controlla.",
+    SETTINGS_STUDYING_ACCENTS_NAME: "Ignora gli accenti",
+    SETTINGS_STUDYING_ACCENTS_DESC:
+        "Una risposta scritta vale con o senza accenti, quindi cafe corrisponde a café.",
+    SETTINGS_STUDYING_SHUFFLE_NAME: "Mescola le scelte",
+    SETTINGS_STUDYING_SHUFFLE_DESC:
+        "Mostra le opzioni a risposta multipla in un ordine diverso ogni volta.",
+    SETTINGS_STUDYING_BLANKS_NAME: "Spazi come campi di inserimento",
+    SETTINGS_STUDYING_BLANKS_DESC: "Mostra gli spazi dei cloze come campi in cui scrivere.",
+    SETTINGS_STUDYING_INTERVALS_NAME: "Mostra gli intervalli sui pulsanti",
+    SETTINGS_STUDYING_INTERVALS_DESC: "Ogni pulsante di risposta mostra quando la carta ritorna.",
+    SETTINGS_STUDYING_PASS_NAME: "Soglia di superamento dell'esame",
+    SETTINGS_STUDYING_PASS_DESC: "Il punteggio che punti a raggiungere negli esami di prova.",
+    SETTINGS_SCHEDULING_STEPS_NOTICE:
+        "I passaggi di un giorno o più funzionano meglio come ripassi normali.",
+    SETTINGS_SCHEDULING_CONVERTED_NOTICE: "Convertito nei 21 parametri di FSRS-6.",
+    SETTINGS_SCHEDULING_ALGORITHM_NAME: "Algoritmo",
+    SETTINGS_SCHEDULING_ALGORITHM_DESC:
+        "FSRS impara quanto ricordi bene. Il ripasso delle note usa sempre SM-2.",
+    SETTINGS_OPTION_RECOMMENDED: "${name} (consigliato)",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_TITLE: "Passare a FSRS?",
+    SETTINGS_SCHEDULING_SWITCH_SM2_TITLE: "Passare a SM-2?",
+    SETTINGS_SCHEDULING_SWITCH_FSRS_BODY:
+        "Ogni carta mantiene la sua scadenza. La prossima volta che rispondi a una carta, la sua programmazione viene scritta nel formato FSRS.",
+    SETTINGS_SCHEDULING_SWITCH_SM2_BODY:
+        "Ogni carta mantiene la sua scadenza. La prossima volta che rispondi a una carta, la sua programmazione viene scritta nel formato SM-2 e i suoi dati di memoria FSRS vengono eliminati.",
+    SETTINGS_SCHEDULING_VERSION_NAME: "Versione di FSRS",
+    SETTINGS_SCHEDULING_VERSION_DESC:
+        "Con «Ottimizza i parametri» puoi calibrare la probabilità di ricordare le carte con FSRS-7 o adattare i pesi di FSRS-6. I parametri personalizzati valgono per FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Passare a FSRS-7?",
+    SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Passare a FSRS-6?",
+    SETTINGS_SCHEDULING_SWITCH_7_BODY:
+        "Ogni carta mantiene la sua scadenza. Dalla sua prossima risposta, una carta nuova, o una carta con l'intera cronologia dei ripassi nel registro dei ripassi, viene programmata con FSRS-7. Le altre carte restano su FSRS-6.",
+    SETTINGS_SCHEDULING_SWITCH_6_BODY:
+        "Ogni carta mantiene la sua scadenza. Dalla sua prossima risposta, ogni carta viene programmata con FSRS-6.",
+    SETTINGS_SCHEDULING_WORKLOAD_NAME: "Carico di lavoro previsto",
+    SETTINGS_SCHEDULING_WORKLOAD_MORE: "Ripassa altre carte per vedere una stima.",
+    SETTINGS_SCHEDULING_WORKLOAD_FAILED: "Impossibile stimare il carico di lavoro.",
+    SETTINGS_SCHEDULING_OPTIMIZE_NAME: "Ottimizza i parametri",
+    SETTINGS_SCHEDULING_OPTIMIZE_DESC:
+        "Adatta FSRS ai tuoi ripassi. Servono almeno ${count} ripassi.",
+    SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Parametri FSRS aggiornati.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Calibrazione di FSRS-7 reimpostata.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Calibrazione di FSRS-7 applicata.",
+    SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS avanzato",
+    SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Predefiniti",
+    SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Personalizzati",
+    SETTINGS_SCHEDULING_LEARNING_NAME: "Passaggi di apprendimento",
+    SETTINGS_SCHEDULING_LEARNING_DESC:
+        "Attese prima che una carta nuova venga acquisita, come 1m 10m. Se vuoto, decide FSRS.",
+    SETTINGS_SCHEDULING_RELEARNING_NAME: "Passaggi di riapprendimento",
+    SETTINGS_SCHEDULING_RELEARNING_DESC: "Attese dopo che dimentichi una carta, come 10m.",
+    SETTINGS_SCHEDULING_FUZZ_NAME: "Distribuisci le scadenze",
+    SETTINGS_SCHEDULING_FUZZ_DESC:
+        "Varia un po' gli intervalli lunghi così le carte imparate insieme non scadono tutte lo stesso giorno.",
+    SETTINGS_SCHEDULING_BALANCE_NAME: "Bilancia le scadenze",
+    SETTINGS_SCHEDULING_BALANCE_DESC:
+        "Preferisci i giorni più tranquilli entro la finestra di variazione di FSRS. Se disattivo, FSRS resta invariato.",
+    SETTINGS_SCHEDULING_PARAMETERS_NAME: "Parametri personalizzati",
+    SETTINGS_SCHEDULING_PARAMETERS_DESC:
+        "Incolla 17, 19 o 21 numeri, oppure lascia vuoto per i valori predefiniti. Ottimizza lo compila.",
+    SETTINGS_SCHEDULING_DAY_SUNDAY: "Domenica",
+    SETTINGS_SCHEDULING_DAY_MONDAY: "Lunedì",
+    SETTINGS_SCHEDULING_DAY_TUESDAY: "Martedì",
+    SETTINGS_SCHEDULING_DAY_WEDNESDAY: "Mercoledì",
+    SETTINGS_SCHEDULING_DAY_THURSDAY: "Giovedì",
+    SETTINGS_SCHEDULING_DAY_FRIDAY: "Venerdì",
+    SETTINGS_SCHEDULING_DAY_SATURDAY: "Sabato",
+    SETTINGS_SCHEDULING_EASY_NAME: "Giorni leggeri",
+    SETTINGS_SCHEDULING_EASY_DESC:
+        "Scegli i giorni della settimana con meno ripassi quando il bilanciamento del carico di FSRS è attivo.",
+    SETTINGS_SCHEDULING_EASY_COUNT: "${count} giorni",
+    SETTINGS_SCHEDULING_SM2_DISPLAY: "Facilità iniziale ${value}%",
+    SETTINGS_SCHEDULING_EASE_NAME: "Facilità iniziale (%)",
+    SETTINGS_SCHEDULING_EASE_DESC: "Facilità di una nota nuova. Almeno 130.",
+    SETTINGS_SCHEDULING_LINK_NAME: "Peso delle note collegate",
+    SETTINGS_SCHEDULING_LINK_DESC:
+        "Quanto conta la facilità delle note collegate nella facilità di una nota nuova.",
+    SETTINGS_SCHEDULING_HARD_NAME: "Intervallo Difficile",
+    SETTINGS_SCHEDULING_HARD_DESC:
+        "Una risposta Difficile moltiplica l'intervallo per questo valore.",
+    SETTINGS_SCHEDULING_BONUS_NAME: "Bonus Facile (%)",
+    SETTINGS_SCHEDULING_BONUS_DESC:
+        "Di quanto un intervallo Facile è più lungo di uno Buono. Almeno 100.",
+    SETTINGS_SCHEDULING_LOAD_NAME: "Bilanciamento del carico",
+    SETTINGS_SCHEDULING_LOAD_DESC:
+        "Sposta leggermente le scadenze così ogni giorno ha più o meno lo stesso numero di ripassi.",
+    SETTINGS_SCHEDULING_HEADING: "Programmazione",
+    SETTINGS_SCHEDULING_RETENTION_NAME: "Ritenzione desiderata (%)",
+    SETTINGS_SCHEDULING_RETENTION_DESC:
+        "Probabilità di ricordare ancora una carta alla sua scadenza. Più è alta, più ripassi ci sono.",
+    SETTINGS_SCHEDULING_DAY_START_NAME: "Il giorno successivo inizia alle",
+    SETTINGS_SCHEDULING_DAY_START_DESC:
+        "Quando le carte di domani vanno in scadenza, in formato 24 ore come 04:00.",
+    SETTINGS_SCHEDULING_MAX_NAME: "Intervallo massimo (giorni)",
+    SETTINGS_SCHEDULING_MAX_DESC: "Nessuna carta aspetta più di così.",
+    SETTINGS_VALIDATION_EMPTY: "Non può essere vuoto.",
+    SETTINGS_VALIDATION_DUPLICATE: "Già presente nell'elenco.",
+    SETTINGS_VALIDATION_WHOLE_NUMBER: "Usa un numero intero.",
+    SETTINGS_VALIDATION_NUMBER_RANGE: "Usa un numero da ${min} a ${max}.",
+    SETTINGS_VALIDATION_VALUE_RANGE: "Usa un valore da ${min} a ${max}.",
+    SETTINGS_VALIDATION_TAGS: "I tag iniziano con #, come #flashcards.",
+    SETTINGS_VALIDATION_SEPARATOR_CLASH: "Lo usa già un altro tipo di carta.",
+    SETTINGS_VALIDATION_TIME: "Usa il formato 24 ore, come 04:00.",
+    SETTINGS_VALIDATION_STEPS: "Usa passaggi come 1m 10m 1h 1d.",
+    SETTINGS_VALIDATION_WEIGHTS: "Questi non sono parametri FSRS: ${error}",
+    SETTINGS_VALIDATION_URL: "Inizia con http:// o https://.",
+    SETTINGS_VALIDATION_NEGATED_FOLDER:
+        "I pattern che iniziano con ! salterebbero ogni altra cartella.",
+    SETTINGS_VALIDATION_PATTERN_ANSWER: "Un pattern richiede la parola answer dove va la risposta.",
+    SETTINGS_VALIDATION_PATTERN_PARTS:
+        "Un pattern richiede [123;;] dove va il numero del cloze e [;;hint] dove va il suggerimento.",
+    SETTINGS_ACTION_FAILED: "Impossibile completare: ${message}",
+    SETTINGS_ACTION_RESET_DONE: "Impostazioni reimpostate.",
+    SETTINGS_ACTION_MOVED_SKIPPED:
+        "Programmazioni spostate. ${count} sono rimaste dove erano, in una tabella o in un elenco.",
+    SETTINGS_ACTION_MOVED: "Programmazioni spostate.",
+    SETTINGS_TAB_APPLY_FAILED: "Impossibile applicare la modifica: ${message}",
+    SETTINGS_TAB_SAVE_FAILED: "Impossibile salvare: ${message}",
+    SETTINGS_WORKLOAD_AT_LESS: "Al ${target}%: meno di 1.",
+    SETTINGS_WORKLOAD_AT_ABOUT: "Al ${target}%: circa ${count}.",
+    SETTINGS_WORKLOAD_LESS: "Meno di 1 ripasso al giorno per le tue ${cards}.",
+    SETTINGS_WORKLOAD_ONE: "Circa 1 ripasso al giorno per le tue ${cards}.",
+    SETTINGS_WORKLOAD_MANY: "Circa ${count} ripassi al giorno per le tue ${cards}.",
 };
 
 export default it;

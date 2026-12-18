@@ -39,7 +39,7 @@ export class RepairModal extends Modal {
     async onOpen(): Promise<void> {
         this.setTitle(t("SMART_REPAIR"));
         const root = this.contentEl;
-        root.textContent = "Checking cards…";
+        root.textContent = t("STUDY_HELP_CHECKING");
         const { dataManager } = this.plugin;
         const now = Date.now();
         try {
@@ -57,7 +57,7 @@ export class RepairModal extends Modal {
             root.empty();
             if (reviews.status === "rejected" || exams.status === "rejected") {
                 root.createEl("p", {
-                    text: "Some history could not be read. These suggestions may be incomplete.",
+                    text: t("STUDY_HELP_HISTORY"),
                 });
             }
             this.showFindings(
@@ -69,8 +69,7 @@ export class RepairModal extends Modal {
                 ),
             );
         } catch {
-            if (!this.closed)
-                root.textContent = "Could not check cards. Reopen card repair to retry.";
+            if (!this.closed) root.textContent = t("STUDY_HELP_RETRY");
         }
     }
 
@@ -83,25 +82,28 @@ export class RepairModal extends Modal {
         const root = this.contentEl;
         root.createEl("p", {
             cls: "fs-repair-summary",
-            text: `Suggestions use your cards, the last 30 days of reviews and up to ${EXAM_LIMIT} recent exams. Nothing is edited automatically.`,
+            text: t("STUDY_HELP_SUMMARY", { limit: EXAM_LIMIT }),
         });
         if (!findings.length) {
-            root.createEl("p", { text: "No repair suggestions right now." });
+            root.createEl("p", { text: t("STUDY_HELP_EMPTY") });
             return;
         }
         const bar = root.createDiv({ cls: "fs-repair-bar" });
         const select = bar.createEl("select", {
             cls: "dropdown",
-            attr: { "aria-label": "Filter suggestions" },
+            attr: { "aria-label": t("STUDY_HELP_FILTER") },
         });
         select.createEl("option", {
-            text: `All suggestions (${findings.length})`,
+            text: t("STUDY_HELP_ALL", { count: findings.length }),
             attr: { value: "" },
         });
         for (const [kind, label] of Object.entries(categories)) {
             const count = findings.filter((f) => f.kind === kind).length;
             if (count)
-                select.createEl("option", { text: `${label} (${count})`, attr: { value: kind } });
+                select.createEl("option", {
+                    text: `${t(label)} (${count})`,
+                    attr: { value: kind },
+                });
         }
         const prev = bar.createEl("button", { text: t("PREVIOUS") });
         const next = bar.createEl("button", { text: t("NEXT") });
@@ -113,7 +115,11 @@ export class RepairModal extends Modal {
             const end = Math.min(shown.length, start + PAGE_SIZE);
             prev.disabled = start === 0;
             next.disabled = end >= shown.length;
-            page.textContent = `${start + 1}–${end} of ${shown.length}`;
+            page.textContent = t("STUDY_HELP_PAGE", {
+                first: start + 1,
+                last: end,
+                total: shown.length,
+            });
             rows.empty();
             for (const finding of shown.slice(start, end)) this.renderRow(rows, finding);
             rows.scrollTop = 0;
@@ -140,7 +146,9 @@ export class RepairModal extends Modal {
         row.createDiv({ text: finding.evidence });
         row.createDiv({ cls: "fs-repair-summary", text: finding.suggestion });
         const details = row.createEl("details");
-        details.createEl("summary", { text: finding.other ? "Compare sources" : "Review source" });
+        details.createEl("summary", {
+            text: finding.other ? t("STUDY_HELP_COMPARE") : t("STUDY_HELP_REVIEW"),
+        });
         this.source(details, finding.card);
         if (finding.other) this.source(details, finding.other);
     }
@@ -160,8 +168,7 @@ export class RepairModal extends Modal {
             void openQuestionInNote(this.app, question)
                 .catch(() => false)
                 .then((found) => {
-                    if (!found)
-                        new Notice("Could not open the source note. Check whether it was moved.");
+                    if (!found) new Notice(t("STUDY_HELP_OPEN_ERROR"));
                 });
         });
     }

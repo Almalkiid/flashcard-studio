@@ -1,6 +1,7 @@
 import { ExamCardInput, ExamQuestion, pickExamQuestions } from "src/exam/exam";
 import { ExamDraft, makeDraft } from "src/exam/exam-draft";
 import { readAnswer, readSetup } from "src/exam/exam-results-file";
+import { t } from "src/lang/translate";
 import { cyrb53 } from "src/utils/hash";
 
 const HANDOFF = "flashcard-studio/exam";
@@ -17,7 +18,7 @@ function fingerprint(
 
 /** Private transfer, not a deck export. Omit note paths, the questions, keys, AI consent and endpoint. */
 export function transferText(draft: ExamDraft, target: string): string {
-    if (!DEVICE.test(target)) throw new Error("Enter the device code shown on your other device.");
+    if (!DEVICE.test(target)) throw new Error(t("STUDY_SHARE_ENTER_VALID"));
     const { count, minutes, filter, passPercent, title, shuffleOptions, notes } = draft.setup;
     return JSON.stringify({
         format: HANDOFF,
@@ -45,7 +46,7 @@ export function transferText(draft: ExamDraft, target: string): string {
 }
 
 function check(valid: unknown): asserts valid {
-    if (!valid) throw new Error("Invalid or incomplete exam transfer.");
+    if (!valid) throw new Error(t("STUDY_SHARE_INVALID_EXAM"));
 }
 
 function record(item: unknown): Record<string, unknown> {
@@ -79,7 +80,7 @@ export function receiveExam(
     check(text.length <= MAX_TRANSFER_BYTES);
     const raw = record(JSON.parse(text));
     check(raw.format === HANDOFF && raw.version === 1 && typeof raw.byNotes === "boolean");
-    if (raw.target !== device) throw new Error("This transfer belongs to another device.");
+    if (raw.target !== device) throw new Error(t("STUDY_SHARE_WRONG_DEVICE"));
     const { startedMs, savedMs, current } = raw;
     check(integer(startedMs, 1, nowMs) && integer(savedMs, startedMs, nowMs));
     const setup = readSetup({
@@ -98,7 +99,7 @@ export function receiveExam(
     );
     // The exam result becomes a Markdown note. Don't copy links or markup into its heading.
     if (!/^[\p{L}\p{M}\p{N} .,:()/'’+_·-]{1,180}$/u.test(setup.title))
-        setup.title = "Transferred exam";
+        setup.title = t("STUDY_SHARE_EXAM_TITLE");
     check(Array.isArray(raw.questions) && Array.isArray(raw.answers));
     const items: unknown[] = raw.questions;
     const responses: unknown[] = raw.answers;
@@ -114,10 +115,7 @@ export function receiveExam(
         const ref = record(item);
         check(typeof ref.fingerprint === "string");
         const card = index.get(ref.fingerprint);
-        if (!card)
-            throw new Error(
-                "A card is missing, ambiguous or changed. Sync your notes and try again.",
-            );
+        if (!card) throw new Error(t("STUDY_SHARE_MISSING_CARD"));
         const [q] = pickExamQuestions([card], setup, () => 0);
         check(q && !seen.has(q.cardId));
         seen.add(q.cardId);

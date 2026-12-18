@@ -1,8 +1,10 @@
 import { parse, ParserOptions, parserOptionsFromSettings } from "src/cards/parse";
+import { parseCommentMeta } from "src/data/card-meta";
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import {
     emptyMigration,
+    importedCardId,
     MigratedProgress,
     migrateProgress,
     MigrationOptions,
@@ -38,6 +40,7 @@ import {
 } from "src/import-export/field-to-markdown";
 import { DeckLine, setDeckLine, startsWithTagLine } from "src/import-export/guid-comment";
 import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
+import { t } from "src/lang/translate";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
 export interface ImportHost {
@@ -294,12 +297,20 @@ export async function importNotes(
         held: [],
     };
 
-    // What every note of the vault says of itself: the cards in any of them are not brought again, and the deck
-    // lines and older notes decide which note each deck of the batch goes to
+    // A card can retain its schedule after its separate Anki GUID comment was removed.
+    // Use the same fresh vault scan to prevent two cards sharing an imported history.
+    const existingIds = new Set<string>();
+    const collectIds = (text: string) => {
+        if (!text.includes("id=ak")) return;
+        for (const [comment] of text.matchAll(/<!--SR:.*?-->/g))
+            for (const meta of parseCommentMeta(comment))
+                if (meta.id?.startsWith("ak")) existingIds.add(meta.id);
+    };
     const { facts, vaultGuids } = await new NoteFactsCache().read(
         host,
         context.flashcardTag,
         (done, total) => progress("scanning", done, total),
+        migration ? collectIds : undefined,
     );
     const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
@@ -330,7 +341,14 @@ export async function importNotes(
     const seen = new Set<string>();
     const unseen: AnkiNote[] = [];
     for (const note of notes) {
-        if (vaultGuids.has(note.guid) || seen.has(note.guid)) {
+        if (
+            vaultGuids.has(note.guid) ||
+            seen.has(note.guid) ||
+            (existingIds.size > 0 &&
+                note.study?.cards.some(({ card }) =>
+                    existingIds.has(importedCardId(note.guid, card.ord)),
+                ))
+        ) {
             result.duplicates++;
         } else {
             seen.add(note.guid);
@@ -543,14 +561,22 @@ export async function importNotes(
                 .map(({ guid }) => progressByGuid.get(guid))
                 .filter((item): item is MigratedProgress => item !== undefined);
             if (!preview) {
-                if ((await host.readText(path)) !== proposed) {
-                    throw new Error("Import verification failed. Check the deck note at " + path);
+                try {
+                    if ((await host.readText(path)) !== proposed) {
+                        throw new Error(t("ANKI_PROGRESS_VERIFY_NOTE", { path }));
+                    }
+                    await writeImportedReviews(
+                        host,
+                        migration.logFolder,
+                        recorded.flatMap((item) => item.entries),
+                    );
+                } catch (error: unknown) {
+                    const detail = error instanceof Error ? error.message : error;
+                    const message =
+                        t("ANKI_IMPORT_PROGRESS_INCOMPLETE", { path }) +
+                        (typeof detail === "string" ? " " + detail : "");
+                    throw Object.assign(new Error(message), { cause: error });
                 }
-                await writeImportedReviews(
-                    host,
-                    migration.logFolder,
-                    recorded.flatMap((item) => item.entries),
-                );
             }
             for (const { summary } of recorded) {
                 result.migration.schedules += summary.schedules;

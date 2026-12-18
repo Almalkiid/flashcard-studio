@@ -169,6 +169,25 @@ interface QuestionEntry {
     imported: { guid: string; guidLine: number } | null;
 }
 
+/** A mixed prose/math cloze could already be exported before math macros were supported.
+ * Keep the old identity for Anki to find that note, while rendering all its deletions now.
+ * A math-only card that used to be skipped has no previous identity to preserve. */
+function generatedGuid(
+    entry: QuestionEntry,
+    side: QuestionEntry["sides"][number],
+    settings: StudioSettings,
+): string {
+    let { front, back } = side;
+    if (side.kind === "cloze" && settings.latexClozes) {
+        const text = entry.question.questionText.actualQuestion;
+        if (text.includes("$") || text.includes("\\cloze")) {
+            const legacy = convertClozesToAnki(text, settings.clozePatterns, false);
+            if (legacy !== null) ({ text: front, extra: back } = splitClozeExtra(legacy.trim()));
+        }
+    }
+    return "cw-" + cyrb53([entry.deckName, side.kind, front, back].join("\u001f"));
+}
+
 /**
  * The questions of a deck hierarchy (and its subdecks) as notes to write, each question once, in the order of the deck
  * hierarchy, and in each deck in the order of their notes and lines. The part of the export that linked cards share.
@@ -262,11 +281,12 @@ export async function collectExportNotes(
         }
     }
 
-    for (const { question, deckName, sides, path, imported } of entries) {
-        for (const { kind, front, back } of sides) {
+    for (const entry of entries) {
+        const { question, deckName, sides, path, imported } = entry;
+        for (const side of sides) {
+            const { kind, front, back } = side;
             // Cards made in Obsidian get an id from their content, so that exporting them again gives the same note
-            let guid =
-                imported?.guid ?? "cw-" + cyrb53([deckName, kind, front, back].join("\u001f"));
+            let guid = imported?.guid ?? generatedGuid(entry, side, settings);
             // Two notes of one guid would be one note in Anki: the same card twice in a deck gets a number
             const baseGuid = guid;
             for (let repeat = 2; seenGuids.has(guid); repeat++) guid = `${baseGuid}-${repeat}`;

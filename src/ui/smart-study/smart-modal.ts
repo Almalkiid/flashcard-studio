@@ -71,7 +71,7 @@ export class SmartStudyModal extends Modal {
         this.modalEl.addClass("fs-smart-modal");
         this.setTitle(t("SMART_STUDY"));
         const root = this.contentEl;
-        root.setText("Reading cards and recent results…");
+        root.setText(t("SMART_PLAN_LOADING"));
         try {
             const data = this.plugin.dataManager;
             await data.sync();
@@ -128,8 +128,10 @@ export class SmartStudyModal extends Modal {
             } | null;
             root.empty();
             const fields = root.createDiv({ cls: "fs-smart-fields" });
-            const scope = fields.createEl("label", { text: "Deck" }).createEl("select");
-            scope.createEl("option", { text: "All decks", value: "" });
+            const scope = fields
+                .createEl("label", { text: t("CUSTOM_STUDY_DECK") })
+                .createEl("select");
+            scope.createEl("option", { text: t("CUSTOM_STUDY_ALL_DECKS"), value: "" });
             const decks = new Map(
                 tree.toDeckArray().map((d) => [d.getTopicPath().path.join("/"), d]),
             );
@@ -137,11 +139,11 @@ export class SmartStudyModal extends Modal {
                 if (path) scope.createEl("option", { text: path, value: path });
             scope.value = saved?.deck && decks.has(saved.deck) ? saved.deck : "";
             const minutes = fields
-                .createEl("label", { text: "Minutes" })
+                .createEl("label", { text: t("SMART_PLAN_MINUTES") })
                 .createEl("input", { attr: { type: "number", min: "1", max: "1440", step: "1" } });
             minutes.value = String(Number.isInteger(saved?.minutes) ? saved.minutes : 20);
             const date = fields
-                .createEl("label", { text: "Exam date (optional)" })
+                .createEl("label", { text: t("SMART_PLAN_EXAM_DATE") })
                 .createEl("input", { attr: { type: "date", min: today } });
             if (typeof saved?.exam === "string" && validDate(saved.exam) && saved.exam >= today)
                 date.value = saved.exam;
@@ -158,12 +160,12 @@ export class SmartStudyModal extends Modal {
                 attr: {
                     type: "file",
                     accept: ".json",
-                    "aria-label": "Open companion progress backup",
+                    "aria-label": t("SMART_PLAN_BACKUP_OPEN"),
                 },
             });
             file.hidden = true;
-            button(tools, "Use Studio backup…", () => file.click());
-            const forget = button(tools, "Clear backup", () => {
+            button(tools, t("SMART_PLAN_BACKUP_USE"), () => file.click());
+            const forget = button(tools, t("SMART_PLAN_BACKUP_CLEAR"), () => {
                 companion = [];
                 file.value = "";
                 view = snapshot({ ...model, companion });
@@ -171,31 +173,33 @@ export class SmartStudyModal extends Modal {
             });
             const message = root.createDiv({ cls: "fs-smart-muted" });
             const conceptHeader = root.createDiv({ cls: "fs-smart-tools" });
-            conceptHeader.createEl("h3", { text: "Concepts" });
+            conceptHeader.createEl("h3", { text: t("SMART_PLAN_CONCEPTS") });
             const search = conceptHeader.createEl("input", {
                 attr: {
                     type: "search",
-                    placeholder: "Find a concept",
-                    "aria-label": "Find a concept",
+                    placeholder: t("SMART_PLAN_SEARCH"),
+                    "aria-label": t("SMART_PLAN_SEARCH"),
                 },
             });
             const list = root.createDiv({ cls: "fs-smart-list" });
             const more = root.createEl("details");
-            more.createEl("summary", { text: "How this plan works" });
+            more.createEl("summary", { text: t("SMART_PLAN_HOW") });
             more.createEl("p", {
-                text: "Recall uses the first review per card per study day in the last 30 days. Checks count distinct, answered prompts across the last 50 exams and any selected backup. Self-marked questions are excluded. These are practice signals, not predicted exam scores.",
+                text: t("SMART_PLAN_EVIDENCE"),
             });
             more.createEl("p", {
-                text: "Headings group cards within each note. Set fs-concept and fs-prerequisites in note properties for named links. Related notes use existing Obsidian links. Backups from the companion apps match exact, unambiguous concept names across the vault. They stay in memory for this window only.",
+                text: t("SMART_PLAN_GROUPS"),
             });
             let pageSize = 20;
             let included = new Set<string>();
             let topics: StudyTopic[] = [];
             const startExam = (topic: StudyTopic) => {
                 const setup: ExamStart["setup"] = {
-                    title:
-                        "Check · " +
-                        topic.title.replace(/[^\p{L}\p{M}\p{N} .,:()'’+_·-]/gu, " ").slice(0, 150),
+                    title: t("SMART_PLAN_CHECK_TITLE", {
+                        concept: topic.title
+                            .replace(/[^\p{L}\p{M}\p{N} .,:()'’+_·-]/gu, " ")
+                            .slice(0, 150),
+                    }),
                     count: 10,
                     minutes: null,
                     decks: [] as string[],
@@ -213,7 +217,7 @@ export class SmartStudyModal extends Modal {
                 const fresh = scored.filter((q) => !view.tested.has(q.cardId));
                 const questions = (fresh.length ? fresh : scored).slice(0, setup.count);
                 if (!questions.length) {
-                    new Notice("This concept has no eligible exam questions.");
+                    new Notice(t("SMART_PLAN_NO_QUESTIONS"));
                     return;
                 }
                 setup.count = questions.length;
@@ -222,7 +226,7 @@ export class SmartStudyModal extends Modal {
                 this.close();
                 void this.actions
                     .exam({ questions, setup })
-                    .catch(() => new Notice("Could not open the exam."));
+                    .catch(() => new Notice(t("SMART_PLAN_EXAM_FAILED")));
             };
             const drawList = () => {
                 list.empty();
@@ -233,7 +237,7 @@ export class SmartStudyModal extends Modal {
                         topic.title.toLowerCase().includes(term) ||
                         [...topic.paths].some((p) => p.toLowerCase().includes(term)),
                 );
-                if (!filtered.length) list.createEl("p", { text: "No matching concepts." });
+                if (!filtered.length) list.createEl("p", { text: t("SMART_PLAN_NO_CONCEPTS") });
                 for (const topic of filtered.slice(0, pageSize)) {
                     const details = list.createEl("details");
                     const summary = details.createEl("summary");
@@ -247,22 +251,22 @@ export class SmartStudyModal extends Modal {
                     const recall = topic.reviews ? topic.recallHits + "/" + topic.reviews : "—";
                     const checks = e.attempts ? e.firstRight + "/" + e.attempts : "—";
                     for (const [key, val] of [
-                        ["Recall", recall],
-                        ["First checks", checks],
-                        ["Unsure", e.unsure],
-                        ["Confident misses", e.confidentErrors],
+                        [t("SMART_PLAN_RECALL"), recall],
+                        [t("SMART_PLAN_FIRST"), checks],
+                        [t("SMART_UNSURE"), e.unsure],
+                        [t("SMART_PLAN_MISSES"), e.confidentErrors],
                     ]) {
                         const metric = metrics.createDiv();
                         metric.createDiv({ text: key.toString(), cls: "fs-smart-muted" });
                         metric.createEl("strong", { text: String(val) });
                     }
                     const actions = details.createDiv({ cls: "fs-smart-tools" });
-                    button(actions, "Check concept", () => startExam(topic));
+                    button(actions, t("SMART_PLAN_CHECK"), () => startExam(topic));
                     for (const path of [...topic.paths].slice(0, 5)) {
                         button(actions, path, () => {
                             const source = this.app.vault.getFileByPath(path);
                             if (!source) {
-                                new Notice("Source note moved. Reopen this window.");
+                                new Notice(t("SMART_PLAN_MOVED"));
                                 return;
                             }
                             this.close();
@@ -270,8 +274,8 @@ export class SmartStudyModal extends Modal {
                         });
                     }
                     for (const [name, links] of [
-                        ["Prerequisites", topic.needs],
-                        ["Related notes", topic.related],
+                        [t("SMART_PLAN_PREREQUISITES"), topic.needs],
+                        [t("SMART_PLAN_RELATED"), topic.related],
                     ] as const) {
                         if (!links.length) continue;
                         const group = details.createDiv({ cls: "fs-smart-tools" });
@@ -281,7 +285,7 @@ export class SmartStudyModal extends Modal {
                             button(group, other.title, () => {
                                 if (!topics.includes(other)) {
                                     scope.value = "";
-                                    new Notice("Showing all decks to find this concept.");
+                                    new Notice(t("SMART_PLAN_ALL_DECKS"));
                                 }
                                 search.value = other.title;
                                 pageSize = 20;
@@ -291,7 +295,7 @@ export class SmartStudyModal extends Modal {
                     }
                 }
                 if (filtered.length > pageSize)
-                    button(list, "Show more", () => {
+                    button(list, t("SMART_PLAN_MORE"), () => {
                         pageSize += 20;
                         drawList();
                     });
@@ -312,15 +316,13 @@ export class SmartStudyModal extends Modal {
                 message.setText(
                     [
                         companion.length
-                            ? view.matched +
-                              " of " +
-                              companion.length +
-                              " backup responses matched across the vault."
+                            ? t("SMART_PLAN_MATCHED", {
+                                  matched: view.matched,
+                                  total: companion.length,
+                              })
                             : "",
-                        view.ambiguous ? view.ambiguous + " ambiguous cards skipped." : "",
-                        scope.value
-                            ? "Concept evidence includes other decks sharing the same concept."
-                            : "",
+                        view.ambiguous ? t("SMART_PLAN_SKIPPED", { count: view.ambiguous }) : "",
+                        scope.value ? t("SMART_PLAN_CROSS_DECK") : "",
                     ]
                         .filter(Boolean)
                         .join(" "),
@@ -334,7 +336,7 @@ export class SmartStudyModal extends Modal {
                     !date.validity.valid ||
                     (date.value && (!validDate(date.value) || date.value < today))
                 ) {
-                    panel.setText("Choose 1–1,440 whole minutes and a date from today onward.");
+                    panel.setText(t("SMART_PLAN_INVALID"));
                     return;
                 }
                 const budget = {
@@ -348,52 +350,43 @@ export class SmartStudyModal extends Modal {
                 const plan = planStudy(items, view.topics, budget);
                 const row = panel.createDiv({ cls: "fs-smart-tools" });
                 row.createEl("strong", {
-                    text:
-                        plan.ids.length -
-                        plan.newCount +
-                        " due · " +
-                        plan.newCount +
-                        " new · ~" +
-                        Math.ceil(plan.seconds / 60) +
-                        " min",
+                    text: t("SMART_PLAN_SUMMARY", {
+                        due: plan.ids.length - plan.newCount,
+                        newCount: plan.newCount,
+                        minutes: Math.ceil(plan.seconds / 60),
+                    }),
                 });
                 const start = button(
                     row,
-                    "Start review",
+                    t("SMART_PLAN_START"),
                     () => {
                         this.close();
                         void this.actions
                             .review(plan.ids)
-                            .catch(() => new Notice("Could not open the review."));
+                            .catch(() => new Notice(t("SMART_PLAN_REVIEW_FAILED")));
                     },
                     true,
                 );
                 start.disabled = !plan.ids.length;
                 if (plan.days !== null)
                     panel.createDiv({
-                        text:
-                            plan.newTotal +
-                            " unseen · Aim for " +
-                            plan.pace +
-                            " new per day before the exam.",
+                        text: t("SMART_PLAN_PACE", { unseen: plan.newTotal, pace: plan.pace }),
                     });
                 if (plan.needsMoreTime)
                     panel.createDiv({
                         cls: "fs-smart-alert",
-                        text: "The plan falls short of today’s pace. Check your time, daily limits and sibling settings.",
+                        text: t("SMART_PLAN_SHORTFALL"),
                     });
                 if (plan.leftDue)
                     panel.createDiv({
-                        text:
-                            plan.leftDue + " due outside this session. Their dates stay unchanged.",
+                        text: t("SMART_PLAN_LEFT", { count: plan.leftDue }),
                     });
                 panel.createDiv({
                     cls: "fs-smart-muted",
                     text:
-                        (view.timed
-                            ? "Estimated from recent answer times."
-                            : "Estimated at 10 seconds per answer.") +
-                        " Learning repeats may add time. Reviews update the schedule.",
+                        (view.timed ? t("SMART_PLAN_TIMED") : t("SMART_PLAN_UNTIMED")) +
+                        " " +
+                        t("SMART_PLAN_NOTE"),
                 });
                 if (remember)
                     this.app.saveLocalStorage(storageKey, {
@@ -406,7 +399,7 @@ export class SmartStudyModal extends Modal {
                 const selected = file.files?.[0];
                 if (!selected) return;
                 if (selected.size > 25000000) {
-                    new Notice("Choose a backup up to 25 megabytes.");
+                    new Notice(t("SMART_PLAN_LARGE"));
                     return;
                 }
                 void selected
@@ -415,19 +408,14 @@ export class SmartStudyModal extends Modal {
                         if (this.closed || file.files?.[0] !== selected) return;
                         const checks = readCompanion(text);
                         if (!checks.length) {
-                            new Notice("This backup has no completed responses.");
+                            new Notice(t("SMART_PLAN_EMPTY"));
                             return;
                         }
                         companion = checks;
                         view = snapshot({ ...model, companion });
                         draw();
                     })
-                    .catch(
-                        () =>
-                            new Notice(
-                                "Could not read this backup. Choose a valid version 1 JSON backup.",
-                            ),
-                    );
+                    .catch(() => new Notice(t("SMART_PLAN_BACKUP_ERROR")));
             });
             search.addEventListener("input", () => {
                 pageSize = 20;
@@ -437,8 +425,7 @@ export class SmartStudyModal extends Modal {
                 field.addEventListener("input", () => draw());
             draw();
         } catch (error) {
-            if (!this.closed)
-                root.setText("Could not prepare a plan. Check the vault and reopen this window.");
+            if (!this.closed) root.setText(t("SMART_PLAN_FAILED"));
             console.error("Flashcard Studio: could not prepare study plan", error);
         }
     }

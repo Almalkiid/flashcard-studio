@@ -51,6 +51,51 @@ const noteWithGuid = (fake: FakeAnki, guid: string): FakeNote => {
 };
 
 describe("SyncRunner pass", () => {
+    test.each([
+        ["$x=\\cloze{2}{root}$ and ==answer==", "$x=\\cloze[2]{2}{root}$ and ==1;;answer=="],
+        ["==Country== $\\cloze{2}$", "==1;;Country== $\\cloze[2]{2}{}$"],
+    ])(
+        "a mixed math cloze keeps its ordinals after a pull and stays quiet after restart: %s",
+        async (source, expected) => {
+            const over = { latexClozes: true };
+            const { runner, vault, fake, store } = setup(
+                { [A]: "#flashcards/Spanish\n\n" + source + "\n" },
+                over,
+            );
+            expect(await runner.syncNow()).toMatchObject({ pushed: 1, pulled: 0, errors: [] });
+            const [remote] = fake.notes.values();
+            const guid = remote.fields["FS id"];
+            expect(remote.fields.Text).toContain("{{c1::");
+            expect(remote.fields.Text).toContain("{{c2::");
+            vault.log.length = 0;
+            expect(await runner.syncNow()).toMatchObject({
+                pushed: 0,
+                pulled: 0,
+                errors: [],
+                conflicts: [],
+            });
+            expect(vault.log).toEqual([]);
+
+            remote.fields.Text = "Edit " + remote.fields.Text;
+            remote.mod = 100_000;
+            expect(await runner.syncNow()).toMatchObject({ pushed: 0, pulled: 1, errors: [] });
+            expect(vault.texts.get(A)).toBe(
+                "#flashcards/Spanish\n\nEdit " + expected + "\n" + formatGuidComment(guid) + "\n",
+            );
+
+            vault.log.length = 0;
+            const restart = setup({}, over, { fake, vault, store });
+            expect(await restart.runner.syncNow()).toMatchObject({
+                pushed: 0,
+                pulled: 0,
+                errors: [],
+                conflicts: [],
+            });
+            expect(vault.log).toEqual([]);
+            expect(fake.notes.size).toBe(1);
+        },
+    );
+
     test("round trip: push, pull, then a pass with nothing to do writes nothing; an Anki subdeck note comes in and stays linked", async () => {
         const { fake, vault, runner, store, written } = setup({
             [A]: "#flashcards/Spanish\n\nhola::hello\n",

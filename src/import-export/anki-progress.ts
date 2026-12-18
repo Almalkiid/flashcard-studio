@@ -14,6 +14,7 @@ import { ReviewLogStore } from "src/data/review-log/review-log-store";
 import type { ImportHost } from "src/import-export/anki-importer";
 import type { AnkiNote } from "src/import-export/anki-types";
 import { joinPath } from "src/import-export/deck-note";
+import { t } from "src/lang/translate";
 import { createClozeNote } from "src/math/math-cloze";
 import {
     easeToDifficulty,
@@ -27,9 +28,16 @@ import { cyrb53 } from "src/utils/hash";
 import { moment } from "src/utils/moment-en";
 
 export interface StudyData {
+    /** Content may be readable even when its original question and answer cannot be reproduced. */
+    unsupportedTemplate?: boolean;
     /** Local calendar date of Anki's day zero. Review due values are day offsets from this date. */
     dayZero: string | null;
     cards: { card: CardRow; reviews: RevlogRow[] }[];
+}
+
+/** The note GUID and template ordinal survive multiple exports of the same Anki card. */
+export function importedCardId(guid: string, ordinal: number): string {
+    return "ak" + cyrb53(JSON.stringify([guid, ordinal]));
 }
 
 /** Only retain the scheduling rows while the user is explicitly transferring their progress. */
@@ -135,7 +143,14 @@ export function migrateProgress(
     deck: string,
 ): MigratedProgress | null {
     const study = note.study;
-    if (!study || !note.guid || note.kind === "other" || markdown.includes("<!--SR:")) return null;
+    if (
+        !study ||
+        study.unsupportedTemplate ||
+        !note.guid ||
+        note.kind === "other" ||
+        markdown.includes("<!--SR:")
+    )
+        return null;
     const ordered = [...study.cards].sort((a, b) => a.card.ord - b.card.ord);
     const count =
         note.kind === "cloze"
@@ -168,8 +183,7 @@ export function migrateProgress(
         )
             return null;
         const meta = emptyCardMeta();
-        // Note GUID + template ordinal survives two different exports of the same Anki card.
-        meta.id = "ak" + cyrb53(JSON.stringify([note.guid, card.ord]));
+        meta.id = importedCardId(note.guid, card.ord);
         meta.suspended = card.queue === -1;
         meta.flag = card.flags & 7;
         if (meta.suspended) summary.suspended++;
@@ -256,6 +270,8 @@ export function migrateProgress(
     return { comment, entries, summary };
 }
 
+class ImportLogConflict extends Error {}
+
 /** A separate import log per month. Existing device logs are never rewritten or appended to. */
 export async function writeImportedReviews(
     host: ImportHost,
@@ -265,7 +281,7 @@ export async function writeImportedReviews(
 ): Promise<void> {
     if (!entries.length) return;
     if (!folder.trim() || folder.split("/").includes(".."))
-        throw new Error("Choose a valid review log folder.");
+        throw new Error(t("ANKI_PROGRESS_INVALID_FOLDER"));
     if (!preview) await host.ensureFolder(folder);
     const months = new Map<string, ReviewLogEntry[]>();
     for (const entry of entries) {
@@ -277,7 +293,8 @@ export async function writeImportedReviews(
     const header = ReviewLogStore.header("anki-import");
     for (const [path, group] of months) {
         const append = (before: string): string => {
-            if (!before.startsWith(header)) throw new Error("Unexpected review log at " + path);
+            if (!before.startsWith(header))
+                throw new ImportLogConflict(t("ANKI_PROGRESS_UNEXPECTED_LOG", { path }));
             const seen = new Map(
                 ReviewLogStore.parseFile(before).map((e) => [e.c + ":" + e.t, serializeEntry(e)]),
             );
@@ -286,22 +303,32 @@ export async function writeImportedReviews(
                 const key = entry.c + ":" + entry.t;
                 const line = serializeEntry(entry);
                 if (seen.has(key) && seen.get(key) !== line)
-                    throw new Error("Conflicting review history in " + path);
+                    throw new ImportLogConflict(t("ANKI_PROGRESS_CONFLICT", { path }));
                 if (!seen.has(key)) after += line + "\n";
                 seen.set(key, line);
             }
             return after;
         };
         if (preview) {
-            if (await host.exists(path)) append(await host.readText(path));
+            append((await host.exists(path)) ? await host.readText(path) : header);
             continue;
         }
-        if (await host.exists(path)) await host.processText(path, append);
-        else await host.createText(path, append(header));
+        const write = async () => {
+            if (await host.exists(path)) await host.processText(path, append);
+            else await host.createText(path, append(header));
+        };
+        // A file provider can reject a write even after persisting it. Retry this month
+        // only, re-reading the latest file and de-duplicating entries by card and time.
+        try {
+            await write();
+        } catch (error) {
+            if (error instanceof ImportLogConflict) throw error;
+            await write();
+        }
         const saved = new Set(
             ReviewLogStore.parseFile(await host.readText(path)).map(serializeEntry),
         );
         if (!group.every((e) => saved.has(serializeEntry(e))))
-            throw new Error("Could not verify review history in " + path);
+            throw new Error(t("ANKI_PROGRESS_VERIFY_LOG", { path }));
     }
 }

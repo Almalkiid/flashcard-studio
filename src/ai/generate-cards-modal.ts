@@ -191,7 +191,7 @@ export class GenerateCardsModal extends Modal {
         if (this.pdf) {
             const excerpt = form.createEl("label", { cls: "fs-ai-field" });
             excerpt.createSpan({
-                text: "Check the extracted text, especially formulas and columns. Generate sends this text and your instructions. The PDF file stays on your device.",
+                text: t("STUDY_HELP_PDF_REVIEW", { generate: t("AI_GENERATE") }),
             });
             const input = excerpt.createEl("textarea", {
                 cls: "fs-ai-input",
@@ -230,7 +230,7 @@ export class GenerateCardsModal extends Modal {
 
         if (this.pdf) {
             form.createDiv({
-                text: "Approved cards will go into a new note beside the PDF, with a link to the first selected page.",
+                text: t("STUDY_HELP_PDF_NOTE"),
             });
         } else this.renderDestinationField(form);
 
@@ -391,7 +391,7 @@ export class GenerateCardsModal extends Modal {
             ai.model !== this.shownProvider.model
         ) {
             this.error = {
-                message: "The AI settings changed. Check the destination before sending.",
+                message: t("STUDY_HELP_AI_CHANGED"),
                 settings: false,
             };
             this.render();

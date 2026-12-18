@@ -1,0 +1,40 @@
+name: Obsidian study smoke tests
+
+on:
+    workflow_dispatch:
+    pull_request:
+        paths:
+            - ".github/workflows/study-smoke.yml"
+            - "src/smart-study/**"
+            - "src/ui/smart-study/**"
+            - "tests/e2e/specs/smart-study.e2e.ts"
+
+permissions:
+    contents: read
+
+jobs:
+    study:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: pnpm/action-setup@v6
+              with:
+                  run_install: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: "24"
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - name: Exercise the plugin with disposable desktop and mobile vaults
+              env:
+                  WDIO_MAX_INSTANCES: "1"
+              run: |
+                  node esbuild.config.mjs production
+                  node tests/e2e/stage-plugin.mjs
+                  xvfb-run -a pnpm exec wdio run ./wdio.conf.mts \
+                    --spec ./tests/e2e/specs/smoke.e2e.ts \
+                    --spec ./tests/e2e/specs/smart-study.e2e.ts \
+                    --spec ./tests/e2e/specs/anki-sync.e2e.ts

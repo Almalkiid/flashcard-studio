@@ -5,7 +5,7 @@ import { Deck } from "src/data/decks/deck";
 import { buildApkg, buildTextExport, ExportSummary } from "src/import-export/anki-exporter";
 import { sanitizeFileName } from "src/import-export/deck-note";
 import { ankiDeckName, collectExportNotes } from "src/import-export/export-collector";
-import { summariseExport } from "src/import-export/format-result";
+import { countOf, summariseExport } from "src/import-export/format-result";
 import { ObsidianVaultHost } from "src/import-export/obsidian-vault-host";
 import { loadSql } from "src/import-export/sql-loader";
 import { showResultView } from "src/import-export/ui/result-view";
@@ -112,10 +112,8 @@ export class AnkiExportModal extends Modal {
             });
 
         this.progressSetting = new Setting(contentEl)
-            .setName("Include review progress")
-            .setDesc(
-                "For personal use only. Includes due dates and private answer history for supported cards. Leave off to share a deck.",
-            )
+            .setName(t("ANKI_PROGRESS_EXPORT"))
+            .setDesc(t("ANKI_PROGRESS_EXPORT_DESC"))
             .addToggle((toggle) =>
                 toggle.setValue(false).onChange((value) => (this.withProgress = value)),
             );
@@ -218,19 +216,20 @@ export class AnkiExportModal extends Modal {
             if (summary.migration) {
                 const { schedules, reviews, unsupported, omittedRows, estimated } =
                     summary.migration;
-                result.details.unshift(
-                    schedules + " due dates and " + reviews + " past answers included.",
-                );
+                result.details.unshift(t("ANKI_PROGRESS_INCLUDED", { schedules, reviews }));
                 if (unsupported)
                     result.details.push(
-                        unsupported +
-                            " cards exported without progress because the state, image masks or card IDs could not be mapped safely.",
+                        t("ANKI_PROGRESS_EXPORT_UNSUPPORTED", {
+                            cards: countOf(unsupported, "ANKI_UNIT_CARDS"),
+                        }),
                     );
-                if (omittedRows) result.details.push("History rows excluded: " + omittedRows);
+                if (omittedRows)
+                    result.details.push(t("ANKI_PROGRESS_EXPORT_OMITTED", { count: omittedRows }));
                 if (estimated)
                     result.details.push(
-                        estimated +
-                            " FSRS-7 cards carry their 90% stability and difficulty without the two memory traces.",
+                        t("ANKI_PROGRESS_TRACES", {
+                            cards: countOf(estimated, "ANKI_UNIT_CARDS"),
+                        }),
                     );
             }
             this.tell([result.headline, ...result.details.slice(0, 1)].join(" "));

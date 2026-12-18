@@ -3,6 +3,7 @@ import { CardType } from "src/data/data-structures/card/question";
 import type { Deck } from "src/data/decks/deck";
 import type { StudioSettings } from "src/data/settings-model";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
+import { t } from "src/lang/translate";
 import { ReviewItemState } from "src/scheduling/schedule/review-item";
 import { cyrb53 } from "src/utils/hash";
 
@@ -47,10 +48,7 @@ function pairKey(pair: { front: string; back: string }): string {
 }
 
 export function packFromDeck(deck: Deck, name: string): { pack: DeckPack; skipped: number } {
-    if (!validName(name))
-        throw new Error(
-            "Use up to 50 letters, numbers, spaces, hyphens or underscores for the pack name.",
-        );
+    if (!validName(name)) throw new Error(t("STUDY_SHARE_NAME"));
     const pack: DeckPack = { format: FORMAT, version: 1, name, cards: [] };
     const seen = new Set<string>();
     const cards = new Set(deck.getFlattenedReviewItemArray(ReviewItemState.AnyItem, true));
@@ -73,15 +71,13 @@ export function packFromDeck(deck: Deck, name: string): { pack: DeckPack; skippe
         seen.add(pairKey(pair));
         pack.cards.push(pair);
     }
-    if (pack.cards.length === 0)
-        throw new Error("This deck contains no suitable plain text cards.");
-    if (pack.cards.length > MAX_CARDS)
-        throw new Error("Choose a smaller deck with up to 1,000 cards.");
+    if (pack.cards.length === 0) throw new Error(t("STUDY_SHARE_EMPTY_PACK"));
+    if (pack.cards.length > MAX_CARDS) throw new Error(t("STUDY_SHARE_MAX_CARDS"));
     return { pack, skipped: cards.size - pack.cards.length };
 }
 
 export function readPack(text: string): DeckPack {
-    if (text.length > PACK_SIZE_LIMIT) throw new Error("This deck pack is too large.");
+    if (text.length > PACK_SIZE_LIMIT) throw new Error(t("STUDY_SHARE_OVERSIZE"));
     const value: unknown = JSON.parse(text);
     if (
         !isRecord(value) ||
@@ -92,10 +88,10 @@ export function readPack(text: string): DeckPack {
         !value.cards.length ||
         value.cards.length > MAX_CARDS
     )
-        throw new Error("Invalid deck pack or unsupported version.");
+        throw new Error(t("STUDY_SHARE_INVALID_PACK"));
     const cards = value.cards.map((card: unknown, index) => {
         if (!isRecord(card) || !plain(card.front) || !plain(card.back))
-            throw new Error(`Card ${index + 1} is not a plain question and answer.`);
+            throw new Error(t("STUDY_SHARE_PLAIN", { number: index + 1 }));
         return { front: card.front, back: card.back };
     });
     return { format: FORMAT, version: 1, name: value.name, cards };
@@ -112,14 +108,17 @@ export function planPackImport(pack: DeckPack, root: Deck, settings: StudioSetti
         cards.push({ kind: "basic", front: pair.front, back: pair.back });
         seen.add(pairKey(pair));
     }
-    if (!cards.length) throw new Error("Every card in this pack is already in your vault.");
+    if (!cards.length) throw new Error(t("STUDY_SHARE_ALL_DUPLICATES"));
     const problem = appendProblem(cards, settings);
-    if (problem) throw new Error(`Card ${problem.index + 1} cannot be written. ${problem.message}`);
+    if (problem)
+        throw new Error(
+            t("STUDY_SHARE_WRITE", { number: problem.index + 1, reason: problem.message }),
+        );
     const name = pack.name.replace(/ +/g, "-");
     let tag = "";
     if (!settings.convertFoldersToDecks) {
         const rootTag = settings.flashcardTags.find((s) => /^#[\p{L}\p{M}\p{N}_/-]+$/u.test(s));
-        if (!rootTag) throw new Error("Choose a flashcard tag in settings first.");
+        if (!rootTag) throw new Error(t("STUDY_SHARE_TAG"));
         tag = `${rootTag.replace(/\/+$/, "")}/Shared/${name}\n\n`;
     }
     const content = tag + formatGeneratedCards(cards, settings) + "\n";

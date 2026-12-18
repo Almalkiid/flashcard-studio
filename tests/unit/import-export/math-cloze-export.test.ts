@@ -29,6 +29,30 @@ const convert = (source: string) => convertClozesToAnki(source, settings.clozePa
 beforeAll(() => unitTestSetupStandardDataStoreAlgorithm(settings));
 
 describe("math cloze export (#84)", () => {
+    test("mixed clozes keep pre-macro package guids while exporting every deletion", async () => {
+        // Same vault text and ids as an export made by the previous converter.
+        const source = [
+            "#flashcards/Spanish",
+            "$x=\\cloze{2}{root}$ and ==answer==",
+            "==Country== $\\cloze{2}$",
+            "==Country== $\\cloze{2}$",
+            "$x=\\cloze{2}{root}$ and ==answer==\n<!--anki:pinned-->",
+        ].join("\n\n");
+        const deck = await deckFromText(source, settings);
+        const guids = ["cw-12ca3dad39cfe3", "cw-19a00ed68875ae", "cw-19a00ed68875ae-2", "pinned"];
+        const host = { resolve: (): string | null => null, read: async () => new Uint8Array() };
+        const SQL = await loadSql();
+        for (const personal of [false, true]) {
+            const { notes } = await collectExportNotes(deck, settings, personal);
+            expect(notes.map((n) => n.guid)).toEqual(guids);
+            expect(notes[0].front).toBe("$x={{c2::2::root}}$ and {{c1::answer}}");
+            expect(notes[1].front).toBe("{{c1::Country}} ${{c2::2}}$");
+            const { bytes } = await buildApkg(notes, host, SQL, personal ? [] : undefined);
+            const pack = await openAnkiPackage(bytes, SQL);
+            expect(pack.notes.map((n) => n.guid)).toEqual(guids);
+        }
+    });
+
     test("the inline formula and multiline matrix become real cards in both export formats", async () => {
         const matrix =
             "\\begin{bmatrix}\n1 \\\\\n2\n\\end{bmatrix}+\\begin{bmatrix}\n3 \\\\\n4 \\\\\n\\end{bmatrix}= ";

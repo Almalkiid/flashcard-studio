@@ -4,18 +4,19 @@ import { parseMultipleChoice } from "src/data/data-structures/card/questions/mul
 import { TICKS_PER_DAY } from "src/data/formats";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import type { ExamItem, ExamResult } from "src/exam/exam";
+import { t } from "src/lang/translate";
 import { placeKey } from "src/scheduling/custom-study";
 
 export const REPAIR_WINDOW = 30 * TICKS_PER_DAY;
 export const EXAM_LIMIT = 20;
 
 export const categories = {
-    conflict: "Different answers",
-    confusion: "Repeated wrong answers",
-    missed: "Difficult cards",
-    duplicate: "Possible duplicates",
-    split: "Long answers",
-};
+    conflict: "STUDY_HELP_CONFLICT",
+    confusion: "STUDY_HELP_CONFUSION",
+    missed: "STUDY_HELP_MISSED",
+    duplicate: "STUDY_HELP_DUPLICATE",
+    split: "STUDY_HELP_SPLIT",
+} as const;
 export type RepairKind = keyof typeof categories;
 
 export interface Finding {
@@ -90,12 +91,9 @@ function splitAdvice(card: Card): Finding | null {
         card,
         evidence:
             bullets.length >= 3
-                ? `The answer includes ${bullets.length} list items.`
-                : `The answer has ${answer.length} characters.`,
-        suggestion:
-            bullets.length >= 3
-                ? "Try a separate question for each item. Keep the original list as a summary."
-                : "Try keeping one fact on the back and moving the explanation into the note.",
+                ? t("STUDY_HELP_ITEMS", { count: bullets.length })
+                : t("STUDY_HELP_CHARACTERS", { count: answer.length }),
+        suggestion: bullets.length >= 3 ? t("STUDY_HELP_ITEM_ADVICE") : t("STUDY_HELP_LONG_ADVICE"),
     };
 }
 
@@ -144,8 +142,8 @@ export function repairFindings(
                 kind: "confusion",
                 card,
                 other: other && other !== card ? other : undefined,
-                evidence: `You answered “${label}” incorrectly in ${mistake.count} exams.`,
-                suggestion: "Add a contrast question. What clue rules out this answer?",
+                evidence: t("STUDY_HELP_REPEATED", { answer: label, count: mistake.count }),
+                suggestion: t("STUDY_HELP_CONTRAST_ADVICE"),
             });
         } else if (card.meta.leech || count >= 2) {
             groups.missed.push({
@@ -153,10 +151,9 @@ export function repairFindings(
                 card,
                 evidence:
                     count >= 2
-                        ? `Rated Again on ${count} reviews in 30 days.`
-                        : "Marked as a leech.",
-                suggestion:
-                    "Add a cue that distinguishes this concept, or practise the prerequisite first.",
+                        ? t("STUDY_HELP_AGAIN", { again: t("AGAIN"), count })
+                        : t("STUDY_HELP_LEECH"),
+                suggestion: t("STUDY_HELP_CUE"),
             });
         }
 
@@ -172,9 +169,8 @@ export function repairFindings(
                 kind: "duplicate",
                 card,
                 other: same,
-                evidence: "Both the prompt and the answer match.",
-                suggestion:
-                    "Check the two sources before retiring a copy. The cards may have different histories.",
+                evidence: t("STUDY_HELP_MATCH"),
+                suggestion: t("STUDY_HELP_HISTORY_ADVICE"),
             });
             continue;
         }
@@ -184,8 +180,8 @@ export function repairFindings(
                 kind: "conflict",
                 card,
                 other: first.value,
-                evidence: "These cards ask the same question with different backs.",
-                suggestion: "Compare the answers and add the missing context to each prompt.",
+                evidence: t("STUDY_HELP_DIFFERENT"),
+                suggestion: t("STUDY_HELP_CONTEXT_ADVICE"),
             });
         }
         variants.set(back, card);

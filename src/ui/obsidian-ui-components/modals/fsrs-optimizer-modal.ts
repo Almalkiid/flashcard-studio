@@ -92,22 +92,19 @@ export class FsrsOptimizerModal extends Modal {
     private renderCalibrationForm(): void {
         const { contentEl } = this;
         const current = calibrationOf(this.plugin.dataManager.data.settings.fsrs7Calibration);
-        contentEl.createEl("h3", { text: "FSRS-7 recall calibration" });
+        contentEl.createEl("h3", { text: t("CALIBRATION_TITLE") });
         contentEl.createEl("p", {
-            text:
-                "Fit one correction across all decks using at least " +
-                MIN_CALIBRATION_REVIEWS +
-                " reviews at least 12 hours apart per card. The most recent 20% test the result. This runs on your device.",
+            text: t("CALIBRATION_DESCRIPTION", { min: MIN_CALIBRATION_REVIEWS }),
         });
         const row = new Setting(contentEl)
             .setName(
                 current === 1
-                    ? "Default recall curve"
-                    : "Personal recall exponent " + current.toFixed(2),
+                    ? t("CALIBRATION_DEFAULT")
+                    : t("CALIBRATION_PERSONAL", { factor: current.toFixed(2) }),
             )
             .addButton((button) =>
                 button
-                    .setButtonText("Check my recall")
+                    .setButtonText(t("CALIBRATION_CHECK"))
                     .setCta()
                     .setClass("fs-calibration-run")
                     .onClick(() => void this.runCalibration(current)),
@@ -115,14 +112,14 @@ export class FsrsOptimizerModal extends Modal {
         if (current !== 1) {
             row.addButton((button) =>
                 button
-                    .setButtonText("Reset calibration")
+                    .setButtonText(t("CALIBRATION_RESET"))
                     .setClass("fs-calibration-reset")
                     .onClick(() => this.saveCalibration(button, 1)),
             );
         }
-        contentEl.createEl("h3", { text: "FSRS-6 parameters" });
+        contentEl.createEl("h3", { text: t("CALIBRATION_FSRS6_TITLE") });
         contentEl.createEl("p", {
-            text: "The optimizer below only affects cards using FSRS-6.",
+            text: t("CALIBRATION_FSRS6_DESC"),
         });
     }
 
@@ -140,7 +137,7 @@ export class FsrsOptimizerModal extends Modal {
             this.showMessage(t("OPTIMIZER_LOADING"));
             const entries = await this.plugin.dataManager.reviewLog.readAll();
             if (this.closed) return;
-            this.showMessage("Checking FSRS-7 recall against later reviews…");
+            this.showMessage(t("CALIBRATION_RUNNING"));
             await letScreenPaint();
             if (this.closed) return;
             const result = await calibrateFsrs7(entries, current, async () => {
@@ -166,66 +163,48 @@ export class FsrsOptimizerModal extends Modal {
         if (result.status !== "tested") {
             this.showMessage(
                 result.status === "sparse"
-                    ? "Found " +
-                          result.count +
-                          " of " +
-                          MIN_CALIBRATION_REVIEWS +
-                          " required reviews at least 12 hours after the preceding answer. Keep reviewing and try again later."
-                    : "The earlier and later reviews need more distinct cards, dates, correct answers or misses for a reliable comparison.",
+                    ? t("CALIBRATION_SPARSE", { count: result.count, min: MIN_CALIBRATION_REVIEWS })
+                    : t("CALIBRATION_UNBALANCED"),
                 "fs-optimizer-too-few",
             );
             this.addCloseButton();
             return;
         }
         this.showMessage(
-            "Fitted on " +
-                result.training +
-                " earlier reviews. Tested on " +
-                result.heldOut +
-                " later reviews.",
+            t("CALIBRATION_SUMMARY", { training: result.training, heldOut: result.heldOut }),
             "fs-optimizer-summary",
         );
         const { contentEl } = this;
         const percent = (value: number) => (100 * value).toFixed(1) + "%";
         contentEl.createEl("p", {
-            text:
-                "On the later reviews, you remembered " +
-                percent(result.observed) +
-                ". The current curve predicted " +
-                percent(result.currentMean) +
-                " on average and the proposed curve predicted " +
-                percent(result.candidateMean) +
-                ".",
+            text: t("CALIBRATION_OBSERVED", {
+                observed: percent(result.observed),
+                current: percent(result.currentMean),
+                proposed: percent(result.candidateMean),
+            }),
         });
         contentEl.createEl("p", {
-            text:
-                t("OPTIMIZER_LOG_LOSS") +
-                " (lower is better) · " +
-                t("OPTIMIZER_CURRENT") +
-                " " +
-                result.currentLoss.toFixed(4) +
-                " · Proposed " +
-                result.candidateLoss.toFixed(4) +
-                " · Default " +
-                result.defaultLoss.toFixed(4),
+            text: t("CALIBRATION_LOSS", {
+                current: result.currentLoss.toFixed(4),
+                proposed: result.candidateLoss.toFixed(4),
+                baseline: result.defaultLoss.toFixed(4),
+            }),
         });
         if (!result.recommended) {
             contentEl.createEl("p", {
-                text: "No clear improvement on later reviews. Your settings stay unchanged.",
+                text: t("CALIBRATION_UNCHANGED"),
             });
             this.addCloseButton();
             return;
         }
-        const change = result.candidate > result.current ? "shorter" : "longer";
         contentEl.createEl("p", {
-            text:
-                "Changing the recall exponent from " +
-                result.current.toFixed(2) +
-                " to " +
-                result.candidate.toFixed(2) +
-                " generally gives " +
-                change +
-                " intervals for future FSRS-7 reviews in every deck. Existing due dates stay unchanged.",
+            text: t(
+                result.candidate > result.current ? "CALIBRATION_SHORTER" : "CALIBRATION_LONGER",
+                {
+                    from: result.current.toFixed(2),
+                    to: result.candidate.toFixed(2),
+                },
+            ),
         });
         new Setting(contentEl)
             .addButton((button) =>
