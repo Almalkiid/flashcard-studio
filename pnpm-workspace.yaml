@@ -13,7 +13,6 @@ allowBuilds:
     geckodriver: false
 
 minimumReleaseAgeExclude:
-    - cross-spawn@6.0.6
     - serialize-javascript@7.0.5
     - js-yaml@3.15.2
     - fast-uri@3.1.8
@@ -32,7 +31,8 @@ onlyBuiltDependencies:
 
 overrides:
     basic-ftp@<=6.2.0: ^6.2.1
-    cross-spawn@<6.0.6: ^6.0.6
+    cross-spawn@<6.0.8: ^6.0.10
+    cross-spawn@>=7.0.0 <7.1.1: ^7.1.2
     fflate@>=0.8.0 <0.8.4: 0.8.4
     # These validator and glob versions support the minimatch 11 API.
     eslint-plugin-json-schema-validator@5.1.0: 5.5.1
@@ -42,6 +42,12 @@ overrides:
     serialize-javascript@<=7.0.2: ^7.0.3
     serialize-javascript@>=5.0.0 <7.0.5: ^7.0.5
     shell-quote@>=1.8.4 <1.11.0: ^1.11.0
+    # Keep security overrides scoped to the development tools that need them.
+    "@wdio/utils@9.32.0>@puppeteer/browsers": 3.3.3
+    css-what@6.2.2: 8.1.0
+    mocha@10.8.2>glob: 14.0.7
+    test-exclude@6.0.0: 7.0.1
+    wdio-obsidian-service@3.2.1>tar: 8.1.9
 
 patchedDependencies:
     clozecraft: patches/clozecraft.patch
