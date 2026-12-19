@@ -200,6 +200,8 @@ Open **Smart study** from the home screen or the command palette, and choose a d
 - **Check concept** asks up to ten fresh exam questions on one concept, without changing any schedule. Mark an answer **Sure** or **Unsure**, so a confident mistake stands out.
 - **Study tutor**, in the card menu after you reveal a card, explains it, compares it with a similar idea, writes a practice question or suggests a rewrite, using your own AI provider.
 - **Card repair** lists duplicate or conflicting prompts, frequent misses, confusing choices and leeches, so you can fix the source notes.
+- **Cards from a PDF.** Open a PDF with selectable text, run **Generate cards from PDF**, choose up to ten pages, and check the cards before they are saved. The text is extracted on your device.
+- **Study Studio and Test Prep Studio backups** add their answers to the evidence for each concept. The file stays on your device and is never changed.
 - **Typed numbers** with `@num` accept answers within a tolerance and with matching units, such as `981 cm/s^2` for `9.81 m/s²`.
 
 See [Smart study](docs/docs/smart-study.md).
