@@ -80,8 +80,7 @@ mode: hide-all
 question: Name the labelled chamber
 mask: a1 rect 0.1250 0.3000 0.1800 0.0950 | Left ventricle
 mask: b2 ellipse 0.5500 0.2200 0.1400 0.0800 |
-````
-
+```
 ````
 
 - Every mask is one card. Coordinates are fractions of the picture, so the masks fit it at any size.
@@ -98,16 +97,16 @@ mask: b2 ellipse 0.5500 0.2200 0.1400 0.0800 |
 
 Run **Flashcard Studio: Review flashcards from all notes** from the command palette, or click the ribbon icon. Rate each card **Again**, **Hard**, **Good** or **Easy**. After an answer, a toast shows when you will see the card again, with an **Undo** button.
 
-| Key | Action |
-| --- | --- |
-| Space or Enter | Show answer, then Good |
-| 1, 2, 3, 4 | Again, Hard, Good, Easy (Anki keys) |
-| Ctrl/Cmd + Z, or U | Undo last answer |
-| - | Bury until tomorrow |
-| @ | Suspend |
-| Ctrl/Cmd + 1 to 7 | Flag (red, orange, green, blue, pink, turquoise, purple) |
-| S | Skip |
-| E | Edit the card (desktop) |
+| Key                | Action                                                   |
+| ------------------ | -------------------------------------------------------- |
+| Space or Enter     | Show answer, then Good                                   |
+| 1, 2, 3, 4         | Again, Hard, Good, Easy (Anki keys)                      |
+| Ctrl/Cmd + Z, or U | Undo last answer                                         |
+| -                  | Bury until tomorrow                                      |
+| @                  | Suspend                                                  |
+| Ctrl/Cmd + 1 to 7  | Flag (red, orange, green, blue, pink, turquoise, purple) |
+| S                  | Skip                                                     |
+| E                  | Edit the card (desktop)                                  |
 
 The number keys follow **Answer keys** in the settings. **Anki** (1 Again, 2 Hard, 3 Good, 4 Easy) is the default for new installs. **Original** (1 Hard, 2 Good, 3 Easy, 0 Reset the card) is the layout of the Spaced Repetition plugin, and existing installs keep it until you change the setting.
 
@@ -131,12 +130,13 @@ A card whose answer is a task list with at least two items, at least one of them
 ```markdown
 Which body sets the internal audit charter?
 ?
+
 - [ ] The CAE
 - [x] The board
 - [ ] External auditors
 - [ ] Senior management
-Explanation: the board approves the charter (Standard 6.2).
-````
+      Explanation: the board approves the charter (Standard 6.2).
+```
 
 Lines after the list are the explanation, shown after you answer. Text before the list stays above the options. In the Spaced Repetition plugin this is an ordinary card, so your notes keep working there.
 
