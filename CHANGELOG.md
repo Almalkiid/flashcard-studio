@@ -2,6 +2,13 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- Changing the Anki sync settings, or turning the plugin off and on, while a sync was running could start a second sync alongside it and add a card to Anki twice. Syncs now always run one at a time, also while the open Anki profile is being linked.
+- Turning the Anki sync off no longer makes one more sync when one was waiting.
+
 ## [0.29.0]
 
 ### Added

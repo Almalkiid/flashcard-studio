@@ -5,7 +5,7 @@
 import { DataAdapter } from "obsidian";
 
 import { AnkiConnect } from "src/anki-sync/anki-connect";
-import { RunnerStatus, SyncRunner } from "src/anki-sync/sync-runner";
+import { RunnerStatus, SyncLock, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
 import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
@@ -122,7 +122,7 @@ export function linkedNotesOf(vault: MemoryVault, current: StudioSettings): stri
 export function setup(
     files: Record<string, string>,
     over: Partial<StudioSettings> = {},
-    reuse?: { fake: FakeAnki; vault: MemoryVault; store: SyncStateStore },
+    reuse?: { fake: FakeAnki; vault: MemoryVault; store: SyncStateStore; lock?: SyncLock },
 ) {
     const fake = reuse?.fake ?? new FakeAnki();
     const vault = reuse?.vault ?? new MemoryVault();
@@ -138,6 +138,7 @@ export function setup(
     const written: string[][] = [];
     let conversions = 0;
     const runner = new SyncRunner({
+        lock: reuse?.lock,
         client: new AnkiConnect("http://127.0.0.1:8765", fake.request),
         settings: () => ({ ...settings, ...over }),
         store,
