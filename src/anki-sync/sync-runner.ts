@@ -141,7 +141,30 @@ export interface SyncReport {
 }
 
 /** What the runner needs from the plugin; tests pass in-memory ones. */
+/**
+ * Sync jobs (passes and the panel's choices), one at a time. The plugin gives every runner it makes the same lock, so
+ * a runner made when the settings change never syncs while an older runner's pass still runs.
+ */
+export class SyncLock {
+    private tail: Promise<void> = Promise.resolve();
+
+    /** Runs `job` after every job given before it. */
+    run<T>(job: () => Promise<T>): Promise<T> {
+        const result = this.tail.then(job);
+        const settle = (): void => undefined;
+        this.tail = result.then(settle, settle);
+        return result;
+    }
+
+    /** Settles when the jobs given so far have ended. */
+    idle(): Promise<void> {
+        return this.tail;
+    }
+}
+
 export interface SyncRunnerHost {
+    /** Shared by the runners that sync the same vault; a runner without one has its own. */
+    lock?: SyncLock;
     client: AnkiConnect;
     settings(): StudioSettings;
     store: Pick<SyncStateStore, "load" | "save" | "linkedProfile" | "setLinkedProfile">;
@@ -468,8 +491,8 @@ export async function listDeckNotes(
 export class SyncRunner {
     private readonly listeners = new Set<(status: RunnerStatus) => void>();
     private readonly reportListeners = new Set<(report: SyncReport) => void>();
-    /** Passes and the panel's choices, one at a time: each waits for the one before. */
-    private lock: Promise<void> = Promise.resolve();
+    /** Passes and the panel's choices, one at a time: each waits for the one before, in any runner on this lock. */
+    private readonly lock: SyncLock;
     private running: Promise<SyncReport> | null = null;
     private queued: Promise<SyncReport> | null = null;
     private started = false;
@@ -552,7 +575,9 @@ export class SyncRunner {
     lastReportAt = 0;
     status: RunnerStatus | null = null;
 
-    constructor(private readonly host: SyncRunnerHost) {}
+    constructor(private readonly host: SyncRunnerHost) {
+        this.lock = host.lock ?? new SyncLock();
+    }
 
     /** Calls `listener` on every status change; returns the function that stops it. */
     onStatus(listener: (status: RunnerStatus) => void): () => void {
@@ -586,7 +611,7 @@ export class SyncRunner {
 
     /** Settles when no pass is running or waiting to run (a replaced runner's passes end before the new one starts). */
     async idle(): Promise<void> {
-        await Promise.all([this.running, this.queued, this.lock]);
+        await Promise.all([this.running, this.queued, this.lock.idle()]);
     }
 
     /** A note was changed: if it holds linked cards, a pass runs 5 s after its last change. */
@@ -641,10 +666,7 @@ export class SyncRunner {
     }
 
     private exclusive<T>(job: () => Promise<T>): Promise<T> {
-        const result = this.lock.then(job);
-        const settle = (): void => undefined;
-        this.lock = result.then(settle, settle);
-        return result;
+        return this.lock.run(job);
     }
 
     /**

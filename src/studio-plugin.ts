@@ -13,7 +13,7 @@ import { Extension } from "@codemirror/state";
 import { getAllTags, getLanguage, Notice, Platform, Plugin } from "obsidian";
 
 import { AnkiConnect, checkConnection } from "src/anki-sync/anki-connect";
-import { SyncRunner } from "src/anki-sync/sync-runner";
+import { SyncLock, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
@@ -67,6 +67,8 @@ export default class FlashcardStudioPlugin extends Plugin {
     private _reminderManager: ReminderManager | null = null;
     /** The two-way Anki sync, while it is on (desktop app only). */
     private ankiSync: SyncRunner | null = null;
+    /** Every Anki sync runner of this plugin syncs under this lock, so an old runner's pass never overlaps a new one's. */
+    private readonly ankiSyncLock = new SyncLock();
     private unloaded = false;
     /** Set when data.json was read again before the plugin was ready: the effects are redone once it is. */
     private settingsReloadedBeforeReady = false;
@@ -249,6 +251,7 @@ export default class FlashcardStudioPlugin extends Plugin {
         if (!settings.ankiSyncEnabled) return;
         const vault = new ObsidianVaultHost(this.app);
         const runner = new SyncRunner({
+            lock: this.ankiSyncLock,
             client: new AnkiConnect(settings.ankiConnectUrl),
             settings: () => data.settingsManager.settings,
             store: this.ankiSyncStore(),

@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- Changing the Anki sync settings while a sync was running could start a second sync alongside it and add a card to Anki twice. Syncs now always run one at a time.
+
 ## [0.29.0]
 
 ### Added
