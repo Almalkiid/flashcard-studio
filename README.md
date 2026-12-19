@@ -22,11 +22,13 @@ Flashcard Studio turns the Markdown you already write into spaced repetition fla
 - **Know where you are weak.** The statistics rank your decks by how well you remembered them in the last 30 days, against your target, and the home screen puts the weakest one first with one tap to study it.
 - **Fix mistakes while they are fresh.** At the end of a session, **Review mistakes** goes over exactly the cards you missed.
 - **Practise like the real thing.** Exams with a timer from your multiple choice cards, or all your cards, from decks or the notes you choose, with a question map, a score against your pass mark and the score of each deck, progress that survives closing the tab, and one tap to study what you missed.
-- **[Smart study](docs/docs/smart-study.md).** Plan around the time you have and your exam date, check a concept on fresh questions, and investigate confident mistakes.
+- **[Smart study](#smart-study).** Plan around the time you have and your exam date, check a concept on fresh questions, investigate confident mistakes, and ask a study tutor about a card.
 - **Anki's scheduling.** FSRS-7 or FSRS-6, with learning steps, Anki's learn ahead limit, daily limits, custom study, and an optimizer that fits FSRS to your own reviews.
 - **Full control.** Undo, suspend, bury, flags and leeches, and a card info screen with every review of a card.
 - **Cards written for you.** Generate cards from a note with your own AI provider (Anthropic, OpenAI, Gemini, DeepSeek, Mistral, xAI, OpenRouter or a local model), look them over, and add only the ones you want.
-- **Bring your Anki decks.** Import `.apkg` and text files with their media and decks, and export back to Anki.
+- **[Two-way Anki sync](#sync-with-anki).** Keep chosen decks the same in Anki and Obsidian: edit in either, and the change reaches the other side.
+- **[Bring your Anki decks](#import-and-export).** Import `.apkg` and text files with their media and decks, export back to Anki, and take your review progress with you.
+- **[In your language](#languages).** The whole plugin, settings included, in 15 languages.
 - **Your data stays yours.** Cards and schedules are plain text in your notes, and the review history is plain files that sync between devices without conflicts.
 - **Light and dark, desktop and phone.**
 
@@ -78,8 +80,7 @@ mode: hide-all
 question: Name the labelled chamber
 mask: a1 rect 0.1250 0.3000 0.1800 0.0950 | Left ventricle
 mask: b2 ellipse 0.5500 0.2200 0.1400 0.0800 |
-````
-
+```
 ````
 
 - Every mask is one card. Coordinates are fractions of the picture, so the masks fit it at any size.
@@ -96,16 +97,16 @@ mask: b2 ellipse 0.5500 0.2200 0.1400 0.0800 |
 
 Run **Flashcard Studio: Review flashcards from all notes** from the command palette, or click the ribbon icon. Rate each card **Again**, **Hard**, **Good** or **Easy**. After an answer, a toast shows when you will see the card again, with an **Undo** button.
 
-| Key | Action |
-| --- | --- |
-| Space or Enter | Show answer, then Good |
-| 1, 2, 3, 4 | Again, Hard, Good, Easy (Anki keys) |
-| Ctrl/Cmd + Z, or U | Undo last answer |
-| - | Bury until tomorrow |
-| @ | Suspend |
-| Ctrl/Cmd + 1 to 7 | Flag (red, orange, green, blue, pink, turquoise, purple) |
-| S | Skip |
-| E | Edit the card (desktop) |
+| Key                | Action                                                   |
+| ------------------ | -------------------------------------------------------- |
+| Space or Enter     | Show answer, then Good                                   |
+| 1, 2, 3, 4         | Again, Hard, Good, Easy (Anki keys)                      |
+| Ctrl/Cmd + Z, or U | Undo last answer                                         |
+| -                  | Bury until tomorrow                                      |
+| @                  | Suspend                                                  |
+| Ctrl/Cmd + 1 to 7  | Flag (red, orange, green, blue, pink, turquoise, purple) |
+| S                  | Skip                                                     |
+| E                  | Edit the card (desktop)                                  |
 
 The number keys follow **Answer keys** in the settings. **Anki** (1 Again, 2 Hard, 3 Good, 4 Easy) is the default for new installs. **Original** (1 Hard, 2 Good, 3 Easy, 0 Reset the card) is the layout of the Spaced Repetition plugin, and existing installs keep it until you change the setting.
 
@@ -129,12 +130,13 @@ A card whose answer is a task list with at least two items, at least one of them
 ```markdown
 Which body sets the internal audit charter?
 ?
+
 - [ ] The CAE
 - [x] The board
 - [ ] External auditors
 - [ ] Senior management
-Explanation: the board approves the charter (Standard 6.2).
-````
+      Explanation: the board approves the charter (Standard 6.2).
+```
 
 Lines after the list are the explanation, shown after you answer. Text before the list stays above the options. In the Spaced Repetition plugin this is an ordinary card, so your notes keep working there.
 
@@ -190,6 +192,33 @@ The results show your score against the pass mark, the time taken, the score of 
 When AI is set up for card generation, the setup also offers **AI checks typed answers** (with **All cards**). When you submit, each typed answer that does not match exactly gets the same check as **Check meaning with AI** in a review: its question, the expected answer and what you typed are sent to your provider, and nothing else; with the option off nothing is sent. An answer with the same meaning counts as right in the score. A different meaning, an AI that cannot decide, or a check that fails or takes longer than 10 seconds leaves it wrong. The progress shows while it checks, and **Show results now** stops waiting: an answer whose check was not sent yet says so, and one sent with no reply yet says it got no verdict. The results and the exam's file show the AI's verdict and reason for every answer it checked. The answers only go to the provider the setup named when the exam started: if you change it before you submit, nothing is sent and every typed answer keeps its exact mark. A retake, or the setup that starts from your last exam, has the option on only while the same provider is set up. The label of an image occlusion card is never sent.
 
 Each exam is saved as one plain file in `Flashcard Studio/Exams/`, for example `2026-09-30 1405 exam.md`: a summary table, and one JSON line for each question. The setup lists your last five exams and starts from the last one, so a retake is one press of **Start exam**.
+
+## Smart study
+
+Open **Smart study** from the home screen or the command palette, and choose a deck, the minutes you have and, if you like, an exam date. The plan favours weak concepts, low recall and overdue cards, and tells you if today's pace looks out of reach.
+
+- **Check concept** asks up to ten fresh exam questions on one concept, without changing any schedule. Mark an answer **Sure** or **Unsure**, so a confident mistake stands out.
+- **Study tutor**, in the card menu after you reveal a card, explains it, compares it with a similar idea, writes a practice question or suggests a rewrite, using your own AI provider.
+- **Card repair** lists duplicate or conflicting prompts, frequent misses, confusing choices and leeches, so you can fix the source notes.
+- **Cards from a PDF.** Open a PDF with selectable text, run **Generate cards from PDF**, choose up to ten pages, and check the cards before they are saved. The text is extracted on your device.
+- **Study Studio and Test Prep Studio backups** add their answers to the evidence for each concept. The file stays on your device and is never changed.
+- **Typed numbers** with `@num` accept answers within a tolerance and with matching units, such as `981 cm/s^2` for `9.81 m/s²`.
+
+See [Smart study](docs/docs/smart-study.md).
+
+## Anki
+
+### Sync with Anki
+
+Tick the decks you want in **Settings → Anki sync**, and Flashcard Studio keeps them the same in Anki, both ways. Write cards in Obsidian, review them in Anki on any device, fix a typo in Anki: each change reaches the other side on its own, and syncs never run at the same time. It needs Anki desktop with the AnkiConnect add-on, open on the same computer as the Obsidian desktop app. See [Sync with Anki](docs/docs/anki-sync.md).
+
+### Import and export
+
+**Import from Anki** reads `.apkg`, `.colpkg` and text files with their media and decks. **Export cards to Anki** writes an `.apkg` or a text file, including cloze cards inside math. Turn on **Import review progress** or **Include review progress** to move your schedules and past answers too. An import that was interrupted can be resumed safely. See [Import and export](docs/docs/import-export.md).
+
+## Languages
+
+Flashcard Studio follows Obsidian's language: English, Arabic, Chinese (Simplified and Traditional), French, German, Indonesian, Italian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. The settings tab is translated too. In Arabic the screens run from right to left. Corrections from native speakers are welcome.
 
 ## Compared with Spaced Repetition
 
