@@ -2,10 +2,11 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## [0.30.0]
 
 ### Added
 
+- The settings tab in all 15 languages. Corrections from native speakers are welcome.
 - [Smart study](docs/docs/smart-study.md) plans reviews from a time budget, optional exam date and concept evidence. It includes confidence checks, prerequisites, local Studio backup reading and card repair.
 - Optional FSRS-7 recall calibration, typed numeric answers, a tutor for revealed cards and card generation from selected PDF pages.
 - Optional personal progress in Anki packages, plain-text deck packs and explicit transfer of unfinished exams.
