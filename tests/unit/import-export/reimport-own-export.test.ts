@@ -92,5 +92,5 @@ test.each([true, false])(
 test("the same package does add the cards to a vault without them", async () => {
     const vault = new FakeHost(settings);
     const result = await importInto(vault, await exported(true), true);
-    expect(result.cards).toBeGreaterThanOrEqual(4);
+    expect(result.cards).toBe(4);
 });

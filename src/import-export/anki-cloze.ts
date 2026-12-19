@@ -67,12 +67,16 @@ export function splitClozes(text: string, latexClozes = false): Piece[] | null {
                     /^ [A-Za-z]/.test(span.text)
                 )
                     span.text = span.text.slice(1);
-                if (
-                    text.startsWith("}}", i) &&
-                    /\\[A-Za-z]+ $/.test(span.text) &&
-                    /^(?:[A-Za-z]|\{\{c\d)/.test(text.slice(i + 2))
-                )
-                    span.text = span.text.slice(0, -1);
+                // What follows the whole deletion: past its hint and any enclosing clozes' ends
+                let after = text.startsWith("::", i) ? text.indexOf("}}", i + 2) : i;
+                if (after >= 0 && text.startsWith("}}", after)) {
+                    while (text.startsWith("}}", after)) after += 2;
+                    if (
+                        /\\[A-Za-z]+ $/.test(span.text) &&
+                        /^(?:[A-Za-z]|\{\{c\d)/.test(text.slice(after))
+                    )
+                        span.text = span.text.slice(0, -1);
+                }
             }
             pieces.push(span);
         }

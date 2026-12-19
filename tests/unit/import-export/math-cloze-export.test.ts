@@ -316,6 +316,8 @@ describe("spaces export adds next to TeX commands come off again on import", () 
     test.each([
         ["$\\alpha\\cloze[1]{b}{}$", "$\\alpha{{c1:: b}}$"],
         ["$\\cloze[1]{\\beta}{}x$", "${{c1::\\beta }}x$"],
+        ["$\\cloze[1]{\\beta}{h}x$", "${{c1::\\beta ::h}}x$"],
+        ["$\\cloze[aa]{\\beta}{}x$", "${{c1::{{c2::\\beta }}}}x$"],
     ])("%s round-trips through Anki unchanged", (vault, anki) => {
         expect(convert(vault)).toBe(anki);
         expect(convertAnkiClozes(anki, true)).toBe(vault);
