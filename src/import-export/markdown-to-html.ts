@@ -3,7 +3,7 @@
  * covers what cards use: bold, italic, strikethrough, highlight, inline code and code blocks, lists, headings,
  * quotes, links, images and other embedded files, line breaks, and LaTeX. Anything else is written as text.
  */
-import { renderMathHints } from "src/import-export/anki-cloze";
+import { renderMathClozes } from "src/import-export/anki-cloze";
 import { findMathSpans } from "src/math/math-spans";
 
 export interface HtmlContext {
@@ -83,7 +83,7 @@ function inlineToHtml(text: string, context: HtmlContext): string {
     for (const { start, end } of text.includes("$") ? findMathSpans(text) : []) {
         const display = text.startsWith("$$", start);
         const width = display ? 2 : 1;
-        const tex = escapeHtmlText(renderMathHints(text.slice(start + width, end - width).trim()));
+        const tex = escapeHtmlText(renderMathClozes(text.slice(start + width, end - width).trim()));
         masked +=
             text.slice(from, start) + keep(display ? "\\[" + tex + "\\]" : "\\(" + tex + "\\)");
         from = end;

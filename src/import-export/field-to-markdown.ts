@@ -5,7 +5,7 @@
  * media references, MathJax, Anki's `<div>` line structure and the blank lines that would end a card.
  */
 
-import { restoreMathHints } from "src/import-export/anki-cloze";
+import { restoreMathClozesFromAnki } from "src/import-export/anki-cloze";
 
 export interface FieldConversionContext {
     /** Obsidian's `htmlToMarkdown`, injected so this module runs (and is tested) without Obsidian. */
@@ -60,7 +60,7 @@ function cleanMath(html: string): string {
     const tex = decodeEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, ""))
         .replace(/\s*\n\s*/g, " ")
         .trim();
-    return restoreMathHints(tex);
+    return restoreMathClozesFromAnki(tex);
 }
 
 /**

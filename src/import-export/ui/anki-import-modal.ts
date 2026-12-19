@@ -53,12 +53,26 @@ function baseNameOf(name: string): string {
     return dot > 0 ? file.slice(0, dot) : file;
 }
 
+class ObsidianImportHost extends ObsidianVaultHost {
+    constructor(private readonly plugin: FlashcardStudioPlugin) {
+        super(plugin.app);
+    }
+
+    async getExportSource() {
+        const { dataManager } = this.plugin;
+        return {
+            root: await dataManager.readOnlyDeck(),
+            settings: dataManager.settingsManager.settings,
+        };
+    }
+}
+
 /**
  * The dialog of the "Import Anki deck" command: choose an Anki package or a text file, where the cards go and how
  * to write them, and watch the import.
  */
 export class AnkiImportModal extends Modal {
-    private readonly host: ObsidianVaultHost;
+    private readonly host: ObsidianImportHost;
     private chosenFile: File | null = null;
     private vaultFile = "";
     private targetFolder = DEFAULT_TARGET_FOLDER;
@@ -78,7 +92,7 @@ export class AnkiImportModal extends Modal {
 
     constructor(private readonly plugin: FlashcardStudioPlugin) {
         super(plugin.app);
-        this.host = new ObsidianVaultHost(plugin.app);
+        this.host = new ObsidianImportHost(plugin);
     }
 
     onOpen(): void {

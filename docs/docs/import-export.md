@@ -4,7 +4,9 @@
 
 Run **Import Anki deck**. Choose an `.apkg`, `.colpkg`, `.txt`, `.csv`, or `.tsv` file from your vault, a target folder (default `Flashcards/Imported`), and import options. Packages can include media and nested decks. Existing Anki notes are recognised on later imports and are not duplicated.
 
-Import never adds a card that is already anywhere in your vault. When it can't tell which note is a deck's, it holds that deck and adds nothing to it. You then choose in the result dialog, and import the file again. See [Deck notes that need a choice](anki-sync.md#deck-notes-that-need-a-choice).
+When you import your own export back into the same vault, Flashcard Studio recognises unchanged cards even if you choose another target folder. Cards created in Obsidian get their export IDs from their deck, type and content. Changing these can give a card a new identity. Skipped cards keep their schedules and review history.
+
+When it can't tell which note is a deck's, it holds that deck and adds nothing to it. You then choose in the result dialog, and import the file again. See [Deck notes that need a choice](anki-sync.md#deck-notes-that-need-a-choice).
 
 Card text, decks, and compatible media are converted to Markdown. Packages default to content only. Turn on **Import review progress** for a preview of compatible schedules and past answers on newly added cards. Existing cards keep their progress. If an Anki cloze requires it, Flashcard Studio adds a compatible cloze pattern.
 

@@ -195,6 +195,7 @@ function generatedGuid(
  * @param occlusion - What to do with an image occlusion block: `export` makes a basic note of each mask, `skip` leaves
  *                    the block out as not synced.
  * @param include - Decks to leave out, by their Anki name (none left out when not given).
+ * @param perDeck - Include shared questions once per deck when checking all possible export identities.
  * @returns The questions, and the ones Anki cannot show (an image cloze, a cloze that cannot be read, a skipped occlusion).
  */
 async function readQuestionEntries(
@@ -202,6 +203,7 @@ async function readQuestionEntries(
     settings: StudioSettings,
     occlusion: "export" | "skip",
     include: (deckName: string) => boolean = () => true,
+    perDeck = false,
 ): Promise<{ entries: QuestionEntry[]; skipped: NotSynced[] }> {
     const entries: QuestionEntry[] = [];
     const skipped: NotSynced[] = [];
@@ -211,6 +213,7 @@ async function readQuestionEntries(
     for (const deck of root.toDeckArray()) {
         const deckName = ankiDeckName(deck.getTopicPath().path, settings.flashcardTags);
         if (!include(deckName)) continue;
+        if (perDeck) seenQuestions.clear();
         const questions: Question[] = [];
         for (const item of [...deck.newReviewItems, ...deck.dueReviewItems]) {
             if (!(item instanceof Card) || seenQuestions.has(item.question)) continue;
@@ -251,6 +254,41 @@ async function readQuestionEntries(
     return { entries, skipped };
 }
 
+/** Each repeated card in a deck needs its own stable Anki identity. */
+function exportGuid(
+    entry: QuestionEntry,
+    side: QuestionEntry["sides"][number],
+    settings: StudioSettings,
+    seen: Set<string>,
+): string {
+    const base = entry.imported?.guid ?? generatedGuid(entry, side, settings);
+    let guid = base;
+    for (let repeat = 2; seen.has(guid); repeat++) guid = `${base}-${repeat}`;
+    seen.add(guid);
+    return guid;
+}
+
+/** A question in two decks is exported only once, but either deck can be selected
+ * alone. Recognise both possible identities without changing normal export order. */
+export async function collectExportGuids(
+    root: Deck,
+    settings: StudioSettings,
+): Promise<Set<string>> {
+    const { entries } = await readQuestionEntries(root, settings, "export", undefined, true);
+    const guids = new Set<string>();
+    const linked = new Set<Question>();
+    for (const entry of entries) {
+        // A stored Anki GUID is independent of deck selection. A second placement
+        // of the same question must not claim the GUID of a second copy.
+        if (entry.imported) {
+            if (linked.has(entry.question)) continue;
+            linked.add(entry.question);
+        }
+        for (const side of entry.sides) exportGuid(entry, side, settings, guids);
+    }
+    return guids;
+}
+
 /**
  * Reads the flashcards of a deck hierarchy (and its subdecks) as notes to export. A question with several cards, such
  * as a reversed card or a cloze, is one note. Notes come in the order of the deck hierarchy, and in each deck in the order of
@@ -282,15 +320,10 @@ export async function collectExportNotes(
     }
 
     for (const entry of entries) {
-        const { question, deckName, sides, path, imported } = entry;
+        const { question, deckName, sides, path } = entry;
         for (const side of sides) {
             const { kind, front, back } = side;
-            // Cards made in Obsidian get an id from their content, so that exporting them again gives the same note
-            let guid = imported?.guid ?? generatedGuid(entry, side, settings);
-            // Two notes of one guid would be one note in Anki: the same card twice in a deck gets a number
-            const baseGuid = guid;
-            for (let repeat = 2; seenGuids.has(guid); repeat++) guid = `${baseGuid}-${repeat}`;
-            seenGuids.add(guid);
+            const guid = exportGuid(entry, side, settings, seenGuids);
 
             collected.notes.push({
                 deck: deckName,

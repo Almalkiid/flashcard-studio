@@ -1,6 +1,7 @@
 import { parse, ParserOptions, parserOptionsFromSettings } from "src/cards/parse";
 import { parseCommentMeta } from "src/data/card-meta";
-import { DEFAULT_SETTINGS } from "src/data/settings-model";
+import type { Deck } from "src/data/decks/deck";
+import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
 import {
     emptyMigration,
@@ -33,6 +34,7 @@ import {
     sanitizeFileName,
     tagLine,
 } from "src/import-export/deck-note";
+import { collectExportGuids } from "src/import-export/export-collector";
 import {
     fieldToMarkdown,
     findMediaReferences,
@@ -81,7 +83,11 @@ export interface ImportOptions {
 export type ImportPhase = "scanning" | "media" | "converting" | "writing";
 
 export interface ImportContext {
-    host: ImportHost & FactsVault;
+    host: ImportHost &
+        FactsVault & {
+            /** The current deck tree and settings used by the export command. */
+            getExportSource(): Promise<{ root: Deck; settings: StudioSettings }>;
+        };
     /** Obsidian's `htmlToMarkdown`. */
     htmlToMarkdown: (html: string) => string;
     /** The tag that makes a note flashcards, from the settings (`#flashcards`). */
@@ -357,11 +363,20 @@ export async function importNotes(
     );
     const entryOf = (deck: string): DeckEntry | undefined => entries.get(deckKey(deck));
 
+    // Exporting a native card never writes a GUID into the source note. Recreate
+    // the export identities (including repeated cards' suffixes) only for packages
+    // that could contain them. Recheck after preview, before any media or log writes.
+    let exportedGuids: Set<string> | undefined;
+    if (notes.some(({ guid }) => /^cw-[0-9a-f]+(?:-\d+)?$/.test(guid) && !vaultGuids.has(guid))) {
+        const { root, settings } = await host.getExportSource();
+        exportedGuids = await collectExportGuids(root, settings);
+    }
     const seen = new Set<string>();
     const unseen: AnkiNote[] = [];
     for (const note of notes) {
         if (
             vaultGuids.has(note.guid) ||
+            exportedGuids?.has(note.guid) ||
             seen.has(note.guid) ||
             // Use the actual ordinals, including sparse clozes. Never infer a range
             // from their maximum or load progress to identify a content-only import.

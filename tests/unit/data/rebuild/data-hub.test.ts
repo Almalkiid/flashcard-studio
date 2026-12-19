@@ -6,7 +6,7 @@ import { DataStore } from "src/data/data-store/store";
 import { cloneDefaultSettings } from "src/data/settings-model";
 import { PluginDataManager, SettingsManager } from "src/data/stored-data";
 import { FsrsCardScheduler } from "src/scheduling/fsrs/fsrs-card-scheduler";
-import { ReviewResponse } from "src/scheduling/schedule/review-item";
+import { ReviewItemState, ReviewResponse } from "src/scheduling/schedule/review-item";
 import { ActiveScheduler, SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { Sm2Scheduler } from "src/scheduling/sm2/sm2-scheduler";
 import { setupStaticDateProvider20230906 } from "src/utils/clock";
@@ -64,6 +64,41 @@ describe("scanning the vault (data-manager.json)", () => {
         const cards = manager.vaultIndex.reviewableRoot.getDeck({ path: ["flashcards"] } as never);
         expect(cards.newReviewItems.map((card) => card.front)).toEqual(["A1", "B1"]);
         expect(manager.syncLock).toBe(false);
+    });
+
+    test("import preview sees current cards without migrating notes or replacing the live queue", async () => {
+        const fake = new FakePlugin(NOTES, {
+            noteFoldersToIgnore: ["Templates", "**/*.excalidraw.md"],
+            flashcardTagsToIgnore: ["#private"],
+            clozePatterns: ["{{[123;;]answer[;;hint]}}"],
+            latexClozes: true,
+        });
+        const changed = jest.fn(() => Promise.resolve());
+        const { manager } = await fake.startManager(changed);
+        await manager.sync();
+        const live = manager.vaultIndex.reviewableRoot;
+        changed.mockClear();
+        fake.edit("a.md", "#flashcards\nUpdated::answer\n");
+        fake.add("private.md", "#flashcards #private\nSecret::answer\n");
+        // The first legacy cloze is now part of a fraction. A normal scan rewrites
+        // this note to keep only the second schedule. Preview must leave it alone.
+        fake.add(
+            "math.md",
+            "#flashcards/Math\n$\\frac{{b}}{c}$ {{a}} <!--SR:!2023-09-02,4,270,id=one!2023-09-04,2,250,id=two-->\n",
+        );
+        const before = new Map(fake.fake.texts);
+        const preview = await manager.readOnlyDeck();
+        const cards = preview.getFlattenedReviewItemArray(ReviewItemState.AnyItem, true);
+        expect(cards.map((card) => card.question.note.filePath).sort()).toEqual([
+            "a.md",
+            "math.md",
+            "notes/b.md",
+        ]);
+        expect(cards.map((card) => card.front)).toContain("Updated");
+        expect(cards.find((card) => card.meta.id === "two")?.question.hasChanged).toBe(true);
+        expect(fake.fake.texts).toEqual(before);
+        expect(manager.vaultIndex.reviewableRoot).toBe(live);
+        expect(changed).not.toHaveBeenCalled();
     });
 
     test("an empty log folder setting leaves the log in; a trailing slash on the setting is ignored", async () => {

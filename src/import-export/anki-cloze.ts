@@ -5,6 +5,7 @@
  * a formula when the vault masks ordinary cloze patterns there.
  */
 import { findMathSpans } from "src/math/math-spans";
+import { isTexHint, splitAtAlignment } from "src/math/tex-format";
 
 /** The cloze pattern that reads the curly-bracket syntax. It is one of the plugin's cloze presets. */
 export const CURLY_CLOZE_PATTERN = "{{[123;;]answer[;;hint]}}";
@@ -106,24 +107,69 @@ export function overlappingLabel(ids: number[]): string {
 // contain a TeX text group or a matrix, and must pass through unchanged.
 const MATH_HINT = /(\{\{c\d+::(?:(?!\{\{c|\}\}|::)[\s\S])*::)((?:(?!\{\{c|\}\})[\s\S])+)(?=\}\})/g;
 
-// Anki displays hints inside a formula as bare TeX. Keep plain labels such as "Width #1"
-// in text mode. Do this only when rendering the field, after computing the note identity.
-// The empty group distinguishes our wrapper on import. The space keeps Anki's closing
-// braces separate from the final TeX brace.
-export function renderMathHints(tex: string): string {
-    if (!tex.includes("{{c") || !/[&#]/.test(tex)) return tex;
-    return tex.replace(MATH_HINT, (raw, prefix: string, hint: string) =>
-        /[&#]/.test(hint) && !/[{}\\_^]/.test(hint) ? prefix + "\\text{" + hint + "}{} " : raw,
-    );
+/**
+ * Anki replaces a deletion with [...] or its answer before MathJax sees it. Without a
+ * TeX group, x^12 raises only the 1 and a square root reads [...] as an optional index.
+ * Group the whole deletion including nested clozes. HTML character references distinguish
+ * our braces from the author's literal braces when the field comes back from Anki.
+ */
+function groupMathArguments(tex: string): string {
+    let depth = 0;
+    let start = 0;
+    let from = 0;
+    let result = "";
+    for (const token of tex.matchAll(/\{\{c\d+(?:,\d+)*::|\}\}/g)) {
+        if (token[0] !== "}}") {
+            if (depth === 0) start = token.index;
+            depth++;
+            continue;
+        }
+        if (depth === 0) continue;
+        depth--;
+        if (depth !== 0) continue;
+        const end = token.index + 2;
+        const before = tex.slice(from, start);
+        // A closing bracket or brace can end an optional index or a preceding argument.
+        const prefix = before.trimEnd();
+        const cloze = tex.slice(start, end);
+        // Grouping across cells would hide the separators from the enclosing matrix.
+        // An overlapping deletion has one answer inside its nested cloze prefixes.
+        const answer = cloze.replace(/^(?:\{\{c\d+(?:,\d+)*::)+/, "").split(/\}\}|::/, 1)[0];
+        const argument =
+            ((prefix === "" && from > 0) || /(?:[_^}\]]|\\[A-Za-z]+)$/.test(prefix)) &&
+            !/\\(?:begin|end|text)\{[^{}]*\}$/.test(prefix) &&
+            splitAtAlignment(answer).length === 1;
+        result += before + (argument ? "&#123;" + cloze + "&#125;" : cloze);
+        from = end;
+    }
+    return result + tex.slice(from);
 }
 
-/** Undo the presentation wrapper before sync compares fields or the importer reads clozes. */
-export function restoreMathHints(tex: string): string {
-    if (!tex.includes("{{c") || !/[&#]/.test(tex)) return tex;
-    return tex.replace(MATH_HINT, (raw, prefix: string, hint: string) => {
-        const wrapped = /^\\text\{([^{}\\_^]+)\}\{\} $/.exec(hint);
-        return wrapped && /[&#]/.test(wrapped[1]) ? prefix + wrapped[1] : raw;
-    });
+// Plain labels such as "Width #1" need text mode. Use the same test for escaped
+// punctuation as review. The empty group marks our wrapper for import.
+function needsTextMode(hint: string): boolean {
+    return /[&#%]/.test(hint) && !isTexHint(hint);
+}
+
+/** Apply presentation markup only after the note identity has been computed. */
+export function renderMathClozes(tex: string): string {
+    if (!tex.includes("{{c")) return tex;
+    const labels = tex.replace(MATH_HINT, (raw, prefix: string, hint: string) =>
+        needsTextMode(hint) ? prefix + "\\text{" + hint + "}{} " : raw,
+    );
+    return groupMathArguments(labels);
+}
+
+/** Undo presentation markup before sync compares fields or the importer reads clozes. */
+export function restoreMathClozesFromAnki(tex: string): string {
+    if (!tex.includes("{{c")) return tex;
+    return tex
+        .replace(/&#123;(?=\{\{c\d+(?:,\d+)*::)/g, "")
+        .replace(/\}\}&#125;/g, "}}")
+        .replace(MATH_HINT, (raw, prefix: string, hint: string) => {
+            const wrapped = /^\\text\{([\s\S]+)\}\{\} $/.exec(hint);
+            return wrapped && needsTextMode(wrapped[1]) ? prefix + wrapped[1] : raw;
+        });
 }
 
 /** Include an empty hint when needed so a following TeX group is never consumed as a hint. */

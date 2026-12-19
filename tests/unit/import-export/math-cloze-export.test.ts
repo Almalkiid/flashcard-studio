@@ -10,6 +10,7 @@ import { importNotes } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
 import { convertClozesToAnki } from "src/import-export/export-cloze";
 import { collectExportNotes, collectLinkedCards } from "src/import-export/export-collector";
+import { fieldToMarkdown } from "src/import-export/field-to-markdown";
 import { markdownToHtml } from "src/import-export/markdown-to-html";
 import { loadSql } from "src/import-export/sql-loader";
 import { parseTextFile, textFileToNotes } from "src/import-export/text-file-parser";
@@ -135,6 +136,70 @@ describe("math cloze export (#84)", () => {
             "\\(a&amp;b+{{c1::x::\\text{A \\&amp; B} }}\\)",
         );
     });
+
+    test("Anki keeps each unbraced TeX argument together on the question and answer", async () => {
+        const source = [
+            "#flashcards/Math",
+            "$x^\\cloze{12}$",
+            "$x_ \\cloze{n+1}$",
+            "$\\sqrt\\cloze{x}$",
+            "$\\sqrt[3]\\cloze{a+b}$",
+            "$\\frac{1}\\cloze{n+1}$",
+            "$\\frac\\cloze{12}{}\\cloze{34}$",
+            "$x^\\cloze[aa]{n+1} + y_\\cloze[as]{n+2}$",
+            "$x^{\\cloze{12}}$",
+        ].join("\n\n");
+        const { notes } = await collectExportNotes(await deckFromText(source, settings), settings);
+        const host = { resolve: (): string | null => null, read: async () => new Uint8Array() };
+        const SQL = await loadSql();
+        const { bytes } = await buildApkg(notes, host, SQL);
+        const pack = await openAnkiPackage(bytes, SQL);
+        const file = parseTextFile(buildTextExport(notes, host).text);
+        const expected = [
+            "\\(x^&#123;{{c1::12}}&#125;\\)",
+            "\\(x_ &#123;{{c1::n+1}}&#125;\\)",
+            "\\(\\sqrt&#123;{{c1:: x}}&#125;\\)",
+            "\\(\\sqrt[3]&#123;{{c1::a+b}}&#125;\\)",
+            "\\(\\frac{1}&#123;{{c1::n+1}}&#125;\\)",
+            "\\(\\frac&#123;{{c1::12}}&#125;&#123;{{c2::34}}&#125;\\)",
+            "\\(x^&#123;{{c1::{{c2::n+1}}}}&#125; + y_&#123;{{c1::n+2}}&#125;\\)",
+            "\\(x^{{{c1::12}}}\\)",
+        ];
+        expect(pack.notes.map((n) => n.fields[0])).toEqual(expected);
+        expect(textFileToNotes(file, "unused").map((n) => n.fields[0])).toEqual(expected);
+        // Sync must read exactly the original Markdown, including any author-supplied braces.
+        const context = {
+            htmlToMarkdown: simpleHtmlToMarkdown,
+            resolveMedia: (): string | null => null,
+        };
+        expect(pack.notes.map((n) => fieldToMarkdown(n.fields[0], context))).toEqual(
+            notes.map((n) => n.front),
+        );
+        expect(pack.notes.map((n) => n.guid)).toEqual(notes.map((n) => n.guid));
+    });
+
+    test("a cloze spanning matrix cells or rows keeps the alignment separators exposed", () => {
+        const convertMath = (body: string) =>
+            markdownToHtml(convert("$\\begin{pmatrix}a^{2}\\cloze{" + body + "}\\end{pmatrix}$"), {
+                embed: () => null,
+            });
+        expect(convertMath("+1 & 2")).toContain("a^{2}{{c1::+1 &amp; 2}}");
+        expect(convertMath("+1 \\\\ 2")).toContain("a^{2}{{c1::+1 \\\\ 2}}");
+    });
+
+    test.each(["A & 50\\%", "use #1 \\& #2", "50% discount", "item\\_id #3"])(
+        "plain label %s stays in text mode even with escaped punctuation",
+        (hint) => {
+            const front = convert("$x^\\cloze{12}{" + hint + "}$");
+            const html = markdownToHtml(front, { embed: () => null });
+            expect(html).toContain("\\text{" + hint.replace(/&/g, "&amp;") + "}{} ");
+            const context = {
+                htmlToMarkdown: simpleHtmlToMarkdown,
+                resolveMedia: (): string | null => null,
+            };
+            expect(fieldToMarkdown(html, context)).toBe(front);
+        },
+    );
 
     test("escaped currency signs cannot split a cloze across Anki math delimiters", async () => {
         const source = "#flashcards/Math\n\nCost $\\cloze{\\$20}$ and $\\text{US\\$} \\cloze{30}$";

@@ -20,6 +20,8 @@ on:
             - "tests/e2e/specs/image-cloze.e2e.ts"
             - "tests/e2e/specs/smart-study.e2e.ts"
             - "tests/e2e/specs/anki-sync.e2e.ts"
+            - "tests/e2e/specs/anki-bridge.e2e.ts"
+            - "tests/e2e/specs/kept-history.e2e.ts"
             - "tests/e2e/specs/card-syntax-latex.e2e.ts"
             - "tests/e2e/specs/smoke.e2e.ts"
 
@@ -33,7 +35,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                suite: [cards, navigation]
+                suite: [cards, navigation, transfer]
         steps:
             - uses: actions/checkout@v7
               with:
@@ -55,8 +57,10 @@ jobs:
                   node tests/e2e/stage-plugin.mjs
                   if [[ "$SUITE" == cards ]]; then
                     specs=(image-cloze card-syntax-latex anki-sync smart-study smoke)
-                  else
+                  elif [[ "$SUITE" == navigation ]]; then
                     specs=(settings desktop exam)
+                  else
+                    specs=(kept-history anki-bridge)
                   fi
                   args=()
                   for spec in "${specs[@]}"; do

@@ -130,6 +130,83 @@ test("the export collector includes schedule data only by request", async () => 
     expect(out.summary.migration).toMatchObject({ schedules: 1, reviews: 1 });
 });
 
+test.each([false, true])(
+    "re-importing native cards skips both copies and their history (progress %s)",
+    async (progress) => {
+        const source = `#flashcards/Spanish\n\nuno::one\n<!--SR:${segment.formatScheduleAsComment()},id=alpha-->\n\nuno::one\n`;
+        const path = "Notes/Vocabulary.md";
+        const { notes } = await collectExportNotes(
+            await deckFromText(source, settings, path),
+            settings,
+            progress,
+        );
+        expect(notes).toHaveLength(2);
+        expect(notes[1].guid).toBe(notes[0].guid + "-2");
+        const out = await buildApkg(notes, host, SQL, progress ? [entry] : undefined);
+        if (progress) expect(out.summary.migration.reviews).toBe(1);
+        const pack = await openAnkiPackage(out.bytes, SQL, progress);
+        const vault = new FakeHost(settings);
+        const run = (preview = false) =>
+            importNotes(
+                pack.notes,
+                pack,
+                {
+                    basicStyle: "single",
+                    targetFolder: "Imported",
+                    keepTags: false,
+                    migration: progress
+                        ? {
+                              preview,
+                              scheduler: SchedulerKind.FSRS,
+                              foldersAsDecks: false,
+                              logFolder: "History",
+                          }
+                        : undefined,
+                },
+                { host: vault, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+            );
+        // A different deck with identical wording must not suppress new cards.
+        vault.texts.set("Other.md", "#flashcards/Other\n\nuno::one\n");
+        if (progress)
+            expect(await run(true)).toMatchObject({ cards: 2, migration: { reviews: 1 } });
+        // The source can appear between preview and confirmation.
+        vault.texts.set(path, source);
+        vault.texts.set("History/2024-03.md", JSON.stringify(entry));
+        const before = new Map(vault.texts);
+        for (const preview of progress ? [false, true, false] : [false, false]) {
+            const result = await run(preview);
+            expect(result).toMatchObject({ cards: 0, decks: 0, duplicates: 2, notePaths: [] });
+            if (progress) expect(result.migration).toMatchObject({ reviews: 0, schedules: 0 });
+            expect(vault.texts).toEqual(before);
+            expect(vault.binaries.size).toBe(0);
+            expect(vault.log).toEqual([]);
+        }
+    },
+);
+
+test("an export of the second deck of a shared card reimports without duplicates", async () => {
+    const path = "Shared.md";
+    const source = "#flashcards/A #flashcards/B\n\nCapital::Madrid\n";
+    const root = await deckFromText(source, settings, path);
+    const { notes } = await collectExportNotes(root.getDeckByTopicTag("#flashcards/B"), settings);
+    expect(notes.map((n) => n.deck)).toEqual(["B"]);
+    const pack = await openAnkiPackage((await buildApkg(notes, host, SQL)).bytes, SQL);
+    const vault = new FakeHost(settings);
+    vault.texts.set(path, source);
+    const result = await importNotes(
+        pack.notes,
+        pack,
+        {
+            basicStyle: "single",
+            targetFolder: "Imported",
+            keepTags: false,
+        },
+        { host: vault, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+    );
+    expect(result).toMatchObject({ cards: 0, duplicates: 1 });
+    expect(vault.log).toEqual([]);
+});
+
 test("no answers can be attributed to two cards sharing an id", async () => {
     const out = await buildApkg([note, { ...note, guid: "other" }], host, SQL, [entry]);
     expect(out.summary.migration).toMatchObject({ unsupported: 2, reviews: 0 });
