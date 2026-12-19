@@ -6,6 +6,275 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const id: IBaseLocale = {
     // Layar ulasan dan daftar dek
+    SMART_STUDY: "Belajar cerdas",
+    SMART_REPAIR: "Perbaiki kartu",
+    SMART_HANDOFF: "Transfer ujian yang belum selesai",
+    SMART_SHARE: "Bagikan atau impor paket dek",
+    SMART_PDF: "Buat kartu dari PDF",
+    SMART_TUTOR: "Tutor belajar",
+    SMART_CONFIDENCE: "Keyakinan",
+    SMART_SURE: "Yakin",
+    SMART_UNSURE: "Ragu",
+
+    SMART_PLAN_LOADING: "Membaca kartu dan hasil terbaru…",
+    SMART_PLAN_MINUTES: "Menit",
+    SMART_PLAN_EXAM_DATE: "Tanggal ujian (opsional)",
+    SMART_PLAN_BACKUP_OPEN: "Buka cadangan kemajuan dari aplikasi pendamping",
+    SMART_PLAN_BACKUP_USE: "Gunakan cadangan Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "Batalkan pilihan cadangan",
+    SMART_PLAN_CONCEPTS: "Konsep",
+    SMART_PLAN_SEARCH: "Cari konsep",
+    SMART_PLAN_HOW: "Cara kerja rencana ini",
+    SMART_PLAN_EVIDENCE:
+        "Daya ingat dihitung dari ulasan pertama setiap kartu pada setiap hari belajar selama 30 hari terakhir. Pemeriksaan menghitung setiap pertanyaan yang dijawab satu kali saja dari 50 ujian terakhir dan cadangan yang dipilih. Pertanyaan yang dinilai sendiri tidak dihitung. Angka ini membantu latihan dan tidak memprediksi nilai ujian.",
+    SMART_PLAN_GROUPS:
+        "Judul mengelompokkan kartu di setiap catatan. Isi fs-concept dan fs-prerequisites di properti catatan untuk menautkan konsep berdasarkan nama. Catatan terkait menggunakan tautan Obsidian yang ada. Cadangan aplikasi pendamping hanya dicocokkan dengan nama konsep yang sama persis dan tidak ambigu di seluruh vault. Data hanya tersimpan di memori selama jendela ini terbuka.",
+    SMART_PLAN_CHECK_TITLE: "Pemeriksaan · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Konsep ini tidak memiliki pertanyaan yang memenuhi syarat ujian.",
+    SMART_PLAN_EXAM_FAILED: "Ujian tidak dapat dibuka.",
+    SMART_PLAN_NO_CONCEPTS: "Tidak ada konsep yang cocok.",
+    SMART_PLAN_RECALL: "Daya ingat",
+    SMART_PLAN_FIRST: "Percobaan pertama",
+    SMART_PLAN_MISSES: "Salah saat yakin",
+    SMART_PLAN_CHECK: "Uji konsep",
+    SMART_PLAN_MOVED: "Catatan sumber telah dipindahkan. Buka kembali jendela ini.",
+    SMART_PLAN_PREREQUISITES: "Prasyarat",
+    SMART_PLAN_RELATED: "Catatan terkait",
+    SMART_PLAN_ALL_DECKS: "Semua dek ditampilkan untuk mencari konsep ini.",
+    SMART_PLAN_MORE: "Tampilkan lagi",
+    SMART_PLAN_MATCHED:
+        "${matched} dari ${total} jawaban dalam cadangan cocok dengan konsep di vault.",
+    SMART_PLAN_SKIPPED: "Kartu yang dilewati karena ambigu · ${count}.",
+    SMART_PLAN_CROSS_DECK: "Hasil mencakup dek lain dengan konsep yang sama.",
+    SMART_PLAN_INVALID:
+        "Pilih waktu dalam menit bulat antara 1 dan 1.440 serta tanggal hari ini atau sesudahnya.",
+    SMART_PLAN_SUMMARY: "Jatuh tempo ${due} · Baru ${newCount} · Sekitar ${minutes} menit",
+    SMART_PLAN_START: "Mulai ulasan",
+    SMART_PLAN_REVIEW_FAILED: "Ulasan tidak dapat dimulai.",
+    SMART_PLAN_PACE:
+        "Belum dilihat ${unseen} · Targetkan ${pace} kartu baru per hari hingga ujian.",
+    SMART_PLAN_SHORTFALL:
+        "Rencana ini belum mencapai target hari ini. Periksa waktu, batas harian, dan pengaturan kartu terkait.",
+    SMART_PLAN_LEFT: "Ada ${count} kartu jatuh tempo di luar sesi ini. Tanggalnya tidak berubah.",
+    SMART_PLAN_TIMED: "Perkiraan berdasarkan waktu menjawab baru-baru ini.",
+    SMART_PLAN_UNTIMED: "Perkiraan berdasarkan 10 detik per jawaban.",
+    SMART_PLAN_NOTE:
+        "Pengulangan selama belajar mungkin memerlukan waktu tambahan. Ulasan memperbarui jadwal.",
+    SMART_PLAN_LARGE: "Pilih cadangan berukuran hingga 25 MB.",
+    SMART_PLAN_EMPTY: "Cadangan ini tidak berisi jawaban yang sudah selesai.",
+    SMART_PLAN_BACKUP_ERROR: "Cadangan tidak dapat dibaca. Pilih cadangan JSON versi 1 yang valid.",
+    SMART_PLAN_FAILED: "Rencana tidak dapat disiapkan. Periksa vault dan buka kembali jendela ini.",
+    SMART_PLAN_MISCONCEPTION: "Periksa kemungkinan salah paham",
+    SMART_PLAN_DIFFERENT: "Coba pertanyaan lain",
+    SMART_PLAN_SOURCE: "Baca kembali sumbernya",
+    SMART_PLAN_FIRST_TRY: "Uji untuk pertama kalinya",
+    SMART_PLAN_LATER: "Uji lagi pada hari lain",
+    SMART_PLAN_DELAYED: "Berhasil menjawab pertanyaan berbeda dengan selang satu hari",
+    SMART_PLAN_WEAK: "Prasyarat konsep yang perlu diperkuat · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "Pilih hingga ${limit} halaman berurutan dari halaman 1 hingga ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "Halaman ${page} tidak memuat teks yang bisa dibaca. Pilih rentang lain atau jalankan pengenalan karakter optik (OCR) terlebih dahulu.",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Teks terlalu panjang. Pilih lebih sedikit halaman.",
+    STUDY_HELP_PDF_PAGE: "Halaman ${page}",
+    STUDY_HELP_PDF_SIZE:
+        "Ukuran PDF ini melebihi 100 MB. Ekstrak bab yang lebih pendek terlebih dahulu.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Pilih hingga ${limit} halaman berurutan. Sampul dihitung sebagai halaman 1. Teks diekstrak di perangkat ini. Periksa sebelum mengirim apa pun ke AI.",
+    STUDY_HELP_PDF_FIRST: "Halaman pertama",
+    STUDY_HELP_PDF_LAST: "Halaman terakhir",
+    STUDY_HELP_PDF_PREVIEW: "Pratinjau teks",
+    STUDY_HELP_PDF_INVALID:
+        "Pilih 1–${limit} halaman berurutan mulai dari halaman 1 atau setelahnya.",
+    STUDY_HELP_PDF_READING: "Membaca halaman…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "PDF tidak dapat dibaca. Pastikan berkas bisa dibuka dan tidak dilindungi kata sandi.",
+    STUDY_HELP_PDF_REVIEW:
+        "Periksa teks hasil ekstraksi, terutama rumus dan kolom. Saat Anda menekan “${generate}”, teks dan instruksi Anda akan dikirim. Berkas PDF tetap di perangkat Anda.",
+    STUDY_HELP_PDF_NOTE:
+        "Kartu yang disetujui akan disimpan dalam catatan baru di folder yang sama dengan PDF, beserta tautan ke halaman pertama yang dipilih.",
+    STUDY_HELP_AI_CHANGED: "Pengaturan AI berubah. Periksa tujuan sebelum mengirim.",
+    STUDY_HELP_EXPLAIN: "Jelaskan jawaban",
+    STUDY_HELP_CONTRAST: "Bandingkan konsep serupa",
+    STUDY_HELP_PRACTISE: "Berlatih dengan skenario baru",
+    STUDY_HELP_IMPROVE: "Perbaiki kartu ini",
+    STUDY_HELP_SETUP: "Atur penyedia di “${settings}” sebelum menggunakan tutor.",
+    STUDY_HELP_DESTINATION:
+        "Saat Anda menekan “${ask}”, hanya teks di bawah dan tugas yang dipilih yang dikirim ke ${provider} · ${model}. Perubahan di sini tidak mengubah kartu.",
+    STUDY_HELP_FOCUS: "Bagian mana yang sulit bagi Anda? (opsional)",
+    STUDY_HELP_TASK: "Tugas tutor",
+    STUDY_HELP_ASK: "Tanya",
+    STUDY_HELP_BOTH: "Masukkan pertanyaan dan jawabannya.",
+    STUDY_HELP_WAIT: "Menunggu balasan…",
+    STUDY_HELP_SOLUTION: "Tampilkan langkah penyelesaian",
+    STUDY_HELP_CHECK:
+        "Cocokkan penjelasan dengan sumber Anda. Kartu tidak akan dinilai atau dijadwalkan ulang.",
+    STUDY_HELP_TUTOR_CHANGED: "Pengaturan AI berubah. Buka kembali tutor untuk memeriksa tujuan.",
+    STUDY_HELP_TRUNCATED: "Balasan terpotong.",
+    STUDY_HELP_CHECKING: "Memeriksa kartu…",
+    STUDY_HELP_HISTORY:
+        "Sebagian riwayat tidak dapat dibaca. Daftar saran ini mungkin belum lengkap.",
+    STUDY_HELP_RETRY:
+        "Kartu tidak dapat diperiksa. Buka kembali “Perbaiki kartu” untuk mencoba lagi.",
+    STUDY_HELP_SUMMARY:
+        "Saran didasarkan pada kartu Anda, ulasan selama 30 hari terakhir, dan hingga ${limit} ujian terbaru. Tidak ada perubahan otomatis.",
+    STUDY_HELP_EMPTY: "Belum ada saran perbaikan.",
+    STUDY_HELP_FILTER: "Filter saran",
+    STUDY_HELP_ALL: "Semua saran (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} dari ${total}",
+    STUDY_HELP_COMPARE: "Bandingkan sumber",
+    STUDY_HELP_REVIEW: "Periksa sumber",
+    STUDY_HELP_OPEN_ERROR:
+        "Catatan sumber tidak dapat dibuka. Periksa apakah catatan telah dipindahkan.",
+    STUDY_HELP_CONFLICT: "Jawaban berbeda",
+    STUDY_HELP_CONFUSION: "Jawaban salah berulang",
+    STUDY_HELP_MISSED: "Kartu sulit",
+    STUDY_HELP_DUPLICATE: "Kemungkinan duplikat",
+    STUDY_HELP_SPLIT: "Jawaban panjang",
+    STUDY_HELP_ITEMS: "Jawaban memuat daftar dengan ${count} butir.",
+    STUDY_HELP_CHARACTERS: "Jawaban terdiri dari ${count} karakter.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Coba buat pertanyaan terpisah untuk setiap butir. Simpan daftar asli sebagai ringkasan.",
+    STUDY_HELP_LONG_ADVICE:
+        "Coba sisakan satu fakta di bagian belakang kartu dan pindahkan penjelasannya ke catatan.",
+    STUDY_HELP_REPEATED: "Anda memberikan jawaban salah “${answer}” dalam ${count} ujian.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "Tambahkan pertanyaan perbandingan. Petunjuk apa yang menunjukkan bahwa jawaban ini salah?",
+    STUDY_HELP_AGAIN: "Anda memilih “${again}” pada ${count} ulasan dalam 30 hari.",
+    STUDY_HELP_LEECH: "Ditandai sebagai kartu bandel.",
+    STUDY_HELP_CUE:
+        "Tambahkan petunjuk yang membedakan konsep ini atau pelajari dulu konsep prasyaratnya.",
+    STUDY_HELP_MATCH: "Pertanyaan dan jawabannya sama.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Periksa kedua sumber sebelum menonaktifkan salah satu salinan. Riwayat kedua kartu bisa berbeda.",
+    STUDY_HELP_DIFFERENT:
+        "Pertanyaan pada kartu-kartu ini sama, tetapi isi bagian belakangnya berbeda.",
+    STUDY_HELP_CONTEXT_ADVICE:
+        "Bandingkan jawaban dan lengkapi konteks yang kurang pada setiap pertanyaan.",
+
+    STUDY_SHARE_RECEIVE: "Terima di sini",
+    STUDY_SHARE_EMPTY: "Belum ada transfer untuk perangkat ini.",
+    STUDY_SHARE_FILE: "Berkas transfer",
+    STUDY_SHARE_PREVIEW: "Pratinjau transfer",
+    STUDY_SHARE_SEND: "Kirim salinan",
+    STUDY_SHARE_FIRST: "Tutup dahulu ujian yang belum selesai untuk menyimpan progresnya.",
+    STUDY_SHARE_PRIVATE:
+        "Gunakan hanya vault pribadi. Judul, pilihan, dan jawaban yang diketik disimpan dalam teks biasa. Kode hanya menentukan tujuan transfer dan tidak mengenkripsi berkas. Lanjutkan di satu perangkat saja dan hapus berkas setelah transfer.",
+    STUDY_SHARE_PAUSED: "Ujian yang dijeda",
+    STUDY_SHARE_OTHER: "Kode perangkat lain",
+    STUDY_SHARE_SAVE: "Simpan transfer di vault",
+    STUDY_SHARE_ENTER: "Masukkan kode perangkat Anda yang lain.",
+    STUDY_SHARE_CHANGED: "Pengerjaan ujian ini berubah. Buka kembali dialog transfer.",
+    STUDY_SHARE_LARGE: "Ukuran transfer ini melebihi 2 MB.",
+    STUDY_SHARE_UNTIMED: "Tanpa batas waktu",
+    STUDY_SHARE_COPY:
+        "Salinan lokal akan dibuat dengan penilaian AI nonaktif. Ujian asli tetap ada di perangkat lain. Jangan kumpulkan keduanya.",
+    STUDY_SHARE_RESULTS: "Impor dan lihat hasil",
+    STUDY_SHARE_RESUME: "Impor dan lanjutkan",
+    STUDY_SHARE_SUBMITTED: "Ujian ini sudah dikumpulkan.",
+    STUDY_SHARE_STALE: "Transfer berubah. Lihat pratinjau lagi.",
+    STUDY_SHARE_NEWER: "Ada transfer yang lebih baru. Buka yang terbaru.",
+    STUDY_SHARE_LOAD: "Tidak dapat memuat catatan dan ujian tersimpan.",
+    STUDY_SHARE_DEVICE:
+        "Kode perangkat ini adalah ${device}. Tunggu hingga vault selesai disinkronkan sebelum melanjutkan. Waktu ujian tetap berjalan.",
+    STUDY_SHARE_SAVED:
+        "${path} disimpan. Setelah sinkronisasi, jalankan perintah yang sama di perangkat lain.",
+    STUDY_SHARE_STATUS: "${answered} dari ${total} dijawab · Disimpan ${date}",
+    STUDY_SHARE_DEADLINE: "Batas waktu ${date}",
+    STUDY_SHARE_ENTER_VALID: "Masukkan kode yang ditampilkan di perangkat Anda yang lain.",
+    STUDY_SHARE_INVALID_EXAM: "Transfer ujian tidak valid atau tidak lengkap.",
+    STUDY_SHARE_WRONG_DEVICE: "Transfer ini ditujukan untuk perangkat lain.",
+    STUDY_SHARE_EXAM_TITLE: "Ujian yang ditransfer",
+    STUDY_SHARE_MISSING_CARD:
+        "Ada kartu yang hilang, tidak dapat diidentifikasi secara pasti, atau berubah. Sinkronkan catatan dan coba lagi.",
+    STUDY_SHARE_CONTENTS:
+        "Paket berisi nama dan pasangan pertanyaan serta jawaban satu baris. Kartu dua arah menjadi dua pertanyaan. Data ulasan pribadi, tautan, media, format khusus, dan kartu yang ditangguhkan tidak disertakan.",
+    STUDY_SHARE_IMPORT: "Impor paket",
+    STUDY_SHARE_PACK_FILE: "Berkas paket dek",
+    STUDY_SHARE_PREVIEW_IMPORT: "Pratinjau impor",
+    STUDY_SHARE_EXPORT: "Ekspor dek beserta subdeknya",
+    STUDY_SHARE_NO_DECK: "Belum ada dek untuk diekspor.",
+    STUDY_SHARE_DECK: "Dek yang akan diekspor",
+    STUDY_SHARE_CHOOSE: "Pilih dek",
+    STUDY_SHARE_PUBLIC: "Nama publik paket",
+    STUDY_SHARE_PREVIEW_EXPORT: "Pratinjau ekspor",
+    STUDY_SHARE_SELECT: "Pilih dek yang ingin Anda bagikan.",
+    STUDY_SHARE_REVIEW: "Tinjau semua pertanyaan dan jawaban",
+    STUDY_SHARE_REDUCE: "Pilih dek yang lebih kecil. Ukuran paket maksimal 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Simpan paket di vault",
+    STUDY_SHARE_DECK_CHANGED: "Dek ini berubah. Lihat pratinjau lagi.",
+    STUDY_SHARE_PACK_LIMIT: "Ukuran paket ini melebihi 2 MB.",
+    STUDY_SHARE_CREATE: "Buat catatan baru",
+    STUDY_SHARE_PACK_CHANGED: "Paket atau vault berubah. Lihat pratinjau lagi.",
+    STUDY_SHARE_DECK_LOAD: "Tidak dapat memuat dek Anda.",
+    STUDY_SHARE_PLACE:
+        "Letakkan berkas ${suffix} di mana saja dalam vault ini, lalu buka kembali perintah ini.",
+    STUDY_SHARE_COUNT: "${count} kartu. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Sumber ${deck}, termasuk subdek. ${skipped} kartu duplikat atau yang tidak didukung dilewati. Periksa apakah ada teks pribadi. Berkas tetap di vault dan mungkin disinkronkan ke perangkat lain.",
+    STUDY_SHARE_PACK_SAVED: "Paket disimpan di ${path}",
+    STUDY_SHARE_DUPLICATES: "${skipped} duplikat dilewati. Buat ${path} tanpa riwayat ulasan.",
+    STUDY_SHARE_ANKI: "Dek ini terhubung ke Anki. Kartunya mungkin disinkronkan otomatis.",
+    STUDY_SHARE_IMPORTED: "${count} kartu diimpor ke ${path}",
+    STUDY_SHARE_NAME:
+        "Nama paket maksimal 50 karakter berupa huruf, angka, spasi, tanda hubung, atau garis bawah.",
+    STUDY_SHARE_EMPTY_PACK: "Dek ini tidak memiliki kartu teks biasa yang sesuai.",
+    STUDY_SHARE_MAX_CARDS: "Pilih dek yang lebih kecil dengan maksimal 1.000 kartu.",
+    STUDY_SHARE_OVERSIZE: "Paket dek ini terlalu besar.",
+    STUDY_SHARE_INVALID_PACK: "Paket dek tidak valid atau versinya tidak didukung.",
+    STUDY_SHARE_ALL_DUPLICATES: "Semua kartu dalam paket ini sudah ada di vault Anda.",
+    STUDY_SHARE_TAG: "Pilih dahulu tag kartu di pengaturan.",
+    STUDY_SHARE_PLAIN: "Kartu ${number} bukan pasangan pertanyaan dan jawaban teks biasa.",
+    STUDY_SHARE_WRITE: "Kartu ${number} tidak dapat ditulis. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Jalur transfer tidak valid.",
+    STUDY_SHARE_EXISTS: "Tujuan sudah ada. Tidak ada perubahan.",
+    STUDY_SHARE_INVALID_JSON: "Berkas transfer tidak valid. Periksa format JSON.",
+    STUDY_SHARE_FAILED: "Tidak dapat menyelesaikan transfer.",
+    STUDY_SHARE_ALREADY_HERE:
+        "Ujian dengan waktu mulai yang sama sudah dibuka atau disimpan di sini.",
+
+    ANKI_PROGRESS_EXPORT: "Sertakan kemajuan ulasan",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Hanya untuk penggunaan pribadi. Menyertakan tanggal jatuh tempo dan riwayat jawaban pribadi untuk kartu yang didukung. Biarkan nonaktif jika ingin berbagi dek.",
+    ANKI_PROGRESS_INCLUDED:
+        "Disertakan · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "${cards} diekspor tanpa kemajuan karena status, penutup gambar, atau ID kartu tidak dapat dicocokkan dengan aman.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Entri riwayat yang dilewati: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Untuk ${cards}, ekspor mempertahankan stabilitas FSRS-7 pada peluang mengingat 90% dan tingkat kesulitan, tanpa menyertakan kedua jejak memori.",
+    ANKI_PROGRESS_IMPORT: "Impor kemajuan ulasan",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Pratinjau tanggal jatuh tempo, penanda, penangguhan, dan jawaban sebelumnya yang dapat diimpor. Kartu yang sudah ada tidak akan berubah.",
+    ANKI_PROGRESS_PREVIEW: "Pratinjau impor",
+    ANKI_PROGRESS_VERIFIED:
+        "Terverifikasi · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews} · Kartu ditangguhkan ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Impor sebelumnya terhenti. Jika Anda melanjutkan, jawaban yang tersimpan akan diperiksa dan riwayat ulasan yang hilang akan dipulihkan dari paket ini.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Impor riwayat ulasan untuk ${path} tidak dapat dilanjutkan dengan aman. Periksa paket asli, catatan dek, dan pengaturan impor. Simpan cadangan Anda sampai semua jawaban selesai diperiksa.",
+    ANKI_PROGRESS_READY:
+        "Siap diimpor · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews} · Kartu ditangguhkan ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Nilai memori atau kemudahan untuk ${cards} merupakan perkiraan. Tanggal jatuh tempo tetap sama.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Hanya konten yang diimpor untuk ${cards} dengan jadwal atau templat yang tidak didukung, termasuk kartu yang sedang dipelajari atau berada di dek terfilter.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Entri riwayat yang dilewati (manual, tidak valid, atau tidak didukung): ${count}",
+    ANKI_PROGRESS_TITLE: "Tinjau impor",
+    ANKI_PROGRESS_NOTES: "${notes} dalam ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Belum ada berkas yang diubah. Cadangkan vault sebelum mengimpor. Berkas media akan diperiksa selama impor.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Impor terhenti di ${path}. Penambahan kartu baru pada catatan ini telah dibatalkan. Perbaiki kesalahan lalu coba lagi dengan paket dan pengaturan yang sama.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "Riwayat ulasan untuk ${path} mungkin tidak lengkap. Pulihkan cadangan yang dibuat sebelum impor, lalu coba lagi. Jika langsung mencoba lagi, kartu yang sudah ditambahkan akan dilewati.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Pilih folder log ulasan yang valid.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Ditemukan log ulasan yang tidak terduga di ${path}",
+    ANKI_PROGRESS_CONFLICT: "Terjadi konflik riwayat ulasan di ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "Riwayat ulasan di ${path} tidak dapat diverifikasi.",
+    ANKI_PROGRESS_VERIFY_NOTE: "Verifikasi impor gagal. Periksa catatan dek di ${path}.",
+
     CRAM_MODE: "Belajar intensif semua",
     REVIEW_MODE: "Terjadwal",
     DECKS: "Dek",
@@ -312,6 +581,32 @@ const id: IBaseLocale = {
         "Parameter Anda saat ini sudah sama baik atau lebih baik untuk riwayat Anda, jadi tidak ada yang perlu diterapkan.",
     OPTIMIZER_APPLY: "Terapkan",
     OPTIMIZER_ERROR: "Pengoptimalan gagal: ${reason}",
+    CALIBRATION_TITLE: "Kalibrasi prediksi daya ingat FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "Kalibrasi prediksi daya ingat untuk semua dek dilakukan di perangkat ini dengan setidaknya ${min} ulasan. Setiap ulasan harus berjarak setidaknya 12 jam dari jawaban sebelumnya pada kartu yang sama. Sebanyak 20% ulasan terbaru digunakan untuk menguji hasilnya.",
+    CALIBRATION_DEFAULT: "Kurva daya ingat bawaan",
+    CALIBRATION_PERSONAL: "Eksponen daya ingat pribadi ${factor}",
+    CALIBRATION_CHECK: "Periksa daya ingat saya",
+    CALIBRATION_RESET: "Atur ulang kalibrasi",
+    CALIBRATION_FSRS6_TITLE: "Parameter FSRS-6",
+    CALIBRATION_FSRS6_DESC: "Pengoptimal di bawah ini hanya memengaruhi kartu yang memakai FSRS-6.",
+    CALIBRATION_RUNNING: "Memeriksa prediksi daya ingat FSRS-7 berdasarkan ulasan yang lebih baru…",
+    CALIBRATION_SPARSE:
+        "Ditemukan ${count} dari ${min} ulasan yang diperlukan dengan jarak setidaknya 12 jam dari jawaban sebelumnya. Teruslah mengulas dan coba lagi nanti.",
+    CALIBRATION_UNBALANCED:
+        "Agar perbandingan dapat diandalkan, kelompok ulasan awal dan akhir perlu mencakup lebih banyak kartu atau tanggal yang berbeda, jawaban benar, atau jawaban salah.",
+    CALIBRATION_SUMMARY:
+        "Kalibrasi menggunakan ${training} ulasan awal. Hasilnya diuji dengan ${heldOut} ulasan yang lebih baru.",
+    CALIBRATION_OBSERVED:
+        "Pada ulasan yang lebih baru, Anda mengingat ${observed} jawaban. Prediksi rata-rata kurva saat ini adalah ${current}, sedangkan prediksi kurva yang diusulkan adalah ${proposed}.",
+    CALIBRATION_LOSS:
+        "Log loss (semakin rendah semakin baik) · Saat ini ${current} · Usulan ${proposed} · Bawaan ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "Tidak ada peningkatan yang jelas pada ulasan yang lebih baru. Pengaturan Anda tetap sama.",
+    CALIBRATION_SHORTER:
+        "Mengubah eksponen daya ingat dari ${from} menjadi ${to} biasanya memperpendek interval ulasan FSRS-7 berikutnya di semua dek. Tanggal jatuh tempo yang sudah ada tetap sama.",
+    CALIBRATION_LONGER:
+        "Mengubah eksponen daya ingat dari ${from} menjadi ${to} biasanya memperpanjang interval ulasan FSRS-7 berikutnya di semua dek. Tanggal jatuh tempo yang sudah ada tetap sama.",
     EXPORT_REVLOG_CSV: "Ekspor log ulasan untuk pengoptimal FSRS (CSV)",
     EXPORT_REVLOG_DONE: "${count} ulasan diekspor ke ${path}.",
     EXPORT_REVLOG_EMPTY: "Belum ada riwayat ulasan untuk diekspor.",
@@ -517,7 +812,7 @@ const id: IBaseLocale = {
     ANKI_EXPORT_CMD: "Ekspor kartu ke Anki",
     ANKI_IMPORT_TITLE: "Impor dek Anki",
     ANKI_IMPORT_DESC:
-        "Bawa catatan dari paket Anki (.apkg, .colpkg) atau berkas teks (.txt, .csv, .tsv) ke vault Anda sebagai kartu. Jadwal ulasan tidak diimpor.",
+        "Bawa catatan dari paket Anki (.apkg, .colpkg) atau berkas teks (.txt, .csv, .tsv) ke vault Anda sebagai kartu.",
     ANKI_IMPORT_FILE: "Berkas",
     ANKI_IMPORT_FILE_DESC: "Pilih berkas dari perangkat ini.",
     ANKI_IMPORT_CHOOSE_FILE: "Pilih berkas",
@@ -551,6 +846,8 @@ const id: IBaseLocale = {
     ANKI_IMPORT_RESULT: "${cards} diimpor dalam ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "${cards} diimpor dalam ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} dilewati karena sudah diimpor.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} dilewati karena satu baris kode di sisi depan sama dengan pemisah kartu.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} dilewati karena tidak punya sisi depan, tidak punya sisi belakang, atau isian rumpangnya rusak.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Tidak ada di paket, jadi dilewati: ${names}",
@@ -589,8 +886,7 @@ const id: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Berkas tidak berisi catatan untuk diimpor.",
     ANKI_IMPORT_ERR_FAILED: "Impor gagal: ${detail}",
     ANKI_EXPORT_TITLE: "Ekspor kartu ke Anki",
-    ANKI_EXPORT_DESC:
-        "Simpan kartu Anda sebagai berkas yang dapat diimpor Anki. Jadwal ulasan tidak diekspor.",
+    ANKI_EXPORT_DESC: "Simpan kartu Anda sebagai berkas yang dapat diimpor Anki.",
     ANKI_EXPORT_SCOPE: "Dek",
     ANKI_EXPORT_SCOPE_ALL: "Semua dek",
     ANKI_EXPORT_FORMAT: "Format",
@@ -1443,7 +1739,7 @@ const id: IBaseLocale = {
         "Setiap kartu mempertahankan tanggal jatuh temponya. Saat Anda menjawab kartu berikutnya, jadwalnya ditulis dalam format SM-2 dan data memori FSRS-nya dibuang.",
     SETTINGS_SCHEDULING_VERSION_NAME: "Versi FSRS",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 memakai parameter bawaannya. Parameter khusus dan Optimalkan berlaku untuk FSRS-6.",
+        "Gunakan Optimalkan parameter untuk mengalibrasi prediksi daya ingat FSRS-7 atau menyesuaikan bobot FSRS-6. Parameter khusus berlaku untuk FSRS-6.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Beralih ke FSRS-7?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Beralih ke FSRS-6?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1457,6 +1753,8 @@ const id: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "Menyesuaikan FSRS dengan ulasan Anda sendiri. Perlu minimal ${count} ulasan.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Parameter FSRS diperbarui.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Kalibrasi FSRS-7 telah diatur ulang.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Kalibrasi FSRS-7 telah diterapkan.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS lanjutan",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Bawaan",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Khusus",

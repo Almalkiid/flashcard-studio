@@ -25,6 +25,7 @@ import {
     optionsToLines,
     parseGeneratedCards,
 } from "src/ai/card-generation";
+import type { PdfRange } from "src/ai/open-pdf-study";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { IBaseLocale } from "src/lang/en-strings";
 import { t } from "src/lang/translate";
@@ -89,7 +90,8 @@ function countWords(text: string): number {
 export class GenerateCardsModal extends Modal {
     private readonly plugin: FlashcardStudioPlugin;
     private readonly file: TFile;
-    private readonly sourceText: string;
+    private sourceText: string;
+    private shownProvider: AiSettings;
     private readonly fromSelection: boolean;
 
     private step: Step = "form";
@@ -113,12 +115,14 @@ export class GenerateCardsModal extends Modal {
         file: TFile,
         sourceText: string,
         fromSelection: boolean,
+        private readonly pdf?: PdfRange,
     ) {
         super(plugin.app);
         this.plugin = plugin;
         this.file = file;
         this.sourceText = sourceText;
         this.fromSelection = fromSelection;
+        if (pdf) this.destination = "new";
         this.modalEl.addClass("fs-ai-modal", "fs-studio");
         this.contentEl.addClass("fs-ai");
         this.setTitle(t("AI_GENERATE_CMD"));
@@ -160,15 +164,20 @@ export class GenerateCardsModal extends Modal {
         // First, so nothing (the buttons that stay at the bottom on a short window) can cover it
         if (this.error !== null) this.renderError(form);
 
+        this.shownProvider = this.aiSettings();
         const source = form.createDiv({ cls: "fs-ai-source fs-card" });
         const sourceText = source.createDiv({ cls: "fs-ai-source-text" });
         sourceText.createDiv({ cls: "fs-label", text: t("AI_SOURCE") });
         const line = sourceText.createDiv({ cls: "fs-ai-source-line" });
         line.createSpan({
             cls: "fs-ai-source-name",
-            text: this.fromSelection ? t("AI_SOURCE_SELECTION") : t("AI_SOURCE_NOTE"),
+            text: this.pdf
+                ? `PDF · ${this.pdf.first}–${this.pdf.last}`
+                : this.fromSelection
+                  ? t("AI_SOURCE_SELECTION")
+                  : t("AI_SOURCE_NOTE"),
         });
-        line.createSpan({
+        const wordCount = line.createSpan({
             cls: "fs-ai-source-words",
             text: t("AI_WORDS", { count: countWords(this.sourceText) }),
         });
@@ -179,6 +188,23 @@ export class GenerateCardsModal extends Modal {
             text: `${t("AI_SENT_TO", { provider: this.providerLabel() })}${model === "" ? "" : ` · ${model}`}`,
         });
 
+        if (this.pdf) {
+            const excerpt = form.createEl("label", { cls: "fs-ai-field" });
+            excerpt.createSpan({
+                text: t("STUDY_HELP_PDF_REVIEW", { generate: t("AI_GENERATE") }),
+            });
+            const input = excerpt.createEl("textarea", {
+                cls: "fs-ai-input",
+                attr: { rows: "7", dir: "auto" },
+            });
+            input.value = this.sourceText;
+            input.addEventListener("input", () => {
+                this.sourceText = input.value;
+                wordCount.setText(t("AI_WORDS", { count: countWords(input.value) }));
+            });
+            if (aiUsesInsecureHttp(this.shownProvider))
+                form.createDiv({ cls: "fs-ai-error", text: t("AI_WARN_INSECURE_URL") });
+        }
         this.renderCountField(form);
         this.renderKindsField(form);
 
@@ -202,7 +228,11 @@ export class GenerateCardsModal extends Modal {
             this.instructions = instructionsInput.value;
         });
 
-        this.renderDestinationField(form);
+        if (this.pdf) {
+            form.createDiv({
+                text: t("STUDY_HELP_PDF_NOTE"),
+            });
+        } else this.renderDestinationField(form);
 
         const actions = form.createDiv({ cls: "fs-ai-actions" });
         actions
@@ -355,6 +385,18 @@ export class GenerateCardsModal extends Modal {
 
     private async generate(): Promise<void> {
         const ai = this.aiSettings();
+        if (
+            ai.provider !== this.shownProvider.provider ||
+            ai.baseUrl !== this.shownProvider.baseUrl ||
+            ai.model !== this.shownProvider.model
+        ) {
+            this.error = {
+                message: t("STUDY_HELP_AI_CHANGED"),
+                settings: false,
+            };
+            this.render();
+            return;
+        }
         const key = this.readKey();
 
         const problem = aiSetupProblem(ai, key);
@@ -382,7 +424,7 @@ export class GenerateCardsModal extends Modal {
             kinds: KINDS.filter((kind) => this.kinds.has(kind)),
             instructions: this.instructions,
             sourceText: this.sourceText,
-            noteTitle: this.file.basename,
+            noteTitle: this.pdf ? "PDF excerpt" : this.file.basename,
         });
 
         this.error = null;
@@ -631,7 +673,7 @@ export class GenerateCardsModal extends Modal {
         const tag = this.tagToAdd();
         let watch: { indexed: Promise<void>; cancel: () => void } | null = null;
         try {
-            if (this.destination === "append") {
+            if (!this.pdf && this.destination === "append") {
                 watch = this.watchIndex(this.file.path, body);
                 let placed = true;
                 await this.app.vault.process(this.file, (data) => {
@@ -655,7 +697,15 @@ export class GenerateCardsModal extends Modal {
                     (candidate) => this.app.vault.getAbstractFileByPath(candidate) !== null,
                 );
                 watch = this.watchIndex(path, body);
-                await this.app.vault.create(path, newFlashcardsNoteText(body, tag));
+                let content = newFlashcardsNoteText(body, tag);
+                if (this.pdf) {
+                    const { first, last } = this.pdf;
+                    const link = this.app.fileManager
+                        .generateMarkdownLink(this.file, path, `#page=${first}`)
+                        .replace(/^!/, "");
+                    content = `---\nsource: ${JSON.stringify(link)}\npages: "${first}–${last}"\n---\n\n${content}`;
+                }
+                await this.app.vault.create(path, content);
             }
         } catch {
             watch?.cancel();

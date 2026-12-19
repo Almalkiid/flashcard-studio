@@ -1,6 +1,11 @@
 import { parseMultipleChoice } from "src/data/data-structures/card/questions/multiple-choice";
+import {
+    isNumericAnswer,
+    MAX_TYPED_ANSWER_LENGTH,
+    numericTarget,
+} from "src/scheduling/numeric-answer";
 
-export const MAX_TYPED_ANSWER_LENGTH = 120;
+export { MAX_TYPED_ANSWER_LENGTH };
 
 // A list item, a quote or callout, a table row, or an HTML tag or comment: not plain text
 const LIST_START = /^([-*+]|\d+[.)])\s/;
@@ -14,6 +19,7 @@ export function typedAnswerTarget(back: string): string | null {
     const lines = back.split(/\r?\n/).filter((line) => line.trim() !== "");
     if (lines.length !== 1) return null;
     const line = lines[0].trim();
+    if (isNumericAnswer(line)) return numericTarget(line) ? line : null;
     if (
         line.includes("![") ||
         line.includes("`") ||
@@ -95,6 +101,8 @@ export interface DiffPart {
 
 export interface TypedComparison {
     exact: boolean;
+    /** A numeric answer was evaluated locally and must not be sent for semantic grading. */
+    numeric?: boolean;
     typed: DiffPart[];
     expected: DiffPart[];
 }
@@ -162,6 +170,16 @@ export function compareTypedAnswer(
     expected: string,
     ignoreAccents: boolean,
 ): TypedComparison {
+    const target = numericTarget(expected);
+    if (target) {
+        const exact = target.accepts(typed);
+        return {
+            exact,
+            numeric: true,
+            typed: typed.trim() === "" ? [] : [{ kind: exact ? "ok" : "wrong", text: typed }],
+            expected: [{ kind: exact ? "ok" : "missing", text: target.display }],
+        };
+    }
     const typedText = normalizeWithSource(typed, ignoreAccents);
     const expectedText = normalizeWithSource(expected, ignoreAccents);
     const { inA, inB } = commonCharacters(typedText.chars, expectedText.chars);

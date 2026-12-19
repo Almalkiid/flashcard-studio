@@ -221,7 +221,7 @@ export class DeckFilter {
             // Suspended and buried cards are left out of every session, including cram
             const hidden = card.meta.suspended || isBuried(card.meta, today);
             const wanted = cramming || card.isNew || card.isDue;
-            return !hidden && wanted && !postponed.includes(card.question);
+            return !hidden && wanted && !postponed.includes(card.question, card);
         });
     }
 }

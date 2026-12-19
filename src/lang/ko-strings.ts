@@ -6,6 +6,262 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ko: IBaseLocale = {
     // 복습 화면과 덱 목록
+    SMART_STUDY: "스마트 학습",
+    SMART_REPAIR: "카드 개선",
+    SMART_HANDOFF: "미완료 시험 전송",
+    SMART_SHARE: "덱 패키지 공유 또는 가져오기",
+    SMART_PDF: "PDF에서 카드 생성",
+    SMART_TUTOR: "학습 도우미",
+    SMART_CONFIDENCE: "확신도",
+    SMART_SURE: "확실함",
+    SMART_UNSURE: "불확실함",
+
+    SMART_PLAN_LOADING: "카드와 최근 결과를 읽는 중…",
+    SMART_PLAN_MINUTES: "학습 시간(분)",
+    SMART_PLAN_EXAM_DATE: "시험일(선택 사항)",
+    SMART_PLAN_BACKUP_OPEN: "연동 앱의 학습 진행 상황 백업 열기",
+    SMART_PLAN_BACKUP_USE: "Studio 백업 사용…",
+    SMART_PLAN_BACKUP_CLEAR: "백업 선택 해제",
+    SMART_PLAN_CONCEPTS: "개념",
+    SMART_PLAN_SEARCH: "개념 찾기",
+    SMART_PLAN_HOW: "계획을 세우는 방법",
+    SMART_PLAN_EVIDENCE:
+        "기억률은 지난 30일간 학습일마다 카드별 첫 복습을 기준으로 계산합니다. 개념 점검에서는 최근 50회 시험과 선택한 백업에서 답한 문제를 중복 없이 집계합니다. 직접 채점한 문제는 제외합니다. 이 지표는 연습에 참고하는 값이며 시험 점수를 예측하지 않습니다.",
+    SMART_PLAN_GROUPS:
+        "노트마다 제목을 기준으로 카드를 묶습니다. 노트 속성에서 fs-concept와 fs-prerequisites를 설정하면 이름으로 개념을 연결할 수 있습니다. 관련 노트에는 기존 Obsidian 링크가 사용됩니다. 연동 앱의 백업은 보관함 전체에서 이름이 정확히 일치하고 하나로 특정되는 개념에만 연결됩니다. 데이터는 이 창을 열어 두는 동안에만 메모리에 유지됩니다.",
+    SMART_PLAN_CHECK_TITLE: "점검 · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "이 개념에는 시험에 사용할 수 있는 문제가 없습니다.",
+    SMART_PLAN_EXAM_FAILED: "시험을 열 수 없습니다.",
+    SMART_PLAN_NO_CONCEPTS: "일치하는 개념이 없습니다.",
+    SMART_PLAN_RECALL: "기억률",
+    SMART_PLAN_FIRST: "첫 시도",
+    SMART_PLAN_MISSES: "확신했지만 틀린 답",
+    SMART_PLAN_CHECK: "개념 점검",
+    SMART_PLAN_MOVED: "원본 노트가 이동했습니다. 이 창을 다시 여세요.",
+    SMART_PLAN_PREREQUISITES: "선행 개념",
+    SMART_PLAN_RELATED: "관련 노트",
+    SMART_PLAN_ALL_DECKS: "이 개념을 찾기 위해 모든 덱을 표시합니다.",
+    SMART_PLAN_MORE: "더 보기",
+    SMART_PLAN_MATCHED: "백업의 답변 ${total}개 중 ${matched}개가 보관함의 개념과 일치합니다.",
+    SMART_PLAN_SKIPPED: "일치 여부가 불분명한 카드 ${count}장을 건너뛰었습니다.",
+    SMART_PLAN_CROSS_DECK: "같은 개념이 있는 다른 덱의 결과도 포함합니다.",
+    SMART_PLAN_INVALID: "시간은 1~1,440분 사이의 정수로, 날짜는 오늘 이후로 선택하세요.",
+    SMART_PLAN_SUMMARY: "복습 ${due}장 · 새 카드 ${newCount}장 · 약 ${minutes}분",
+    SMART_PLAN_START: "복습 시작",
+    SMART_PLAN_REVIEW_FAILED: "복습을 시작할 수 없습니다.",
+    SMART_PLAN_PACE: "미학습 ${unseen}장 · 시험 전까지 매일 새 카드 ${pace}장을 목표로 하세요.",
+    SMART_PLAN_SHORTFALL:
+        "이 계획으로는 오늘의 목표에 미치지 못합니다. 학습 시간, 일일 한도, 관련 카드 숨기기 설정을 확인하세요.",
+    SMART_PLAN_LEFT:
+        "복습할 카드 중 ${count}장이 이번 세션에 포함되지 않습니다. 해당 카드의 복습일은 그대로 유지됩니다.",
+    SMART_PLAN_TIMED: "최근 응답 시간을 바탕으로 계산한 예상 시간입니다.",
+    SMART_PLAN_UNTIMED: "답변당 10초로 계산한 예상 시간입니다.",
+    SMART_PLAN_NOTE: "학습 중 반복하면 시간이 더 걸릴 수 있습니다. 복습하면 일정이 갱신됩니다.",
+    SMART_PLAN_LARGE: "25MB 이하의 백업을 선택하세요.",
+    SMART_PLAN_EMPTY: "이 백업에는 완료된 답변이 없습니다.",
+    SMART_PLAN_BACKUP_ERROR: "백업을 읽을 수 없습니다. 유효한 버전 1 JSON 백업을 선택하세요.",
+    SMART_PLAN_FAILED: "계획을 세울 수 없습니다. 보관함을 확인하고 이 창을 다시 여세요.",
+    SMART_PLAN_MISCONCEPTION: "잘못 이해한 부분이 있는지 확인하세요",
+    SMART_PLAN_DIFFERENT: "다른 문제를 풀어 보세요",
+    SMART_PLAN_SOURCE: "원본 자료를 다시 확인하세요",
+    SMART_PLAN_FIRST_TRY: "처음으로 점검해 보세요",
+    SMART_PLAN_LATER: "다른 날에 다시 점검하세요",
+    SMART_PLAN_DELAYED: "하루 이상 간격을 두고 서로 다른 문제에 정답을 맞혔습니다",
+    SMART_PLAN_WEAK: "보완이 필요한 개념의 선행 개념 · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "1~${total}페이지 중 최대 ${limit}페이지를 연속으로 선택하세요.",
+    STUDY_HELP_PDF_OCR:
+        "${page}페이지에 읽을 수 있는 텍스트가 없습니다. 다른 범위를 선택하거나 먼저 문자 인식(OCR)을 실행하세요.",
+    STUDY_HELP_PDF_TEXT_LIMIT: "텍스트가 너무 많습니다. 페이지 수를 줄이세요.",
+    STUDY_HELP_PDF_PAGE: "${page}페이지",
+    STUDY_HELP_PDF_SIZE: "이 PDF는 100MB를 초과합니다. 먼저 짧은 장을 따로 추출하세요.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "표지를 1페이지로 하여 최대 ${limit}페이지를 연속으로 선택하세요. 텍스트는 이 기기에서 추출합니다. AI에 보내기 전에 내용을 확인하세요.",
+    STUDY_HELP_PDF_FIRST: "첫 페이지",
+    STUDY_HELP_PDF_LAST: "마지막 페이지",
+    STUDY_HELP_PDF_PREVIEW: "텍스트 미리 보기",
+    STUDY_HELP_PDF_INVALID:
+        "시작 페이지를 1 이상으로 지정하고 1~${limit}페이지를 연속으로 선택하세요.",
+    STUDY_HELP_PDF_READING: "페이지를 읽는 중…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "PDF를 읽을 수 없습니다. 파일이 열리는지, 비밀번호로 보호되어 있지 않은지 확인하세요.",
+    STUDY_HELP_PDF_REVIEW:
+        "추출된 텍스트에서 특히 수식과 단을 확인하세요. ‘${generate}’ 버튼을 누르면 이 텍스트와 지시 사항이 전송됩니다. PDF 파일은 기기에 남습니다.",
+    STUDY_HELP_PDF_NOTE:
+        "승인한 카드는 PDF와 같은 폴더에 새 노트로 저장되며 선택한 첫 페이지의 링크가 포함됩니다.",
+    STUDY_HELP_AI_CHANGED: "AI 설정이 변경되었습니다. 보내기 전에 전송 대상을 확인하세요.",
+    STUDY_HELP_EXPLAIN: "정답 설명",
+    STUDY_HELP_CONTRAST: "비슷한 개념 비교",
+    STUDY_HELP_PRACTISE: "새로운 상황에서 연습",
+    STUDY_HELP_IMPROVE: "이 카드 개선",
+    STUDY_HELP_SETUP: "학습 도우미를 사용하기 전에 ‘${settings}’에서 제공업체를 설정하세요.",
+    STUDY_HELP_DESTINATION:
+        "‘${ask}’ 버튼을 누르면 아래 텍스트와 선택한 작업만 ${provider} · ${model}에 전송됩니다. 여기서 수정해도 카드는 바뀌지 않습니다.",
+    STUDY_HELP_FOCUS: "어떤 부분이 어려웠나요? (선택 사항)",
+    STUDY_HELP_TASK: "학습 도우미 작업",
+    STUDY_HELP_ASK: "질문하기",
+    STUDY_HELP_BOTH: "질문과 답을 모두 입력하세요.",
+    STUDY_HELP_WAIT: "답변을 기다리는 중…",
+    STUDY_HELP_SOLUTION: "풀이 과정 보기",
+    STUDY_HELP_CHECK:
+        "원본 자료와 설명을 대조하세요. 카드를 채점하거나 복습 일정을 변경하지 않습니다.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "AI 설정이 변경되었습니다. 학습 도우미를 다시 열어 전송 대상을 확인하세요.",
+    STUDY_HELP_TRUNCATED: "답변이 중간에 끊겼습니다.",
+    STUDY_HELP_CHECKING: "카드 확인 중…",
+    STUDY_HELP_HISTORY: "일부 기록을 읽을 수 없어 제안이 누락될 수 있습니다.",
+    STUDY_HELP_RETRY: "카드를 확인할 수 없습니다. ‘카드 개선’을 다시 열어 시도하세요.",
+    STUDY_HELP_SUMMARY:
+        "카드와 지난 30일간의 복습 기록, 최근 시험 최대 ${limit}회를 바탕으로 제안합니다. 자동으로 수정되는 내용은 없습니다.",
+    STUDY_HELP_EMPTY: "현재 개선 제안이 없습니다.",
+    STUDY_HELP_FILTER: "제안 필터링",
+    STUDY_HELP_ALL: "모든 제안(${count}개)",
+    STUDY_HELP_PAGE: "전체 ${total}개 중 ${first}~${last}개",
+    STUDY_HELP_COMPARE: "출처 비교",
+    STUDY_HELP_REVIEW: "출처 확인",
+    STUDY_HELP_OPEN_ERROR: "원본 노트를 열 수 없습니다. 노트가 이동되었는지 확인하세요.",
+    STUDY_HELP_CONFLICT: "서로 다른 답",
+    STUDY_HELP_CONFUSION: "반복된 오답",
+    STUDY_HELP_MISSED: "어려운 카드",
+    STUDY_HELP_DUPLICATE: "중복 가능성이 있는 카드",
+    STUDY_HELP_SPLIT: "긴 답",
+    STUDY_HELP_ITEMS: "답에 목록 항목이 ${count}개 있습니다.",
+    STUDY_HELP_CHARACTERS: "답의 길이는 ${count}자입니다.",
+    STUDY_HELP_ITEM_ADVICE: "항목별로 질문을 만들어 보세요. 원래 목록은 요약으로 남겨 두세요.",
+    STUDY_HELP_LONG_ADVICE: "뒷면에는 사실 하나만 남기고 설명은 노트로 옮겨 보세요.",
+    STUDY_HELP_REPEATED: "시험 ${count}회에서 ‘${answer}’이라는 오답을 냈습니다.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "차이를 묻는 질문을 추가하세요. 어떤 단서로 이 답을 제외할 수 있나요?",
+    STUDY_HELP_AGAIN: "지난 30일간 복습할 때 ‘${again}’을 ${count}번 선택했습니다.",
+    STUDY_HELP_LEECH: "거머리 카드로 표시되었습니다.",
+    STUDY_HELP_CUE: "이 개념을 구별하는 단서를 추가하거나 선행 개념부터 연습하세요.",
+    STUDY_HELP_MATCH: "질문과 답이 모두 일치합니다.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "한 장을 제외하기 전에 두 출처를 확인하세요. 카드별로 복습 기록이 다를 수 있습니다.",
+    STUDY_HELP_DIFFERENT: "질문은 같지만 뒷면 내용이 다릅니다.",
+    STUDY_HELP_CONTEXT_ADVICE: "답을 비교하고 각 질문에 부족한 맥락을 추가하세요.",
+
+    STUDY_SHARE_RECEIVE: "이 기기에서 받기",
+    STUDY_SHARE_EMPTY: "아직 이 기기로 보낸 파일이 없습니다.",
+    STUDY_SHARE_FILE: "전송 파일",
+    STUDY_SHARE_PREVIEW: "전송 내용 미리 보기",
+    STUDY_SHARE_SEND: "사본 보내기",
+    STUDY_SHARE_FIRST: "먼저 미완료 시험을 닫아 진행 상황을 저장하세요.",
+    STUDY_SHARE_PRIVATE:
+        "비공개 보관함만 사용하세요. 시험 제목, 선택 항목, 입력한 답안은 일반 텍스트로 저장됩니다. 코드는 수신 기기만 지정하며 파일을 암호화하지 않습니다. 한 기기에서만 시험을 계속하고 전송 후 파일을 삭제하세요.",
+    STUDY_SHARE_PAUSED: "일시 중지한 시험",
+    STUDY_SHARE_OTHER: "다른 기기의 코드",
+    STUDY_SHARE_SAVE: "전송 파일을 보관함에 저장",
+    STUDY_SHARE_ENTER: "다른 기기의 코드를 입력하세요.",
+    STUDY_SHARE_CHANGED: "시험 진행 상황이 바뀌었습니다. 전송 창을 다시 여세요.",
+    STUDY_SHARE_LARGE: "전송 파일이 2 MB를 초과합니다.",
+    STUDY_SHARE_UNTIMED: "시간 제한 없음",
+    STUDY_SHARE_COPY:
+        "AI 채점을 끈 상태로 이 기기에 사본을 만듭니다. 원본은 다른 기기에 남습니다. 양쪽에서 모두 제출하지 마세요.",
+    STUDY_SHARE_RESULTS: "가져와서 결과 보기",
+    STUDY_SHARE_RESUME: "가져와서 계속하기",
+    STUDY_SHARE_SUBMITTED: "이미 제출한 시험입니다.",
+    STUDY_SHARE_STALE: "전송 파일이 변경되었습니다. 미리 보기를 다시 확인하세요.",
+    STUDY_SHARE_NEWER: "더 최근에 전송된 파일이 있습니다. 최신 파일을 여세요.",
+    STUDY_SHARE_LOAD: "노트와 저장된 시험을 불러오지 못했습니다.",
+    STUDY_SHARE_DEVICE:
+        "이 기기의 코드는 ${device}입니다. 보관함 동기화가 끝난 후 시험을 계속하세요. 시험 시간은 계속 흐릅니다.",
+    STUDY_SHARE_SAVED: "${path}에 저장했습니다. 동기화 후 다른 기기에서 같은 명령을 실행하세요.",
+    STUDY_SHARE_STATUS: "${total}문항 중 ${answered}문항 답변 완료 · 저장 시각 ${date}",
+    STUDY_SHARE_DEADLINE: "마감 시각 ${date}",
+    STUDY_SHARE_ENTER_VALID: "다른 기기에 표시된 코드를 입력하세요.",
+    STUDY_SHARE_INVALID_EXAM: "시험 전송 파일이 잘못되었거나 불완전합니다.",
+    STUDY_SHARE_WRONG_DEVICE: "다른 기기로 보낸 파일입니다.",
+    STUDY_SHARE_EXAM_TITLE: "전송된 시험",
+    STUDY_SHARE_MISSING_CARD:
+        "카드가 없거나, 일치하는 카드가 여러 장이거나, 내용이 바뀌었습니다. 노트를 동기화한 후 다시 시도하세요.",
+    STUDY_SHARE_CONTENTS:
+        "패키지에는 이름과 한 줄씩 작성된 질문 및 답변이 포함됩니다. 양방향 카드는 두 질문으로 나뉩니다. 개인 복습 데이터, 링크, 미디어, 특수 서식 및 일시 중지한 카드는 제외됩니다.",
+    STUDY_SHARE_IMPORT: "패키지 가져오기",
+    STUDY_SHARE_PACK_FILE: "덱 패키지 파일",
+    STUDY_SHARE_PREVIEW_IMPORT: "가져올 내용 미리 보기",
+    STUDY_SHARE_EXPORT: "덱과 하위 덱 내보내기",
+    STUDY_SHARE_NO_DECK: "아직 내보낼 덱이 없습니다.",
+    STUDY_SHARE_DECK: "내보낼 덱",
+    STUDY_SHARE_CHOOSE: "덱 선택",
+    STUDY_SHARE_PUBLIC: "공개할 패키지 이름",
+    STUDY_SHARE_PREVIEW_EXPORT: "내보낼 내용 미리 보기",
+    STUDY_SHARE_SELECT: "공유할 덱을 선택하세요.",
+    STUDY_SHARE_REVIEW: "모든 질문과 답변 확인",
+    STUDY_SHARE_REDUCE: "더 작은 덱을 선택하세요. 패키지 크기 제한은 2 MB입니다.",
+    STUDY_SHARE_SAVE_PACK: "패키지를 보관함에 저장",
+    STUDY_SHARE_DECK_CHANGED: "덱이 변경되었습니다. 미리 보기를 다시 확인하세요.",
+    STUDY_SHARE_PACK_LIMIT: "이 패키지는 2 MB를 초과합니다.",
+    STUDY_SHARE_CREATE: "새 노트 만들기",
+    STUDY_SHARE_PACK_CHANGED: "패키지 또는 보관함이 변경되었습니다. 미리 보기를 다시 확인하세요.",
+    STUDY_SHARE_DECK_LOAD: "덱을 불러오지 못했습니다.",
+    STUDY_SHARE_PLACE:
+        "이 보관함 안의 아무 곳에나 ${suffix} 파일을 넣은 다음 이 명령을 다시 실행하세요.",
+    STUDY_SHARE_COUNT: "카드 ${count}장. ${message}",
+    STUDY_SHARE_SOURCE:
+        "${deck} 및 하위 덱에서 가져옵니다. 지원되지 않거나 중복된 카드 ${skipped}장을 건너뛰었습니다. 개인 정보가 있는지 확인하세요. 파일은 보관함에 남으며 다른 기기에 동기화될 수 있습니다.",
+    STUDY_SHARE_PACK_SAVED: "패키지를 ${path}에 저장했습니다",
+    STUDY_SHARE_DUPLICATES:
+        "중복 카드 ${skipped}장을 건너뛰었습니다. 복습 기록 없이 ${path} 파일을 만듭니다.",
+    STUDY_SHARE_ANKI: "이 덱은 Anki에 연결되어 있어 카드가 자동으로 동기화될 수 있습니다.",
+    STUDY_SHARE_IMPORTED: "카드 ${count}장을 ${path}에 가져왔습니다",
+    STUDY_SHARE_NAME: "패키지 이름에는 문자, 숫자, 공백, 하이픈, 밑줄을 최대 50자까지 사용하세요.",
+    STUDY_SHARE_EMPTY_PACK: "이 덱에는 적합한 일반 텍스트 카드가 없습니다.",
+    STUDY_SHARE_MAX_CARDS: "카드가 1,000장 이하인 더 작은 덱을 선택하세요.",
+    STUDY_SHARE_OVERSIZE: "이 덱 패키지는 너무 큽니다.",
+    STUDY_SHARE_INVALID_PACK: "잘못된 덱 패키지이거나 지원되지 않는 버전입니다.",
+    STUDY_SHARE_ALL_DUPLICATES: "이 패키지의 카드가 이미 모두 보관함에 있습니다.",
+    STUDY_SHARE_TAG: "먼저 설정에서 플래시카드 태그를 선택하세요.",
+    STUDY_SHARE_PLAIN: "${number}번 카드가 일반 텍스트 질문과 답변 쌍이 아닙니다.",
+    STUDY_SHARE_WRITE: "${number}번 카드를 기록할 수 없습니다. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "전송 경로가 잘못되었습니다.",
+    STUDY_SHARE_EXISTS: "대상이 이미 있습니다. 변경한 내용이 없습니다.",
+    STUDY_SHARE_INVALID_JSON: "전송 파일이 잘못되었습니다. JSON 형식을 확인하세요.",
+    STUDY_SHARE_FAILED: "전송을 완료하지 못했습니다.",
+    STUDY_SHARE_ALREADY_HERE:
+        "시작 시각이 같은 시험이 이 기기에 이미 열려 있거나 저장되어 있습니다.",
+
+    ANKI_PROGRESS_EXPORT: "복습 진행 상황 포함",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "개인용으로만 사용하세요. 지원되는 카드의 복습 예정일과 개인 답변 기록이 포함됩니다. 덱을 공유할 때는 이 옵션을 꺼 두세요.",
+    ANKI_PROGRESS_INCLUDED: "포함된 항목 · 복습 예정일 ${schedules}건 · 이전 답변 ${reviews}건",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "상태, 이미지 가림 영역 또는 카드 ID를 안전하게 연결할 수 없어 ${cards}를 진행 상황 없이 내보냈습니다.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "제외한 기록 수: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "${cards}에 대해 FSRS-7의 기억 확률 90% 기준 안정성과 난이도는 유지하고 두 가지 기억 흔적은 제외합니다.",
+    ANKI_PROGRESS_IMPORT: "복습 진행 상황 가져오기",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "가져올 수 있는 복습 예정일, 플래그, 일시중단 상태, 이전 답변을 미리 확인합니다. 기존 카드는 바뀌지 않습니다.",
+    ANKI_PROGRESS_PREVIEW: "가져오기 미리 보기",
+    ANKI_PROGRESS_VERIFIED:
+        "확인 완료 · 복습 예정일 ${schedules}건 · 이전 답변 ${reviews}건 · 일시중단된 카드 ${suspended}장",
+    ANKI_PROGRESS_RESUME:
+        "이전 가져오기가 중단되었습니다. 계속하면 저장된 답변을 확인하고 이 패키지에서 누락된 복습 기록을 복원합니다.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "${path}의 복습 기록 가져오기를 안전하게 재개할 수 없습니다. 원본 패키지, 덱 노트, 가져오기 설정을 확인하세요. 모든 답변을 확인할 때까지 백업을 보관하세요.",
+    ANKI_PROGRESS_READY:
+        "가져오기 준비 완료 · 복습 예정일 ${schedules}건 · 이전 답변 ${reviews}건 · 일시중단된 카드 ${suspended}장",
+    ANKI_PROGRESS_ESTIMATED:
+        "${cards}에 대해 기억 상태 또는 용이도에 추정값을 사용합니다. 복습 예정일은 그대로 유지됩니다.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "일정이나 템플릿이 지원되지 않는 ${cards}는 내용만 가져옵니다. 학습 중인 카드나 필터링된 덱에 있는 카드도 포함됩니다.",
+    ANKI_PROGRESS_IMPORT_OMITTED: "제외한 기록 수(수동, 유효하지 않음 또는 미지원): ${count}",
+    ANKI_PROGRESS_TITLE: "가져올 내용 확인",
+    ANKI_PROGRESS_NOTES: "${decks}에 있는 ${notes}",
+    ANKI_PROGRESS_BACKUP:
+        "아직 변경된 파일이 없습니다. 가져오기 전에 보관함을 백업하세요. 미디어 파일은 가져오는 동안 확인됩니다.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "${path}에서 가져오기가 중단되었습니다. 이 노트에 새 카드를 추가한 작업을 취소했습니다. 오류를 해결한 후 같은 패키지와 설정으로 다시 시도하세요.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "${path}의 복습 기록이 불완전할 수 있습니다. 다시 시도하기 전에 가져오기 전 백업을 복원하세요. 그대로 다시 시도하면 이미 추가된 카드는 건너뜁니다.",
+    ANKI_PROGRESS_INVALID_FOLDER: "복습 로그를 저장할 유효한 폴더를 선택하세요.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "${path}에 예상하지 못한 복습 로그가 있습니다.",
+    ANKI_PROGRESS_CONFLICT: "${path}의 복습 기록이 충돌합니다.",
+    ANKI_PROGRESS_VERIFY_LOG: "${path}의 복습 기록을 확인할 수 없습니다.",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "가져오기 결과를 확인할 수 없습니다. ${path}의 덱 노트를 확인하세요.",
+
     CRAM_MODE: "전체 벼락치기 복습",
     REVIEW_MODE: "예정된 복습",
     DECKS: "덱",
@@ -307,6 +563,32 @@ const ko: IBaseLocale = {
         "현재 매개변수가 이미 내 기록에 같거나 더 잘 맞으므로 적용할 것이 없습니다.",
     OPTIMIZER_APPLY: "적용",
     OPTIMIZER_ERROR: "최적화에 실패했습니다: ${reason}",
+    CALIBRATION_TITLE: "FSRS-7 기억 확률 보정",
+    CALIBRATION_DESCRIPTION:
+        "이 기기에서 최소 ${min}회의 복습 기록으로 모든 덱의 기억 확률을 일괄 보정합니다. 같은 카드에 마지막으로 답한 후 12시간 이상 지난 복습만 포함합니다. 가장 최근의 복습 기록 20%로 결과를 검증합니다.",
+    CALIBRATION_DEFAULT: "기본 기억 확률 곡선",
+    CALIBRATION_PERSONAL: "개인별 기억 확률 보정 지수 ${factor}",
+    CALIBRATION_CHECK: "내 기억 확률 확인",
+    CALIBRATION_RESET: "보정 초기화",
+    CALIBRATION_FSRS6_TITLE: "FSRS-6 매개변수",
+    CALIBRATION_FSRS6_DESC: "아래 최적화는 FSRS-6을 사용하는 카드에만 적용됩니다.",
+    CALIBRATION_RUNNING: "FSRS-7의 기억 확률 예측을 이후 복습 결과와 비교하는 중…",
+    CALIBRATION_SPARSE:
+        "같은 카드에 마지막으로 답한 후 12시간 이상 지난 복습이 ${count}회 확인되었습니다. 최소 ${min}회가 필요합니다. 계속 복습한 뒤 나중에 다시 시도하세요.",
+    CALIBRATION_UNBALANCED:
+        "신뢰할 수 있는 비교를 하려면 전반부와 후반부 모두 더 다양한 카드나 복습 날짜, 더 많은 정답이나 오답 기록이 필요합니다.",
+    CALIBRATION_SUMMARY:
+        "앞선 복습 ${training}회로 보정하고 이후 복습 ${heldOut}회로 검증했습니다.",
+    CALIBRATION_OBSERVED:
+        "이후 복습에서 실제로 기억한 비율은 ${observed}였습니다. 평균 예측값은 현재 곡선에서 ${current}, 제안된 곡선에서 ${proposed}였습니다.",
+    CALIBRATION_LOSS:
+        "로그 손실(낮을수록 좋음) · 현재 ${current} · 제안 ${proposed} · 기본값 ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "이후 복습에서 뚜렷한 개선이 확인되지 않았습니다. 현재 설정을 유지합니다.",
+    CALIBRATION_SHORTER:
+        "기억 확률 보정 지수 변경(${from} → ${to})을 적용하면 일반적으로 모든 덱에서 향후 FSRS-7 복습 간격이 짧아집니다. 기존 복습 예정일은 그대로 유지됩니다.",
+    CALIBRATION_LONGER:
+        "기억 확률 보정 지수 변경(${from} → ${to})을 적용하면 일반적으로 모든 덱에서 향후 FSRS-7 복습 간격이 길어집니다. 기존 복습 예정일은 그대로 유지됩니다.",
     EXPORT_REVLOG_CSV: "FSRS 최적화용 복습 기록 내보내기 (CSV)",
     EXPORT_REVLOG_DONE: "복습 ${count}회를 ${path}에 내보냈습니다.",
     EXPORT_REVLOG_EMPTY: "아직 내보낼 복습 기록이 없습니다.",
@@ -508,7 +790,7 @@ const ko: IBaseLocale = {
     ANKI_EXPORT_CMD: "카드를 Anki로 내보내기",
     ANKI_IMPORT_TITLE: "Anki 덱 가져오기",
     ANKI_IMPORT_DESC:
-        "Anki 패키지(.apkg, .colpkg)나 텍스트 파일(.txt, .csv, .tsv)의 노트를 플래시카드로 보관함에 가져옵니다. 복습 일정은 가져오지 않습니다.",
+        "Anki 패키지(.apkg, .colpkg)나 텍스트 파일(.txt, .csv, .tsv)의 노트를 플래시카드로 보관함에 가져옵니다.",
     ANKI_IMPORT_FILE: "파일",
     ANKI_IMPORT_FILE_DESC: "이 기기에서 파일을 선택하세요.",
     ANKI_IMPORT_CHOOSE_FILE: "파일 선택",
@@ -542,6 +824,7 @@ const ko: IBaseLocale = {
     ANKI_IMPORT_RESULT: "가져오기 완료: ${cards}, ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "가져오기 완료: ${cards}, ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "이미 가져와서 건너뜀: ${duplicates}.",
+    ANKI_IMPORT_DIVIDER_SKIPPED: "앞면의 코드 한 줄이 카드 구분자와 일치하여 ${skipped} 건너뜀.",
     ANKI_IMPORT_RESULT_SKIPPED: "앞면이나 뒷면이 없거나 빈칸 채우기가 깨져서 건너뜀: ${skipped}.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "패키지에 없어서 제외됨: ${names}",
     ANKI_IMPORT_RESULT_REFUSED:
@@ -579,8 +862,7 @@ const ko: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "파일에 가져올 노트가 없습니다.",
     ANKI_IMPORT_ERR_FAILED: "가져오기에 실패했습니다: ${detail}",
     ANKI_EXPORT_TITLE: "카드를 Anki로 내보내기",
-    ANKI_EXPORT_DESC:
-        "플래시카드를 Anki에서 가져올 수 있는 파일로 저장합니다. 복습 일정은 내보내지 않습니다.",
+    ANKI_EXPORT_DESC: "플래시카드를 Anki에서 가져올 수 있는 파일로 저장합니다.",
     ANKI_EXPORT_SCOPE: "덱",
     ANKI_EXPORT_SCOPE_ALL: "모든 덱",
     ANKI_EXPORT_FORMAT: "형식",
@@ -1419,7 +1701,7 @@ const ko: IBaseLocale = {
         "각 카드의 예정일은 그대로입니다. 다음에 카드에 답하면 복습 일정이 SM-2 형식으로 기록되고 FSRS 기억 데이터는 삭제됩니다.",
     SETTINGS_SCHEDULING_VERSION_NAME: "FSRS 버전",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7은 기본 매개변수를 사용합니다. 사용자 지정 매개변수와 최적화는 FSRS-6에 적용됩니다.",
+        "‘매개변수 최적화’에서 FSRS-7의 기억 확률을 보정하거나 복습 기록에 맞춰 FSRS-6의 가중치를 조정할 수 있습니다. 사용자 지정 매개변수는 FSRS-6에만 적용됩니다.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "FSRS-7로 전환할까요?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "FSRS-6으로 전환할까요?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1433,6 +1715,8 @@ const ko: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "내 복습 기록에 맞춰 FSRS를 조정합니다. 복습이 최소 ${count}번 필요합니다.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "FSRS 매개변수를 업데이트했습니다.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "FSRS-7 보정을 초기화했습니다.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "FSRS-7 보정을 적용했습니다.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS 고급 설정",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "기본값",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "사용자 지정",

@@ -14,6 +14,7 @@ import {
 } from "src/exam/exam";
 import { t } from "src/lang/translate";
 import { occlusionQuestionOf } from "src/occlusion/occlusion-view";
+import { isNumericAnswer } from "src/scheduling/numeric-answer";
 
 /**
  * The AI's check of typed exam answers, when the exam was set up for it: which answers are sent, sending them a few at
@@ -43,6 +44,7 @@ export function aiCheckIndexes(result: ExamResult): number[] {
             item.right === false &&
             typeof q.typedTarget === "string" &&
             q.typedTarget !== "" &&
+            !isNumericAnswer(q.typedTarget) &&
             occlusionQuestionOf(q.back) === null
         ) {
             indexes.push(index);

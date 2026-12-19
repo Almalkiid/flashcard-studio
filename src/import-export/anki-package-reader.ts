@@ -3,6 +3,7 @@ import { unzipSync, zipSync } from "fflate";
 import { decompress } from "fzstd";
 import type { SqlJsStatic } from "sql.js";
 
+import { studyDataByNote } from "src/import-export/anki-progress";
 import {
     ANKI_DECK_SEPARATOR,
     AnkiImportError,
@@ -62,6 +63,10 @@ interface NoteTypeInfo {
     templateQuestions: string[];
 }
 
+function shows(question: string, field: string): boolean {
+    return new RegExp(`\\{\\{(?:[^{}:]+:)*${escapeRegex(field)}\\}\\}`).test(question);
+}
+
 /** What shape of card a note type makes: see NoteKind. */
 function classifyNoteType(info: NoteTypeInfo): NoteKind {
     if (info.cloze) return "cloze";
@@ -69,8 +74,6 @@ function classifyNoteType(info: NoteTypeInfo): NoteKind {
     if (fieldNames.length !== 2) return "other";
     if (templateQuestions.length === 1) return "basic";
 
-    const shows = (question: string, field: string): boolean =>
-        new RegExp(`\\{\\{(?:[^{}:]+:)*${escapeRegex(field)}\\}\\}`).test(question);
     const reversed =
         templateQuestions.length === 2 &&
         shows(templateQuestions[0], fieldNames[0]) &&
@@ -78,6 +81,28 @@ function classifyNoteType(info: NoteTypeInfo): NoteKind {
         shows(templateQuestions[1], fieldNames[1]) &&
         !shows(templateQuestions[1], fieldNames[0]);
     return reversed ? "reversed" : "other";
+}
+
+/** Content conversion can flatten a custom template. Only move its history if the
+ * question and answer fields still face the same way after that conversion. */
+function supportsProgress(info: NoteTypeInfo, answers: string[]): boolean {
+    const { fieldNames, templateQuestions } = info;
+    const kind = classifyNoteType(info);
+    if (kind === "other") return false;
+    if (kind === "cloze") {
+        const field = `{{cloze:${fieldNames[0]}}}`;
+        return (
+            templateQuestions.length === 1 &&
+            templateQuestions[0].includes(field) &&
+            answers[0].includes(field)
+        );
+    }
+    return templateQuestions.every(
+        (question, index) =>
+            shows(question, fieldNames[index]) &&
+            !shows(question, fieldNames[1 - index]) &&
+            shows(answers[index], fieldNames[1 - index]),
+    );
 }
 
 function toImportError(error: unknown): AnkiImportError {
@@ -100,7 +125,11 @@ function toImportError(error: unknown): AnkiImportError {
  * The database is read by ankipack. Its own reader unpacks every media file up front, so it is handed a copy of the
  * archive that holds only the collection.
  */
-export async function openAnkiPackage(bytes: Uint8Array, SQL: SqlJsStatic): Promise<AnkiPackage> {
+export async function openAnkiPackage(
+    bytes: Uint8Array,
+    SQL: SqlJsStatic,
+    withProgress = false,
+): Promise<AnkiPackage> {
     let core: Record<string, Uint8Array>;
     let files: Map<string, ZipEntry>;
     try {
@@ -139,42 +168,61 @@ export async function openAnkiPackage(bytes: Uint8Array, SQL: SqlJsStatic): Prom
     );
 
     const noteTypes = new Map<number, NoteTypeInfo>();
+    const unsupported = new Set<number>();
     for (const noteType of data.notetypes) {
-        noteTypes.set(noteType.id, {
+        const templates = data.templates
+            .filter((template) => template.ntid === noteType.id)
+            .sort((a, b) => a.ord - b.ord)
+            .map((template) => readProtoFields(template.config));
+        const info = {
             name: noteType.name,
             cloze: protoNumber(readProtoFields(noteType.config), 1) === 1,
             fieldNames: data.fields
                 .filter((field) => field.ntid === noteType.id)
                 .sort((a, b) => a.ord - b.ord)
                 .map((field) => field.name),
-            templateQuestions: data.templates
-                .filter((template) => template.ntid === noteType.id)
-                .sort((a, b) => a.ord - b.ord)
-                .map((template) => protoString(readProtoFields(template.config), 1)),
-        });
+            templateQuestions: templates.map((template) => protoString(template, 1)),
+        };
+        noteTypes.set(noteType.id, info);
+        if (
+            withProgress &&
+            !supportsProgress(
+                info,
+                templates.map((template) => protoString(template, 2)),
+            )
+        )
+            unsupported.add(noteType.id);
     }
 
     // A note lives in the deck of its first card (a card in a filtered deck counts for the deck it came from)
-    const deckOfNote = new Map<number, { ord: number; deck: number }>();
+    const deckOfNote = new Map<number, { ord: number; deck: number; ordinals: number[] }>();
     for (const card of data.cards) {
         const known = deckOfNote.get(card.nid);
+        const ordinals = known?.ordinals ?? [];
+        ordinals.push(card.ord);
         if (known === undefined || card.ord < known.ord) {
             deckOfNote.set(card.nid, {
                 ord: card.ord,
                 deck: card.odid !== 0 ? card.odid : card.did,
+                ordinals,
             });
         }
     }
 
+    const study = withProgress ? studyDataByNote(data) : undefined;
     const notes: AnkiNote[] = [];
     for (const row of data.notes) {
         const noteType = noteTypes.get(row.mid);
-        const deckId = deckOfNote.get(row.id)?.deck;
+        const owner = deckOfNote.get(row.id);
         // A note without cards or a note type is not something Anki shows either
-        if (noteType === undefined || deckId === undefined) continue;
+        if (noteType === undefined || owner === undefined) continue;
+        const progress = study?.get(row.id);
+        if (progress && unsupported.has(row.mid)) progress.unsupportedTemplate = true;
         notes.push({
             guid: row.guid,
-            deck: deckNames.get(deckId) ?? "Default",
+            ...(progress ? { study: progress } : {}),
+            deck: deckNames.get(owner.deck) ?? "Default",
+            cardOrdinals: owner.ordinals,
             kind: classifyNoteType(noteType),
             noteTypeName: noteType.name,
             fieldNames: noteType.fieldNames,

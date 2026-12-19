@@ -81,6 +81,7 @@ describe("review screen", function () {
             () =>
                 browser.executeObsidian(({ app }) => {
                     const file = app.vault.getFileByPath("Science/Basics/Deck.md");
+                    if (file === null) return false;
                     return (app.metadataCache.getFileCache(file)?.tags ?? []).length > 0;
                 }),
             { timeoutMsg: "the deck note was never indexed" },
@@ -237,6 +238,7 @@ describe("review screen", function () {
             () =>
                 browser.executeObsidian(({ app }) => {
                     const file = app.vault.getFileByPath("Science/Basics/Deck.md");
+                    if (file === null) return false;
                     return (app.metadataCache.getFileCache(file)?.tags ?? []).length > 0;
                 }),
             { timeoutMsg: "the deck note was never indexed" },
@@ -267,6 +269,7 @@ describe("review screen", function () {
             () =>
                 browser.executeObsidian(({ app }) => {
                     const file = app.vault.getFileByPath("Flashcard Studio/Getting started.md");
+                    if (file === null) return false;
                     return (app.metadataCache.getFileCache(file)?.tags ?? []).length > 0;
                 }),
             { timeoutMsg: "the sample deck was never indexed" },

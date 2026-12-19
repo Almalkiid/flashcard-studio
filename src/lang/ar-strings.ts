@@ -6,6 +6,261 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ar: IBaseLocale = {
     // شاشة المراجعة وقائمة الرزم
+    SMART_STUDY: "الدراسة الذكية",
+    SMART_REPAIR: "إصلاح البطاقات",
+    SMART_HANDOFF: "نقل اختبار غير مكتمل",
+    SMART_SHARE: "مشاركة حزمة بطاقات أو استيرادها",
+    SMART_PDF: "إنشاء بطاقات من ملف PDF",
+    SMART_TUTOR: "مساعد الدراسة",
+    SMART_CONFIDENCE: "الثقة بالإجابة",
+    SMART_SURE: "متأكد",
+    SMART_UNSURE: "غير متأكد",
+
+    SMART_PLAN_LOADING: "جارٍ قراءة البطاقات والنتائج الأخيرة…",
+    SMART_PLAN_MINUTES: "الدقائق",
+    SMART_PLAN_EXAM_DATE: "تاريخ الاختبار (اختياري)",
+    SMART_PLAN_BACKUP_OPEN: "فتح نسخة احتياطية للتقدّم من تطبيق مرافق",
+    SMART_PLAN_BACKUP_USE: "استخدام نسخة احتياطية من Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "إزالة النسخة من العرض",
+    SMART_PLAN_CONCEPTS: "المفاهيم",
+    SMART_PLAN_SEARCH: "ابحث عن مفهوم",
+    SMART_PLAN_HOW: "كيف تعمل هذه الخطة",
+    SMART_PLAN_EVIDENCE:
+        "يعتمد قياس التذكّر على أول مراجعة لكل بطاقة في كل يوم دراسة خلال آخر 30 يومًا. يُحتسب كل سؤال أجبت عنه مرة واحدة فقط في آخر 50 اختبارًا وأي نسخة احتياطية اخترتها. تُستبعد الأسئلة التي قيّمتها بنفسك. تساعدك هذه المؤشرات على التدرّب ولا تتنبأ بدرجة الاختبار.",
+    SMART_PLAN_GROUPS:
+        "تُجمّع البطاقات حسب العناوين في كل ملاحظة. حدّد fs-concept وfs-prerequisites في خصائص الملاحظة لربط المفاهيم بالاسم. تظهر الملاحظات ذات الصلة بناءً على روابط Obsidian الحالية. تُطابق بيانات النسخ الاحتياطية من التطبيقات المرافقة مع أسماء المفاهيم المطابقة تمامًا وغير الملتبسة في الخزنة. تبقى البيانات في الذاكرة حتى إغلاق هذه النافذة فقط.",
+    SMART_PLAN_CHECK_TITLE: "فحص · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "لا توجد أسئلة اختبار مناسبة لهذا المفهوم.",
+    SMART_PLAN_EXAM_FAILED: "تعذّر فتح الاختبار.",
+    SMART_PLAN_NO_CONCEPTS: "لا توجد مفاهيم مطابقة.",
+    SMART_PLAN_RECALL: "التذكّر",
+    SMART_PLAN_FIRST: "المحاولات الأولى",
+    SMART_PLAN_MISSES: "أخطاء رغم الثقة",
+    SMART_PLAN_CHECK: "اختبر فهمك",
+    SMART_PLAN_MOVED: "نُقلت الملاحظة الأصلية. أعد فتح هذه النافذة.",
+    SMART_PLAN_PREREQUISITES: "المتطلبات السابقة",
+    SMART_PLAN_RELATED: "ملاحظات ذات صلة",
+    SMART_PLAN_ALL_DECKS: "تُعرض جميع الرزم للعثور على هذا المفهوم.",
+    SMART_PLAN_MORE: "عرض المزيد",
+    SMART_PLAN_MATCHED:
+        "عدد الإجابات المطابقة في الخزنة من النسخة الاحتياطية · ${matched} من ${total}.",
+    SMART_PLAN_SKIPPED: "عدد البطاقات التي جرى تخطّيها بسبب الالتباس · ${count}.",
+    SMART_PLAN_CROSS_DECK: "تشمل النتائج الرزم الأخرى التي تتناول المفهوم نفسه.",
+    SMART_PLAN_INVALID: "اختر عددًا صحيحًا من الدقائق بين 1 و1440 وتاريخًا لا يسبق اليوم.",
+    SMART_PLAN_SUMMARY: "للمراجعة ${due} · جديدة ${newCount} · نحو ${minutes} دقيقة",
+    SMART_PLAN_START: "بدء المراجعة",
+    SMART_PLAN_REVIEW_FAILED: "تعذّر فتح المراجعة.",
+    SMART_PLAN_PACE: "لم تُدرس بعد ${unseen} · حاول دراسة ${pace} بطاقة جديدة يوميًا حتى الاختبار.",
+    SMART_PLAN_SHORTFALL:
+        "الخطة لا تكفي لتحقيق هدف اليوم. راجع الوقت والحدود اليومية وإعدادات إخفاء البطاقات المرتبطة.",
+    SMART_PLAN_LEFT: "عدد البطاقات المستحقة خارج هذه الجلسة · ${count}. تظل مواعيدها كما هي.",
+    SMART_PLAN_TIMED: "التقدير مبني على أوقات الإجابة الأخيرة.",
+    SMART_PLAN_UNTIMED: "التقدير مبني على 10 ثوانٍ لكل إجابة.",
+    SMART_PLAN_NOTE:
+        "قد يستغرق التكرار أثناء التعلّم وقتًا إضافيًا. تُحدّث المراجعات مواعيد البطاقات.",
+    SMART_PLAN_LARGE: "اختر نسخة احتياطية لا تتجاوز 25 ميغابايت.",
+    SMART_PLAN_EMPTY: "لا تحتوي هذه النسخة الاحتياطية على إجابات مكتملة.",
+    SMART_PLAN_BACKUP_ERROR:
+        "تعذّرت قراءة النسخة الاحتياطية. اختر نسخة احتياطية صالحة بصيغة JSON من الإصدار 1.",
+    SMART_PLAN_FAILED: "تعذّر إعداد الخطة. تحقّق من الخزنة وأعد فتح هذه النافذة.",
+    SMART_PLAN_MISCONCEPTION: "تحقّق من احتمال وجود فهم خاطئ",
+    SMART_PLAN_DIFFERENT: "جرّب سؤالًا مختلفًا",
+    SMART_PLAN_SOURCE: "راجع المصدر",
+    SMART_PLAN_FIRST_TRY: "اختبر فهمك للمرة الأولى",
+    SMART_PLAN_LATER: "أعد الاختبار في يوم آخر",
+    SMART_PLAN_DELAYED: "تذكّرت الإجابة عن سؤالين مختلفين بفاصل يوم",
+    SMART_PLAN_WEAK: "متطلب سابق لمفهوم يحتاج إلى تعزيز · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "اختر ما يصل إلى ${limit} صفحات متتالية من الصفحة 1 إلى الصفحة ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "لا يوجد نص مقروء في الصفحة ${page}. اختر نطاقًا آخر أو استخدم التعرّف الضوئي على الحروف (OCR) أولًا.",
+    STUDY_HELP_PDF_TEXT_LIMIT: "النص طويل جدًا. اختر عددًا أقل من الصفحات.",
+    STUDY_HELP_PDF_PAGE: "الصفحة ${page}",
+    STUDY_HELP_PDF_SIZE: "يتجاوز حجم ملف PDF هذا 100 ميغابايت. استخرج فصلًا أصغر أولًا.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "اختر ما يصل إلى ${limit} صفحات متتالية، واعتبر الغلاف الصفحة 1. يُستخرج النص على هذا الجهاز. راجعه قبل إرسال أي شيء إلى الذكاء الاصطناعي.",
+    STUDY_HELP_PDF_FIRST: "الصفحة الأولى",
+    STUDY_HELP_PDF_LAST: "الصفحة الأخيرة",
+    STUDY_HELP_PDF_PREVIEW: "معاينة النص",
+    STUDY_HELP_PDF_INVALID: "اختر من 1 إلى ${limit} صفحات متتالية بدءًا من الصفحة 1 أو ما بعدها.",
+    STUDY_HELP_PDF_READING: "جارٍ قراءة الصفحات…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "تعذّرت قراءة ملف PDF. تأكّد من إمكانية فتحه وأنه غير محمي بكلمة مرور.",
+    STUDY_HELP_PDF_REVIEW:
+        "تحقّق من النص المستخرج، خاصةً الصيغ والأعمدة. عند الضغط على «${generate}» يُرسل هذا النص مع تعليماتك. يبقى ملف PDF على جهازك.",
+    STUDY_HELP_PDF_NOTE:
+        "ستُحفظ البطاقات المعتمدة في ملاحظة جديدة بجوار ملف PDF تتضمن رابطًا إلى أول صفحة اخترتها.",
+    STUDY_HELP_AI_CHANGED: "تغيّرت إعدادات الذكاء الاصطناعي. تحقّق من الوجهة قبل الإرسال.",
+    STUDY_HELP_EXPLAIN: "شرح الإجابة",
+    STUDY_HELP_CONTRAST: "مقارنة أفكار متشابهة",
+    STUDY_HELP_PRACTISE: "التدرّب على سيناريو جديد",
+    STUDY_HELP_IMPROVE: "تحسين هذه البطاقة",
+    STUDY_HELP_SETUP: "اضبط مزوّد الخدمة في «${settings}» قبل استخدام مساعد الدراسة.",
+    STUDY_HELP_DESTINATION:
+        "عند الضغط على «${ask}»، يُرسل النص أدناه والمهمة المحددة فقط إلى ${provider} · ${model}. التعديلات هنا لا تغيّر البطاقة.",
+    STUDY_HELP_FOCUS: "ما الذي وجدته صعبًا؟ (اختياري)",
+    STUDY_HELP_TASK: "مهمة مساعد الدراسة",
+    STUDY_HELP_ASK: "اسأل",
+    STUDY_HELP_BOTH: "أدخل السؤال والإجابة معًا.",
+    STUDY_HELP_WAIT: "في انتظار الرد…",
+    STUDY_HELP_SOLUTION: "عرض الحل بالخطوات",
+    STUDY_HELP_CHECK: "راجع الشرح بالرجوع إلى مصدرك. لن تُقيَّم البطاقة أو تتغيّر جدولة مراجعتها.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "تغيّرت إعدادات الذكاء الاصطناعي. أعد فتح مساعد الدراسة للتحقّق من الوجهة.",
+    STUDY_HELP_TRUNCATED: "الرد غير مكتمل.",
+    STUDY_HELP_CHECKING: "جارٍ فحص البطاقات…",
+    STUDY_HELP_HISTORY: "تعذّرت قراءة جزء من السجل. قد تكون هذه الاقتراحات غير مكتملة.",
+    STUDY_HELP_RETRY: "تعذّر فحص البطاقات. أعد فتح «إصلاح البطاقات» للمحاولة مجددًا.",
+    STUDY_HELP_SUMMARY:
+        "تستند الاقتراحات إلى بطاقاتك ومراجعات آخر 30 يومًا وأحدث اختباراتك (بحد أقصى ${limit}). لا تُجرى أي تعديلات تلقائيًا.",
+    STUDY_HELP_EMPTY: "لا توجد اقتراحات لإصلاح البطاقات حاليًا.",
+    STUDY_HELP_FILTER: "تصفية الاقتراحات",
+    STUDY_HELP_ALL: "كل الاقتراحات (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} من ${total}",
+    STUDY_HELP_COMPARE: "مقارنة المصادر",
+    STUDY_HELP_REVIEW: "مراجعة المصدر",
+    STUDY_HELP_OPEN_ERROR: "تعذّر فتح الملاحظة الأصلية. تحقّق مما إذا كانت قد نُقلت.",
+    STUDY_HELP_CONFLICT: "إجابات مختلفة",
+    STUDY_HELP_CONFUSION: "إجابات خاطئة متكررة",
+    STUDY_HELP_MISSED: "بطاقات صعبة",
+    STUDY_HELP_DUPLICATE: "تكرارات محتملة",
+    STUDY_HELP_SPLIT: "إجابات طويلة",
+    STUDY_HELP_ITEMS: "عدد عناصر القائمة في الإجابة هو ${count}.",
+    STUDY_HELP_CHARACTERS: "عدد أحرف الإجابة ${count}.",
+    STUDY_HELP_ITEM_ADVICE: "جرّب وضع سؤال مستقل لكل عنصر، واحتفظ بالقائمة الأصلية كملخّص.",
+    STUDY_HELP_LONG_ADVICE: "جرّب إبقاء معلومة واحدة على ظهر البطاقة ونقل الشرح إلى الملاحظة.",
+    STUDY_HELP_REPEATED: "عدد الاختبارات التي أجبت فيها خطأً بـ«${answer}» هو ${count}.",
+    STUDY_HELP_CONTRAST_ADVICE: "أضف سؤالًا للمقارنة. ما الدليل الذي يستبعد هذه الإجابة؟",
+    STUDY_HELP_AGAIN: "عدد مرات اختيار «${again}» أثناء المراجعة خلال 30 يومًا هو ${count}.",
+    STUDY_HELP_LEECH: "وُسمت البطاقة بأنها مستعصية.",
+    STUDY_HELP_CUE: "أضف تلميحًا يميّز هذا المفهوم، أو تدرّب أولًا على المفهوم الذي يعتمد عليه.",
+    STUDY_HELP_MATCH: "يتطابق السؤال والإجابة في البطاقتين.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "راجع المصدرين قبل استبعاد إحدى النسختين. قد يختلف سجلّ المراجعات بينهما.",
+    STUDY_HELP_DIFFERENT: "تطرح هذه البطاقات السؤال نفسه وتختلف إجاباتها على الوجه الخلفي.",
+    STUDY_HELP_CONTEXT_ADVICE: "قارن الإجابات وأضف السياق الناقص إلى كل سؤال.",
+
+    STUDY_SHARE_RECEIVE: "استلام على هذا الجهاز",
+    STUDY_SHARE_EMPTY: "لا توجد ملفات منقولة إلى هذا الجهاز بعد.",
+    STUDY_SHARE_FILE: "ملف النقل",
+    STUDY_SHARE_PREVIEW: "معاينة النقل",
+    STUDY_SHARE_SEND: "إرسال نسخة",
+    STUDY_SHARE_FIRST: "أغلق الاختبار غير المكتمل أولًا لحفظ تقدّمك.",
+    STUDY_SHARE_PRIVATE:
+        "استخدم خزنة خاصة فقط. يُحفظ العنوان والاختيارات والإجابات المكتوبة كنص صريح. يحدّد الرمز وجهة الملف ولا يشفّره. واصل الاختبار على جهاز واحد فقط واحذف الملف بعد النقل.",
+    STUDY_SHARE_PAUSED: "اختبار متوقف مؤقتًا",
+    STUDY_SHARE_OTHER: "رمز الجهاز الآخر",
+    STUDY_SHARE_SAVE: "حفظ ملف النقل في الخزنة",
+    STUDY_SHARE_ENTER: "أدخل رمز جهازك الآخر.",
+    STUDY_SHARE_CHANGED: "تغيّرت هذه المحاولة. أعد فتح نافذة النقل.",
+    STUDY_SHARE_LARGE: "حجم ملف النقل يتجاوز 2 ميغابايت.",
+    STUDY_SHARE_UNTIMED: "بلا حد زمني",
+    STUDY_SHARE_COPY:
+        "ستُنشأ نسخة محلية مع تعطيل التصحيح بالذكاء الاصطناعي. تبقى النسخة الأصلية على الجهاز الآخر. لا تسلّم النسختين معًا.",
+    STUDY_SHARE_RESULTS: "استيراد وعرض النتائج",
+    STUDY_SHARE_RESUME: "استيراد ومتابعة",
+    STUDY_SHARE_SUBMITTED: "سبق تسليم هذا الاختبار.",
+    STUDY_SHARE_STALE: "تغيّر ملف النقل. عاينه مجددًا.",
+    STUDY_SHARE_NEWER: "يتوفر ملف نقل أحدث. افتح أحدث نسخة.",
+    STUDY_SHARE_LOAD: "تعذّر تحميل ملاحظاتك واختباراتك المحفوظة.",
+    STUDY_SHARE_DEVICE:
+        "رمز هذا الجهاز هو ${device}. انتظر حتى تكتمل مزامنة الخزنة قبل المتابعة. يستمر احتساب وقت الاختبار.",
+    STUDY_SHARE_SAVED: "حُفظ الملف في ${path}. شغّل الأمر نفسه على جهازك الآخر بعد المزامنة.",
+    STUDY_SHARE_STATUS: "أجبت عن ${answered} من ${total} · تم الحفظ في ${date}",
+    STUDY_SHARE_DEADLINE: "الموعد النهائي ${date}",
+    STUDY_SHARE_ENTER_VALID: "أدخل الرمز الظاهر على جهازك الآخر.",
+    STUDY_SHARE_INVALID_EXAM: "ملف نقل الاختبار غير صالح أو غير مكتمل.",
+    STUDY_SHARE_WRONG_DEVICE: "هذا الملف مخصّص لجهاز آخر.",
+    STUDY_SHARE_EXAM_TITLE: "اختبار منقول",
+    STUDY_SHARE_MISSING_CARD:
+        "إحدى البطاقات مفقودة أو لها أكثر من تطابق أو تغيّرت. زامن ملاحظاتك وحاول مجددًا.",
+    STUDY_SHARE_CONTENTS:
+        "تحتوي الحزمة على اسم وأسئلة وأجوبة، كل منها في سطر واحد. تتحوّل البطاقة ثنائية الاتجاه إلى سؤالين. تُستبعد بيانات المراجعة الخاصة والروابط والوسائط والتنسيقات الخاصة والبطاقات المعلّقة.",
+    STUDY_SHARE_IMPORT: "استيراد حزمة",
+    STUDY_SHARE_PACK_FILE: "ملف حزمة البطاقات",
+    STUDY_SHARE_PREVIEW_IMPORT: "معاينة الاستيراد",
+    STUDY_SHARE_EXPORT: "تصدير رزمة ورزمها الفرعية",
+    STUDY_SHARE_NO_DECK: "لا توجد رزم للتصدير بعد.",
+    STUDY_SHARE_DECK: "الرزمة المراد تصديرها",
+    STUDY_SHARE_CHOOSE: "اختر رزمة",
+    STUDY_SHARE_PUBLIC: "الاسم العام للحزمة",
+    STUDY_SHARE_PREVIEW_EXPORT: "معاينة التصدير",
+    STUDY_SHARE_SELECT: "اختر الرزمة التي تريد مشاركتها.",
+    STUDY_SHARE_REVIEW: "مراجعة كل الأسئلة والأجوبة",
+    STUDY_SHARE_REDUCE: "اختر رزمة أصغر. الحد الأقصى لحجم الحزمة 2 ميغابايت.",
+    STUDY_SHARE_SAVE_PACK: "حفظ الحزمة في الخزنة",
+    STUDY_SHARE_DECK_CHANGED: "تغيّرت الرزمة. عاينها مجددًا.",
+    STUDY_SHARE_PACK_LIMIT: "حجم الحزمة يتجاوز 2 ميغابايت.",
+    STUDY_SHARE_CREATE: "إنشاء ملاحظة جديدة",
+    STUDY_SHARE_PACK_CHANGED: "تغيّرت الحزمة أو الخزنة. أعد المعاينة.",
+    STUDY_SHARE_DECK_LOAD: "تعذّر تحميل رزمك.",
+    STUDY_SHARE_PLACE: "ضع ملفًا بامتداد ${suffix} في أي مكان في هذه الخزنة ثم أعد تشغيل الأمر.",
+    STUDY_SHARE_COUNT: "عدد البطاقات ${count}. ${message}",
+    STUDY_SHARE_SOURCE:
+        "المصدر هو ${deck} بما في ذلك الرزم الفرعية. تم تخطي ${skipped} من البطاقات المكرّرة أو غير المدعومة. تحقّق من خلوّ النص من معلومات خاصة. يبقى الملف في خزنتك وقد تتم مزامنته مع أجهزة أخرى.",
+    STUDY_SHARE_PACK_SAVED: "حُفظت الحزمة في ${path}",
+    STUDY_SHARE_DUPLICATES:
+        "تم تخطي ${skipped} من البطاقات المكرّرة. سيُنشأ الملف ${path} بلا سجل مراجعة.",
+    STUDY_SHARE_ANKI: "هذه الرزمة مرتبطة بـ Anki. قد تتم مزامنة بطاقاتها تلقائيًا.",
+    STUDY_SHARE_IMPORTED: "تم استيراد ${count} من البطاقات إلى ${path}",
+    STUDY_SHARE_NAME:
+        "استخدم في اسم الحزمة ما يصل إلى 50 حرفًا أو رقمًا أو مسافة أو شرطة أو شرطة سفلية.",
+    STUDY_SHARE_EMPTY_PACK: "لا تحتوي هذه الرزمة على بطاقات نص عادي مناسبة.",
+    STUDY_SHARE_MAX_CARDS: "اختر رزمة أصغر تضم 1,000 بطاقة على الأكثر.",
+    STUDY_SHARE_OVERSIZE: "حجم حزمة البطاقات كبير جدًا.",
+    STUDY_SHARE_INVALID_PACK: "حزمة البطاقات غير صالحة أو إصدارها غير مدعوم.",
+    STUDY_SHARE_ALL_DUPLICATES: "كل بطاقات هذه الحزمة موجودة بالفعل في خزنتك.",
+    STUDY_SHARE_TAG: "اختر أولًا وسمًا للبطاقات التعليمية في الإعدادات.",
+    STUDY_SHARE_PLAIN: "البطاقة رقم ${number} ليست سؤالًا وجوابًا بنص عادي.",
+    STUDY_SHARE_WRITE: "تعذّرت كتابة البطاقة رقم ${number}. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "مسار النقل غير صالح.",
+    STUDY_SHARE_EXISTS: "الوجهة موجودة بالفعل. لم يتغيّر شيء.",
+    STUDY_SHARE_INVALID_JSON: "ملف النقل غير صالح. تحقّق من تنسيق JSON.",
+    STUDY_SHARE_FAILED: "تعذّر إكمال النقل.",
+    STUDY_SHARE_ALREADY_HERE: "يوجد هنا اختبار مفتوح أو محفوظ له وقت البدء نفسه.",
+
+    ANKI_PROGRESS_EXPORT: "تضمين تقدّم المراجعة",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "للاستخدام الشخصي فقط. يتضمّن تواريخ الاستحقاق وسجلّ إجاباتك الخاص للبطاقات المدعومة. اترك الخيار معطّلًا عند مشاركة رزمة.",
+    ANKI_PROGRESS_INCLUDED:
+        "تم التضمين · تواريخ الاستحقاق ${schedules} · الإجابات السابقة ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "تم تصدير ${cards} دون تقدّم المراجعة لتعذّر مطابقة حالة البطاقة أو أقنعة الصور أو معرّفات البطاقات بأمان.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "عدد السجلات المستبعدة من سجلّ المراجعة: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "بالنسبة إلى ${cards}، يحتفظ التصدير بقيم الاستقرار عند احتمال تذكّر 90% والصعوبة في FSRS-7، دون أثرَي الذاكرة.",
+    ANKI_PROGRESS_IMPORT: "استيراد تقدّم المراجعة",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "عاين تواريخ الاستحقاق والعلامات وحالات التعليق والإجابات السابقة المتوافقة. تبقى البطاقات الموجودة كما هي.",
+    ANKI_PROGRESS_PREVIEW: "معاينة الاستيراد",
+    ANKI_PROGRESS_VERIFIED:
+        "تم التحقّق · تواريخ الاستحقاق ${schedules} · الإجابات السابقة ${reviews} · البطاقات المعلّقة ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "توقّف استيراد سابق قبل اكتماله. عند المتابعة، سيتم التحقق من الإجابات المحفوظة واستعادة المراجعات الناقصة من هذه الحزمة.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "تعذّر استئناف استيراد سجلّ المراجعة بأمان في ${path}. تحقّق من الحزمة الأصلية وملاحظة الرزمة وإعدادات الاستيراد. احتفظ بالنسخة الاحتياطية حتى تتحقّق من جميع الإجابات.",
+    ANKI_PROGRESS_READY:
+        "جاهز للاستيراد · تواريخ الاستحقاق ${schedules} · الإجابات السابقة ${reviews} · البطاقات المعلّقة ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "تم تقدير قيم الذاكرة أو السهولة لعدد ${cards} مع الحفاظ على تواريخ الاستحقاق.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "سيُستورد المحتوى فقط لعدد ${cards} ذات جداول مراجعة أو قوالب غير مدعومة، بما فيها البطاقات قيد التعلّم أو في رزم مصفّاة.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "عدد السجلات المستبعدة من سجلّ المراجعة لأنها يدوية أو غير صالحة أو غير مدعومة: ${count}",
+    ANKI_PROGRESS_TITLE: "مراجعة الاستيراد",
+    ANKI_PROGRESS_NOTES: "${notes} في ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "لم يتغيّر أي ملف بعد. أنشئ نسخة احتياطية من خزنتك قبل الاستيراد. تُفحص ملفات الوسائط أثناء الاستيراد.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "توقف الاستيراد عند ${path}. تم التراجع عن إضافة البطاقات الجديدة إلى هذه الملاحظة. عالج الخطأ وأعد المحاولة باستخدام الحزمة والإعدادات نفسها.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "قد يكون سجلّ المراجعة غير مكتمل في ${path}. استعد النسخة الاحتياطية التي أنشأتها قبل الاستيراد ثم أعد المحاولة. إعادة المحاولة بالطريقة المعتادة تتخطّى البطاقات التي أُضيفت بالفعل.",
+    ANKI_PROGRESS_INVALID_FOLDER: "اختر مجلدًا صالحًا لسجلّ المراجعة.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "عُثر على سجلّ مراجعة غير متوقّع في ${path}",
+    ANKI_PROGRESS_CONFLICT: "تعارض في سجلّ المراجعة في ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "تعذّر التحقّق من سجلّ المراجعة في ${path}",
+    ANKI_PROGRESS_VERIFY_NOTE: "فشل التحقّق من الاستيراد. راجع ملاحظة الرزمة في ${path}",
+
     CRAM_MODE: "مراجعة مكثفة للكل",
     REVIEW_MODE: "مراجعة مجدولة",
     DECKS: "الرزم",
@@ -303,6 +558,31 @@ const ar: IBaseLocale = {
     OPTIMIZER_NOT_BETTER: "عواملك الحالية تلائم سجلك بالقدر نفسه أو أفضل، فلا شيء يستدعي التطبيق.",
     OPTIMIZER_APPLY: "تطبيق",
     OPTIMIZER_ERROR: "تعذّر التحسين: ${reason}",
+    CALIBRATION_TITLE: "معايرة احتمال التذكّر في FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "تحتاج معايرة احتمال التذكّر لجميع الرزم على هذا الجهاز إلى ${min} مراجعة على الأقل. تُحتسب المراجعة إذا مرّت 12 ساعة على الأقل منذ الإجابة السابقة عن البطاقة نفسها. تُستخدم أحدث 20% من المراجعات لاختبار النتيجة.",
+    CALIBRATION_DEFAULT: "منحنى التذكّر الافتراضي",
+    CALIBRATION_PERSONAL: "أُسّ منحنى التذكّر الخاص بك (${factor})",
+    CALIBRATION_CHECK: "تحقّق من نسبة تذكّري",
+    CALIBRATION_RESET: "إعادة ضبط المعايرة",
+    CALIBRATION_FSRS6_TITLE: "معاملات FSRS-6",
+    CALIBRATION_FSRS6_DESC: "يؤثر التحسين أدناه في البطاقات التي تستخدم FSRS-6 فقط.",
+    CALIBRATION_RUNNING: "جارٍ التحقّق من توقّعات التذكّر في FSRS-7 باستخدام المراجعات اللاحقة…",
+    CALIBRATION_SPARSE:
+        "عُثر على ${count} من أصل ${min} مراجعة مطلوبة. تُحتسب فقط المراجعات التي مرّت فيها 12 ساعة على الأقل منذ الإجابة السابقة. واصل المراجعة وحاول لاحقًا.",
+    CALIBRATION_UNBALANCED:
+        "لإجراء مقارنة موثوقة، نحتاج في كلٍّ من المراجعات المبكرة واللاحقة إلى تنوّع أكبر في البطاقات أو التواريخ، أو إلى مزيد من الإجابات الصحيحة أو الخاطئة.",
+    CALIBRATION_SUMMARY:
+        "استُخدمت ${training} مراجعة سابقة للمعايرة و${heldOut} مراجعة لاحقة لاختبار النتيجة.",
+    CALIBRATION_OBSERVED:
+        "في المراجعات اللاحقة، تذكّرت ${observed} من الإجابات. بلغ متوسط توقّعات المنحنى الحالي ${current}، ومتوسط توقّعات المنحنى المقترح ${proposed}.",
+    CALIBRATION_LOSS:
+        "خسارة اللوغاريتم (الأقل أفضل) · الحالية ${current} · المقترحة ${proposed} · الافتراضية ${baseline}",
+    CALIBRATION_UNCHANGED: "لم تُظهر المراجعات اللاحقة تحسّنًا واضحًا. ستبقى إعداداتك كما هي.",
+    CALIBRATION_SHORTER:
+        "عند تغيير أُسّ منحنى التذكّر من ${from} إلى ${to}، تقصر عادةً الفواصل الزمنية بين مراجعات FSRS-7 المقبلة في جميع الرزم. تبقى تواريخ الاستحقاق الحالية كما هي.",
+    CALIBRATION_LONGER:
+        "عند تغيير أُسّ منحنى التذكّر من ${from} إلى ${to}، تطول عادةً الفواصل الزمنية بين مراجعات FSRS-7 المقبلة في جميع الرزم. تبقى تواريخ الاستحقاق الحالية كما هي.",
     EXPORT_REVLOG_CSV: "تصدير سجل المراجعة لمحسّن FSRS (CSV)",
     EXPORT_REVLOG_DONE: "تم تصدير المراجعات (العدد: ${count}) إلى ${path}.",
     EXPORT_REVLOG_EMPTY: "لا يوجد سجل مراجعة لتصديره بعد.",
@@ -504,7 +784,7 @@ const ar: IBaseLocale = {
     ANKI_EXPORT_CMD: "تصدير البطاقات إلى Anki",
     ANKI_IMPORT_TITLE: "استيراد رزمة Anki",
     ANKI_IMPORT_DESC:
-        "جلب ملاحظات حزمة Anki (.apkg أو .colpkg) أو ملف نصي (.txt أو .csv أو .tsv) إلى خزنتك بوصفها بطاقات تعليمية. لا تُستورد جداول المراجعة.",
+        "جلب ملاحظات حزمة Anki (.apkg أو .colpkg) أو ملف نصي (.txt أو .csv أو .tsv) إلى خزنتك بوصفها بطاقات تعليمية.",
     ANKI_IMPORT_FILE: "الملف",
     ANKI_IMPORT_FILE_DESC: "اختيار ملف من هذا الجهاز.",
     ANKI_IMPORT_CHOOSE_FILE: "اختيار ملف",
@@ -538,6 +818,8 @@ const ar: IBaseLocale = {
     ANKI_IMPORT_RESULT: "تم استيراد ${cards} في ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "تم استيراد ${cards} في ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "تم تخطي ${duplicates} لأنها مستوردة من قبل.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "تم تخطي ${skipped} لأن سطرًا برمجيًا على وجه البطاقة يطابق الفاصل بين السؤال والإجابة.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "تم تخطي ${skipped} لأنها بلا وجه أو بلا ظهر أو فيها ملء فراغات معطوب.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "غير موجودة في الحزمة فاستُبعدت: ${names}",
@@ -576,8 +858,7 @@ const ar: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "لا توجد في الملف ملاحظات للاستيراد.",
     ANKI_IMPORT_ERR_FAILED: "فشل الاستيراد: ${detail}",
     ANKI_EXPORT_TITLE: "تصدير البطاقات إلى Anki",
-    ANKI_EXPORT_DESC:
-        "حفظ بطاقاتك التعليمية في ملف يستطيع Anki استيراده. لا تُصدَّر جداول المراجعة.",
+    ANKI_EXPORT_DESC: "حفظ بطاقاتك التعليمية في ملف يستطيع Anki استيراده.",
     ANKI_EXPORT_SCOPE: "الرزم",
     ANKI_EXPORT_SCOPE_ALL: "جميع الرزم",
     ANKI_EXPORT_FORMAT: "الصيغة",
@@ -1402,7 +1683,7 @@ const ar: IBaseLocale = {
         "تحتفظ كل بطاقة بتاريخ استحقاقها. عند إجابتك التالية عن بطاقة تُكتب جدولتها بصيغة SM-2 وتُحذف بيانات ذاكرتها في FSRS.",
     SETTINGS_SCHEDULING_VERSION_NAME: "إصدار FSRS",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "يستخدم FSRS-7 معاملاته الافتراضية. المعاملات المخصصة والتحسين تنطبق على FSRS-6.",
+        "يتيح لك خيار «تحسين المعاملات» معايرة احتمال التذكّر في FSRS-7 أو ضبط أوزان FSRS-6. تنطبق المعاملات المخصصة على FSRS-6.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "التحويل إلى FSRS-7؟",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "التحويل إلى FSRS-6؟",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1416,6 +1697,8 @@ const ar: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "يلائم FSRS مع مراجعاتك أنت. يحتاج إلى ${count} مراجعة على الأقل.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "حُدّثت معاملات FSRS.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "أُعيد ضبط معايرة FSRS-7.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "طُبّقت معايرة FSRS-7.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS المتقدم",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "افتراضي",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "مخصص",

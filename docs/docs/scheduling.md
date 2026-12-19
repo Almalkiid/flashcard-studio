@@ -8,6 +8,8 @@ FSRS estimates how likely you are to recall a card. **Desired retention** is the
 
 New cards normally use `1m 10m`: answer through those learning waits before graduation. After a lapse, `10m` is the default relearning wait. **Learn ahead** can show a learning card early when the queue is otherwise empty. **Next day starts at** defines when daily limits and “tomorrow” change; at `04:00`, a card buried at 02:00 remains buried until 04:00.
 
+**FSRS-7 calibration** adjusts the recall estimate and the next interval in this vault. When you answer, the card still stores the base model’s 90% interval as its stability so that FSRS-6 can read it. Applying or resetting calibration leaves existing due dates unchanged.
+
 ## SM-2 in plain words
 
 SM-2 stores an ease and interval for note review and optional flashcard scheduling. With the default 250% starting ease, an Easy bonus of 130%, and a Good interval of 10 days, Easy is configured to be longer than Good; Hard applies its configured 50% multiplier. These settings do not affect FSRS cards. Switching algorithms keeps due dates until a card is answered again, then rewrites its stored schedule in the selected format.
@@ -15,6 +17,8 @@ SM-2 stores an ease and interval for note review and optional flashcard scheduli
 ## Daily limits and review order
 
 Daily limits default to 20 new cards and 200 reviews across all decks. Learning and relearning steps do not count against either cap. **Card order** can put due cards or new cards first, sequentially or shuffled; the any-deck option ignores deck order. Otherwise deck order finishes one deck at a time, sequentially or shuffled. **Bury related cards** hides sibling cards until the next study day.
+
+**Most at risk first**, Smart study and the retrievability in Statistics estimate recall with the card's own model: FSRS-7 cards use FSRS-7's two memory traces, FSRS-6 cards their stability. For **Most at risk first** and Smart study, SM-2 cards use their interval; Statistics shows retrievability for FSRS cards only.
 
 ## Leeches
 

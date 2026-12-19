@@ -6,6 +6,281 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const it: IBaseLocale = {
     // Schermata di ripasso ed elenco dei mazzi
+    SMART_STUDY: "Studio intelligente",
+    SMART_REPAIR: "Correzione delle carte",
+    SMART_HANDOFF: "Trasferisci un esame in corso",
+    SMART_SHARE: "Condividi o importa un pacchetto di mazzi",
+    SMART_PDF: "Genera carte da PDF",
+    SMART_TUTOR: "Tutor di studio",
+    SMART_CONFIDENCE: "Sicurezza",
+    SMART_SURE: "Sicuro",
+    SMART_UNSURE: "Incerto",
+
+    SMART_PLAN_LOADING: "Lettura delle carte e dei risultati recenti…",
+    SMART_PLAN_MINUTES: "Minuti",
+    SMART_PLAN_EXAM_DATE: "Data dell'esame (facoltativa)",
+    SMART_PLAN_BACKUP_OPEN: "Apri un backup dei progressi da un'app collegata",
+    SMART_PLAN_BACKUP_USE: "Usa un backup di Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "Rimuovi il backup",
+    SMART_PLAN_CONCEPTS: "Concetti",
+    SMART_PLAN_SEARCH: "Cerca un concetto",
+    SMART_PLAN_HOW: "Come funziona il piano",
+    SMART_PLAN_EVIDENCE:
+        "Il richiamo considera il primo ripasso di ogni carta per ciascun giorno di studio negli ultimi 30 giorni. Le verifiche contano una sola volta ogni domanda a cui hai risposto negli ultimi 50 esami o nel backup selezionato. Sono escluse le domande con autovalutazione. Questi dati ti aiutano a esercitarti senza prevedere il voto d'esame.",
+    SMART_PLAN_GROUPS:
+        "I titoli raggruppano le carte in ogni nota. Imposta fs-concept e fs-prerequisites nelle proprietà della nota per collegare i concetti per nome. Le note correlate si basano sui collegamenti esistenti in Obsidian. I backup delle app collegate usano solo i nomi dei concetti che corrispondono esattamente e senza ambiguità nel vault. I dati restano in memoria solo finché questa finestra è aperta.",
+    SMART_PLAN_CHECK_TITLE: "Verifica · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Questo concetto non ha domande adatte all'esame.",
+    SMART_PLAN_EXAM_FAILED: "Impossibile aprire l'esame.",
+    SMART_PLAN_NO_CONCEPTS: "Nessun concetto corrispondente.",
+    SMART_PLAN_RECALL: "Richiamo",
+    SMART_PLAN_FIRST: "Primi tentativi",
+    SMART_PLAN_MISSES: "Errori con risposta sicura",
+    SMART_PLAN_CHECK: "Verifica il concetto",
+    SMART_PLAN_MOVED: "La nota di origine è stata spostata. Riapri questa finestra.",
+    SMART_PLAN_PREREQUISITES: "Prerequisiti",
+    SMART_PLAN_RELATED: "Note correlate",
+    SMART_PLAN_ALL_DECKS: "Sono visibili tutti i mazzi per trovare questo concetto.",
+    SMART_PLAN_MORE: "Mostra altro",
+    SMART_PLAN_MATCHED:
+        "Risposte del backup associate a concetti nel vault · ${matched} su ${total}.",
+    SMART_PLAN_SKIPPED: "Carte ignorate per ambiguità · ${count}.",
+    SMART_PLAN_CROSS_DECK:
+        "I risultati includono gli altri mazzi in cui compare lo stesso concetto.",
+    SMART_PLAN_INVALID:
+        "Scegli un numero intero di minuti da 1 a 1.440 e una data a partire da oggi.",
+    SMART_PLAN_SUMMARY: "Da ripassare ${due} · Nuove ${newCount} · Circa ${minutes} min",
+    SMART_PLAN_START: "Inizia il ripasso",
+    SMART_PLAN_REVIEW_FAILED: "Impossibile avviare il ripasso.",
+    SMART_PLAN_PACE:
+        "Carte mai viste ${unseen} · Punta a ${pace} carte nuove al giorno prima dell'esame.",
+    SMART_PLAN_SHORTFALL:
+        "Il piano non basta a raggiungere l'obiettivo di oggi. Controlla il tempo, i limiti giornalieri e le impostazioni delle carte correlate.",
+    SMART_PLAN_LEFT:
+        "Carte da ripassare escluse da questa sessione · ${count}. Le scadenze restano invariate.",
+    SMART_PLAN_TIMED: "Stima basata sui tempi di risposta recenti.",
+    SMART_PLAN_UNTIMED: "Stima basata su 10 secondi per risposta.",
+    SMART_PLAN_NOTE:
+        "Le ripetizioni in fase di apprendimento possono richiedere più tempo. I ripassi aggiornano la programmazione.",
+    SMART_PLAN_LARGE: "Scegli un backup di massimo 25 MB.",
+    SMART_PLAN_EMPTY: "Questo backup non contiene risposte complete.",
+    SMART_PLAN_BACKUP_ERROR:
+        "Impossibile leggere il backup. Scegli un backup JSON valido di versione 1.",
+    SMART_PLAN_FAILED:
+        "Impossibile preparare il piano. Controlla il vault e riapri questa finestra.",
+    SMART_PLAN_MISCONCEPTION: "Verifica un possibile equivoco",
+    SMART_PLAN_DIFFERENT: "Prova una domanda diversa",
+    SMART_PLAN_SOURCE: "Rivedi la fonte",
+    SMART_PLAN_FIRST_TRY: "Fai la prima verifica",
+    SMART_PLAN_LATER: "Ripeti la verifica un altro giorno",
+    SMART_PLAN_DELAYED: "Risposte corrette a domande diverse a un giorno di distanza",
+    SMART_PLAN_WEAK: "Prerequisito di un concetto da rafforzare · ${advice}",
+
+    STUDY_HELP_PDF_RANGE:
+        "Scegli fino a ${limit} pagine consecutive tra pagina 1 e pagina ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "La pagina ${page} non contiene testo leggibile. Scegli altre pagine o esegui prima il riconoscimento ottico dei caratteri (OCR).",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Testo troppo lungo. Scegli meno pagine.",
+    STUDY_HELP_PDF_PAGE: "Pagina ${page}",
+    STUDY_HELP_PDF_SIZE: "Questo PDF supera i 100 MB. Estrai prima un capitolo più breve.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Scegli fino a ${limit} pagine consecutive, contando la copertina come pagina 1. Il testo viene estratto su questo dispositivo. Controllalo prima di inviare dati all’IA.",
+    STUDY_HELP_PDF_FIRST: "Prima pagina",
+    STUDY_HELP_PDF_LAST: "Ultima pagina",
+    STUDY_HELP_PDF_PREVIEW: "Anteprima del testo",
+    STUDY_HELP_PDF_INVALID:
+        "Scegli da 1 a ${limit} pagine consecutive a partire dalla pagina 1 o da una successiva.",
+    STUDY_HELP_PDF_READING: "Lettura delle pagine…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "Impossibile leggere il PDF. Verifica che si apra e che non sia protetto da password.",
+    STUDY_HELP_PDF_REVIEW:
+        "Controlla il testo estratto, soprattutto le formule e le colonne. Con «${generate}» invii questo testo e le tue istruzioni. Il PDF resta sul tuo dispositivo.",
+    STUDY_HELP_PDF_NOTE:
+        "Le carte approvate verranno salvate in una nuova nota accanto al PDF, con un collegamento alla prima pagina selezionata.",
+    STUDY_HELP_AI_CHANGED:
+        "Le impostazioni dell’IA sono cambiate. Controlla la destinazione prima dell’invio.",
+    STUDY_HELP_EXPLAIN: "Spiega la risposta",
+    STUDY_HELP_CONTRAST: "Confronta concetti simili",
+    STUDY_HELP_PRACTISE: "Esercitati con un nuovo scenario",
+    STUDY_HELP_IMPROVE: "Migliora questa carta",
+    STUDY_HELP_SETUP: "Configura un fornitore in «${settings}» prima di usare il tutor.",
+    STUDY_HELP_DESTINATION:
+        "Quando premi «${ask}», a ${provider} · ${model} vengono inviati solo il testo qui sotto e il compito scelto. Le modifiche fatte qui non cambiano la carta.",
+    STUDY_HELP_FOCUS: "Che cosa hai trovato difficile? (facoltativo)",
+    STUDY_HELP_TASK: "Compito del tutor",
+    STUDY_HELP_ASK: "Chiedi",
+    STUDY_HELP_BOTH: "Inserisci sia la domanda sia la risposta.",
+    STUDY_HELP_WAIT: "In attesa di una risposta…",
+    STUDY_HELP_SOLUTION: "Mostra la soluzione passo passo",
+    STUDY_HELP_CHECK:
+        "Verifica le spiegazioni sulla fonte originale. La carta non verrà valutata e la data del prossimo ripasso resterà invariata.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "Le impostazioni dell’IA sono cambiate. Riapri il tutor per controllare la destinazione.",
+    STUDY_HELP_TRUNCATED: "La risposta è stata interrotta.",
+    STUDY_HELP_CHECKING: "Controllo delle carte…",
+    STUDY_HELP_HISTORY:
+        "Non è stato possibile leggere parte della cronologia. I suggerimenti potrebbero essere incompleti.",
+    STUDY_HELP_RETRY:
+        "Impossibile controllare le carte. Riapri «Correzione delle carte» per riprovare.",
+    STUDY_HELP_SUMMARY:
+        "I suggerimenti si basano sulle tue carte, sui ripassi degli ultimi 30 giorni e su un massimo di ${limit} esami recenti. Non vengono apportate modifiche automatiche.",
+    STUDY_HELP_EMPTY: "Nessuna correzione da suggerire al momento.",
+    STUDY_HELP_FILTER: "Filtra i suggerimenti",
+    STUDY_HELP_ALL: "Tutti i suggerimenti (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} di ${total}",
+    STUDY_HELP_COMPARE: "Confronta le fonti",
+    STUDY_HELP_REVIEW: "Controlla la fonte",
+    STUDY_HELP_OPEN_ERROR: "Impossibile aprire la nota di origine. Verifica se è stata spostata.",
+    STUDY_HELP_CONFLICT: "Risposte diverse",
+    STUDY_HELP_CONFUSION: "Errori ripetuti",
+    STUDY_HELP_MISSED: "Carte difficili",
+    STUDY_HELP_DUPLICATE: "Possibili duplicati",
+    STUDY_HELP_SPLIT: "Risposte lunghe",
+    STUDY_HELP_ITEMS: "La risposta contiene un elenco di ${count} voci.",
+    STUDY_HELP_CHARACTERS: "La risposta contiene ${count} caratteri.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Prova a creare una domanda per ogni voce. Conserva l’elenco originale come riepilogo.",
+    STUDY_HELP_LONG_ADVICE:
+        "Prova a lasciare una sola informazione sul retro e a spostare la spiegazione nella nota.",
+    STUDY_HELP_REPEATED: "Hai dato la risposta sbagliata «${answer}» in ${count} esami.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "Aggiungi una domanda di confronto. Quale indizio esclude questa risposta?",
+    STUDY_HELP_AGAIN: "Hai scelto «${again}» in ${count} ripassi negli ultimi 30 giorni.",
+    STUDY_HELP_LEECH: "Carta contrassegnata come sanguisuga.",
+    STUDY_HELP_CUE:
+        "Aggiungi un indizio che distingua questo concetto oppure ripassa prima ciò che serve per capirlo.",
+    STUDY_HELP_MATCH: "La domanda e la risposta coincidono.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Controlla entrambe le fonti prima di mettere da parte una copia. Le carte potrebbero avere cronologie diverse.",
+    STUDY_HELP_DIFFERENT:
+        "Queste carte pongono la stessa domanda ma hanno risposte diverse sul retro.",
+    STUDY_HELP_CONTEXT_ADVICE:
+        "Confronta le risposte e aggiungi a ogni domanda il contesto mancante.",
+
+    STUDY_SHARE_RECEIVE: "Ricevi qui",
+    STUDY_SHARE_EMPTY: "Nessun trasferimento per questo dispositivo.",
+    STUDY_SHARE_FILE: "File di trasferimento",
+    STUDY_SHARE_PREVIEW: "Anteprima del trasferimento",
+    STUDY_SHARE_SEND: "Invia una copia",
+    STUDY_SHARE_FIRST: "Prima chiudi l’esame in corso per salvare i progressi.",
+    STUDY_SHARE_PRIVATE:
+        "Usa solo un vault privato. Il file contiene titolo, scelte e risposte digitate in chiaro. Il codice indica la destinazione ma non cifra il file. Continua su un solo dispositivo ed elimina il file dopo il trasferimento.",
+    STUDY_SHARE_PAUSED: "Esame in pausa",
+    STUDY_SHARE_OTHER: "Codice dell’altro dispositivo",
+    STUDY_SHARE_SAVE: "Salva il trasferimento nel vault",
+    STUDY_SHARE_ENTER: "Inserisci il codice dell’altro dispositivo.",
+    STUDY_SHARE_CHANGED: "Questo tentativo è cambiato. Riapri la finestra di trasferimento.",
+    STUDY_SHARE_LARGE: "Questo trasferimento supera i 2 MB.",
+    STUDY_SHARE_UNTIMED: "Nessun limite di tempo",
+    STUDY_SHARE_COPY:
+        "Verrà creata una copia locale con correzione IA disattivata. L’originale resta sull’altro dispositivo. Non consegnare entrambe le copie.",
+    STUDY_SHARE_RESULTS: "Importa e vedi i risultati",
+    STUDY_SHARE_RESUME: "Importa e riprendi",
+    STUDY_SHARE_SUBMITTED: "Questo esame è già stato consegnato.",
+    STUDY_SHARE_STALE: "Il trasferimento è cambiato. Controlla di nuovo l’anteprima.",
+    STUDY_SHARE_NEWER: "È disponibile un trasferimento più recente. Apri l’ultimo.",
+    STUDY_SHARE_LOAD: "Impossibile caricare note ed esami salvati.",
+    STUDY_SHARE_DEVICE:
+        "Il codice del dispositivo è ${device}. Attendi che il vault si sincronizzi prima di riprendere. Il tempo dell’esame continua a scorrere.",
+    STUDY_SHARE_SAVED:
+        "Salvato in ${path}. Dopo la sincronizzazione esegui lo stesso comando sull’altro dispositivo.",
+    STUDY_SHARE_STATUS: "${answered} risposte su ${total} · Salvataggio del ${date}",
+    STUDY_SHARE_DEADLINE: "Scadenza ${date}",
+    STUDY_SHARE_ENTER_VALID: "Inserisci il codice mostrato sull’altro dispositivo.",
+    STUDY_SHARE_INVALID_EXAM: "Trasferimento dell’esame non valido o incompleto.",
+    STUDY_SHARE_WRONG_DEVICE: "Il trasferimento è destinato a un altro dispositivo.",
+    STUDY_SHARE_EXAM_TITLE: "Esame trasferito",
+    STUDY_SHARE_MISSING_CARD:
+        "Una carta manca, ha più corrispondenze o è cambiata. Sincronizza le note e riprova.",
+    STUDY_SHARE_CONTENTS:
+        "I pacchetti contengono un nome e domande e risposte di una riga ciascuna. Le carte reversibili diventano due domande. Sono esclusi i dati privati di ripasso, i link, i contenuti multimediali, i formati speciali e le carte sospese.",
+    STUDY_SHARE_IMPORT: "Importa un pacchetto",
+    STUDY_SHARE_PACK_FILE: "File del pacchetto di mazzi",
+    STUDY_SHARE_PREVIEW_IMPORT: "Anteprima dell’importazione",
+    STUDY_SHARE_EXPORT: "Esporta un mazzo e i suoi sottomazzi",
+    STUDY_SHARE_NO_DECK: "Non ci sono ancora mazzi da esportare.",
+    STUDY_SHARE_DECK: "Mazzo da esportare",
+    STUDY_SHARE_CHOOSE: "Scegli un mazzo",
+    STUDY_SHARE_PUBLIC: "Nome pubblico del pacchetto",
+    STUDY_SHARE_PREVIEW_EXPORT: "Anteprima dell’esportazione",
+    STUDY_SHARE_SELECT: "Scegli il mazzo da condividere.",
+    STUDY_SHARE_REVIEW: "Controlla tutte le domande e le risposte",
+    STUDY_SHARE_REDUCE: "Scegli un mazzo più piccolo. Il limite per pacchetto è di 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Salva il pacchetto nel vault",
+    STUDY_SHARE_DECK_CHANGED: "Il mazzo è cambiato. Controlla di nuovo l’anteprima.",
+    STUDY_SHARE_PACK_LIMIT: "Questo pacchetto supera i 2 MB.",
+    STUDY_SHARE_CREATE: "Crea una nota",
+    STUDY_SHARE_PACK_CHANGED: "Il pacchetto o il vault è cambiato. Controlla di nuovo l’anteprima.",
+    STUDY_SHARE_DECK_LOAD: "Impossibile caricare i mazzi.",
+    STUDY_SHARE_PLACE:
+        "Metti un file ${suffix} in qualsiasi punto di questo vault, poi riapri il comando.",
+    STUDY_SHARE_COUNT: "${count} carte. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Origine ${deck}, inclusi i sottomazzi. Saltate ${skipped} carte duplicate o non supportate. Verifica che non ci siano testi privati. Il file rimane nel vault e può sincronizzarsi con altri dispositivi.",
+    STUDY_SHARE_PACK_SAVED: "Pacchetto salvato in ${path}",
+    STUDY_SHARE_DUPLICATES:
+        "Saltati ${skipped} duplicati. Verrà creato ${path} senza cronologia di ripasso.",
+    STUDY_SHARE_ANKI:
+        "Questo mazzo è collegato ad Anki. Le carte potrebbero sincronizzarsi automaticamente.",
+    STUDY_SHARE_IMPORTED: "Importate ${count} carte in ${path}",
+    STUDY_SHARE_NAME:
+        "Per il nome del pacchetto usa fino a 50 lettere, cifre, spazi, trattini o trattini bassi.",
+    STUDY_SHARE_EMPTY_PACK: "Il mazzo non contiene carte di testo semplice adatte.",
+    STUDY_SHARE_MAX_CARDS: "Scegli un mazzo più piccolo con un massimo di 1.000 carte.",
+    STUDY_SHARE_OVERSIZE: "Il pacchetto di mazzi è troppo grande.",
+    STUDY_SHARE_INVALID_PACK: "Pacchetto di mazzi non valido o versione non supportata.",
+    STUDY_SHARE_ALL_DUPLICATES: "Tutte le carte del pacchetto sono già nel vault.",
+    STUDY_SHARE_TAG: "Scegli prima un tag per le flashcard nelle impostazioni.",
+    STUDY_SHARE_PLAIN: "La carta ${number} non è una domanda con risposta in testo semplice.",
+    STUDY_SHARE_WRITE: "Impossibile scrivere la carta ${number}. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Percorso di trasferimento non valido.",
+    STUDY_SHARE_EXISTS: "La destinazione esiste già. Nessuna modifica effettuata.",
+    STUDY_SHARE_INVALID_JSON: "File di trasferimento non valido. Controlla il formato JSON.",
+    STUDY_SHARE_FAILED: "Impossibile completare il trasferimento.",
+    STUDY_SHARE_ALREADY_HERE: "Qui è già aperto o salvato un esame con la stessa ora di inizio.",
+
+    ANKI_PROGRESS_EXPORT: "Includi i progressi di ripasso",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Solo per uso personale. Include le date di scadenza e la cronologia privata delle risposte per le carte supportate. Lascia disattivata questa opzione per condividere un mazzo.",
+    ANKI_PROGRESS_INCLUDED: "Dati inclusi · Scadenze ${schedules} · Risposte precedenti ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "Esportazione senza progressi per ${cards} perché non è stato possibile associare con certezza lo stato, le maschere delle immagini o gli ID delle carte.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Voci della cronologia escluse: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Per ${cards}, l’esportazione conserva la stabilità di FSRS-7 con probabilità di ricordo del 90% e la difficoltà, ma omette le due tracce di memoria.",
+    ANKI_PROGRESS_IMPORT: "Importa i progressi di ripasso",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Visualizza in anteprima le scadenze, i contrassegni, le sospensioni e le risposte precedenti compatibili. Le carte esistenti restano invariate.",
+    ANKI_PROGRESS_PREVIEW: "Anteprima dell’importazione",
+    ANKI_PROGRESS_VERIFIED:
+        "Dati verificati · Scadenze ${schedules} · Risposte precedenti ${reviews} · Carte sospese ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Una precedente importazione è stata interrotta. Se continui, verranno verificate le risposte salvate e ripristinati i ripassi mancanti da questo pacchetto.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Non è possibile riprendere in sicurezza l’importazione della cronologia dei ripassi per ${path}. Controlla il pacchetto originale, la nota del mazzo e le impostazioni di importazione. Conserva il backup finché non avrai verificato tutte le risposte.",
+    ANKI_PROGRESS_READY:
+        "Pronto per l’importazione · Scadenze ${schedules} · Risposte precedenti ${reviews} · Carte sospese ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Valori di memoria o facilità stimati per ${cards}. Le scadenze restano invariate.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Per ${cards} con pianificazione o modelli non supportati si importa solo il contenuto. Sono incluse le carte in apprendimento o nei mazzi filtrati.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Voci della cronologia escluse (manuali, non valide o non supportate): ${count}",
+    ANKI_PROGRESS_TITLE: "Verifica l’importazione",
+    ANKI_PROGRESS_NOTES: "In totale ${notes} in ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Nessun file è stato ancora modificato. Esegui un backup del vault prima di importare. I file multimediali vengono controllati durante l’importazione.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Importazione interrotta in ${path}. L’aggiunta delle nuove carte a questa nota è stata annullata. Correggi l’errore e riprova con lo stesso pacchetto e le stesse impostazioni.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "La cronologia dei ripassi per ${path} potrebbe essere incompleta. Prima di riprovare, ripristina il backup eseguito prima dell’importazione. Un normale tentativo di reimportazione ignora le carte già aggiunte.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Scegli una cartella valida per il registro dei ripassi.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Registro dei ripassi imprevisto in ${path}",
+    ANKI_PROGRESS_CONFLICT: "Conflitto nella cronologia dei ripassi in ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "Impossibile verificare la cronologia dei ripassi in ${path}",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "Verifica dell’importazione non riuscita. Controlla la nota del mazzo in ${path}.",
+
     CRAM_MODE: "Ripasso intensivo",
     REVIEW_MODE: "Programmate",
     DECKS: "Mazzi",
@@ -321,6 +596,32 @@ const it: IBaseLocale = {
         "I parametri attuali si adattano già alla tua cronologia altrettanto bene o meglio, quindi non c'è nulla da applicare.",
     OPTIMIZER_APPLY: "Applica",
     OPTIMIZER_ERROR: "Ottimizzazione non riuscita: ${reason}",
+    CALIBRATION_TITLE: "Calibrazione della probabilità di ricordo con FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "La calibrazione avviene su questo dispositivo e vale per tutti i mazzi. Servono almeno ${min} ripassi, ciascuno a distanza di almeno 12 ore dalla risposta precedente alla stessa carta. Il 20% dei ripassi più recenti serve a verificare il risultato.",
+    CALIBRATION_DEFAULT: "Curva di ricordo predefinita",
+    CALIBRATION_PERSONAL: "Esponente personalizzato della curva di ricordo ${factor}",
+    CALIBRATION_CHECK: "Verifica quanto ricordo",
+    CALIBRATION_RESET: "Reimposta calibrazione",
+    CALIBRATION_FSRS6_TITLE: "Parametri di FSRS-6",
+    CALIBRATION_FSRS6_DESC: "L'ottimizzatore qui sotto agisce solo sulle carte che usano FSRS-6.",
+    CALIBRATION_RUNNING: "Verifica delle previsioni di FSRS-7 sui ripassi successivi…",
+    CALIBRATION_SPARSE:
+        "Solo ${count} dei ${min} ripassi richiesti sono avvenuti almeno 12 ore dopo la risposta precedente alla stessa carta. Continua a ripassare e riprova più avanti.",
+    CALIBRATION_UNBALANCED:
+        "Per un confronto affidabile tra i due periodi servono più carte o date distinte, risposte corrette o errori nei ripassi di ciascun periodo.",
+    CALIBRATION_SUMMARY:
+        "Calibrazione sui primi ${training} ripassi. Verifica sui ${heldOut} ripassi successivi.",
+    CALIBRATION_OBSERVED:
+        "Nei ripassi successivi la percentuale di carte ricordate è stata pari a ${observed}. La previsione media era pari a ${current} con la curva attuale e a ${proposed} con quella proposta.",
+    CALIBRATION_LOSS:
+        "Log loss (più è bassa, meglio è) · Attuale ${current} · Proposta ${proposed} · Predefinita ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "I ripassi successivi non mostrano un miglioramento evidente. Le impostazioni restano invariate.",
+    CALIBRATION_SHORTER:
+        "Portare l'esponente della curva di ricordo da ${from} a ${to} in genere accorcia gli intervalli futuri di FSRS-7 in tutti i mazzi. Le scadenze già fissate restano invariate.",
+    CALIBRATION_LONGER:
+        "Portare l'esponente della curva di ricordo da ${from} a ${to} in genere allunga gli intervalli futuri di FSRS-7 in tutti i mazzi. Le scadenze già fissate restano invariate.",
     EXPORT_REVLOG_CSV: "Esporta il registro dei ripassi per l'ottimizzatore FSRS (CSV)",
     EXPORT_REVLOG_DONE: "Esportati ${count} ripassi in ${path}.",
     EXPORT_REVLOG_EMPTY: "Non c'è ancora una cronologia dei ripassi da esportare.",
@@ -526,7 +827,7 @@ const it: IBaseLocale = {
     ANKI_EXPORT_CMD: "Esporta le carte in Anki",
     ANKI_IMPORT_TITLE: "Importa mazzo Anki",
     ANKI_IMPORT_DESC:
-        "Porta nel tuo vault, come flashcard, le note di un pacchetto Anki (.apkg, .colpkg) o di un file di testo (.txt, .csv, .tsv). Le programmazioni dei ripassi non vengono importate.",
+        "Porta nel tuo vault, come flashcard, le note di un pacchetto Anki (.apkg, .colpkg) o di un file di testo (.txt, .csv, .tsv).",
     ANKI_IMPORT_FILE: "File",
     ANKI_IMPORT_FILE_DESC: "Scegli un file da questo dispositivo.",
     ANKI_IMPORT_CHOOSE_FILE: "Scegli file",
@@ -560,6 +861,8 @@ const it: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Importazione completata: ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Importazione completata: ${cards} in ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "Duplicati già importati, quindi saltati: ${duplicates}.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} saltate perché una riga di codice sul fronte coincide con il separatore della carta.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "Carte senza fronte, senza retro o con un cloze non valido, quindi saltate: ${skipped}.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Non presenti nel pacchetto, quindi esclusi: ${names}",
@@ -600,8 +903,7 @@ const it: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Il file non contiene note da importare.",
     ANKI_IMPORT_ERR_FAILED: "Importazione non riuscita: ${detail}",
     ANKI_EXPORT_TITLE: "Esporta le carte in Anki",
-    ANKI_EXPORT_DESC:
-        "Salva le tue flashcard in un file che Anki può importare. Le programmazioni dei ripassi non vengono esportate.",
+    ANKI_EXPORT_DESC: "Salva le tue flashcard in un file che Anki può importare.",
     ANKI_EXPORT_SCOPE: "Mazzi",
     ANKI_EXPORT_SCOPE_ALL: "Tutti i mazzi",
     ANKI_EXPORT_FORMAT: "Formato",
@@ -1472,7 +1774,7 @@ const it: IBaseLocale = {
         "Ogni carta mantiene la sua scadenza. La prossima volta che rispondi a una carta, la sua programmazione viene scritta nel formato SM-2 e i suoi dati di memoria FSRS vengono eliminati.",
     SETTINGS_SCHEDULING_VERSION_NAME: "Versione di FSRS",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 usa i suoi parametri predefiniti. I parametri personalizzati e Ottimizza valgono per FSRS-6.",
+        "Con «Ottimizza i parametri» puoi calibrare la probabilità di ricordare le carte con FSRS-7 o adattare i pesi di FSRS-6. I parametri personalizzati valgono per FSRS-6.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Passare a FSRS-7?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Passare a FSRS-6?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1486,6 +1788,8 @@ const it: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "Adatta FSRS ai tuoi ripassi. Servono almeno ${count} ripassi.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Parametri FSRS aggiornati.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Calibrazione di FSRS-7 reimpostata.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Calibrazione di FSRS-7 applicata.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS avanzato",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Predefiniti",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Personalizzati",

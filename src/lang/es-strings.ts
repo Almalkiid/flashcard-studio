@@ -6,6 +6,281 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const es: IBaseLocale = {
     // Pantalla de repaso y lista de mazos
+    SMART_STUDY: "Estudio inteligente",
+    SMART_REPAIR: "Mejorar tarjetas",
+    SMART_HANDOFF: "Transferir un examen en curso",
+    SMART_SHARE: "Compartir o importar un paquete de mazos",
+    SMART_PDF: "Generar tarjetas a partir de un PDF",
+    SMART_TUTOR: "Tutor de estudio",
+    SMART_CONFIDENCE: "Confianza",
+    SMART_SURE: "Seguro",
+    SMART_UNSURE: "Inseguro",
+
+    SMART_PLAN_LOADING: "Leyendo las tarjetas y los resultados recientes…",
+    SMART_PLAN_MINUTES: "Minutos",
+    SMART_PLAN_EXAM_DATE: "Fecha del examen (opcional)",
+    SMART_PLAN_BACKUP_OPEN: "Abrir una copia del progreso de una aplicación complementaria",
+    SMART_PLAN_BACKUP_USE: "Usar copia de seguridad de Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "Quitar copia",
+    SMART_PLAN_CONCEPTS: "Conceptos",
+    SMART_PLAN_SEARCH: "Buscar un concepto",
+    SMART_PLAN_HOW: "Cómo funciona el plan",
+    SMART_PLAN_EVIDENCE:
+        "El recuerdo se calcula con el primer repaso de cada tarjeta por día de estudio durante los últimos 30 días. Las pruebas cuentan una sola vez cada pregunta que hayas respondido en los últimos 50 exámenes o en la copia seleccionada. Se excluyen las preguntas autoevaluadas. Estos datos orientan la práctica y no predicen tu nota.",
+    SMART_PLAN_GROUPS:
+        "Los encabezados agrupan las tarjetas de cada nota. Define fs-concept y fs-prerequisites en las propiedades de la nota para vincular conceptos por nombre. Las notas relacionadas usan los enlaces existentes de Obsidian. Las copias de las aplicaciones complementarias solo se vinculan a conceptos con un nombre exacto e inequívoco en la bóveda. Los datos se conservan en memoria hasta que cierres esta ventana.",
+    SMART_PLAN_CHECK_TITLE: "Prueba · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Este concepto no tiene preguntas aptas para el examen.",
+    SMART_PLAN_EXAM_FAILED: "No se pudo abrir el examen.",
+    SMART_PLAN_NO_CONCEPTS: "No hay conceptos que coincidan.",
+    SMART_PLAN_RECALL: "Recuerdo",
+    SMART_PLAN_FIRST: "Primeros intentos",
+    SMART_PLAN_MISSES: "Errores con confianza",
+    SMART_PLAN_CHECK: "Evaluar concepto",
+    SMART_PLAN_MOVED: "La nota de origen se ha movido. Vuelve a abrir esta ventana.",
+    SMART_PLAN_PREREQUISITES: "Requisitos previos",
+    SMART_PLAN_RELATED: "Notas relacionadas",
+    SMART_PLAN_ALL_DECKS: "Se muestran todos los mazos para encontrar este concepto.",
+    SMART_PLAN_MORE: "Mostrar más",
+    SMART_PLAN_MATCHED:
+        "Se han vinculado ${matched} de ${total} respuestas de la copia a conceptos de la bóveda.",
+    SMART_PLAN_SKIPPED: "Tarjetas omitidas por ambigüedad · ${count}.",
+    SMART_PLAN_CROSS_DECK: "Los resultados incluyen otros mazos con el mismo concepto.",
+    SMART_PLAN_INVALID:
+        "Elige un número entero de minutos entre 1 y 1440 y una fecha a partir de hoy.",
+    SMART_PLAN_SUMMARY: "Pendientes ${due} · Nuevas ${newCount} · Unos ${minutes} min",
+    SMART_PLAN_START: "Iniciar repaso",
+    SMART_PLAN_REVIEW_FAILED: "No se pudo iniciar el repaso.",
+    SMART_PLAN_PACE:
+        "Sin ver ${unseen} · Intenta ver ${pace} tarjetas nuevas al día hasta el examen.",
+    SMART_PLAN_SHORTFALL:
+        "El plan no alcanza el ritmo necesario para hoy. Comprueba el tiempo, los límites diarios y los ajustes de tarjetas relacionadas.",
+    SMART_PLAN_LEFT:
+        "Tarjetas pendientes fuera de esta sesión · ${count}. Se mantienen sus fechas de vencimiento.",
+    SMART_PLAN_TIMED: "Estimación basada en los tiempos de respuesta recientes.",
+    SMART_PLAN_UNTIMED: "Estimación de 10 segundos por respuesta.",
+    SMART_PLAN_NOTE:
+        "Las repeticiones de aprendizaje pueden alargar la sesión. Los repasos actualizan la programación.",
+    SMART_PLAN_LARGE: "Elige una copia de seguridad de hasta 25 MB.",
+    SMART_PLAN_EMPTY: "Esta copia no contiene respuestas completas.",
+    SMART_PLAN_BACKUP_ERROR:
+        "No se pudo leer la copia. Elige una copia de seguridad JSON válida de la versión 1.",
+    SMART_PLAN_FAILED:
+        "No se pudo preparar el plan. Comprueba la bóveda y vuelve a abrir esta ventana.",
+    SMART_PLAN_MISCONCEPTION: "Comprueba si hay un malentendido",
+    SMART_PLAN_DIFFERENT: "Prueba con otra pregunta",
+    SMART_PLAN_SOURCE: "Vuelve a consultar la fuente",
+    SMART_PLAN_FIRST_TRY: "Haz la primera prueba",
+    SMART_PLAN_LATER: "Repite la prueba otro día",
+    SMART_PLAN_DELAYED: "Aciertos en preguntas distintas con un día de diferencia",
+    SMART_PLAN_WEAK: "Requisito previo de un concepto por reforzar · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "Elige hasta ${limit} páginas consecutivas entre la 1 y la ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "La página ${page} no tiene texto legible. Elige otras páginas o aplica primero el reconocimiento óptico de caracteres (OCR).",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Demasiado texto. Elige menos páginas.",
+    STUDY_HELP_PDF_PAGE: "Página ${page}",
+    STUDY_HELP_PDF_SIZE: "Este PDF supera los 100 MB. Extrae primero un capítulo más corto.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Elige hasta ${limit} páginas consecutivas contando la portada como página 1. El texto se extrae en este dispositivo. Revísalo antes de enviar nada a la IA.",
+    STUDY_HELP_PDF_FIRST: "Primera página",
+    STUDY_HELP_PDF_LAST: "Última página",
+    STUDY_HELP_PDF_PREVIEW: "Vista previa del texto",
+    STUDY_HELP_PDF_INVALID:
+        "Elige entre 1 y ${limit} páginas consecutivas a partir de la página 1 o de una posterior.",
+    STUDY_HELP_PDF_READING: "Leyendo páginas…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "No se pudo leer el PDF. Comprueba que se abre y que no tiene contraseña.",
+    STUDY_HELP_PDF_REVIEW:
+        "Revisa el texto extraído, en especial las fórmulas y las columnas. Al pulsar «${generate}» se envían este texto y tus instrucciones. El PDF se queda en tu dispositivo.",
+    STUDY_HELP_PDF_NOTE:
+        "Las tarjetas aprobadas se guardarán en una nota nueva junto al PDF, con un enlace a la primera página seleccionada.",
+    STUDY_HELP_AI_CHANGED:
+        "La configuración de la IA ha cambiado. Comprueba el destino antes del envío.",
+    STUDY_HELP_EXPLAIN: "Explicar la respuesta",
+    STUDY_HELP_CONTRAST: "Comparar conceptos similares",
+    STUDY_HELP_PRACTISE: "Practicar con un caso nuevo",
+    STUDY_HELP_IMPROVE: "Mejorar esta tarjeta",
+    STUDY_HELP_SETUP: "Configura un proveedor en «${settings}» antes de usar el tutor.",
+    STUDY_HELP_DESTINATION:
+        "Al pulsar «${ask}», solo se envían el texto de abajo y la tarea elegida a ${provider} · ${model}. Los cambios que hagas aquí no modifican la tarjeta.",
+    STUDY_HELP_FOCUS: "¿Qué te ha resultado difícil? (opcional)",
+    STUDY_HELP_TASK: "Tarea del tutor",
+    STUDY_HELP_ASK: "Preguntar",
+    STUDY_HELP_BOTH: "Incluye tanto la pregunta como la respuesta.",
+    STUDY_HELP_WAIT: "Esperando respuesta…",
+    STUDY_HELP_SOLUTION: "Mostrar la solución paso a paso",
+    STUDY_HELP_CHECK:
+        "Contrasta las explicaciones con tu fuente. La tarjeta no se calificará ni cambiará de fecha de repaso.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "La configuración de la IA ha cambiado. Vuelve a abrir el tutor para comprobar el destino.",
+    STUDY_HELP_TRUNCATED: "La respuesta se cortó.",
+    STUDY_HELP_CHECKING: "Comprobando tarjetas…",
+    STUDY_HELP_HISTORY: "No se pudo leer parte del historial. Es posible que falten sugerencias.",
+    STUDY_HELP_RETRY:
+        "No se pudieron comprobar las tarjetas. Vuelve a abrir «Mejorar tarjetas» para intentarlo de nuevo.",
+    STUDY_HELP_SUMMARY:
+        "Las sugerencias se basan en tus tarjetas, los repasos de los últimos 30 días y hasta ${limit} exámenes recientes. No se modifica nada automáticamente.",
+    STUDY_HELP_EMPTY: "No hay sugerencias de mejora por ahora.",
+    STUDY_HELP_FILTER: "Filtrar sugerencias",
+    STUDY_HELP_ALL: "Todas las sugerencias (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} de ${total}",
+    STUDY_HELP_COMPARE: "Comparar fuentes",
+    STUDY_HELP_REVIEW: "Revisar fuente",
+    STUDY_HELP_OPEN_ERROR: "No se pudo abrir la nota de origen. Comprueba si se ha movido.",
+    STUDY_HELP_CONFLICT: "Respuestas diferentes",
+    STUDY_HELP_CONFUSION: "Errores repetidos",
+    STUDY_HELP_MISSED: "Tarjetas difíciles",
+    STUDY_HELP_DUPLICATE: "Posibles duplicados",
+    STUDY_HELP_SPLIT: "Respuestas largas",
+    STUDY_HELP_ITEMS: "La respuesta incluye una lista de ${count} elementos.",
+    STUDY_HELP_CHARACTERS: "La respuesta tiene ${count} caracteres.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Prueba a crear una pregunta por elemento. Conserva la lista original como resumen.",
+    STUDY_HELP_LONG_ADVICE:
+        "Prueba a dejar un solo dato en el reverso y a pasar la explicación a la nota.",
+    STUDY_HELP_REPEATED: "Diste la respuesta incorrecta «${answer}» en ${count} exámenes.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "Añade una pregunta de comparación. ¿Qué pista permite descartar esta respuesta?",
+    STUDY_HELP_AGAIN: "Elegiste «${again}» en ${count} repasos en 30 días.",
+    STUDY_HELP_LEECH: "Tarjeta marcada como sanguijuela.",
+    STUDY_HELP_CUE:
+        "Añade una pista que distinga este concepto o repasa primero los conocimientos previos necesarios.",
+    STUDY_HELP_MATCH: "Coinciden tanto la pregunta como la respuesta.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Comprueba ambas fuentes antes de retirar una copia. Las tarjetas pueden tener historiales distintos.",
+    STUDY_HELP_DIFFERENT:
+        "Estas tarjetas plantean la misma pregunta, pero tienen distintos reversos.",
+    STUDY_HELP_CONTEXT_ADVICE:
+        "Compara las respuestas y añade a cada pregunta el contexto que falta.",
+
+    STUDY_SHARE_RECEIVE: "Recibir aquí",
+    STUDY_SHARE_EMPTY: "Aún no hay transferencias para este dispositivo.",
+    STUDY_SHARE_FILE: "Archivo de transferencia",
+    STUDY_SHARE_PREVIEW: "Vista previa de la transferencia",
+    STUDY_SHARE_SEND: "Enviar una copia",
+    STUDY_SHARE_FIRST: "Primero cierra el examen en curso para guardar el progreso.",
+    STUDY_SHARE_PRIVATE:
+        "Usa solo una bóveda privada. El archivo contiene el título, las opciones y las respuestas escritas en texto sin formato. El código indica el destino, pero no cifra el archivo. Continúa en un solo dispositivo y elimina el archivo tras la transferencia.",
+    STUDY_SHARE_PAUSED: "Examen en pausa",
+    STUDY_SHARE_OTHER: "Código del otro dispositivo",
+    STUDY_SHARE_SAVE: "Guardar la transferencia en la bóveda",
+    STUDY_SHARE_ENTER: "Introduce el código del otro dispositivo.",
+    STUDY_SHARE_CHANGED: "Este intento ha cambiado. Vuelve a abrir el diálogo de transferencia.",
+    STUDY_SHARE_LARGE: "Esta transferencia supera los 2 MB.",
+    STUDY_SHARE_UNTIMED: "Sin límite de tiempo",
+    STUDY_SHARE_COPY:
+        "Se creará una copia local con la corrección por IA desactivada. El original se queda en el otro dispositivo. No entregues ambas copias.",
+    STUDY_SHARE_RESULTS: "Importar y ver resultados",
+    STUDY_SHARE_RESUME: "Importar y continuar",
+    STUDY_SHARE_SUBMITTED: "Este examen ya se ha entregado.",
+    STUDY_SHARE_STALE: "La transferencia ha cambiado. Vuelve a ver la vista previa.",
+    STUDY_SHARE_NEWER: "Hay una transferencia más reciente. Abre la última.",
+    STUDY_SHARE_LOAD: "No se pudieron cargar tus notas y exámenes guardados.",
+    STUDY_SHARE_DEVICE:
+        "El código de este dispositivo es ${device}. Espera a que se sincronice la bóveda antes de continuar. El tiempo del examen sigue corriendo.",
+    STUDY_SHARE_SAVED:
+        "Se guardó ${path}. Tras la sincronización, ejecuta el mismo comando en el otro dispositivo.",
+    STUDY_SHARE_STATUS: "${answered} de ${total} respondidas · Guardado el ${date}",
+    STUDY_SHARE_DEADLINE: "Fecha límite ${date}",
+    STUDY_SHARE_ENTER_VALID: "Introduce el código que aparece en el otro dispositivo.",
+    STUDY_SHARE_INVALID_EXAM: "Transferencia de examen no válida o incompleta.",
+    STUDY_SHARE_WRONG_DEVICE: "Esta transferencia es para otro dispositivo.",
+    STUDY_SHARE_EXAM_TITLE: "Examen transferido",
+    STUDY_SHARE_MISSING_CARD:
+        "Falta una tarjeta, hay varias coincidencias o la tarjeta ha cambiado. Sincroniza tus notas e inténtalo de nuevo.",
+    STUDY_SHARE_CONTENTS:
+        "El paquete contiene un nombre y preguntas y respuestas de una sola línea. Las tarjetas reversibles generan dos preguntas. Se excluyen los datos privados de repaso, enlaces, archivos multimedia, formatos especiales y tarjetas suspendidas.",
+    STUDY_SHARE_IMPORT: "Importar un paquete",
+    STUDY_SHARE_PACK_FILE: "Archivo del paquete de mazos",
+    STUDY_SHARE_PREVIEW_IMPORT: "Vista previa de la importación",
+    STUDY_SHARE_EXPORT: "Exportar un mazo y sus submazos",
+    STUDY_SHARE_NO_DECK: "Aún no hay mazos para exportar.",
+    STUDY_SHARE_DECK: "Mazo para exportar",
+    STUDY_SHARE_CHOOSE: "Elegir un mazo",
+    STUDY_SHARE_PUBLIC: "Nombre público del paquete",
+    STUDY_SHARE_PREVIEW_EXPORT: "Vista previa de la exportación",
+    STUDY_SHARE_SELECT: "Elige el mazo que quieres compartir.",
+    STUDY_SHARE_REVIEW: "Revisar todas las preguntas y respuestas",
+    STUDY_SHARE_REDUCE: "Elige un mazo más pequeño. El límite por paquete es de 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Guardar el paquete en la bóveda",
+    STUDY_SHARE_DECK_CHANGED: "El mazo ha cambiado. Comprueba de nuevo la vista previa.",
+    STUDY_SHARE_PACK_LIMIT: "Este paquete supera los 2 MB.",
+    STUDY_SHARE_CREATE: "Crear una nota",
+    STUDY_SHARE_PACK_CHANGED:
+        "El paquete o la bóveda han cambiado. Comprueba de nuevo la vista previa.",
+    STUDY_SHARE_DECK_LOAD: "No se pudieron cargar tus mazos.",
+    STUDY_SHARE_PLACE:
+        "Coloca un archivo ${suffix} en cualquier lugar de esta bóveda y vuelve a ejecutar el comando.",
+    STUDY_SHARE_COUNT: "${count} tarjetas. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Origen ${deck}, incluidos los submazos. Se omitieron ${skipped} tarjetas duplicadas o incompatibles. Comprueba si hay texto privado. El archivo queda en tu bóveda y puede sincronizarse con otros dispositivos.",
+    STUDY_SHARE_PACK_SAVED: "Paquete guardado en ${path}",
+    STUDY_SHARE_DUPLICATES:
+        "Se omitieron ${skipped} duplicados. Se creará ${path} sin historial de repaso.",
+    STUDY_SHARE_ANKI:
+        "Este mazo está vinculado a Anki. Sus tarjetas pueden sincronizarse automáticamente.",
+    STUDY_SHARE_IMPORTED: "Se importaron ${count} tarjetas en ${path}",
+    STUDY_SHARE_NAME:
+        "Usa hasta 50 letras, números, espacios, guiones o guiones bajos para el nombre del paquete.",
+    STUDY_SHARE_EMPTY_PACK: "Este mazo no contiene tarjetas de texto sin formato compatibles.",
+    STUDY_SHARE_MAX_CARDS: "Elige un mazo más pequeño con un máximo de 1.000 tarjetas.",
+    STUDY_SHARE_OVERSIZE: "Este paquete de mazos es demasiado grande.",
+    STUDY_SHARE_INVALID_PACK: "Paquete no válido o versión no compatible.",
+    STUDY_SHARE_ALL_DUPLICATES: "Todas las tarjetas de este paquete ya están en tu bóveda.",
+    STUDY_SHARE_TAG: "Elige primero una etiqueta de tarjetas en los ajustes.",
+    STUDY_SHARE_PLAIN: "La tarjeta ${number} no es una pregunta y respuesta de texto sin formato.",
+    STUDY_SHARE_WRITE: "No se puede escribir la tarjeta ${number}. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Ruta de transferencia no válida.",
+    STUDY_SHARE_EXISTS: "El destino ya existe. No se hizo ningún cambio.",
+    STUDY_SHARE_INVALID_JSON: "Archivo de transferencia no válido. Revisa el formato JSON.",
+    STUDY_SHARE_FAILED: "No se pudo completar la transferencia.",
+    STUDY_SHARE_ALREADY_HERE:
+        "Ya hay aquí un examen abierto o guardado con la misma hora de inicio.",
+
+    ANKI_PROGRESS_EXPORT: "Incluir el progreso de repaso",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Solo para uso personal. Incluye las fechas de vencimiento y tu historial privado de respuestas de las tarjetas compatibles. Desactiva esta opción para compartir un mazo.",
+    ANKI_PROGRESS_INCLUDED:
+        "Datos incluidos · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "Se ha exportado el contenido de ${cards} sin el progreso porque no se pudieron asociar con seguridad el estado, las máscaras de imagen o los identificadores de las tarjetas.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Registros del historial excluidos: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Para ${cards}, la exportación conserva la estabilidad de FSRS-7 al 90 % de probabilidad de recuerdo y la dificultad, pero omite las dos huellas de memoria.",
+    ANKI_PROGRESS_IMPORT: "Importar el progreso de repaso",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Consulta las fechas de vencimiento, las banderas, las suspensiones y las respuestas anteriores que se pueden importar. Las tarjetas existentes no cambiarán.",
+    ANKI_PROGRESS_PREVIEW: "Vista previa de la importación",
+    ANKI_PROGRESS_VERIFIED:
+        "Datos verificados · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews} · Tarjetas suspendidas ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Se interrumpió una importación anterior. Al continuar, se verificarán las respuestas guardadas y se restaurarán los repasos que falten de este paquete.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "No se puede reanudar de forma segura la importación del historial de repasos de ${path}. Revisa el paquete original, la nota del mazo y la configuración de importación. Conserva la copia de seguridad hasta que hayas verificado todas las respuestas.",
+    ANKI_PROGRESS_READY:
+        "Listo para importar · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews} · Tarjetas suspendidas ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Se han estimado valores de memoria o facilidad para ${cards}. Se conservan las fechas de vencimiento.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Solo se importa el contenido de ${cards} con calendarios o plantillas incompatibles, incluidas las tarjetas en aprendizaje o en mazos filtrados.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Registros del historial excluidos (manuales, no válidos o incompatibles): ${count}",
+    ANKI_PROGRESS_TITLE: "Revisar la importación",
+    ANKI_PROGRESS_NOTES: "${notes} en ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Todavía no se ha modificado ningún archivo. Haz una copia de seguridad de tu bóveda antes de importar. Los archivos multimedia se comprueban durante la importación.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "La importación se detuvo en ${path}. Se deshizo la creación de las tarjetas nuevas en esta nota. Corrige el error y vuelve a intentarlo con el mismo paquete y la misma configuración.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "El historial de repasos de ${path} podría estar incompleto. Restaura la copia de seguridad anterior a la importación antes de volver a intentarlo. Un reintento normal omite las tarjetas que ya se añadieron.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Elige una carpeta válida para el registro de repasos.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Se encontró un registro de repasos inesperado en ${path}",
+    ANKI_PROGRESS_CONFLICT: "Hay un conflicto en el historial de repasos de ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "No se pudo verificar el historial de repasos de ${path}",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "No se pudo verificar la importación. Revisa la nota del mazo en ${path}.",
+
     CRAM_MODE: "Repaso intensivo de todo",
     REVIEW_MODE: "Programadas",
     DECKS: "Mazos",
@@ -316,6 +591,34 @@ const es: IBaseLocale = {
         "Tus parámetros actuales ya se ajustan a tu historial igual de bien o mejor, así que no hay nada que aplicar.",
     OPTIMIZER_APPLY: "Aplicar",
     OPTIMIZER_ERROR: "Falló la optimización: ${reason}",
+    CALIBRATION_TITLE: "Calibración del recuerdo con FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "La calibración se realiza en este dispositivo y se aplica a todos los mazos. Se necesitan al menos ${min} repasos, cada uno al menos 12 horas después de la respuesta anterior a la misma tarjeta. El 20 % de los repasos más recientes sirve para comprobar el resultado.",
+    CALIBRATION_DEFAULT: "Curva de recuerdo predeterminada",
+    CALIBRATION_PERSONAL: "Exponente personalizado de la curva de recuerdo ${factor}",
+    CALIBRATION_CHECK: "Comprobar cuánto recuerdo",
+    CALIBRATION_RESET: "Restablecer calibración",
+    CALIBRATION_FSRS6_TITLE: "Parámetros de FSRS-6",
+    CALIBRATION_FSRS6_DESC:
+        "El optimizador que aparece a continuación solo afecta a las tarjetas que usan FSRS-6.",
+    CALIBRATION_RUNNING:
+        "Comprobando las predicciones de recuerdo de FSRS-7 con los repasos posteriores…",
+    CALIBRATION_SPARSE:
+        "Solo ${count} de los ${min} repasos necesarios se hicieron al menos 12 horas después de la respuesta anterior a la misma tarjeta. Sigue repasando e inténtalo más adelante.",
+    CALIBRATION_UNBALANCED:
+        "Para comparar los dos periodos de forma fiable, hacen falta más tarjetas o fechas distintas, aciertos o errores en los repasos de cada periodo.",
+    CALIBRATION_SUMMARY:
+        "Se usaron los primeros ${training} repasos para el ajuste y los ${heldOut} posteriores para comprobar el resultado.",
+    CALIBRATION_OBSERVED:
+        "En los repasos posteriores recordaste el ${observed} de las tarjetas. La curva actual predecía de media un ${current} y la propuesta, un ${proposed}.",
+    CALIBRATION_LOSS:
+        "Log loss (cuanto menor, mejor) · Actual ${current} · Propuesta ${proposed} · Predeterminada ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "Los repasos posteriores no muestran una mejora clara. Tu configuración se mantiene sin cambios.",
+    CALIBRATION_SHORTER:
+        "Cambiar el exponente de la curva de recuerdo de ${from} a ${to} suele acortar los intervalos futuros de FSRS-7 en todos los mazos. Las fechas de vencimiento ya fijadas se mantienen.",
+    CALIBRATION_LONGER:
+        "Cambiar el exponente de la curva de recuerdo de ${from} a ${to} suele alargar los intervalos futuros de FSRS-7 en todos los mazos. Las fechas de vencimiento ya fijadas se mantienen.",
     EXPORT_REVLOG_CSV: "Exportar el registro de repasos para el optimizador de FSRS (CSV)",
     EXPORT_REVLOG_DONE: "Se exportaron ${count} repasos a ${path}.",
     EXPORT_REVLOG_EMPTY: "Todavía no hay historial de repasos para exportar.",
@@ -521,7 +824,7 @@ const es: IBaseLocale = {
     ANKI_EXPORT_CMD: "Exportar tarjetas a Anki",
     ANKI_IMPORT_TITLE: "Importar mazo de Anki",
     ANKI_IMPORT_DESC:
-        "Trae las notas de un paquete de Anki (.apkg, .colpkg) o de un archivo de texto (.txt, .csv, .tsv) a tu bóveda como tarjetas. Las programaciones de repaso no se importan.",
+        "Trae las notas de un paquete de Anki (.apkg, .colpkg) o de un archivo de texto (.txt, .csv, .tsv) a tu bóveda como tarjetas.",
     ANKI_IMPORT_FILE: "Archivo",
     ANKI_IMPORT_FILE_DESC: "Elige un archivo de este dispositivo.",
     ANKI_IMPORT_CHOOSE_FILE: "Elegir archivo",
@@ -555,6 +858,8 @@ const es: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Se importaron ${cards} en ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Se importaron ${cards} en ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "Se omitieron ${duplicates}, ya importados.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "Se omitieron ${skipped} porque una línea de código del anverso coincide con el separador de la tarjeta.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "Se omitieron ${skipped} porque no tienen anverso, no tienen reverso o tienen un hueco roto.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA:
@@ -595,8 +900,7 @@ const es: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "El archivo no tiene notas que importar.",
     ANKI_IMPORT_ERR_FAILED: "Falló la importación: ${detail}",
     ANKI_EXPORT_TITLE: "Exportar tarjetas a Anki",
-    ANKI_EXPORT_DESC:
-        "Guarda tus tarjetas como un archivo que Anki pueda importar. Las programaciones de repaso no se exportan.",
+    ANKI_EXPORT_DESC: "Guarda tus tarjetas como un archivo que Anki pueda importar.",
     ANKI_EXPORT_SCOPE: "Mazos",
     ANKI_EXPORT_SCOPE_ALL: "Todos los mazos",
     ANKI_EXPORT_FORMAT: "Formato",
@@ -1472,7 +1776,7 @@ const es: IBaseLocale = {
         "Cada tarjeta conserva su fecha de vencimiento. La próxima vez que respondas una tarjeta, su programación se escribe en el formato de SM-2 y se descartan sus datos de memoria de FSRS.",
     SETTINGS_SCHEDULING_VERSION_NAME: "Versión de FSRS",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 usa sus parámetros predeterminados. Los parámetros personalizados y Optimizar se aplican a FSRS-6.",
+        "Con «Optimizar parámetros» puedes calibrar la probabilidad de recuerdo de FSRS-7 o ajustar los pesos de FSRS-6. Los parámetros personalizados se aplican a FSRS-6.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "¿Cambiar a FSRS-7?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "¿Cambiar a FSRS-6?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1486,6 +1790,8 @@ const es: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "Ajusta FSRS a tus propios repasos. Necesita al menos ${count} repasos.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Parámetros de FSRS actualizados.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Se ha restablecido la calibración de FSRS-7.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Se ha aplicado la calibración de FSRS-7.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS avanzado",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Predeterminado",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Personalizado",

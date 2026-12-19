@@ -6,6 +6,7 @@ import { NoteDataFileModifier } from "src/data/data-store/notes/vault-file-modif
 import { DataStore, DataStoreAlgorithm } from "src/data/data-store/store";
 import { BuriedCards } from "src/data/data-structures/card/buried-cards";
 import { VaultNoteFile } from "src/data/data-structures/file/vault-note";
+import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
 import { getDeviceId } from "src/data/review-log/device-id";
 import { ObsidianLogAdapter } from "src/data/review-log/obsidian-log-adapter";
@@ -16,6 +17,7 @@ import { VaultIndex } from "src/data/vault-core";
 import { isInExamsFolder } from "src/exam/exam-results-file";
 import { t } from "src/lang/translate";
 import type { Note } from "src/note-review/note";
+import { NoteFileLoader } from "src/note-review/note-file-loader";
 import type { NoteReviewQueue } from "src/note-review/note-review-queue";
 import { inPathOrder } from "src/note-review/path-order";
 import { FsrsCardScheduler } from "src/scheduling/fsrs/fsrs-card-scheduler";
@@ -184,6 +186,40 @@ export class DataManager {
         }
     }
 
+    private shouldScan(path: string): boolean {
+        // Review logs and exam records contain history, not cards.
+        return (
+            !this.isInReviewLogFolder(path) &&
+            !isInExamsFolder(path) &&
+            !SettingsUtil.isPathInFoldersToIgnore(this.settingsManager.settings, path)
+        );
+    }
+
+    /** A fresh snapshot for import previews. A normal sync can persist schedule repairs
+     * and clear buried cards, neither of which belongs in a read-only operation. */
+    async readOnlyDeck(): Promise<Deck> {
+        const files = inPathOrder(this.plugin.app.vault.getMarkdownFiles());
+        await this.waitForMetadataCache(files);
+        const root = new Deck("root", null);
+        const settings = this.settingsManager.settings;
+        const loader = new NoteFileLoader(settings);
+        const direction = this.plugin.getObsidianRtlSetting();
+        for (const file of files) {
+            if (!this.shouldScan(file.path)) continue;
+            const wrapped = this.wrapNote(file);
+            const topic = TopicPath.getTopicPathOfFile(wrapped, settings);
+            if (
+                !topic.hasPath ||
+                SettingsUtil.isAnyTagIgnoredForFlashcards(settings, wrapped.getAllTagsFromCache())
+            )
+                continue;
+            const note = await loader.load(wrapped, direction, topic);
+            note.appendCardsToDeck(root);
+        }
+        root.sortSubdecksList();
+        return root;
+    }
+
     /**
      * Reads every note into the decks and the note queue, one at a time. Does nothing if a scan is already running.
      * When no note, setting or cache entry changed since the last scan, only what depends on today is worked out again.
@@ -204,12 +240,8 @@ export class DataManager {
 
             this.scannedStamp = null;
             core.loadInitialStateOfCore();
-            const settings = this.settingsManager.settings;
             for (const note of notes) {
-                // The review log and the exams are history, not cards; skipping them keeps start-up fast on phones
-                if (this.isInReviewLogFolder(note.path) || isInExamsFolder(note.path)) continue;
-                if (SettingsUtil.isPathInFoldersToIgnore(settings, note.path)) continue;
-                await core.processFile(this.wrapNote(note));
+                if (this.shouldScan(note.path)) await core.processFile(this.wrapNote(note));
             }
             await core.finalizeLoad();
             this.scannedStamp = stamp;

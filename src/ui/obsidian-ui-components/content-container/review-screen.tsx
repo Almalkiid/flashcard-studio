@@ -130,7 +130,7 @@ export default class ContentManager {
     private sessionStartMs: number = 0;
     // The answers given in the current session, oldest first, for the progress bar
     private sessionAnswers: ReviewResponse[] = [];
-    // After "Review mistakes", the mode to go back to once those cards are done; null otherwise
+    // The mode to restore after a one-off session such as Smart Study or Review mistakes.
     private returnAfterCustomStudy: FlashcardReviewMode | null = null;
     // The last time a button was accepted, so that buttons can be told to ignore a second press
     private lastButtonTime: number = 0;
@@ -194,6 +194,22 @@ export default class ContentManager {
             () => this._openCustomStudy(),
             {
                 loadInsights: () => this._loadHomeInsights(),
+                openSmart: () => {
+                    void import("src/ui/smart-study/smart-modal").then(({ openSmartStudy }) =>
+                        openSmartStudy(this.plugin, {
+                            review: async (ids) => {
+                                await this._startCustomStudy({ type: "smart", ids }, true);
+                            },
+                            exam: async (start) => {
+                                if (this.desktop !== null) this.runExam(start);
+                                else {
+                                    this.closeModal?.();
+                                    await this.ui.startExam(start);
+                                }
+                            },
+                        }),
+                    );
+                },
                 openExams: () => this._openExams(),
                 openStatistics: () => {
                     this.closeModal?.();
@@ -263,9 +279,17 @@ export default class ContentManager {
         // A review closed while its cards were loading has nowhere to be drawn
         if (this.isClosed) return;
 
+        const reviewSession = this.queueSeq;
+        const deckListWanted = stayOnDeckList || this.reviewQueueLoader.opensOnDeckList();
+        // A plan launched by command is one session across all selected decks, just like one launched from Home.
+        if (!deckListWanted && this.reviewQueueLoader.getCustomStudy()?.type === "smart") {
+            if (!reviewSession.hasCurrentCard) new Notice(t("CUSTOM_STUDY_NO_CARDS"));
+            await this._beginDeck(reviewSession.originalRoot);
+            return;
+        }
+
         // The cards open at once when exactly one deck has cards of its own to review (in Cram mode, when exactly one
         // deck is listed)
-        const reviewSession = this.queueSeq;
         let deckWithCards: Deck | null = null;
         let openImmediately = false;
         for (const deck of reviewSession.getSubDecksWithCardsInQueue(reviewSession.originalRoot)) {
@@ -288,7 +312,6 @@ export default class ContentManager {
             this.reviewQueueLoader.getSingleNote() === null &&
             this.reviewQueueLoader.getCustomStudy() === null;
 
-        const deckListWanted = stayOnDeckList || this.reviewQueueLoader.opensOnDeckList();
         if (openImmediately && deckWithCards !== null && !showDashboard && !deckListWanted) {
             await this._enterDeck(deckWithCards);
         } else {
@@ -300,6 +323,11 @@ export default class ContentManager {
         this._cancelResume();
         this.waiting = false;
         this.sessionStartMs = 0;
+        // A plan is temporary. Both leaving early and returning from its summary must show the full queue.
+        if (this.reviewQueueLoader.getCustomStudy()?.type === "smart") {
+            this._resetStudyMode(this.returnAfterCustomStudy ?? FlashcardReviewMode.Review);
+            reload = true;
+        }
         if (reload) {
             // What the queue holds must be the same as what is on disk
             this.queueSeq = await this.reviewQueueLoader.loadReviewQueue(this.undoHistory);
@@ -884,12 +912,15 @@ export default class ContentManager {
         else await this._gotoDeckList();
     }
 
-    private async _switchMode(reviewMode: FlashcardReviewMode): Promise<void> {
-        // Picking a mode goes back to the normal decks
+    private _resetStudyMode(reviewMode: FlashcardReviewMode): void {
         this.returnAfterCustomStudy = null;
         this.reviewQueueLoader.setCustomStudy(null);
         this.reviewMode = reviewMode;
         this.reviewQueueLoader.setReviewMode(reviewMode);
+    }
+
+    private async _switchMode(reviewMode: FlashcardReviewMode): Promise<void> {
+        this._resetStudyMode(reviewMode);
         this.queueSeq = await this.reviewQueueLoader.loadReviewQueue(this.undoHistory);
         this.deckPane.closeList();
         await this._gotoDeckList();
@@ -1278,7 +1309,12 @@ export default class ContentManager {
     private _cardInfoData(card: Card): CardInfoData {
         const now = Date.now();
         const decks = card.question.topicPathList.list.map((path) => path.path.join("/"));
-        const stats = toStatsCard(card, decks, currentDayKeyFn()(now));
+        const stats = toStatsCard(
+            card,
+            decks,
+            currentDayKeyFn()(now),
+            this.settings.fsrs7Calibration,
+        );
         const entries = stats.id === null ? [] : (this.panelLog?.get(stats.id) ?? []);
         return buildCardInfoData(stats, entries, now, fsrsWeightsOf(this.settings));
     }

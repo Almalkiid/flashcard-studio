@@ -10,6 +10,8 @@ Weak areas rank decks by recent retention against your target. A deck appears af
 
 ## Exams
 
+On typed and multiple-choice questions you can mark **Sure** or **Unsure**. [Smart study](smart-study.md) uses this optional confidence separately from the score. Use **Transfer an unfinished exam** to copy a draft to another device with the same cards. Keep the transfer file private.
+
 Run **Take an exam** from the command palette, dashboard, or desktop sidebar. Choose decks, question count, an optional time limit, and either multiple-choice only or all eligible cards. Cloze and suspended cards are excluded. An exam never changes a flashcard schedule.
 
 To test yourself on particular notes, switch **Cards from** to **Notes** and use **Add note**, which searches the notes that have cards to ask. **Take an exam from this note**, in the command palette or a note's file menu, opens the setup with that note chosen. Retake, the setup that starts from your last exam, and a resumed exam keep the notes. A note renamed, deleted or left with nothing to ask is named and left out; with none left, the setup stays on **Notes** until you add one.

@@ -182,6 +182,12 @@ function renderHead(
     }
 
     const buttons = head.createDiv({ cls: "fs-dh-actions" });
+    if (actions.openSmart) {
+        const smart = buttons.createDiv({ cls: "fs-dh-button" });
+        setIcon(smart.createSpan({ cls: "fs-dh-button-icon" }), "compass");
+        smart.createSpan({ text: t("SMART_STUDY") });
+        makePressable(smart, actions.openSmart);
+    }
     const openExams = actions.openExams;
     if (openExams !== undefined) {
         const exam = buttons.createDiv({ cls: "fs-dh-button" });

@@ -13,6 +13,7 @@ import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/ca
 import { QuestionText } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import {
+    asMathCloze,
     ClozeSpan,
     convertAnkiClozes,
     overlappingLabel,
@@ -44,6 +45,7 @@ import {
     joinPath,
     tagLine,
 } from "src/import-export/deck-note";
+import { restoreMathSpacing } from "src/import-export/export-cloze";
 import {
     clozeNumbersOf,
     ExportKind,
@@ -260,7 +262,7 @@ function clozeInCardSyntax(
     currentText: string,
     settings: StudioSettings,
 ): string | null {
-    const pieces = splitClozes(ankiText);
+    const pieces = splitClozes(ankiText, settings.latexClozes, "sync");
     if (pieces !== null) {
         const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");
         for (const raw of settings.clozePatterns) {
@@ -276,6 +278,16 @@ function clozeInCardSyntax(
             if (type === ClozeTypeEnum.CLASSIC && single) numberOf = (span) => String(span.ids[0]);
             else if (type === ClozeTypeEnum.OVERLAPPING)
                 numberOf = (span) => overlappingLabel(span.ids);
+            // Simple prose and math blanks are numbered by pattern, not by position in the
+            // sentence. Preserve those ordinals explicitly even when the formula comes first.
+            else if (
+                type === ClozeTypeEnum.SIMPLE &&
+                single &&
+                spans.some((span) => span.inMath) &&
+                spans.some((span) => !span.inMath) &&
+                spans.every((span) => span.ids[0] > 0 && span.ids[0] <= spans.length)
+            )
+                numberOf = (span) => String(span.ids[0]);
             else if (
                 type === ClozeTypeEnum.SIMPLE &&
                 single &&
@@ -285,15 +297,16 @@ function clozeInCardSyntax(
             if (numberOf === null) break;
             let at = 0;
             return pieces
-                .map((piece) =>
-                    typeof piece === "string"
-                        ? piece
-                        : renderCloze(raw, piece.text, numberOf(piece, at++), piece.hint),
-                )
+                .map((piece) => {
+                    if (typeof piece === "string") return piece;
+                    const label = numberOf(piece, at++);
+                    if (piece.inMath) return asMathCloze(piece, label);
+                    return renderCloze(raw, piece.text, label, piece.hint);
+                })
                 .join("");
         }
     }
-    return convertAnkiClozes(ankiText);
+    return convertAnkiClozes(ankiText, settings.latexClozes, "sync");
 }
 
 /** The lines of one file, with the edits the actions make to them (see `applyToNotes`). */
@@ -363,7 +376,10 @@ function editLines(
             const core = current.actual.replace(/(\s*<!--[\s\S]*?-->)+\s*$/, "").trim();
             const at = core === "" ? -1 : region.indexOf(core);
             if (converted !== null && at >= 0) {
-                const newText = [protectSeparators(converted, separators), markdown.back.trim()]
+                const cloze = settings.latexClozes
+                    ? restoreMathSpacing(core, converted)
+                    : converted;
+                const newText = [protectSeparators(cloze, separators), markdown.back.trim()]
                     .filter((part) => part !== "")
                     .join(`\n${BLANK_LINE_IN_CARD}\n`);
                 updated = region.slice(0, at) + newText + region.slice(at + core.length);
@@ -593,6 +609,7 @@ export async function applyToNotes(
             [sides.front, sides.back],
             options.basicStyle ?? "multi",
             separatorsOf(options.settings),
+            options.settings.latexClozes,
         );
         if ("skipped" in built) {
             result.failed.push({ action, error: `the note cannot be a card (${built.skipped})` });

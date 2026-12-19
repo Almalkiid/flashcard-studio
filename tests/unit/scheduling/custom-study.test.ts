@@ -492,3 +492,15 @@ describe("cards, after the cards have changed since the exam", () => {
         expect(chosenCardsIn(tree, [])).toEqual([]);
     });
 });
+
+test("smart reviews check availability again at launch and always schedule", () => {
+    const spec: CustomStudySpec = { type: "smart", ids: ["due", "new", "later", "buried", "off"] };
+    const predicate = customStudyPredicate(spec, context());
+    expect(customStudyMode(spec)).toBe(FlashcardReviewMode.Review);
+    expect(predicate(makeCard({ id: "due", dueInDays: -2 }))).toBe(true);
+    expect(predicate(makeCard({ id: "new" }))).toBe(true);
+    expect(predicate(makeCard({ id: "other" }))).toBe(false);
+    expect(predicate(makeCard({ id: "later", dueInDays: 1 }))).toBe(false);
+    expect(predicate(makeCard({ id: "buried", buryUntil: "2023-09-07" }))).toBe(false);
+    expect(predicate(makeCard({ id: "off", suspended: true }))).toBe(false);
+});

@@ -97,6 +97,25 @@ async function cardShown(): Promise<void> {
         .$(".fs-view .fs-card-container .fs-show-answer-button")
         .waitForClickable({ timeoutMsg: "no card was shown" });
     await picturesLoaded(".fs-view .fs-card-container .fs-occ-image");
+    // Studio scales the whole card from 98.5% while it enters. A loaded 300px
+    // picture can still measure 295.5px until that animation has finished.
+    await browser.waitUntil(
+        () =>
+            browser.execute(() => {
+                const content = document.querySelector(".fs-view .fs-card-container .fs-content");
+                return (
+                    content !== null &&
+                    content
+                        .getAnimations()
+                        .every(
+                            (animation) =>
+                                animation.playState === "finished" ||
+                                animation.playState === "idle",
+                        )
+                );
+            }),
+        { timeoutMsg: "the review card did not finish animating" },
+    );
 }
 
 async function showAnswer(): Promise<void> {
@@ -355,7 +374,7 @@ describe("image cloze", function () {
         });
     });
 
-    it("a hint of a sentence opens under its mask, with its arrow, in light and dark", async function () {
+    it("a sentence hint points to its mask when space permits, otherwise it floats inside the picture", async function () {
         const hint = "The upper chamber that receives blood back from the body";
         await useNote([TAG, "", block(`mask: 1 | ra ${RIGHT_ATRIUM} | ${hint}`), ""].join("\n"));
         await openReview();
@@ -364,16 +383,42 @@ describe("image cloze", function () {
         await browser.pause(300);
         const placed = await browser.execute(() => {
             const card = ".fs-view .fs-card-container";
-            const el = document.querySelector(`${card} .fs-occ-hint-bubble`);
+            const el = document.querySelector<HTMLElement>(`${card} .fs-occ-hint-bubble`);
+            const stage = document.querySelector(`${card} .fs-occ-stage`)?.getBoundingClientRect();
+            const mask = document
+                .querySelector(`${card} .fs-mask.is-active`)
+                ?.getBoundingClientRect();
+            if (!el || !stage || !mask) throw new Error("missing hint, image or active mask");
+            const box = el.getBoundingClientRect();
             return {
-                below:
-                    el !== null &&
-                    !el.classList.contains("is-above") &&
-                    !el.classList.contains("is-floating"),
-                text: el?.querySelector(".fs-occ-hint-bubble-text")?.textContent ?? "",
+                text: el.querySelector(".fs-occ-hint-bubble-text")?.textContent,
+                inside:
+                    box.left >= stage.left - 1 &&
+                    box.right <= stage.right + 1 &&
+                    box.top >= stage.top - 1 &&
+                    box.bottom <= stage.bottom + 1,
+                spaceBelow: stage.bottom - mask.bottom,
+                spaceAbove: mask.top - stage.top,
+                // The pointer needs a 12px gap, and the bubble has a 6px edge margin.
+                needed: el.offsetHeight + 18,
+                below: box.top >= mask.bottom && !el.classList.contains("is-above"),
+                floating: el.classList.contains("is-floating"),
+                arrow: getComputedStyle(el, "::before").display !== "none",
             };
         });
-        expect(placed).toEqual({ below: true, text: hint });
+        expect(placed.text).toBe(hint);
+        expect(placed.inside).toBe(true);
+        if (placed.floating) {
+            // Narrow images wrap the sentence across more lines. Never accept a
+            // floating bubble if it could have pointed at the mask on either side.
+            expect(placed.spaceBelow).toBeLessThan(placed.needed + 1);
+            expect(placed.spaceAbove).toBeLessThan(placed.needed + 1);
+            expect(placed.arrow).toBe(false);
+        } else {
+            expect(placed.spaceBelow).toBeGreaterThanOrEqual(placed.needed - 1);
+            expect(placed.below).toBe(true);
+            expect(placed.arrow).toBe(true);
+        }
         await screenshot("hint-bubble");
         await browser.execute(() => {
             document.body.classList.replace("theme-light", "theme-dark");
@@ -501,6 +546,13 @@ describe("image cloze", function () {
             "changes how many cards",
         ],
         [
+            "an edit that merges two image cards into one",
+            ONE_TEXT_CLOZE,
+            "mask: 2 | la",
+            "mask: 1 | la",
+            "changes how many cards",
+        ],
+        [
             "an edit that renumbers its cards",
             ONE_TEXT_CLOZE,
             "mask: 2 | la",
@@ -516,26 +568,42 @@ describe("image cloze", function () {
             await clickEdit();
             const field = browser.$(".modal.fs-edit-modal textarea.fs-input");
             await field.waitForDisplayed({ timeoutMsg: "the text editor did not open" });
+            // On a phone the editor slides up from the bottom. A tap on a moving
+            // button can miss it, leaving the editor open and never attempting Save.
+            const save = browser.$(".modal.fs-edit-modal .fs-save-button");
+            await save.waitForStable({ timeoutMsg: "the editor kept moving" });
             const text = await field.getValue();
             expect(text).toContain(from);
-            await field.setValue(text.replace(from, to));
+            const proposed = text.replace(from, to);
+            await field.setValue(proposed);
+            expect(await field.getValue()).toBe(proposed);
             await browser.execute(() => {
                 document.querySelectorAll(".notice").forEach((el) => el.remove());
             });
-            await browser.$(".modal.fs-edit-modal .fs-save-button").click();
-            await browser.waitUntil(
-                () =>
-                    browser.execute(
-                        (words) =>
-                            Array.from(document.querySelectorAll(".notice")).some((el) =>
-                                (el.textContent ?? "").includes(words),
-                            ),
-                        notice,
-                    ),
-                { timeoutMsg: `no notice saying "${notice}"` },
-            );
-            await browser.pause(300);
-            expect(readNote()).toBe(before);
+            await save.waitForStable();
+            await save.waitForClickable();
+            try {
+                await save.click();
+                await browser.$(".modal.fs-edit-modal").waitForDisplayed({
+                    reverse: true,
+                    timeoutMsg: "Save did not dismiss the image cloze editor",
+                });
+                await browser.waitUntil(
+                    () =>
+                        browser.execute(
+                            (words) =>
+                                Array.from(document.querySelectorAll(".notice")).some((el) =>
+                                    (el.textContent ?? "").includes(words),
+                                ),
+                            notice,
+                        ),
+                    { timeoutMsg: `no notice saying "${notice}"` },
+                );
+            } finally {
+                // A missing warning must not hide a write to the note.
+                await browser.pause(300);
+                expect(readNote()).toBe(before);
+            }
         });
     }
 

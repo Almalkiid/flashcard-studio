@@ -82,6 +82,8 @@ export interface ExamQuestion {
 }
 
 export interface ExamAnswer {
+    /** Opt-in confidence. Absent for an unrated answer or an older exam. */
+    sure?: boolean;
     /** Option indices (in `choice.options`, not display positions) the person chose. */
     chosen: number[];
     typed: string;

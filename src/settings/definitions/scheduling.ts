@@ -30,7 +30,7 @@ import {
     weightsError,
     wholeNumberError,
 } from "src/settings/validators";
-import { workloadText } from "src/settings/workload";
+import { WorkloadMemory, workloadText } from "src/settings/workload";
 import { FsrsOptimizerModal } from "src/ui/obsidian-ui-components/modals/fsrs-optimizer-modal";
 import { collectStatsCards, currentDayKeyFn } from "src/ui/statistics-view/stats-data";
 
@@ -170,15 +170,17 @@ function fsrsVersionRow(ctx: SettingsContext): SettingDefinition {
     });
 }
 
-/** The stability in days of every FSRS card in play, or none while the cards are still loading. */
-function fsrsStabilities(ctx: SettingsContext): number[] {
+/** The memory of every FSRS card in play, or none while the cards are still loading. */
+function fsrsMemories(ctx: SettingsContext): WorkloadMemory[] {
     const { dataManager } = ctx.plugin;
     if (!dataManager.isVaultIndexLoaded()) return [];
     const { cards } = collectStatsCards(
         dataManager.vaultIndex.reviewableRoot,
         currentDayKeyFn()(Date.now()),
     );
-    return cards.filter((c) => c.isFsrs && !c.suspended && c.stability > 0).map((c) => c.stability);
+    return cards
+        .filter((c) => c.isFsrs && !c.suspended && c.stability > 0)
+        .map((c) => (c.fsrs7 ? { ...c.fsrs7, difficulty: c.difficulty } : c.stability));
 }
 
 /**
@@ -192,13 +194,13 @@ function workloadRow(ctx: SettingsContext): SettingDefinitionRender {
         name: t("SETTINGS_SCHEDULING_WORKLOAD_NAME"),
         visible: onFsrs(ctx),
         render: (setting: Setting) => {
-            let stabilities: number[] | undefined;
+            let memories: WorkloadMemory[] | undefined;
             const show = () => {
                 if (!onFsrs(ctx)()) return;
                 try {
-                    stabilities ??= fsrsStabilities(ctx);
+                    memories ??= fsrsMemories(ctx);
                     setting.setDesc(
-                        workloadText(stabilities, ctx.settings) ??
+                        workloadText(memories, ctx.settings) ??
                             t("SETTINGS_SCHEDULING_WORKLOAD_MORE"),
                     );
                 } catch (error) {
@@ -208,7 +210,13 @@ function workloadRow(ctx: SettingsContext): SettingDefinitionRender {
             };
             show();
             return ctx.watch(
-                ["algorithm", "fsrsDesiredRetention", "fsrsWeights", "maximumInterval"],
+                [
+                    "algorithm",
+                    "fsrsDesiredRetention",
+                    "fsrsWeights",
+                    "fsrs7Calibration",
+                    "maximumInterval",
+                ],
                 show,
             );
         },
@@ -217,19 +225,34 @@ function workloadRow(ctx: SettingsContext): SettingDefinitionRender {
 
 /** Fits the FSRS parameters to the person's own reviews, in the optimizer dialog. */
 function optimizeRow(ctx: SettingsContext): SettingDefinition {
-    return bindKeys<SettingDefinition>(["fsrsWeights"], {
+    return bindKeys<SettingDefinition>(["fsrsWeights", "fsrs7Calibration"], {
         name: t("SETTINGS_SCHEDULING_OPTIMIZE_NAME"),
         desc: t("SETTINGS_SCHEDULING_OPTIMIZE_DESC", { count: MIN_REVIEWS_TO_OPTIMIZE }),
         aliases: ["optimizer", "weights"],
         visible: onFsrs(ctx),
         action: () =>
-            new FsrsOptimizerModal(ctx.app, ctx.plugin, async (weights: number[]) => {
-                ctx.settings.fsrsWeights = formatFsrsWeights(weights);
-                await ctx.commit(["fsrsWeights"]);
-                // The Advanced FSRS entry says whether the parameters are the defaults.
-                ctx.rebuild();
-                new Notice(t("SETTINGS_SCHEDULING_OPTIMIZE_DONE"));
-            }).open(),
+            new FsrsOptimizerModal(
+                ctx.app,
+                ctx.plugin,
+                async (weights: number[]) => {
+                    ctx.settings.fsrsWeights = formatFsrsWeights(weights);
+                    await ctx.commit(["fsrsWeights"]);
+                    // The Advanced FSRS entry says whether the parameters are the defaults.
+                    ctx.rebuild();
+                    new Notice(t("SETTINGS_SCHEDULING_OPTIMIZE_DONE"));
+                },
+                async (factor) => {
+                    if (factor === 1) delete ctx.settings.fsrs7Calibration;
+                    else ctx.settings.fsrs7Calibration = factor;
+                    await ctx.commit(["fsrs7Calibration"]);
+                    ctx.rebuild();
+                    new Notice(
+                        factor === 1
+                            ? t("SETTINGS_SCHEDULING_CALIBRATION_RESET")
+                            : t("SETTINGS_SCHEDULING_CALIBRATION_APPLIED"),
+                    );
+                },
+            ).open(),
     });
 }
 

@@ -42,7 +42,12 @@ export function currentDayKeyFn(): DayKeyFn {
  * @param decks - The deck paths the card is in.
  * @param todayKey - The current study day, to tell whether the card is buried.
  */
-export function toStatsCard(card: Card, decks: string[], todayKey: string): StatsCard {
+export function toStatsCard(
+    card: Card,
+    decks: string[],
+    todayKey: string,
+    calibration?: number,
+): StatsCard {
     const schedule = card.scheduleInfo;
     const fsrs = schedule instanceof FsrsState ? schedule : null;
 
@@ -56,6 +61,7 @@ export function toStatsCard(card: Card, decks: string[], todayKey: string): Stat
         decks,
         state,
         isFsrs: fsrs !== null,
+        ...(fsrs?.fsrs7 ? { fsrs7: { ...fsrs.fsrs7, calibration } } : {}),
         dueMs: dueMs !== null && Number.isFinite(dueMs) ? dueMs : null,
         intervalDays: schedule?.interval ?? 0,
         stability: fsrs?.stability ?? 0,
@@ -77,6 +83,7 @@ export function toStatsCard(card: Card, decks: string[], todayKey: string): Stat
 export function collectStatsCards(
     deckRoot: Deck,
     todayKey: string,
+    calibration?: number,
 ): { cards: StatsCard[]; decks: string[] } {
     const decksOfCard = new Map<Card, string[]>();
     const deckPaths: string[] = [];
@@ -92,7 +99,9 @@ export function collectStatsCards(
     }
 
     const cards: StatsCard[] = [];
-    decksOfCard.forEach((paths, card) => cards.push(toStatsCard(card, paths, todayKey)));
+    decksOfCard.forEach((paths, card) =>
+        cards.push(toStatsCard(card, paths, todayKey, calibration)),
+    );
     return { cards, decks: deckPaths.sort() };
 }
 
@@ -108,6 +117,7 @@ export async function loadStatsInputs(plugin: FlashcardStudioPlugin): Promise<St
     const { cards, decks } = collectStatsCards(
         dataManager.vaultIndex.reviewableRoot,
         dayKeyOf(Date.now()),
+        dataManager.data.settings.fsrs7Calibration,
     );
     return {
         entries,

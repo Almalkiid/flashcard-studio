@@ -1,0 +1,105 @@
+.modal.fs-smart-modal {
+    width: min(730px, 94vw);
+}
+.fs-smart-modal .modal-content {
+    overflow-wrap: anywhere;
+}
+.fs-smart-fields,
+.fs-smart-metrics {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 12px;
+    margin-block: 8px 16px;
+}
+.fs-smart-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+}
+.fs-smart-fields :is(select, input) {
+    width: 100%;
+    min-width: 0;
+    color: var(--text-normal);
+}
+.fs-smart-summary {
+    padding: 16px;
+    background: var(--background-secondary);
+    border-radius: var(--radius-m);
+    display: grid;
+    gap: 8px;
+}
+.fs-smart-summary .fs-smart-tools {
+    margin: 0;
+    justify-content: space-between;
+}
+.fs-smart-tools,
+.fs-smart-confidence {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-block: 12px;
+}
+.fs-smart-tools button {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--input-height);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-block: 6px;
+}
+.fs-smart-tools h3 {
+    margin: 0;
+    margin-inline-end: auto;
+}
+.fs-smart-list details {
+    border-top: 1px solid var(--background-modifier-border);
+}
+.fs-smart-list summary {
+    cursor: pointer;
+    padding-block: 12px;
+}
+.fs-smart-list summary span {
+    display: block;
+    margin-inline-start: 16px;
+    margin-top: 4px;
+}
+.fs-smart-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fs-smart-muted,
+.fs-smart-modal details p,
+.fs-smart-confidence {
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
+}
+.fs-smart-alert {
+    font-size: var(--font-ui-small);
+    color: var(--text-warning);
+}
+.fs-smart-confidence button[aria-pressed="true"] {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+}
+.fs-smart-launch {
+    width: 100%;
+    margin-block: 10px;
+}
+.fs-dh-actions:has(.fs-dh-button:nth-child(3)) {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+@media (max-width: 540px) {
+    .fs-smart-fields {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    }
+    .fs-smart-fields label:first-child {
+        grid-column: 1/-1;
+    }
+    .fs-smart-metrics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

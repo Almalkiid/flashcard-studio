@@ -331,7 +331,7 @@
     "settings/Scheduling/FSRS version | confirm body | Each card keeps its due date. From its next answer, every card is scheduled with FSRS-6.",
     "settings/Scheduling/FSRS version | confirm title | Switch to FSRS-6?",
     "settings/Scheduling/FSRS version | confirm title | Switch to FSRS-7?",
-    "settings/Scheduling/FSRS version | desc | FSRS-7 uses its default parameters. Custom parameters and Optimize apply to FSRS-6.",
+    "settings/Scheduling/FSRS version | desc | Optimize parameters can calibrate FSRS-7 recall or fit FSRS-6 weights. Custom parameters apply to FSRS-6.",
     "settings/Scheduling/FSRS version | name | FSRS version",
     "settings/Scheduling/FSRS version | render option | 6 = FSRS-6",
     "settings/Scheduling/FSRS version | render option | 7 = FSRS-7 (recommended)",

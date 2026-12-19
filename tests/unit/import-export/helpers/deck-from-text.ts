@@ -12,15 +12,15 @@ export async function deckFromText(
     text: string,
     settings: StudioSettings,
     path = "Notes/a.md",
+    deck = new Deck("Root", null),
 ): Promise<Deck> {
     const file = new UnitTestNoteFile(text, path);
     const questions = await createTestNoteQuestionParser(settings).createQuestionList(
         file,
         TextDirection.Ltr,
-        TopicPath.emptyPath,
+        TopicPath.getFolderPathFromFilename(file, settings),
         true,
     );
-    const deck = new Deck("Root", null);
     new Note(file, questions).appendCardsToDeck(deck);
     return deck;
 }

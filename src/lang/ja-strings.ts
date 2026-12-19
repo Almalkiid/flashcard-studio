@@ -7,6 +7,269 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const ja: IBaseLocale = {
     // 復習画面とデッキ一覧
+    SMART_STUDY: "スマート学習",
+    SMART_REPAIR: "カードの改善",
+    SMART_HANDOFF: "未完了の試験を転送",
+    SMART_SHARE: "デッキパッケージの共有または読み込み",
+    SMART_PDF: "PDF からカードを生成",
+    SMART_TUTOR: "学習チューター",
+    SMART_CONFIDENCE: "自信",
+    SMART_SURE: "自信あり",
+    SMART_UNSURE: "自信なし",
+
+    SMART_PLAN_LOADING: "カードと最近の結果を読み込んでいます…",
+    SMART_PLAN_MINUTES: "学習時間（分）",
+    SMART_PLAN_EXAM_DATE: "試験日（任意）",
+    SMART_PLAN_BACKUP_OPEN: "連携アプリの進捗バックアップを開く",
+    SMART_PLAN_BACKUP_USE: "Studio のバックアップを使う…",
+    SMART_PLAN_BACKUP_CLEAR: "バックアップの選択を解除",
+    SMART_PLAN_CONCEPTS: "概念",
+    SMART_PLAN_SEARCH: "概念を検索",
+    SMART_PLAN_HOW: "この計画の仕組み",
+    SMART_PLAN_EVIDENCE:
+        "想起率は過去30日間の各学習日で、カードごとに最初の復習を使って計算します。確認テストでは直近50回の試験と選択したバックアップにある回答済みの問題を、重複を除いて集計します。自己採点の問題は除きます。数値は練習の目安であり、試験の予想得点ではありません。",
+    SMART_PLAN_GROUPS:
+        "各ノートの見出しごとにカードをまとめます。ノートのプロパティに fs-concept と fs-prerequisites を設定すると、名前で概念を関連付けられます。関連ノートには既存の Obsidian リンクを使います。連携アプリのバックアップは、保管庫内で名前が完全に一致し、概念を一意に特定できる場合にのみ対応付けます。データはこの画面を開いている間だけメモリに保持されます。",
+    SMART_PLAN_CHECK_TITLE: "確認 · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "この概念には試験に使える問題がありません。",
+    SMART_PLAN_EXAM_FAILED: "試験を開けませんでした。",
+    SMART_PLAN_NO_CONCEPTS: "一致する概念がありません。",
+    SMART_PLAN_RECALL: "想起率",
+    SMART_PLAN_FIRST: "初回の正答",
+    SMART_PLAN_MISSES: "自信があった誤答",
+    SMART_PLAN_CHECK: "概念を確認",
+    SMART_PLAN_MOVED: "元のノートが移動しました。この画面を開き直してください。",
+    SMART_PLAN_PREREQUISITES: "前提知識",
+    SMART_PLAN_RELATED: "関連ノート",
+    SMART_PLAN_ALL_DECKS: "この概念を探すため、すべてのデッキを表示します。",
+    SMART_PLAN_MORE: "さらに表示",
+    SMART_PLAN_MATCHED:
+        "バックアップの回答${total}件のうち${matched}件が保管庫内の概念に一致しました。",
+    SMART_PLAN_SKIPPED: "一意に特定できないカードを${count}枚スキップしました。",
+    SMART_PLAN_CROSS_DECK: "同じ概念を扱う他のデッキの結果も含みます。",
+    SMART_PLAN_INVALID: "学習時間は1～1,440分の整数で、日付は今日以降を選んでください。",
+    SMART_PLAN_SUMMARY: "復習${due}枚 · 新規${newCount}枚 · 約${minutes}分",
+    SMART_PLAN_START: "復習を開始",
+    SMART_PLAN_REVIEW_FAILED: "復習を開始できませんでした。",
+    SMART_PLAN_PACE: "未学習${unseen}枚 · 試験まで1日あたり新規${pace}枚を目指しましょう。",
+    SMART_PLAN_SHORTFALL:
+        "この計画では今日の目標に届きません。学習時間、1日の上限、関連カードの非表示設定を確認してください。",
+    SMART_PLAN_LEFT:
+        "今回の学習に含まれない復習期限のカードが${count}枚あります。期限は変わりません。",
+    SMART_PLAN_TIMED: "最近の回答時間から見積もっています。",
+    SMART_PLAN_UNTIMED: "1回答あたり10秒として見積もっています。",
+    SMART_PLAN_NOTE:
+        "学習中の繰り返しで時間が延びることがあります。復習するとスケジュールが更新されます。",
+    SMART_PLAN_LARGE: "25 MB 以下のバックアップを選んでください。",
+    SMART_PLAN_EMPTY: "このバックアップには回答済みの問題がありません。",
+    SMART_PLAN_BACKUP_ERROR:
+        "バックアップを読み込めませんでした。有効なバージョン1の JSON バックアップを選んでください。",
+    SMART_PLAN_FAILED: "計画を作成できませんでした。保管庫を確認し、この画面を開き直してください。",
+    SMART_PLAN_MISCONCEPTION: "思い違いがないか確認しましょう",
+    SMART_PLAN_DIFFERENT: "別の問題を試しましょう",
+    SMART_PLAN_SOURCE: "元の資料を見直しましょう",
+    SMART_PLAN_FIRST_TRY: "初めての確認テストを受けましょう",
+    SMART_PLAN_LATER: "別の日にもう一度確認しましょう",
+    SMART_PLAN_DELAYED: "1日以上空けて異なる問題に正解しました",
+    SMART_PLAN_WEAK: "苦手な概念の前提知識 · ${advice}",
+
+    STUDY_HELP_PDF_RANGE:
+        "1～${total} ページの範囲で、連続する最大 ${limit} ページを選んでください。",
+    STUDY_HELP_PDF_OCR:
+        "${page} ページに読み取れるテキストがありません。別の範囲を選ぶか、先に文字認識（OCR）を実行してください。",
+    STUDY_HELP_PDF_TEXT_LIMIT: "テキストが多すぎます。ページ数を減らしてください。",
+    STUDY_HELP_PDF_PAGE: "${page} ページ",
+    STUDY_HELP_PDF_SIZE: "この PDF は 100 MB を超えています。先に短い章を切り出してください。",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "表紙を 1 ページ目として、連続する最大 ${limit} ページを選んでください。テキストはこの端末で抽出されます。AI に送る前に内容を確認してください。",
+    STUDY_HELP_PDF_FIRST: "開始ページ",
+    STUDY_HELP_PDF_LAST: "終了ページ",
+    STUDY_HELP_PDF_PREVIEW: "テキストをプレビュー",
+    STUDY_HELP_PDF_INVALID: "1 ページ目以降から、連続する 1～${limit} ページを選んでください。",
+    STUDY_HELP_PDF_READING: "ページを読み込んでいます…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "PDF を読み込めませんでした。開けることと、パスワードで保護されていないことを確認してください。",
+    STUDY_HELP_PDF_REVIEW:
+        "抽出したテキスト、特に数式や段組みを確認してください。「${generate}」を押すと、このテキストと指示が送信されます。PDF ファイルは端末に残ります。",
+    STUDY_HELP_PDF_NOTE:
+        "承認したカードは PDF と同じフォルダの新しいノートに保存され、選択範囲の最初のページへのリンクが付きます。",
+    STUDY_HELP_AI_CHANGED: "AI の設定が変わりました。送信前に宛先を確認してください。",
+    STUDY_HELP_EXPLAIN: "答えを解説する",
+    STUDY_HELP_CONTRAST: "似た概念を比較する",
+    STUDY_HELP_PRACTISE: "別の事例で練習する",
+    STUDY_HELP_IMPROVE: "このカードを改善する",
+    STUDY_HELP_SETUP: "学習チューターを使う前に「${settings}」でプロバイダーを設定してください。",
+    STUDY_HELP_DESTINATION:
+        "「${ask}」を押すと、以下のテキストと選択したタスクだけが ${provider} · ${model} に送信されます。ここで編集してもカードは変わりません。",
+    STUDY_HELP_FOCUS: "どこが難しかったですか？（任意）",
+    STUDY_HELP_TASK: "チューターへの依頼",
+    STUDY_HELP_ASK: "質問する",
+    STUDY_HELP_BOTH: "問題と答えの両方を入力してください。",
+    STUDY_HELP_WAIT: "回答を待っています…",
+    STUDY_HELP_SOLUTION: "解き方を表示",
+    STUDY_HELP_CHECK:
+        "解説を元の資料と照らし合わせてください。カードの採点や復習日の変更は行いません。",
+    STUDY_HELP_TUTOR_CHANGED:
+        "AI の設定が変わりました。チューターを開き直して宛先を確認してください。",
+    STUDY_HELP_TRUNCATED: "回答が途中で切れました。",
+    STUDY_HELP_CHECKING: "カードを確認しています…",
+    STUDY_HELP_HISTORY: "履歴の一部を読み込めませんでした。提案に漏れがある可能性があります。",
+    STUDY_HELP_RETRY: "カードを確認できませんでした。「カードの改善」を開き直してください。",
+    STUDY_HELP_SUMMARY:
+        "カード、過去 30 日間の復習履歴、直近の試験（最大 ${limit} 回）に基づく提案です。自動で編集されることはありません。",
+    STUDY_HELP_EMPTY: "現在、改善の提案はありません。",
+    STUDY_HELP_FILTER: "提案を絞り込む",
+    STUDY_HELP_ALL: "すべての提案（${count} 件）",
+    STUDY_HELP_PAGE: "全 ${total} 件中 ${first}～${last} 件",
+    STUDY_HELP_COMPARE: "出典を比較",
+    STUDY_HELP_REVIEW: "出典を確認",
+    STUDY_HELP_OPEN_ERROR: "元のノートを開けませんでした。移動していないか確認してください。",
+    STUDY_HELP_CONFLICT: "答えが異なるカード",
+    STUDY_HELP_CONFUSION: "繰り返した誤答",
+    STUDY_HELP_MISSED: "難しいカード",
+    STUDY_HELP_DUPLICATE: "重複の可能性",
+    STUDY_HELP_SPLIT: "長い答え",
+    STUDY_HELP_ITEMS: "答えには ${count} 項目のリストがあります。",
+    STUDY_HELP_CHARACTERS: "答えは ${count} 文字です。",
+    STUDY_HELP_ITEM_ADVICE:
+        "項目ごとに問題を作ってみましょう。元のリストはまとめとして残してください。",
+    STUDY_HELP_LONG_ADVICE: "裏面には事実を 1 つだけ残し、説明はノートに移してみましょう。",
+    STUDY_HELP_REPEATED: "${count} 回の試験で「${answer}」と誤答しました。",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "違いを問う問題を追加しましょう。この答えを除外できる手がかりは何ですか？",
+    STUDY_HELP_AGAIN: "過去 30 日間の復習で「${again}」を ${count} 回選びました。",
+    STUDY_HELP_LEECH: "無駄カードとしてマークされています。",
+    STUDY_HELP_CUE: "この概念を見分ける手がかりを加えるか、前提となる知識を先に復習しましょう。",
+    STUDY_HELP_MATCH: "問題も答えも一致しています。",
+    STUDY_HELP_HISTORY_ADVICE:
+        "片方を使わなくする前に両方の出典を確認しましょう。復習履歴が異なる場合があります。",
+    STUDY_HELP_DIFFERENT: "問題は同じですが、裏面の内容が異なります。",
+    STUDY_HELP_CONTEXT_ADVICE: "答えを比較し、各問題に不足している前提や条件を追加しましょう。",
+
+    STUDY_SHARE_RECEIVE: "この端末で受け取る",
+    STUDY_SHARE_EMPTY: "この端末宛てのファイルはまだありません。",
+    STUDY_SHARE_FILE: "転送ファイル",
+    STUDY_SHARE_PREVIEW: "転送内容をプレビュー",
+    STUDY_SHARE_SEND: "コピーを送る",
+    STUDY_SHARE_FIRST: "まず未完了の試験を閉じて進捗を保存してください。",
+    STUDY_SHARE_PRIVATE:
+        "必ず非公開の保管庫を使ってください。試験名、選択肢、入力した解答は平文で記録されます。コードは宛先指定用で、暗号化はされません。続きは1台の端末でのみ行い、転送後はファイルを削除してください。",
+    STUDY_SHARE_PAUSED: "中断した試験",
+    STUDY_SHARE_OTHER: "もう一方の端末のコード",
+    STUDY_SHARE_SAVE: "転送ファイルを保管庫に保存",
+    STUDY_SHARE_ENTER: "もう一方の端末のコードを入力してください。",
+    STUDY_SHARE_CHANGED: "解答状況が変わりました。転送画面を開き直してください。",
+    STUDY_SHARE_LARGE: "転送ファイルが 2 MB を超えています。",
+    STUDY_SHARE_UNTIMED: "時間制限なし",
+    STUDY_SHARE_COPY:
+        "この端末に AI 採点をオフにしたコピーを作成します。元の試験はもう一方の端末に残ります。両方を提出しないでください。",
+    STUDY_SHARE_RESULTS: "読み込んで結果を表示",
+    STUDY_SHARE_RESUME: "読み込んで再開",
+    STUDY_SHARE_SUBMITTED: "この試験は提出済みです。",
+    STUDY_SHARE_STALE: "転送ファイルが変更されました。もう一度プレビューしてください。",
+    STUDY_SHARE_NEWER: "新しい転送ファイルがあります。最新版を開いてください。",
+    STUDY_SHARE_LOAD: "ノートと保存済みの試験を読み込めませんでした。",
+    STUDY_SHARE_DEVICE:
+        "この端末のコードは ${device} です。保管庫の同期が完了してから再開してください。試験時間の計測は続きます。",
+    STUDY_SHARE_SAVED:
+        "${path} を保存しました。同期後にもう一方の端末で同じコマンドを実行してください。",
+    STUDY_SHARE_STATUS: "${total} 問中 ${answered} 問に解答済み · 保存日時 ${date}",
+    STUDY_SHARE_DEADLINE: "締め切り ${date}",
+    STUDY_SHARE_ENTER_VALID: "もう一方の端末に表示されたコードを入力してください。",
+    STUDY_SHARE_INVALID_EXAM: "試験の転送ファイルが無効または不完全です。",
+    STUDY_SHARE_WRONG_DEVICE: "この転送ファイルは別の端末宛てです。",
+    STUDY_SHARE_EXAM_TITLE: "転送された試験",
+    STUDY_SHARE_MISSING_CARD:
+        "カードが見つからないか、候補が複数あるか、内容が変わっています。ノートを同期して再度お試しください。",
+    STUDY_SHARE_CONTENTS:
+        "パッケージには名前と1行ずつの問題・解答が入ります。双方向カードは2問になります。個人の復習データ、リンク、メディア、特殊な書式、停止中のカードは含まれません。",
+    STUDY_SHARE_IMPORT: "パッケージを読み込む",
+    STUDY_SHARE_PACK_FILE: "デッキパッケージファイル",
+    STUDY_SHARE_PREVIEW_IMPORT: "読み込み内容をプレビュー",
+    STUDY_SHARE_EXPORT: "デッキとサブデッキを書き出す",
+    STUDY_SHARE_NO_DECK: "書き出せるデッキがまだありません。",
+    STUDY_SHARE_DECK: "書き出すデッキ",
+    STUDY_SHARE_CHOOSE: "デッキを選択",
+    STUDY_SHARE_PUBLIC: "公開するパッケージ名",
+    STUDY_SHARE_PREVIEW_EXPORT: "書き出し内容をプレビュー",
+    STUDY_SHARE_SELECT: "共有するデッキを選択してください。",
+    STUDY_SHARE_REVIEW: "すべての問題と解答を確認",
+    STUDY_SHARE_REDUCE: "小さなデッキを選んでください。パッケージの上限は 2 MB です。",
+    STUDY_SHARE_SAVE_PACK: "パッケージを保管庫に保存",
+    STUDY_SHARE_DECK_CHANGED: "デッキが変更されました。もう一度プレビューしてください。",
+    STUDY_SHARE_PACK_LIMIT: "このパッケージは 2 MB を超えています。",
+    STUDY_SHARE_CREATE: "新規ノートを作成",
+    STUDY_SHARE_PACK_CHANGED:
+        "パッケージまたは保管庫が変更されました。もう一度プレビューしてください。",
+    STUDY_SHARE_DECK_LOAD: "デッキを読み込めませんでした。",
+    STUDY_SHARE_PLACE:
+        "この保管庫内の任意の場所に ${suffix} ファイルを置き、コマンドを再実行してください。",
+    STUDY_SHARE_COUNT: "カード ${count} 枚。${message}",
+    STUDY_SHARE_SOURCE:
+        "対象は ${deck} とそのサブデッキです。非対応または重複したカード ${skipped} 枚を除外しました。非公開の情報がないか確認してください。ファイルは保管庫に残り、ほかの端末に同期される場合があります。",
+    STUDY_SHARE_PACK_SAVED: "パッケージを ${path} に保存しました",
+    STUDY_SHARE_DUPLICATES:
+        "重複したカード ${skipped} 枚を除外しました。復習履歴なしで ${path} を作成します。",
+    STUDY_SHARE_ANKI: "このデッキは Anki と連携しています。カードが自動同期される場合があります。",
+    STUDY_SHARE_IMPORTED: "カード ${count} 枚を ${path} に読み込みました",
+    STUDY_SHARE_NAME:
+        "パッケージ名は文字、数字、空白、ハイフン、アンダースコアを使って50文字以内で入力してください。",
+    STUDY_SHARE_EMPTY_PACK: "このデッキには対象となるプレーンテキストのカードがありません。",
+    STUDY_SHARE_MAX_CARDS: "カードが1,000枚以下の小さなデッキを選んでください。",
+    STUDY_SHARE_OVERSIZE: "このデッキパッケージは大きすぎます。",
+    STUDY_SHARE_INVALID_PACK: "無効なデッキパッケージか、未対応のバージョンです。",
+    STUDY_SHARE_ALL_DUPLICATES: "このパッケージ内のカードはすべて保管庫にあります。",
+    STUDY_SHARE_TAG: "先に設定でフラッシュカードのタグを選択してください。",
+    STUDY_SHARE_PLAIN: "カード ${number} はプレーンテキストの問題と解答の組ではありません。",
+    STUDY_SHARE_WRITE: "カード ${number} を書き込めません。${reason}",
+    STUDY_SHARE_INVALID_PATH: "転送先のパスが無効です。",
+    STUDY_SHARE_EXISTS: "保存先にすでにファイルがあります。変更はありません。",
+    STUDY_SHARE_INVALID_JSON: "転送ファイルが無効です。JSON 形式を確認してください。",
+    STUDY_SHARE_FAILED: "転送を完了できませんでした。",
+    STUDY_SHARE_ALREADY_HERE:
+        "開始時刻が同じ試験がこの端末ですでに開かれているか、保存されています。",
+
+    ANKI_PROGRESS_EXPORT: "復習の進捗を含める",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "個人用のオプションです。対応するカードの期日と個人の回答履歴を含めます。デッキを共有する場合はオフにしてください。",
+    ANKI_PROGRESS_INCLUDED: "含まれるデータ · 期日${schedules}件 · 過去の回答${reviews}件",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "カードの状態、画像のマスク、またはカード ID を安全に対応付けられなかったため、${cards}は進捗を含めずにエクスポートしました。",
+    ANKI_PROGRESS_EXPORT_OMITTED: "除外した履歴の行数：${count}",
+    ANKI_PROGRESS_TRACES:
+        "${cards}については、FSRS-7 の想起率 90% での安定度と難度を保持します。2 つの記憶痕跡は含めません。",
+    ANKI_PROGRESS_IMPORT: "復習の進捗をインポート",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "インポートできる期日、フラグ、休止状態、過去の回答を事前に確認します。既存のカードは変更しません。",
+    ANKI_PROGRESS_PREVIEW: "インポートをプレビュー",
+    ANKI_PROGRESS_VERIFIED:
+        "確認済み · 期日${schedules}件 · 過去の回答${reviews}件 · 休止中のカード${suspended}枚",
+    ANKI_PROGRESS_RESUME:
+        "以前のインポートが中断されました。続行すると、保存済みの回答を確認し、このパッケージから不足している復習履歴を復元します。",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "${path} の復習履歴のインポートを安全に再開できません。元のパッケージ、デッキのノート、インポート設定を確認してください。すべての回答を確認するまでバックアップを保管してください。",
+    ANKI_PROGRESS_READY:
+        "インポート準備完了 · 期日${schedules}件 · 過去の回答${reviews}件 · 休止中のカード${suspended}枚",
+    ANKI_PROGRESS_ESTIMATED:
+        "${cards}の記憶状態または易しさには推定値を使います。期日は保持されます。",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "スケジュールまたはテンプレートが未対応の${cards}は、内容のみをインポートします。学習中のカードやフィルターデッキ内のカードも含まれます。",
+    ANKI_PROGRESS_IMPORT_OMITTED: "除外した履歴の行数（手動、無効、または未対応）：${count}",
+    ANKI_PROGRESS_TITLE: "インポート内容の確認",
+    ANKI_PROGRESS_NOTES: "${decks}内の${notes}",
+    ANKI_PROGRESS_BACKUP:
+        "ファイルはまだ変更されていません。インポート前に保管庫をバックアップしてください。メディアファイルはインポート時に確認します。",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "${path} でインポートが停止しました。このノートへの新しいカードの追加を取り消しました。エラーを解消し、同じパッケージと設定でもう一度お試しください。",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "${path} の復習履歴が不完全な可能性があります。再試行の前に、インポート前のバックアップを復元してください。そのまま再試行すると、追加済みのカードはスキップされます。",
+    ANKI_PROGRESS_INVALID_FOLDER: "復習ログのフォルダを正しく指定してください。",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "${path} に予期しない復習ログがあります。",
+    ANKI_PROGRESS_CONFLICT: "${path} の復習履歴が競合しています。",
+    ANKI_PROGRESS_VERIFY_LOG: "${path} の復習履歴を確認できませんでした。",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "インポート結果の確認に失敗しました。${path} のデッキノートを確認してください。",
+
     CRAM_MODE: "すべて詰め込み学習",
     REVIEW_MODE: "スケジュール復習",
     DECKS: "デッキ",
@@ -317,6 +580,30 @@ const ja: IBaseLocale = {
         "現在のパラメータがすでに履歴と同程度かそれ以上に合っているため、適用するものはありません。",
     OPTIMIZER_APPLY: "適用",
     OPTIMIZER_ERROR: "最適化に失敗しました：${reason}",
+    CALIBRATION_TITLE: "FSRS-7 の想起率の補正",
+    CALIBRATION_DESCRIPTION:
+        "この端末で${min}回以上の復習履歴を使い、すべてのデッキに共通の補正を行います。同じカードの前回の回答から12時間以上経過した復習が対象です。直近の20%の復習で補正の効果を検証します。",
+    CALIBRATION_DEFAULT: "標準の想起率曲線",
+    CALIBRATION_PERSONAL: "あなたの想起率の補正指数 ${factor}",
+    CALIBRATION_CHECK: "想起率を確認",
+    CALIBRATION_RESET: "補正をリセット",
+    CALIBRATION_FSRS6_TITLE: "FSRS-6 のパラメータ",
+    CALIBRATION_FSRS6_DESC: "以下の最適化は、FSRS-6 を使うカードにのみ適用されます。",
+    CALIBRATION_RUNNING: "後半の復習結果と FSRS-7 が予測した想起率を比較しています…",
+    CALIBRATION_SPARSE:
+        "同じカードの前回の回答から12時間以上経過した復習は、必要な${min}回のうち${count}回でした。復習を続けて、後でもう一度お試しください。",
+    CALIBRATION_UNBALANCED:
+        "信頼できる比較には、前半と後半のどちらにも、より多くの種類のカードや復習日、正解や不正解の記録が必要です。",
+    CALIBRATION_SUMMARY: "前半の${training}回の復習で補正し、後半の${heldOut}回で検証しました。",
+    CALIBRATION_OBSERVED:
+        "後半の復習での実際の想起率は${observed}でした。予測値の平均は、現在の曲線で${current}、提案した曲線で${proposed}でした。",
+    CALIBRATION_LOSS:
+        "対数損失（小さいほど良好）· 現在 ${current} · 補正案 ${proposed} · 標準 ${baseline}",
+    CALIBRATION_UNCHANGED: "後半の復習では明確な改善が見られませんでした。設定はそのままです。",
+    CALIBRATION_SHORTER:
+        "想起率の補正指数を${from}から${to}に変更すると、通常、すべてのデッキで今後の FSRS-7 の復習間隔が短くなります。設定済みの期日は変わりません。",
+    CALIBRATION_LONGER:
+        "想起率の補正指数を${from}から${to}に変更すると、通常、すべてのデッキで今後の FSRS-7 の復習間隔が長くなります。設定済みの期日は変わりません。",
     EXPORT_REVLOG_CSV: "FSRS オプティマイザ用に復習ログをエクスポート（CSV）",
     EXPORT_REVLOG_DONE: "${count}回の復習を${path}にエクスポートしました。",
     EXPORT_REVLOG_EMPTY: "エクスポートできる復習履歴がまだありません。",
@@ -521,7 +808,7 @@ const ja: IBaseLocale = {
     ANKI_EXPORT_CMD: "カードを Anki にエクスポート",
     ANKI_IMPORT_TITLE: "Anki デッキをインポート",
     ANKI_IMPORT_DESC:
-        "Anki パッケージ（.apkg、.colpkg）またはテキストファイル（.txt、.csv、.tsv）のノートを、フラッシュカードとして保管庫に取り込みます。復習スケジュールはインポートされません。",
+        "Anki パッケージ（.apkg、.colpkg）またはテキストファイル（.txt、.csv、.tsv）のノートを、フラッシュカードとして保管庫に取り込みます。",
     ANKI_IMPORT_FILE: "ファイル",
     ANKI_IMPORT_FILE_DESC: "このデバイスからファイルを選びます。",
     ANKI_IMPORT_CHOOSE_FILE: "ファイルを選択",
@@ -555,6 +842,8 @@ const ja: IBaseLocale = {
     ANKI_IMPORT_RESULT: "${decks}の${cards}をインポートしました。",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "${decks}の${cards}をインポートしました（${media}）。",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates}は、インポート済みのためスキップしました。",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "表面のコードの行がカードの区切り記号と一致するため、${skipped}をスキップしました。",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped}は、表面または裏面がない、または穴埋めが壊れているためスキップしました。",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "パッケージに含まれていないため除外しました：${names}",
@@ -594,8 +883,7 @@ const ja: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "このファイルにはインポートするノートがありません。",
     ANKI_IMPORT_ERR_FAILED: "インポートに失敗しました：${detail}",
     ANKI_EXPORT_TITLE: "カードを Anki にエクスポート",
-    ANKI_EXPORT_DESC:
-        "フラッシュカードを、Anki でインポートできるファイルとして保存します。復習スケジュールはエクスポートされません。",
+    ANKI_EXPORT_DESC: "フラッシュカードを、Anki でインポートできるファイルとして保存します。",
     ANKI_EXPORT_SCOPE: "デッキ",
     ANKI_EXPORT_SCOPE_ALL: "すべてのデッキ",
     ANKI_EXPORT_FORMAT: "形式",
@@ -1450,7 +1738,7 @@ const ja: IBaseLocale = {
         "各カードの期日は変わりません。次にカードに回答したとき、そのスケジュールが SM-2 形式で書き込まれ、FSRS の記憶データは破棄されます。",
     SETTINGS_SCHEDULING_VERSION_NAME: "FSRS のバージョン",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 は初期パラメータを使います。カスタムパラメータと最適化は FSRS-6 に適用されます。",
+        "「パラメータを最適化」では、FSRS-7 の想起率を補正したり、FSRS-6 の重みを復習履歴に合わせたりできます。カスタムパラメータは FSRS-6 にのみ適用されます。",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "FSRS-7 に切り替えますか？",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "FSRS-6 に切り替えますか？",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1464,6 +1752,8 @@ const ja: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "FSRS をあなた自身の復習に合わせます。${count}回以上の復習が必要です。",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "FSRS パラメータを更新しました。",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "FSRS-7 の補正をリセットしました。",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "FSRS-7 の補正を適用しました。",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS の詳細設定",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "デフォルト",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "カスタム",

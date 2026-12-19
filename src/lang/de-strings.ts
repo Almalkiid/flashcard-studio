@@ -6,6 +6,282 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const de: IBaseLocale = {
     // Wiederholungsbildschirm und Stapelliste
+    SMART_STUDY: "Intelligentes Lernen",
+    SMART_REPAIR: "Karten verbessern",
+    SMART_HANDOFF: "Unfertige Prüfung übertragen",
+    SMART_SHARE: "Stapelpaket teilen oder importieren",
+    SMART_PDF: "Karten aus PDF erstellen",
+    SMART_TUTOR: "Lernhilfe",
+    SMART_CONFIDENCE: "Sicherheit",
+    SMART_SURE: "Sicher",
+    SMART_UNSURE: "Unsicher",
+
+    SMART_PLAN_LOADING: "Karten und letzte Ergebnisse werden geladen…",
+    SMART_PLAN_MINUTES: "Minuten",
+    SMART_PLAN_EXAM_DATE: "Prüfungsdatum (optional)",
+    SMART_PLAN_BACKUP_OPEN: "Sicherung des Lernfortschritts aus einer Begleit-App öffnen",
+    SMART_PLAN_BACKUP_USE: "Studio-Sicherung verwenden…",
+    SMART_PLAN_BACKUP_CLEAR: "Sicherung aus Auswahl entfernen",
+    SMART_PLAN_CONCEPTS: "Konzepte",
+    SMART_PLAN_SEARCH: "Konzept suchen",
+    SMART_PLAN_HOW: "So funktioniert der Plan",
+    SMART_PLAN_EVIDENCE:
+        "Für die Erinnerungsquote zählt die erste Wiederholung jeder Karte pro Lerntag in den letzten 30 Tagen. Bei Tests zählt jede beantwortete Frage aus den letzten 50 Prüfungen und der ausgewählten Sicherung nur einmal. Selbst bewertete Fragen sind ausgeschlossen. Diese Werte helfen beim Üben und sagen keine Prüfungsnoten voraus.",
+    SMART_PLAN_GROUPS:
+        "Überschriften gruppieren die Karten einer Notiz. Lege fs-concept und fs-prerequisites in den Notizeigenschaften fest, um Konzepte über ihren Namen zu verknüpfen. Verwandte Notizen beruhen auf bestehenden Obsidian-Links. Sicherungen aus Begleit-Apps werden nur bei exakten, eindeutigen Konzeptnamen im Vault zugeordnet. Ihre Daten bleiben nur bis zum Schließen dieses Fensters im Speicher.",
+    SMART_PLAN_CHECK_TITLE: "Test · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Für dieses Konzept gibt es keine geeigneten Prüfungsfragen.",
+    SMART_PLAN_EXAM_FAILED: "Die Prüfung konnte nicht geöffnet werden.",
+    SMART_PLAN_NO_CONCEPTS: "Keine passenden Konzepte.",
+    SMART_PLAN_RECALL: "Erinnerungsquote",
+    SMART_PLAN_FIRST: "Erstversuche",
+    SMART_PLAN_MISSES: "Fehler trotz Sicherheit",
+    SMART_PLAN_CHECK: "Konzept testen",
+    SMART_PLAN_MOVED: "Die Quellnotiz wurde verschoben. Öffne dieses Fenster erneut.",
+    SMART_PLAN_PREREQUISITES: "Voraussetzungen",
+    SMART_PLAN_RELATED: "Verwandte Notizen",
+    SMART_PLAN_ALL_DECKS: "Alle Stapel werden angezeigt, um dieses Konzept zu finden.",
+    SMART_PLAN_MORE: "Mehr anzeigen",
+    SMART_PLAN_MATCHED:
+        "${matched} von ${total} Antworten aus der Sicherung ließen sich im Vault zuordnen.",
+    SMART_PLAN_SKIPPED: "Wegen Mehrdeutigkeit übersprungene Karten · ${count}.",
+    SMART_PLAN_CROSS_DECK: "Die Ergebnisse umfassen auch andere Stapel mit demselben Konzept.",
+    SMART_PLAN_INVALID: "Wähle eine ganze Minutenzahl von 1 bis 1.440 und ein Datum ab heute.",
+    SMART_PLAN_SUMMARY: "${due} fällig · ${newCount} neu · ca. ${minutes} Min.",
+    SMART_PLAN_START: "Wiederholung starten",
+    SMART_PLAN_REVIEW_FAILED: "Die Wiederholung konnte nicht gestartet werden.",
+    SMART_PLAN_PACE: "${unseen} ungesehen · Ziel bis zur Prüfung sind ${pace} neue Karten pro Tag.",
+    SMART_PLAN_SHORTFALL:
+        "Mit diesem Plan erreichst du das Tagesziel nicht. Prüfe die Zeit, die Tageslimits und die Einstellungen für verwandte Karten.",
+    SMART_PLAN_LEFT:
+        "Außerhalb dieser Sitzung fällige Karten · ${count}. Ihre Termine bleiben unverändert.",
+    SMART_PLAN_TIMED: "Schätzung anhand der letzten Antwortzeiten.",
+    SMART_PLAN_UNTIMED: "Geschätzt mit 10 Sekunden pro Antwort.",
+    SMART_PLAN_NOTE:
+        "Weitere Lerndurchgänge können mehr Zeit kosten. Wiederholungen aktualisieren den Zeitplan.",
+    SMART_PLAN_LARGE: "Wähle eine Sicherung mit höchstens 25 MB.",
+    SMART_PLAN_EMPTY: "Diese Sicherung enthält keine abgeschlossenen Antworten.",
+    SMART_PLAN_BACKUP_ERROR:
+        "Die Sicherung konnte nicht gelesen werden. Wähle eine gültige JSON-Sicherung der Version 1.",
+    SMART_PLAN_FAILED:
+        "Der Plan konnte nicht erstellt werden. Prüfe den Vault und öffne dieses Fenster erneut.",
+    SMART_PLAN_MISCONCEPTION: "Mögliches Missverständnis prüfen",
+    SMART_PLAN_DIFFERENT: "Eine andere Frage versuchen",
+    SMART_PLAN_SOURCE: "Quelle erneut ansehen",
+    SMART_PLAN_FIRST_TRY: "Zum ersten Mal testen",
+    SMART_PLAN_LATER: "An einem anderen Tag erneut testen",
+    SMART_PLAN_DELAYED: "Verschiedene Fragen mit einem Tag Abstand richtig beantwortet",
+    SMART_PLAN_WEAK: "Voraussetzung für ein noch unsicheres Konzept · ${advice}",
+
+    STUDY_HELP_PDF_RANGE:
+        "Wähle bis zu ${limit} aufeinanderfolgende Seiten im Bereich 1–${total} aus.",
+    STUDY_HELP_PDF_OCR:
+        "Seite ${page} enthält keinen lesbaren Text. Wähle einen anderen Bereich oder führe zuerst eine Texterkennung (OCR) durch.",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Zu viel Text. Wähle weniger Seiten aus.",
+    STUDY_HELP_PDF_PAGE: "Seite ${page}",
+    STUDY_HELP_PDF_SIZE:
+        "Diese PDF-Datei ist größer als 100 MB. Extrahiere zuerst ein kürzeres Kapitel.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Wähle bis zu ${limit} aufeinanderfolgende Seiten aus. Das Deckblatt zählt als Seite 1. Der Text wird auf diesem Gerät extrahiert. Prüfe ihn, bevor du etwas an die KI sendest.",
+    STUDY_HELP_PDF_FIRST: "Erste Seite",
+    STUDY_HELP_PDF_LAST: "Letzte Seite",
+    STUDY_HELP_PDF_PREVIEW: "Textvorschau",
+    STUDY_HELP_PDF_INVALID:
+        "Wähle 1–${limit} aufeinanderfolgende Seiten aus. Beginne mit Seite 1 oder höher.",
+    STUDY_HELP_PDF_READING: "Seiten werden gelesen…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "Die PDF-Datei konnte nicht gelesen werden. Prüfe, ob sie sich öffnen lässt und nicht passwortgeschützt ist.",
+    STUDY_HELP_PDF_REVIEW:
+        "Prüfe den extrahierten Text, besonders Formeln und Spalten. Mit „${generate}“ sendest du diesen Text und deine Anweisungen. Die PDF-Datei bleibt auf deinem Gerät.",
+    STUDY_HELP_PDF_NOTE:
+        "Bestätigte Karten werden in einer neuen Notiz neben der PDF-Datei gespeichert. Sie enthält einen Link zur ersten ausgewählten Seite.",
+    STUDY_HELP_AI_CHANGED:
+        "Die KI-Einstellungen haben sich geändert. Prüfe vor dem Senden das Ziel.",
+    STUDY_HELP_EXPLAIN: "Antwort erklären",
+    STUDY_HELP_CONTRAST: "Ähnliche Konzepte vergleichen",
+    STUDY_HELP_PRACTISE: "Ein neues Szenario üben",
+    STUDY_HELP_IMPROVE: "Diese Karte verbessern",
+    STUDY_HELP_SETUP:
+        "Richte unter „${settings}“ einen Anbieter ein, bevor du die Lernhilfe nutzt.",
+    STUDY_HELP_DESTINATION:
+        "Mit „${ask}“ sendest du nur den folgenden Text und die gewählte Aufgabe an ${provider} · ${model}. Deine Änderungen hier wirken sich nicht auf die Karte aus.",
+    STUDY_HELP_FOCUS: "Was fiel dir schwer? (optional)",
+    STUDY_HELP_TASK: "Aufgabe der Lernhilfe",
+    STUDY_HELP_ASK: "Fragen",
+    STUDY_HELP_BOTH: "Gib sowohl die Frage als auch die Antwort ein.",
+    STUDY_HELP_WAIT: "Warten auf Antwort…",
+    STUDY_HELP_SOLUTION: "Lösungsweg anzeigen",
+    STUDY_HELP_CHECK:
+        "Vergleiche die Erklärungen mit deiner Quelle. Die Karte wird dabei weder bewertet noch neu eingeplant.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "Die KI-Einstellungen haben sich geändert. Öffne die Lernhilfe erneut, um das Ziel zu prüfen.",
+    STUDY_HELP_TRUNCATED: "Die Antwort wurde abgeschnitten.",
+    STUDY_HELP_CHECKING: "Karten werden geprüft…",
+    STUDY_HELP_HISTORY:
+        "Ein Teil des Verlaufs konnte nicht gelesen werden. Die Vorschläge sind möglicherweise unvollständig.",
+    STUDY_HELP_RETRY: "Die Karten konnten nicht geprüft werden. Öffne „Karten verbessern“ erneut.",
+    STUDY_HELP_SUMMARY:
+        "Die Vorschläge beruhen auf deinen Karten, den Wiederholungen der letzten 30 Tage und bis zu ${limit} der letzten Prüfungen. Nichts wird automatisch geändert.",
+    STUDY_HELP_EMPTY: "Im Moment gibt es keine Verbesserungsvorschläge.",
+    STUDY_HELP_FILTER: "Vorschläge filtern",
+    STUDY_HELP_ALL: "Alle Vorschläge (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} von ${total}",
+    STUDY_HELP_COMPARE: "Quellen vergleichen",
+    STUDY_HELP_REVIEW: "Quelle prüfen",
+    STUDY_HELP_OPEN_ERROR:
+        "Die Quellnotiz konnte nicht geöffnet werden. Prüfe, ob sie verschoben wurde.",
+    STUDY_HELP_CONFLICT: "Unterschiedliche Antworten",
+    STUDY_HELP_CONFUSION: "Wiederholte falsche Antworten",
+    STUDY_HELP_MISSED: "Schwierige Karten",
+    STUDY_HELP_DUPLICATE: "Mögliche Duplikate",
+    STUDY_HELP_SPLIT: "Lange Antworten",
+    STUDY_HELP_ITEMS: "Die Antwort enthält ${count} Listenpunkte.",
+    STUDY_HELP_CHARACTERS: "Die Antwort hat ${count} Zeichen.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Erstelle für jeden Punkt eine eigene Frage. Behalte die ursprüngliche Liste als Zusammenfassung.",
+    STUDY_HELP_LONG_ADVICE:
+        "Belasse nur eine Information auf der Rückseite und verschiebe die Erklärung in die Notiz.",
+    STUDY_HELP_REPEATED: "Du hast in ${count} Prüfungen die falsche Antwort „${answer}“ gegeben.",
+    STUDY_HELP_CONTRAST_ADVICE:
+        "Ergänze eine Vergleichsfrage. Welcher Hinweis schließt diese Antwort aus?",
+    STUDY_HELP_AGAIN: "In 30 Tagen hast du bei ${count} Wiederholungen „${again}“ gewählt.",
+    STUDY_HELP_LEECH: "Als Lernbremse markiert.",
+    STUDY_HELP_CUE:
+        "Ergänze einen Hinweis, der dieses Konzept von anderen unterscheidet, oder übe zuerst das nötige Vorwissen.",
+    STUDY_HELP_MATCH: "Frage und Antwort stimmen beide überein.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Prüfe beide Quellen, bevor du eine Kopie ausmusterst. Die Karten können unterschiedliche Verläufe haben.",
+    STUDY_HELP_DIFFERENT:
+        "Diese Karten stellen dieselbe Frage, haben aber unterschiedliche Rückseiten.",
+    STUDY_HELP_CONTEXT_ADVICE:
+        "Vergleiche die Antworten und ergänze bei jeder Frage den fehlenden Kontext.",
+
+    STUDY_SHARE_RECEIVE: "Hier empfangen",
+    STUDY_SHARE_EMPTY: "Noch keine Übertragung für dieses Gerät vorhanden.",
+    STUDY_SHARE_FILE: "Übertragungsdatei",
+    STUDY_SHARE_PREVIEW: "Vorschau der Übertragung",
+    STUDY_SHARE_SEND: "Kopie senden",
+    STUDY_SHARE_FIRST: "Schließe zuerst die laufende Prüfung, um deinen Fortschritt zu speichern.",
+    STUDY_SHARE_PRIVATE:
+        "Verwende nur einen privaten Vault. Titel, Auswahl und eingegebene Antworten stehen im Klartext in der Datei. Der Code bestimmt das Ziel und verschlüsselt die Datei nicht. Fahre auf nur einem Gerät fort und lösche die Datei nach der Übertragung.",
+    STUDY_SHARE_PAUSED: "Pausierte Prüfung",
+    STUDY_SHARE_OTHER: "Code des anderen Geräts",
+    STUDY_SHARE_SAVE: "Übertragung im Vault speichern",
+    STUDY_SHARE_ENTER: "Gib den Code deines anderen Geräts ein.",
+    STUDY_SHARE_CHANGED: "Dieser Versuch hat sich geändert. Öffne den Übertragungsdialog erneut.",
+    STUDY_SHARE_LARGE: "Diese Übertragung überschreitet 2 MB.",
+    STUDY_SHARE_UNTIMED: "Ohne Zeitlimit",
+    STUDY_SHARE_COPY:
+        "Eine lokale Kopie ohne KI-Bewertung wird erstellt. Das Original bleibt auf dem anderen Gerät. Reiche nur eine der beiden Kopien ein.",
+    STUDY_SHARE_RESULTS: "Importieren und Ergebnisse anzeigen",
+    STUDY_SHARE_RESUME: "Importieren und fortsetzen",
+    STUDY_SHARE_SUBMITTED: "Diese Prüfung wurde bereits abgegeben.",
+    STUDY_SHARE_STALE: "Die Übertragung hat sich geändert. Prüfe die Vorschau erneut.",
+    STUDY_SHARE_NEWER: "Es gibt eine neuere Übertragung. Öffne die neueste.",
+    STUDY_SHARE_LOAD: "Notizen und gespeicherte Prüfungen konnten nicht geladen werden.",
+    STUDY_SHARE_DEVICE:
+        "Der Code dieses Geräts lautet ${device}. Warte vor dem Fortsetzen, bis dein Vault synchronisiert ist. Die Prüfungszeit läuft weiter.",
+    STUDY_SHARE_SAVED:
+        "${path} gespeichert. Führe nach der Synchronisierung denselben Befehl auf dem anderen Gerät aus.",
+    STUDY_SHARE_STATUS: "${answered} von ${total} beantwortet · Gespeichert am ${date}",
+    STUDY_SHARE_DEADLINE: "Frist ${date}",
+    STUDY_SHARE_ENTER_VALID: "Gib den Code ein, den dein anderes Gerät anzeigt.",
+    STUDY_SHARE_INVALID_EXAM: "Ungültige oder unvollständige Prüfungsübertragung.",
+    STUDY_SHARE_WRONG_DEVICE: "Diese Übertragung ist für ein anderes Gerät bestimmt.",
+    STUDY_SHARE_EXAM_TITLE: "Übertragene Prüfung",
+    STUDY_SHARE_MISSING_CARD:
+        "Eine Karte fehlt, ist nicht eindeutig oder wurde geändert. Synchronisiere deine Notizen und versuche es erneut.",
+    STUDY_SHARE_CONTENTS:
+        "Pakete enthalten einen Namen sowie einzeilige Fragen und Antworten. Aus beidseitigen Karten werden je zwei Fragen. Private Wiederholungsdaten, Links, Medien, Sonderformate und ausgesetzte Karten sind ausgeschlossen.",
+    STUDY_SHARE_IMPORT: "Paket importieren",
+    STUDY_SHARE_PACK_FILE: "Stapelpaketdatei",
+    STUDY_SHARE_PREVIEW_IMPORT: "Importvorschau",
+    STUDY_SHARE_EXPORT: "Stapel und Unterstapel exportieren",
+    STUDY_SHARE_NO_DECK: "Noch keine Stapel zum Exportieren vorhanden.",
+    STUDY_SHARE_DECK: "Zu exportierender Stapel",
+    STUDY_SHARE_CHOOSE: "Stapel wählen",
+    STUDY_SHARE_PUBLIC: "Öffentlicher Paketname",
+    STUDY_SHARE_PREVIEW_EXPORT: "Exportvorschau",
+    STUDY_SHARE_SELECT: "Wähle den Stapel aus, den du teilen möchtest.",
+    STUDY_SHARE_REVIEW: "Alle Fragen und Antworten prüfen",
+    STUDY_SHARE_REDUCE: "Wähle einen kleineren Stapel. Pakete dürfen höchstens 2 MB groß sein.",
+    STUDY_SHARE_SAVE_PACK: "Paket im Vault speichern",
+    STUDY_SHARE_DECK_CHANGED: "Der Stapel hat sich geändert. Prüfe die Vorschau erneut.",
+    STUDY_SHARE_PACK_LIMIT: "Das Paket überschreitet 2 MB.",
+    STUDY_SHARE_CREATE: "Neue Notiz erstellen",
+    STUDY_SHARE_PACK_CHANGED: "Paket oder Vault hat sich geändert. Prüfe die Vorschau erneut.",
+    STUDY_SHARE_DECK_LOAD: "Deine Stapel konnten nicht geladen werden.",
+    STUDY_SHARE_PLACE:
+        "Lege eine Datei mit der Endung ${suffix} an einer beliebigen Stelle im Vault ab und öffne den Befehl erneut.",
+    STUDY_SHARE_COUNT: "${count} Karten. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Quelle ${deck} einschließlich Unterstapeln. ${skipped} doppelte oder nicht unterstützte Karten übersprungen. Prüfe den Text auf private Inhalte. Die Datei verbleibt im Vault und wird möglicherweise mit anderen Geräten synchronisiert.",
+    STUDY_SHARE_PACK_SAVED: "Paket unter ${path} gespeichert",
+    STUDY_SHARE_DUPLICATES:
+        "${skipped} Duplikate übersprungen. ${path} wird ohne Wiederholungsverlauf erstellt.",
+    STUDY_SHARE_ANKI:
+        "Dieser Stapel ist mit Anki verknüpft. Seine Karten werden möglicherweise automatisch synchronisiert.",
+    STUDY_SHARE_IMPORTED: "${count} Karten in ${path} importiert",
+    STUDY_SHARE_NAME:
+        "Verwende für den Paketnamen höchstens 50 Buchstaben, Ziffern, Leerzeichen, Binde- oder Unterstriche.",
+    STUDY_SHARE_EMPTY_PACK: "Dieser Stapel enthält keine geeigneten Karten mit reinem Text.",
+    STUDY_SHARE_MAX_CARDS: "Wähle einen kleineren Stapel mit höchstens 1.000 Karten.",
+    STUDY_SHARE_OVERSIZE: "Dieses Stapelpaket ist zu groß.",
+    STUDY_SHARE_INVALID_PACK: "Ungültiges Stapelpaket oder nicht unterstützte Version.",
+    STUDY_SHARE_ALL_DUPLICATES: "Alle Karten dieses Pakets befinden sich bereits im Vault.",
+    STUDY_SHARE_TAG: "Wähle zuerst in den Einstellungen ein Karteikarten-Tag aus.",
+    STUDY_SHARE_PLAIN: "Karte ${number} enthält keine Frage mit Antwort in reinem Text.",
+    STUDY_SHARE_WRITE: "Karte ${number} kann nicht geschrieben werden. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Ungültiger Übertragungspfad.",
+    STUDY_SHARE_EXISTS: "Das Ziel existiert bereits. Es wurde nichts geändert.",
+    STUDY_SHARE_INVALID_JSON: "Ungültige Übertragungsdatei. Prüfe das JSON-Format.",
+    STUDY_SHARE_FAILED: "Die Übertragung konnte nicht abgeschlossen werden.",
+    STUDY_SHARE_ALREADY_HERE:
+        "Eine Prüfung mit derselben Startzeit ist hier bereits geöffnet oder gespeichert.",
+
+    ANKI_PROGRESS_EXPORT: "Lernfortschritt einbeziehen",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Nur für den persönlichen Gebrauch. Enthält Fälligkeitstermine und deinen privaten Antwortverlauf für unterstützte Karten. Lass diese Option deaktiviert, wenn du einen Stapel teilst.",
+    ANKI_PROGRESS_INCLUDED:
+        "Enthalten · Fälligkeitstermine ${schedules} · Frühere Antworten ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "${cards} ohne Lernfortschritt exportiert, weil sich Status, Bildmasken oder Karten-IDs nicht sicher zuordnen ließen.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Ausgelassene Verlaufseinträge: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Für ${cards} enthält der Export die FSRS-7-Stabilität bei 90 % Abrufwahrscheinlichkeit und die Schwierigkeit. Die beiden Gedächtnisspuren entfallen.",
+    ANKI_PROGRESS_IMPORT: "Lernfortschritt importieren",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Prüfe vorab die übertragbaren Fälligkeitstermine, Markierungen, ausgesetzten Karten und früheren Antworten. Vorhandene Karten bleiben unverändert.",
+    ANKI_PROGRESS_PREVIEW: "Importvorschau",
+    ANKI_PROGRESS_VERIFIED:
+        "Geprüft · Fälligkeitstermine ${schedules} · Frühere Antworten ${reviews} · Ausgesetzte Karten ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Ein früherer Import wurde unterbrochen. Beim Fortsetzen werden gespeicherte Antworten überprüft und fehlende Wiederholungen aus diesem Paket wiederhergestellt.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Der Import des Wiederholungsverlaufs für ${path} kann nicht sicher fortgesetzt werden. Prüfe das ursprüngliche Paket, die Stapelnotiz und die Importeinstellungen. Bewahre deine Sicherung auf, bis du alle Antworten überprüft hast.",
+    ANKI_PROGRESS_READY:
+        "Bereit zum Import · Fälligkeitstermine ${schedules} · Frühere Antworten ${reviews} · Ausgesetzte Karten ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Für ${cards} wurden Gedächtniswerte oder Leichtigkeit geschätzt. Die Fälligkeitstermine bleiben erhalten.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Bei ${cards} wird wegen nicht unterstützter Zeitpläne oder Vorlagen nur der Inhalt importiert. Dazu zählen Karten in der Lernphase oder in gefilterten Stapeln.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Ausgelassene Verlaufseinträge (manuell, ungültig oder nicht unterstützt): ${count}",
+    ANKI_PROGRESS_TITLE: "Import prüfen",
+    ANKI_PROGRESS_NOTES: "Insgesamt ${notes} in ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Es wurden noch keine Dateien geändert. Sichere deinen Vault vor dem Import. Mediendateien werden während des Imports geprüft.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Import bei ${path} gestoppt. Das Hinzufügen der neuen Karten in dieser Notiz wurde rückgängig gemacht. Behebe den Fehler und versuche es mit demselben Paket und denselben Einstellungen erneut.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "Der Wiederholungsverlauf für ${path} ist möglicherweise unvollständig. Stelle vor einem erneuten Versuch die Sicherung von vor dem Import wieder her. Ein normaler Wiederholungsversuch überspringt bereits hinzugefügte Karten.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Wähle einen gültigen Ordner für das Wiederholungsprotokoll.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Unerwartetes Wiederholungsprotokoll unter ${path}",
+    ANKI_PROGRESS_CONFLICT: "Widersprüchliche Einträge im Wiederholungsverlauf in ${path}",
+    ANKI_PROGRESS_VERIFY_LOG: "Der Wiederholungsverlauf in ${path} konnte nicht überprüft werden.",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "Die Prüfung des Imports ist fehlgeschlagen. Prüfe die Stapelnotiz unter ${path}.",
+
     CRAM_MODE: "Alle intensiv lernen",
     REVIEW_MODE: "Geplant",
     DECKS: "Stapel",
@@ -322,6 +598,33 @@ const de: IBaseLocale = {
         "Deine aktuellen Parameter passen genauso gut oder besser zu deinem Verlauf, daher gibt es nichts anzuwenden.",
     OPTIMIZER_APPLY: "Anwenden",
     OPTIMIZER_ERROR: "Optimierung fehlgeschlagen: ${reason}",
+    CALIBRATION_TITLE: "Abrufwahrscheinlichkeit für FSRS-7 kalibrieren",
+    CALIBRATION_DESCRIPTION:
+        "Für die gemeinsame Kalibrierung aller Stapel auf diesem Gerät sind mindestens ${min} Wiederholungen nötig. Jede muss mindestens 12 Stunden nach der vorherigen Antwort auf dieselbe Karte liegen. Die jüngsten 20 % der Wiederholungen dienen zur Überprüfung des Ergebnisses.",
+    CALIBRATION_DEFAULT: "Standardkurve für die Abrufwahrscheinlichkeit",
+    CALIBRATION_PERSONAL: "Persönlicher Exponent der Vergessenskurve (${factor})",
+    CALIBRATION_CHECK: "Meine Erinnerungsquote prüfen",
+    CALIBRATION_RESET: "Kalibrierung zurücksetzen",
+    CALIBRATION_FSRS6_TITLE: "Parameter für FSRS-6",
+    CALIBRATION_FSRS6_DESC: "Die folgende Optimierung betrifft nur Karten mit FSRS-6.",
+    CALIBRATION_RUNNING:
+        "Die Vorhersagen von FSRS-7 werden anhand späterer Wiederholungen geprüft…",
+    CALIBRATION_SPARSE:
+        "${count} von ${min} erforderlichen Wiederholungen mit mindestens 12 Stunden Abstand zur vorherigen Antwort gefunden. Wiederhole weiter und versuche es später noch einmal.",
+    CALIBRATION_UNBALANCED:
+        "Für einen zuverlässigen Vergleich brauchen wir bei den früheren und späteren Wiederholungen mehr verschiedene Karten, mehr Lerntage, mehr richtige Antworten oder mehr Fehler.",
+    CALIBRATION_SUMMARY:
+        "Die Kurve wurde mit ${training} früheren Wiederholungen angepasst und mit ${heldOut} späteren Wiederholungen geprüft.",
+    CALIBRATION_OBSERVED:
+        "Bei den späteren Wiederholungen hast du dich an ${observed} der Antworten erinnert. Die aktuelle Kurve sagte im Durchschnitt ${current} voraus, die vorgeschlagene ${proposed}.",
+    CALIBRATION_LOSS:
+        "Log Loss (je niedriger, desto besser) · Aktuell ${current} · Vorschlag ${proposed} · Standard ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "Die späteren Wiederholungen zeigen keine klare Verbesserung. Deine Einstellungen bleiben unverändert.",
+    CALIBRATION_SHORTER:
+        "Wenn du den Exponenten von ${from} auf ${to} änderst, werden künftige FSRS-7-Intervalle in allen Stapeln in der Regel kürzer. Bereits festgelegte Fälligkeitstermine bleiben unverändert.",
+    CALIBRATION_LONGER:
+        "Wenn du den Exponenten von ${from} auf ${to} änderst, werden künftige FSRS-7-Intervalle in allen Stapeln in der Regel länger. Bereits festgelegte Fälligkeitstermine bleiben unverändert.",
     EXPORT_REVLOG_CSV: "Wiederholungsprotokoll für den FSRS-Optimierer exportieren (CSV)",
     EXPORT_REVLOG_DONE: "${count} Wiederholungen nach ${path} exportiert.",
     EXPORT_REVLOG_EMPTY: "Es gibt noch keinen Wiederholungsverlauf zum Exportieren.",
@@ -529,7 +832,7 @@ const de: IBaseLocale = {
     ANKI_EXPORT_CMD: "Karten nach Anki exportieren",
     ANKI_IMPORT_TITLE: "Anki-Stapel importieren",
     ANKI_IMPORT_DESC:
-        "Übernimm die Notizen eines Anki-Pakets (.apkg, .colpkg) oder einer Textdatei (.txt, .csv, .tsv) als Karteikarten in deinen Vault. Wiederholungszeitpläne werden nicht importiert.",
+        "Übernimm die Notizen eines Anki-Pakets (.apkg, .colpkg) oder einer Textdatei (.txt, .csv, .tsv) als Karteikarten in deinen Vault.",
     ANKI_IMPORT_FILE: "Datei",
     ANKI_IMPORT_FILE_DESC: "Wähle eine Datei von diesem Gerät.",
     ANKI_IMPORT_CHOOSE_FILE: "Datei wählen",
@@ -563,6 +866,8 @@ const de: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Importiert: ${cards}, ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Importiert: ${cards}, ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} übersprungen, bereits importiert.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} übersprungen, weil eine Codezeile auf der Vorderseite dem Kartentrennzeichen entspricht.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} übersprungen, weil sie keine Vorderseite, keine Rückseite oder einen fehlerhaften Lückentext haben.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Nicht im Paket enthalten, daher weggelassen: ${names}",
@@ -605,8 +910,7 @@ const de: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Die Datei enthält keine Notizen zum Importieren.",
     ANKI_IMPORT_ERR_FAILED: "Import fehlgeschlagen: ${detail}",
     ANKI_EXPORT_TITLE: "Karten nach Anki exportieren",
-    ANKI_EXPORT_DESC:
-        "Speichere deine Karteikarten als Datei, die Anki importieren kann. Wiederholungszeitpläne werden nicht exportiert.",
+    ANKI_EXPORT_DESC: "Speichere deine Karteikarten als Datei, die Anki importieren kann.",
     ANKI_EXPORT_SCOPE: "Stapel",
     ANKI_EXPORT_SCOPE_ALL: "Alle Stapel",
     ANKI_EXPORT_FORMAT: "Format",
@@ -1486,7 +1790,7 @@ const de: IBaseLocale = {
         "Jede Karte behält ihr Fälligkeitsdatum. Wenn du eine Karte das nächste Mal beantwortest, wird ihr Zeitplan im SM-2-Format geschrieben und ihre FSRS-Gedächtnisdaten werden verworfen.",
     SETTINGS_SCHEDULING_VERSION_NAME: "FSRS-Version",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 verwendet seine Standardparameter. Eigene Parameter und „Optimieren“ gelten für FSRS-6.",
+        "Mit „Parameter optimieren“ kannst du die Abrufwahrscheinlichkeit für FSRS-7 kalibrieren oder die Gewichte für FSRS-6 anpassen. Eigene Parameter gelten für FSRS-6.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Zu FSRS-7 wechseln?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Zu FSRS-6 wechseln?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1500,6 +1804,8 @@ const de: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "FSRS an deine eigenen Wiederholungen anpassen. Braucht mindestens ${count} Wiederholungen.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "FSRS-Parameter aktualisiert.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Kalibrierung für FSRS-7 zurückgesetzt.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Kalibrierung für FSRS-7 angewendet.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS für Fortgeschrittene",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Standard",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Eigene",

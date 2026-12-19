@@ -17,7 +17,7 @@ import {
 } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
 import { AnkiNote } from "src/import-export/anki-types";
-import { heldSentence } from "src/import-export/format-result";
+import { heldSentence, summariseImport } from "src/import-export/format-result";
 import { findGuids } from "src/import-export/guid-comment";
 import { loadSql } from "src/import-export/sql-loader";
 
@@ -254,6 +254,22 @@ describe("importNotes edge cases", () => {
             context(host),
         );
         expect(result).toMatchObject({ cards: 1, duplicates: 1, skipped: 2 });
+    });
+
+    test("reports code dividers separately from empty cards without counting them twice", async () => {
+        const host = new FakeHost();
+        const result = await importNotes(
+            [note(["Code<br>~~~<br>?<br>~~~", "Answer"]), note(["empty", ""])],
+            NO_MEDIA,
+            options,
+            context(host),
+        );
+        expect(result).toMatchObject({ cards: 0, skipped: 2, skippedDividers: 1 });
+        expect(host.texts.size).toBe(0);
+        expect(summariseImport(result, options.targetFolder, false).details).toEqual([
+            "1 card skipped because a line of code on the front matches the card separator.",
+            "1 card skipped because they have no front, no back or a broken cloze.",
+        ]);
     });
 
     test("reports media the package lacks, but not for a text file", async () => {

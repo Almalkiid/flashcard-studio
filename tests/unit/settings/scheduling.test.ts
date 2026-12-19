@@ -11,6 +11,7 @@ import type {
 import { Notice } from "obsidian";
 
 import { cloneDefaultSettings, StudioSettings } from "src/data/settings-model";
+import { setLocale, t } from "src/lang/translate";
 import { MIN_REVIEWS_TO_OPTIMIZE } from "src/scheduling/optimizer/optimize";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { readControl, writeControl } from "src/settings/adapters";
@@ -38,7 +39,12 @@ const dayKeyMock = currentDayKeyFn as jest.MockedFunction<typeof currentDayKeyFn
 
 const modalMock = FsrsOptimizerModal as unknown as jest.Mock<
     { open: jest.Mock },
-    [App, FlashcardStudioPlugin, (weights: number[]) => Promise<void>]
+    [
+        App,
+        FlashcardStudioPlugin,
+        (weights: number[]) => Promise<void>,
+        (calibration: number) => Promise<void>,
+    ]
 >;
 
 type Predicate = boolean | (() => boolean) | undefined;
@@ -147,6 +153,7 @@ describe("the group", () => {
                 "algorithm",
                 "fsrsDesiredRetention",
                 "fsrsWeights",
+                "fsrs7Calibration",
                 "startOfDay",
                 "maximumInterval",
                 "fsrsLearningSteps",
@@ -511,6 +518,7 @@ describe("the expected workload row", () => {
             "algorithm",
             "fsrsDesiredRetention",
             "fsrsWeights",
+            "fsrs7Calibration",
             "maximumInterval",
         ]);
     });
@@ -701,6 +709,45 @@ describe("the optimize row", () => {
         expect(mocks.commit).toHaveBeenCalledTimes(1);
         expect(mocks.commit).toHaveBeenCalledWith(["fsrsWeights"]);
         expect(Notice).toHaveBeenCalledWith("FSRS parameters updated.");
+    });
+
+    test.each(["ar", "ja", "it"])(
+        "the scheduler and its confirmation notices use %s",
+        async (locale) => {
+            setLocale(locale);
+            try {
+                const { items } = build();
+                const version = findRow(items, t("SETTINGS_SCHEDULING_VERSION_NAME"));
+                expect(version.desc).toBe(t("SETTINGS_SCHEDULING_VERSION_DESC"));
+                const optimizer = findRow(
+                    items,
+                    t("SETTINGS_SCHEDULING_OPTIMIZE_NAME"),
+                ) as unknown as {
+                    action: (el: HTMLElement, index: number) => void;
+                };
+                optimizer.action({} as HTMLElement, 0);
+                const apply = modalMock.mock.calls[0][3];
+                await apply(1.05);
+                expect(Notice).toHaveBeenCalledWith(t("SETTINGS_SCHEDULING_CALIBRATION_APPLIED"));
+                await apply(1);
+                expect(Notice).toHaveBeenCalledWith(t("SETTINGS_SCHEDULING_CALIBRATION_RESET"));
+            } finally {
+                setLocale("en");
+            }
+        },
+    );
+
+    test("FSRS-7 application and reset commit the correction without changing FSRS-6 parameters", async () => {
+        const { row, settings, mocks } = optimizeRow();
+        settings.fsrsVersion = 7;
+        row.action({} as HTMLElement, 0);
+        const apply = modalMock.mock.calls[0][3];
+        await apply(0.95);
+        expect(settings.fsrs7Calibration).toBe(0.95);
+        expect(mocks.commit).toHaveBeenCalledWith(["fsrs7Calibration"]);
+        await apply(1);
+        expect(settings.fsrs7Calibration).toBeUndefined();
+        expect(settings.fsrsWeights).toBe("");
     });
 
     test("applying the result redraws the rows after the save, so the Advanced FSRS entry shows the new parameters", async () => {

@@ -1,5 +1,6 @@
 import { forgetting_curve as forgettingCurve } from "ts-fsrs";
 
+import { fsrs7Recall } from "src/scheduling/fsrs7/calibration";
 import { DayKeyFn, diffDays, makeDayKeyFn, MS_PER_DAY } from "src/stats/day-keys";
 import { MATURE_INTERVAL_DAYS, StatsCard } from "src/stats/types";
 
@@ -252,6 +253,12 @@ export function retrievability(
         return null;
     }
     const elapsedDays = Math.max(0, (nowMs - card.lastReviewMs) / MS_PER_DAY);
+    if (card.fsrs7)
+        return fsrs7Recall(
+            { ...card.fsrs7, difficulty: card.difficulty },
+            elapsedDays,
+            card.fsrs7.calibration,
+        );
     return forgettingCurve(weights, elapsedDays, card.stability);
 }
 

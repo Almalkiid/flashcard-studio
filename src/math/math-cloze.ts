@@ -8,6 +8,7 @@ import { ClozeCrafter, IClozeFormatter } from "clozecraft";
 
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
 import { findMathSpans, maskMath, MathSpan } from "src/math/math-spans";
+import { isTexHint, splitAtAlignment } from "src/math/tex-format";
 
 type ClozeNote = NonNullable<ReturnType<ClozeCrafter["createClozeNote"]>>;
 
@@ -142,53 +143,19 @@ export function restoreMathClozes(text: string, clozes: MathCloze[]): string {
     return put(put(text, TOKEN_WITH_KEY), KEYED);
 }
 
-const clozeOf = (clozes: MathCloze[], answer: string | undefined): MathCloze | undefined => {
+export const mathClozeOf = (
+    clozes: MathCloze[],
+    answer: string | undefined,
+): MathCloze | undefined => {
     const index = answer === undefined || answer === null ? null : KEYED_EXACT.exec(answer)?.[1];
     return index === null || index === undefined ? undefined : clozes[Number(index)];
 };
 
-/** A hint with an unescaped `^` or `_`, or a command such as `\frac`, is TeX; anything else is plain text. */
-const isTex = (hint: string): boolean => /(^|[^\\])(\\\\)*[_^]|\\[A-Za-z]/.test(hint);
-
 const placeholder = (hint: string): string => {
     const shown = hint.trim();
     if (shown === "") return "[\\ldots]";
-    return isTex(shown) ? `[${shown}]` : `[\\text{${shown}}]`;
+    return isTexHint(shown) ? `[${shown}]` : `[\\text{${shown}}]`;
 };
-
-/**
- * The body cut at its own `&` and `\\` (with any `[length]` after it): marks at brace depth 0 and
- * outside a nested `\begin…\end`. Odd entries are the marks; issue #50.
- */
-function splitAtAlignment(body: string): string[] {
-    const parts: string[] = [];
-    let depth = 0;
-    let envs = 0;
-    let from = 0;
-    for (let i = 0; i < body.length; i++) {
-        const char = body[i];
-        if (char === "{") depth++;
-        else if (char === "}") depth--;
-        else if (char === "\\") {
-            const name = /^\\(begin|end)(?![A-Za-z])/.exec(body.slice(i));
-            if (name) envs += name[1] === "begin" ? 1 : -1;
-            if (body[i + 1] !== "\\" || depth !== 0 || envs !== 0) {
-                i++;
-                continue;
-            }
-            const spacing = /^\\\\\s*\[[^\]]*\]/.exec(body.slice(i));
-            const end = i + (spacing ? spacing[0].length : 2);
-            parts.push(body.slice(from, i), body.slice(i, end));
-            from = end;
-            i = end - 1;
-        } else if (char === "&" && depth === 0 && envs === 0) {
-            parts.push(body.slice(from, i), "&");
-            from = i + 1;
-        }
-    }
-    parts.push(body.slice(from));
-    return parts;
-}
 
 const colored = (colour: string, body: string): string =>
     splitAtAlignment(body)
@@ -226,7 +193,7 @@ export class MathClozeFormatter implements IClozeFormatter {
         hint: string,
         inMath: (cloze: MathCloze) => string,
     ): string {
-        const cloze = clozeOf(this.clozes, answer);
+        const cloze = mathClozeOf(this.clozes, answer);
         if (!cloze) return this.inner[how](answer, hint);
         if (cloze.inMath) return inMath(cloze);
         return this.inner[how](cloze.answer, cloze.hint.trim() || undefined);
@@ -241,17 +208,17 @@ export interface MadeClozeNote {
 }
 
 /** Tokenised text with its macros, math masked or not, and the patterns that read it. */
-function prepare(
+export function prepareMathClozes(
     text: string,
     patterns: string[],
     maskTheMath: boolean,
-): { crafter: ClozeCrafter; text: string; clozes: MathCloze[]; restore: (s: string) => string } {
+): { patterns: string[]; text: string; clozes: MathCloze[]; restore: (s: string) => string } {
     const { text: tokenized, clozes } = tokenizeMathClozes(text);
     const { masked, restore } = maskTheMath
         ? maskMath(tokenized, MATH_CLOZE_TOKEN)
         : { masked: tokenized, restore: (s: string) => s };
     const all = clozes.length > 0 ? [...patterns, MATH_CLOZE_PATTERN] : patterns;
-    return { crafter: new ClozeCrafter(all), text: masked, clozes, restore };
+    return { patterns: all, text: masked, clozes, restore };
 }
 
 export function createClozeNote(
@@ -267,9 +234,9 @@ export function createClozeNote(
             render: (s) => s,
         };
     }
-    const made = prepare(text, patterns, true);
+    const made = prepareMathClozes(text, patterns, true);
     return {
-        note: made.crafter.createClozeNote(made.text),
+        note: new ClozeCrafter(made.patterns).createClozeNote(made.text),
         formatter: new MathClozeFormatter(formatter, made.clozes),
         render: (side) => restoreMathClozes(made.restore(side), made.clozes),
     };
@@ -288,8 +255,8 @@ function signatures(
     maskTheMath: boolean,
     marks: Mark[],
 ): string[] | null {
-    const made = prepare(text, patterns, maskTheMath);
-    const note = made.crafter.createClozeNote(made.text);
+    const made = prepareMathClozes(text, patterns, maskTheMath);
+    const note = new ClozeCrafter(made.patterns).createClozeNote(made.text);
     if (!note) return null;
     const mark =
         (how: string) =>

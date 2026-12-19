@@ -6,6 +6,273 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const tr: IBaseLocale = {
     // Tekrar ekranı ve deste listesi
+    SMART_STUDY: "Akıllı çalışma",
+    SMART_REPAIR: "Kartları iyileştir",
+    SMART_HANDOFF: "Tamamlanmamış sınavı aktar",
+    SMART_SHARE: "Deste paketini paylaş veya içe aktar",
+    SMART_PDF: "PDF’den kart oluştur",
+    SMART_TUTOR: "Çalışma asistanı",
+    SMART_CONFIDENCE: "Güven",
+    SMART_SURE: "Eminim",
+    SMART_UNSURE: "Emin değilim",
+
+    SMART_PLAN_LOADING: "Kartlar ve son sonuçlar okunuyor…",
+    SMART_PLAN_MINUTES: "Dakika",
+    SMART_PLAN_EXAM_DATE: "Sınav tarihi (isteğe bağlı)",
+    SMART_PLAN_BACKUP_OPEN: "Yardımcı uygulamadaki ilerleme yedeğini aç",
+    SMART_PLAN_BACKUP_USE: "Studio yedeğini kullan…",
+    SMART_PLAN_BACKUP_CLEAR: "Yedeği görünümden kaldır",
+    SMART_PLAN_CONCEPTS: "Kavramlar",
+    SMART_PLAN_SEARCH: "Kavram ara",
+    SMART_PLAN_HOW: "Plan nasıl çalışır?",
+    SMART_PLAN_EVIDENCE:
+        "Hatırlama oranı için son 30 günde her çalışma gününde her kartın ilk tekrarı kullanılır. Kontrollerde son 50 sınavda ve seçilen yedekte yanıtlanan her farklı soru bir kez sayılır. Kendi değerlendirdiğiniz sorular hariç tutulur. Bu göstergeler çalışmanıza yön verir, sınav puanınızı tahmin etmez.",
+    SMART_PLAN_GROUPS:
+        "Notlardaki başlıklar kartları gruplar. Kavramları adlarıyla bağlamak için not özelliklerinde fs-concept ve fs-prerequisites değerlerini ayarlayın. İlgili notlar mevcut Obsidian bağlantılarına dayanır. Yardımcı uygulamaların yedekleri yalnızca kasadaki kavram adlarıyla tam ve benzersiz eşleşme olduğunda kullanılır. Veriler yalnızca bu pencere açıkken bellekte kalır.",
+    SMART_PLAN_CHECK_TITLE: "Kontrol · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Bu kavram için uygun sınav sorusu yok.",
+    SMART_PLAN_EXAM_FAILED: "Sınav açılamadı.",
+    SMART_PLAN_NO_CONCEPTS: "Eşleşen kavram yok.",
+    SMART_PLAN_RECALL: "Hatırlama",
+    SMART_PLAN_FIRST: "İlk denemeler",
+    SMART_PLAN_MISSES: "Emin olunan yanlışlar",
+    SMART_PLAN_CHECK: "Kavramı sınayın",
+    SMART_PLAN_MOVED: "Kaynak not taşındı. Bu pencereyi yeniden açın.",
+    SMART_PLAN_PREREQUISITES: "Ön koşullar",
+    SMART_PLAN_RELATED: "İlgili notlar",
+    SMART_PLAN_ALL_DECKS: "Bu kavramı bulmak için tüm desteler gösteriliyor.",
+    SMART_PLAN_MORE: "Daha fazla göster",
+    SMART_PLAN_MATCHED:
+        "Yedekteki ${total} yanıtın ${matched} tanesi kasadaki kavramlarla eşleşti.",
+    SMART_PLAN_SKIPPED: "Eşleşmesi belirsiz olduğu için atlanan kart sayısı · ${count}.",
+    SMART_PLAN_CROSS_DECK: "Sonuçlara aynı kavramı içeren diğer desteler de dahildir.",
+    SMART_PLAN_INVALID:
+        "1 ile 1.440 arasında tam dakika ve bugün veya daha sonraki bir tarih seçin.",
+    SMART_PLAN_SUMMARY: "Süresi gelen ${due} · Yeni ${newCount} · Yaklaşık ${minutes} dk.",
+    SMART_PLAN_START: "Tekrarı başlat",
+    SMART_PLAN_REVIEW_FAILED: "Tekrar başlatılamadı.",
+    SMART_PLAN_PACE: "Görülmemiş ${unseen} · Sınava kadar günde ${pace} yeni kart hedefleyin.",
+    SMART_PLAN_SHORTFALL:
+        "Bu plan bugünkü hedefin gerisinde kalıyor. Süreyi, günlük sınırları ve ilişkili kart ayarlarını kontrol edin.",
+    SMART_PLAN_LEFT:
+        "Tekrar zamanı gelmiş ${count} kart bu oturumun dışında kaldı. Tarihleri değişmez.",
+    SMART_PLAN_TIMED: "Son yanıt sürelerine göre tahmin edildi.",
+    SMART_PLAN_UNTIMED: "Yanıt başına 10 saniye üzerinden tahmin edildi.",
+    SMART_PLAN_NOTE:
+        "Öğrenme tekrarları ek süre gerektirebilir. Tekrarlar çalışma takvimini günceller.",
+    SMART_PLAN_LARGE: "En fazla 25 MB boyutunda bir yedek seçin.",
+    SMART_PLAN_EMPTY: "Bu yedekte tamamlanmış yanıt yok.",
+    SMART_PLAN_BACKUP_ERROR: "Yedek okunamadı. Geçerli bir sürüm 1 JSON yedeği seçin.",
+    SMART_PLAN_FAILED: "Plan hazırlanamadı. Kasayı kontrol edip bu pencereyi yeniden açın.",
+    SMART_PLAN_MISCONCEPTION: "Olası bir kavram yanılgısını kontrol edin",
+    SMART_PLAN_DIFFERENT: "Farklı bir soru deneyin",
+    SMART_PLAN_SOURCE: "Kaynağı tekrar inceleyin",
+    SMART_PLAN_FIRST_TRY: "İlk kez sınayın",
+    SMART_PLAN_LATER: "Başka bir gün tekrar sınayın",
+    SMART_PLAN_DELAYED: "Bir gün arayla farklı sorular doğru yanıtlandı",
+    SMART_PLAN_WEAK: "Pekiştirilmesi gereken bir kavramın ön koşulu · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "1–${total} aralığında en fazla ${limit} ardışık sayfa seçin.",
+    STUDY_HELP_PDF_OCR:
+        "${page}. sayfada okunabilir metin yok. Başka bir aralık seçin veya önce optik karakter tanıma (OCR) işlemini çalıştırın.",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Metin çok uzun. Daha az sayfa seçin.",
+    STUDY_HELP_PDF_PAGE: "Sayfa ${page}",
+    STUDY_HELP_PDF_SIZE: "Bu PDF 100 MB sınırını aşıyor. Önce daha küçük bir bölüm çıkarın.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Kapağı 1. sayfa sayarak en fazla ${limit} ardışık sayfa seçin. Metin bu cihazda çıkarılır. Yapay zekâya bir şey göndermeden önce metni kontrol edin.",
+    STUDY_HELP_PDF_FIRST: "İlk sayfa",
+    STUDY_HELP_PDF_LAST: "Son sayfa",
+    STUDY_HELP_PDF_PREVIEW: "Metni önizle",
+    STUDY_HELP_PDF_INVALID:
+        "1. sayfadan veya daha sonraki bir sayfadan başlayarak 1–${limit} ardışık sayfa seçin.",
+    STUDY_HELP_PDF_READING: "Sayfalar okunuyor…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "PDF okunamadı. Dosyanın açıldığından ve parola koruması olmadığından emin olun.",
+    STUDY_HELP_PDF_REVIEW:
+        "Çıkarılan metni, özellikle formülleri ve sütunları kontrol edin. “${generate}” düğmesi bu metni ve talimatlarınızı gönderir. PDF cihazınızda kalır.",
+    STUDY_HELP_PDF_NOTE:
+        "Onayladığınız kartlar PDF ile aynı klasörde yeni bir nota eklenir. Not, seçtiğiniz ilk sayfaya bağlantı içerir.",
+    STUDY_HELP_AI_CHANGED: "Yapay zekâ ayarları değişti. Göndermeden önce hedefi kontrol edin.",
+    STUDY_HELP_EXPLAIN: "Yanıtı açıkla",
+    STUDY_HELP_CONTRAST: "Benzer kavramları karşılaştır",
+    STUDY_HELP_PRACTISE: "Yeni bir senaryoyla alıştırma yap",
+    STUDY_HELP_IMPROVE: "Bu kartı iyileştir",
+    STUDY_HELP_SETUP:
+        "Çalışma asistanını kullanmadan önce “${settings}” bölümünde bir sağlayıcı ayarlayın.",
+    STUDY_HELP_DESTINATION:
+        "“${ask}” düğmesine bastığınızda ${provider} · ${model} hedefine yalnızca aşağıdaki metin ve seçtiğiniz görev gönderilir. Buradaki düzenlemeler kartı değiştirmez.",
+    STUDY_HELP_FOCUS: "Nerede zorlandınız? (isteğe bağlı)",
+    STUDY_HELP_TASK: "Asistanın görevi",
+    STUDY_HELP_ASK: "Sor",
+    STUDY_HELP_BOTH: "Hem soruyu hem de yanıtı girin.",
+    STUDY_HELP_WAIT: "Yanıt bekleniyor…",
+    STUDY_HELP_SOLUTION: "Adım adım çözümü göster",
+    STUDY_HELP_CHECK:
+        "Açıklamaları kaynağınızla karşılaştırın. Kart puanlanmaz ve tekrar tarihi değişmez.",
+    STUDY_HELP_TUTOR_CHANGED:
+        "Yapay zekâ ayarları değişti. Hedefi kontrol etmek için asistanı yeniden açın.",
+    STUDY_HELP_TRUNCATED: "Yanıt yarıda kesildi.",
+    STUDY_HELP_CHECKING: "Kartlar kontrol ediliyor…",
+    STUDY_HELP_HISTORY: "Geçmişin bir bölümü okunamadı. Bazı öneriler eksik olabilir.",
+    STUDY_HELP_RETRY:
+        "Kartlar kontrol edilemedi. Tekrar denemek için “Kartları iyileştir” penceresini yeniden açın.",
+    STUDY_HELP_SUMMARY:
+        "Öneriler kartlarınıza, son 30 gündeki tekrarlarınıza ve son sınavlarınızdan en fazla ${limit} tanesine dayanır. Otomatik değişiklik yapılmaz.",
+    STUDY_HELP_EMPTY: "Şu anda iyileştirme önerisi yok.",
+    STUDY_HELP_FILTER: "Önerileri filtrele",
+    STUDY_HELP_ALL: "Tüm öneriler (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} / ${total}",
+    STUDY_HELP_COMPARE: "Kaynakları karşılaştır",
+    STUDY_HELP_REVIEW: "Kaynağı incele",
+    STUDY_HELP_OPEN_ERROR: "Kaynak not açılamadı. Notun taşınıp taşınmadığını kontrol edin.",
+    STUDY_HELP_CONFLICT: "Farklı yanıtlar",
+    STUDY_HELP_CONFUSION: "Tekrarlanan yanlış yanıtlar",
+    STUDY_HELP_MISSED: "Zor kartlar",
+    STUDY_HELP_DUPLICATE: "Olası kopyalar",
+    STUDY_HELP_SPLIT: "Uzun yanıtlar",
+    STUDY_HELP_ITEMS: "Yanıttaki listede ${count} madde var.",
+    STUDY_HELP_CHARACTERS: "Yanıt ${count} karakter uzunluğunda.",
+    STUDY_HELP_ITEM_ADVICE:
+        "Her madde için ayrı bir soru oluşturmayı deneyin. İlk listeyi özet olarak saklayın.",
+    STUDY_HELP_LONG_ADVICE:
+        "Kartın arkasında tek bir bilgi bırakıp açıklamayı nota taşımayı deneyin.",
+    STUDY_HELP_REPEATED: "${count} sınavda “${answer}” şeklinde yanlış yanıt verdiniz.",
+    STUDY_HELP_CONTRAST_ADVICE: "Bir karşılaştırma sorusu ekleyin. Hangi ipucu bu yanıtı eliyor?",
+    STUDY_HELP_AGAIN: "30 gün içinde ${count} tekrarda “${again}” seçildi.",
+    STUDY_HELP_LEECH: "İnatçı kart olarak işaretlendi.",
+    STUDY_HELP_CUE:
+        "Bu kavramı diğerlerinden ayıran bir ipucu ekleyin veya önce temelindeki kavramı çalışın.",
+    STUDY_HELP_MATCH: "Hem soru hem de yanıt aynı.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Kopyalardan birini kullanımdan kaldırmadan önce iki kaynağı da kontrol edin. Kartların tekrar geçmişleri farklı olabilir.",
+    STUDY_HELP_DIFFERENT: "Bu kartlarda aynı soru soruluyor ancak arka yüzler farklı.",
+    STUDY_HELP_CONTEXT_ADVICE: "Yanıtları karşılaştırın ve her soruya eksik bağlamı ekleyin.",
+
+    STUDY_SHARE_RECEIVE: "Bu cihazda al",
+    STUDY_SHARE_EMPTY: "Henüz bu cihaza aktarım yok.",
+    STUDY_SHARE_FILE: "Aktarım dosyası",
+    STUDY_SHARE_PREVIEW: "Aktarımı önizle",
+    STUDY_SHARE_SEND: "Bir kopya gönder",
+    STUDY_SHARE_FIRST: "İlerlemeyi kaydetmek için önce tamamlanmamış sınavı kapatın.",
+    STUDY_SHARE_PRIVATE:
+        "Yalnızca özel bir kasa kullanın. Dosyada başlık, seçimler ve yazdığınız yanıtlar düz metin olarak saklanır. Kod hedefi belirler ancak dosyayı şifrelemez. Yalnızca tek bir cihazda devam edin ve aktarımdan sonra dosyayı silin.",
+    STUDY_SHARE_PAUSED: "Duraklatılan sınav",
+    STUDY_SHARE_OTHER: "Diğer cihazın kodu",
+    STUDY_SHARE_SAVE: "Aktarımı kasaya kaydet",
+    STUDY_SHARE_ENTER: "Diğer cihazınızın kodunu girin.",
+    STUDY_SHARE_CHANGED: "Bu deneme değişti. Aktarım penceresini yeniden açın.",
+    STUDY_SHARE_LARGE: "Bu aktarım 2 MB sınırını aşıyor.",
+    STUDY_SHARE_UNTIMED: "Süre sınırı yok",
+    STUDY_SHARE_COPY:
+        "Bu cihazda yapay zekâ ile değerlendirme kapalı bir kopya oluşturulur. Aslı diğer cihazda kalır. İki kopyayı birden teslim etmeyin.",
+    STUDY_SHARE_RESULTS: "İçe aktar ve sonuçları gör",
+    STUDY_SHARE_RESUME: "İçe aktar ve devam et",
+    STUDY_SHARE_SUBMITTED: "Bu sınav zaten teslim edildi.",
+    STUDY_SHARE_STALE: "Aktarım değişti. Yeniden önizleyin.",
+    STUDY_SHARE_NEWER: "Daha yeni bir aktarım var. En sonuncuyu açın.",
+    STUDY_SHARE_LOAD: "Notlarınız ve kayıtlı sınavlarınız yüklenemedi.",
+    STUDY_SHARE_DEVICE:
+        "Bu cihazın kodu ${device}. Devam etmeden önce kasanızın eşitlenmesini bekleyin. Sınav süresi işlemeye devam eder.",
+    STUDY_SHARE_SAVED:
+        "${path} kaydedildi. Eşitlemeden sonra diğer cihazınızda aynı komutu çalıştırın.",
+    STUDY_SHARE_STATUS: "${total} sorudan ${answered} tanesi yanıtlandı · Kayıt zamanı ${date}",
+    STUDY_SHARE_DEADLINE: "Son teslim zamanı ${date}",
+    STUDY_SHARE_ENTER_VALID: "Diğer cihazınızda gösterilen kodu girin.",
+    STUDY_SHARE_INVALID_EXAM: "Sınav aktarımı geçersiz veya eksik.",
+    STUDY_SHARE_WRONG_DEVICE: "Bu aktarım başka bir cihaza ait.",
+    STUDY_SHARE_EXAM_TITLE: "Aktarılan sınav",
+    STUDY_SHARE_MISSING_CARD:
+        "Bir kart eksik, birden çok kartla eşleşiyor veya değişmiş. Notlarınızı eşitleyip tekrar deneyin.",
+    STUDY_SHARE_CONTENTS:
+        "Paketler bir ad ve tek satırlık sorular ile yanıtlar içerir. Çift yönlü kartlar iki soruya dönüşür. Özel tekrar verileri, bağlantılar, medya, özel biçimler ve askıya alınmış kartlar dahil edilmez.",
+    STUDY_SHARE_IMPORT: "Paketi içe aktar",
+    STUDY_SHARE_PACK_FILE: "Deste paketi dosyası",
+    STUDY_SHARE_PREVIEW_IMPORT: "İçe aktarmayı önizle",
+    STUDY_SHARE_EXPORT: "Desteyi ve alt destelerini dışa aktar",
+    STUDY_SHARE_NO_DECK: "Henüz dışa aktarılacak deste yok.",
+    STUDY_SHARE_DECK: "Dışa aktarılacak deste",
+    STUDY_SHARE_CHOOSE: "Deste seçin",
+    STUDY_SHARE_PUBLIC: "Herkese açık paket adı",
+    STUDY_SHARE_PREVIEW_EXPORT: "Dışa aktarmayı önizle",
+    STUDY_SHARE_SELECT: "Paylaşmak istediğiniz desteyi seçin.",
+    STUDY_SHARE_REVIEW: "Tüm soruları ve yanıtları kontrol et",
+    STUDY_SHARE_REDUCE: "Daha küçük bir deste seçin. Paket sınırı 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Paketi kasaya kaydet",
+    STUDY_SHARE_DECK_CHANGED: "Deste değişti. Yeniden önizleyin.",
+    STUDY_SHARE_PACK_LIMIT: "Bu paket 2 MB sınırını aşıyor.",
+    STUDY_SHARE_CREATE: "Yeni not oluştur",
+    STUDY_SHARE_PACK_CHANGED: "Paket veya kasa değişti. Yeniden önizleyin.",
+    STUDY_SHARE_DECK_LOAD: "Desteleriniz yüklenemedi.",
+    STUDY_SHARE_PLACE:
+        "Bu kasada herhangi bir yere bir ${suffix} dosyası yerleştirip komutu yeniden açın.",
+    STUDY_SHARE_COUNT: "${count} kart. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Kaynak ${deck} ve alt desteleri. Desteklenmeyen veya yinelenen ${skipped} kart atlandı. Özel metin olup olmadığını kontrol edin. Dosya kasanızda kalır ve diğer cihazlarla eşitlenebilir.",
+    STUDY_SHARE_PACK_SAVED: "Paket ${path} konumuna kaydedildi",
+    STUDY_SHARE_DUPLICATES:
+        "Yinelenen ${skipped} kart atlandı. ${path} tekrar geçmişi olmadan oluşturulacak.",
+    STUDY_SHARE_ANKI: "Bu deste Anki’ye bağlı. Kartlar otomatik olarak eşitlenebilir.",
+    STUDY_SHARE_IMPORTED: "${count} kart ${path} konumuna aktarıldı",
+    STUDY_SHARE_NAME:
+        "Paket adında en fazla 50 harf, rakam, boşluk, kısa çizgi veya alt çizgi kullanın.",
+    STUDY_SHARE_EMPTY_PACK: "Bu destede uygun düz metin kartı yok.",
+    STUDY_SHARE_MAX_CARDS: "En fazla 1.000 kart içeren daha küçük bir deste seçin.",
+    STUDY_SHARE_OVERSIZE: "Bu deste paketi çok büyük.",
+    STUDY_SHARE_INVALID_PACK: "Deste paketi geçersiz veya sürüm desteklenmiyor.",
+    STUDY_SHARE_ALL_DUPLICATES: "Bu paketteki tüm kartlar zaten kasanızda.",
+    STUDY_SHARE_TAG: "Önce ayarlardan bir kart etiketi seçin.",
+    STUDY_SHARE_PLAIN: "${number} numaralı kart düz metin biçiminde bir soru ve yanıt içermiyor.",
+    STUDY_SHARE_WRITE: "${number} numaralı kart yazılamıyor. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Aktarım yolu geçersiz.",
+    STUDY_SHARE_EXISTS: "Hedef zaten var. Değişiklik yapılmadı.",
+    STUDY_SHARE_INVALID_JSON: "Aktarım dosyası geçersiz. JSON biçimini kontrol edin.",
+    STUDY_SHARE_FAILED: "Aktarım tamamlanamadı.",
+    STUDY_SHARE_ALREADY_HERE:
+        "Aynı başlangıç saatine sahip bir sınav burada zaten açık veya kayıtlı.",
+
+    ANKI_PROGRESS_EXPORT: "Tekrar ilerlemesini dahil et",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Yalnızca kişisel kullanım içindir. Desteklenen kartların tekrar tarihlerini ve özel yanıt geçmişinizi içerir. Deste paylaşırken bu seçeneği kapalı tutun.",
+    ANKI_PROGRESS_INCLUDED:
+        "Dahil edilenler · Tekrar tarihleri ${schedules} · Önceki yanıtlar ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "Kart durumu, resim maskeleri veya kart kimlikleri güvenli biçimde eşleştirilemediği için ${cards} ilerleme bilgisi olmadan dışa aktarıldı.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Atlanan geçmiş kaydı sayısı: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "${cards} için FSRS-7’nin %90 hatırlama olasılığındaki kararlılık değeri ve zorluk değeri korunur. İki bellek izi dışa aktarılmaz.",
+    ANKI_PROGRESS_IMPORT: "Tekrar ilerlemesini içe aktar",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Uyumlu tekrar tarihlerini, bayrakları, askıya alınan kartları ve önceki yanıtları önizleyin. Mevcut kartlar değişmez.",
+    ANKI_PROGRESS_PREVIEW: "İçe aktarmayı önizle",
+    ANKI_PROGRESS_VERIFIED:
+        "Doğrulandı · Tekrar tarihleri ${schedules} · Önceki yanıtlar ${reviews} · Askıdaki kartlar ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Önceki bir içe aktarma işlemi yarıda kaldı. Devam ederseniz kayıtlı yanıtlar doğrulanacak ve eksik tekrarlar bu paketten geri yüklenecek.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "${path} için tekrar geçmişini içe aktarma işlemine güvenle devam edilemiyor. Orijinal paketi, deste notunu ve içe aktarma ayarlarını kontrol edin. Tüm yanıtları doğrulayana kadar yedeğinizi saklayın.",
+    ANKI_PROGRESS_READY:
+        "İçe aktarmaya hazır · Tekrar tarihleri ${schedules} · Önceki yanıtlar ${reviews} · Askıdaki kartlar ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "${cards} için bellek veya kolaylık değerleri tahmin edildi. Tekrar tarihleri korunur.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Planı veya şablonu desteklenmeyen ${cards} için yalnızca içerik içe aktarılır. Öğrenme aşamasındaki veya filtrelenmiş destelerdeki kartlar da buna dahildir.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Atlanan geçmiş kaydı sayısı (elle eklenmiş, geçersiz veya desteklenmeyen): ${count}",
+    ANKI_PROGRESS_TITLE: "İçe aktarmayı gözden geçir",
+    ANKI_PROGRESS_NOTES: "${decks} içinde ${notes}",
+    ANKI_PROGRESS_BACKUP:
+        "Henüz hiçbir dosya değişmedi. İçe aktarmadan önce kasanızı yedekleyin. Medya dosyaları içe aktarma sırasında kontrol edilir.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "İçe aktarma ${path} konumunda durdu. Bu nota yeni kart ekleme işlemi geri alındı. Hatayı giderip aynı paket ve ayarlarla yeniden deneyin.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "${path} için tekrar geçmişi eksik olabilir. Yeniden denemeden önce içe aktarma öncesindeki yedeğinizi geri yükleyin. Doğrudan yeniden denerseniz önceden eklenmiş kartlar atlanır.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Tekrar günlüğü için geçerli bir klasör seçin.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "${path} konumunda beklenmeyen bir tekrar günlüğü bulundu.",
+    ANKI_PROGRESS_CONFLICT: "${path} konumundaki tekrar geçmişinde çakışma var.",
+    ANKI_PROGRESS_VERIFY_LOG: "${path} konumundaki tekrar geçmişi doğrulanamadı.",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "İçe aktarma doğrulanamadı. ${path} konumundaki deste notunu kontrol edin.",
+
     CRAM_MODE: "Tümünü yoğun tekrar et",
     REVIEW_MODE: "Zamanlanmış",
     DECKS: "Desteler",
@@ -309,6 +576,32 @@ const tr: IBaseLocale = {
         "Geçerli parametreleriniz geçmişinize zaten aynı ölçüde ya da daha iyi uyuyor, bu yüzden uygulanacak bir şey yok.",
     OPTIMIZER_APPLY: "Uygula",
     OPTIMIZER_ERROR: "Optimizasyon başarısız oldu: ${reason}",
+    CALIBRATION_TITLE: "FSRS-7 hatırlama olasılığı kalibrasyonu",
+    CALIBRATION_DESCRIPTION:
+        "Tüm destelerde hatırlama olasılığını bu cihazda kalibre etmek için en az ${min} tekrar gerekir. Her tekrar, aynı karta verilen bir önceki yanıttan en az 12 saat sonra yapılmış olmalıdır. Sonuç, tekrarların en güncel %20’lik bölümüyle sınanır.",
+    CALIBRATION_DEFAULT: "Varsayılan hatırlama eğrisi",
+    CALIBRATION_PERSONAL: "Kişisel hatırlama eğrinizin üssü (${factor})",
+    CALIBRATION_CHECK: "Hatırlama oranımı kontrol et",
+    CALIBRATION_RESET: "Kalibrasyonu sıfırla",
+    CALIBRATION_FSRS6_TITLE: "FSRS-6 parametreleri",
+    CALIBRATION_FSRS6_DESC: "Aşağıdaki optimizasyon yalnızca FSRS-6 kullanan kartları etkiler.",
+    CALIBRATION_RUNNING: "FSRS-7 hatırlama tahminleri sonraki tekrarlarla karşılaştırılıyor…",
+    CALIBRATION_SPARSE:
+        "Gereken ${min} tekrarın ${count} tanesi bulundu. Yalnızca önceki yanıttan en az 12 saat sonra yapılan tekrarlar sayılır. Tekrar etmeye devam edin ve daha sonra yeniden deneyin.",
+    CALIBRATION_UNBALANCED:
+        "Güvenilir bir karşılaştırma için hem önceki hem de sonraki tekrarlarda daha fazla farklı kart, tarih, doğru yanıt veya hata gerekir.",
+    CALIBRATION_SUMMARY:
+        "Kalibrasyon için önceki ${training} tekrar, sonucu sınamak için sonraki ${heldOut} tekrar kullanıldı.",
+    CALIBRATION_OBSERVED:
+        "Sonraki tekrarlarda hatırlama oranınız ${observed} oldu. Geçerli eğrinin ortalama tahmini ${current}, önerilen eğrininki ise ${proposed} oldu.",
+    CALIBRATION_LOSS:
+        "Log kaybı (düşük olması daha iyi) · Geçerli ${current} · Önerilen ${proposed} · Varsayılan ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "Sonraki tekrarlarda belirgin bir iyileşme görülmedi. Ayarlarınız değişmedi.",
+    CALIBRATION_SHORTER:
+        "Hatırlama eğrisinin üssünü ${from} değerinden ${to} değerine değiştirmek genellikle tüm destelerde gelecekteki FSRS-7 tekrar aralıklarını kısaltır. Mevcut vade tarihleri değişmez.",
+    CALIBRATION_LONGER:
+        "Hatırlama eğrisinin üssünü ${from} değerinden ${to} değerine değiştirmek genellikle tüm destelerde gelecekteki FSRS-7 tekrar aralıklarını uzatır. Mevcut vade tarihleri değişmez.",
     EXPORT_REVLOG_CSV: "FSRS optimize edici için tekrar günlüğünü dışa aktar (CSV)",
     EXPORT_REVLOG_DONE: "${count} tekrar, ${path} konumuna aktarıldı.",
     EXPORT_REVLOG_EMPTY: "Dışa aktarılacak tekrar geçmişi henüz yok.",
@@ -513,7 +806,7 @@ const tr: IBaseLocale = {
     ANKI_EXPORT_CMD: "Kartları Anki'ye dışa aktar",
     ANKI_IMPORT_TITLE: "Anki destesini içe aktar",
     ANKI_IMPORT_DESC:
-        "Bir Anki paketinin (.apkg, .colpkg) ya da bir metin dosyasının (.txt, .csv, .tsv) notlarını kartlar olarak kasanıza getirin. Tekrar zamanlamaları içe aktarılmaz.",
+        "Bir Anki paketinin (.apkg, .colpkg) ya da bir metin dosyasının (.txt, .csv, .tsv) notlarını kartlar olarak kasanıza getirin.",
     ANKI_IMPORT_FILE: "Dosya",
     ANKI_IMPORT_FILE_DESC: "Bu cihazdan bir dosya seçin.",
     ANKI_IMPORT_CHOOSE_FILE: "Dosya seç",
@@ -547,6 +840,8 @@ const tr: IBaseLocale = {
     ANKI_IMPORT_RESULT: "${decks} içinde ${cards} içe aktarıldı.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "${decks} içinde ${cards} içe aktarıldı (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} atlandı, zaten içe aktarılmıştı.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "Ön yüzdeki bir kod satırı kart ayırıcıyla aynı olduğu için ${skipped} atlandı.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} atlandı, çünkü ön yüzü yok, arka yüzü yok ya da boşluk doldurması bozuk.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Pakette yok, bu yüzden dışarıda bırakıldı: ${names}",
@@ -586,8 +881,7 @@ const tr: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Dosyada içe aktarılacak not yok.",
     ANKI_IMPORT_ERR_FAILED: "İçe aktarma başarısız oldu: ${detail}",
     ANKI_EXPORT_TITLE: "Kartları Anki'ye dışa aktar",
-    ANKI_EXPORT_DESC:
-        "Kartlarınızı Anki'nin içe aktarabileceği bir dosya olarak kaydedin. Tekrar zamanlamaları dışa aktarılmaz.",
+    ANKI_EXPORT_DESC: "Kartlarınızı Anki'nin içe aktarabileceği bir dosya olarak kaydedin.",
     ANKI_EXPORT_SCOPE: "Desteler",
     ANKI_EXPORT_SCOPE_ALL: "Tüm desteler",
     ANKI_EXPORT_FORMAT: "Biçim",
@@ -1436,7 +1730,7 @@ const tr: IBaseLocale = {
         "Her kart vade tarihini korur. Bir kartı bir sonraki yanıtlayışınızda zamanlaması SM-2 biçiminde yazılır ve FSRS bellek verileri silinir.",
     SETTINGS_SCHEDULING_VERSION_NAME: "FSRS sürümü",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 varsayılan parametrelerini kullanır. Özel parametreler ve Optimize, FSRS-6 için geçerlidir.",
+        "“Parametreleri optimize et” seçeneğiyle FSRS-7 için hatırlama olasılığını kalibre edebilir veya FSRS-6 ağırlıklarını ayarlayabilirsiniz. Özel parametreler FSRS-6 için geçerlidir.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "FSRS-7'ye geçilsin mi?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "FSRS-6'ya geçilsin mi?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1450,6 +1744,8 @@ const tr: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "FSRS'yi kendi tekrarlarınıza uyarlar. En az ${count} tekrar gerekir.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "FSRS parametreleri güncellendi.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "FSRS-7 kalibrasyonu sıfırlandı.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "FSRS-7 kalibrasyonu uygulandı.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "Gelişmiş FSRS",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Varsayılan",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Özel",

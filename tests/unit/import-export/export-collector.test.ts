@@ -3,7 +3,11 @@
  */
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
 import { CURLY_CLOZE_PATTERN } from "src/import-export/anki-cloze";
-import { ankiDeckName, collectExportNotes } from "src/import-export/export-collector";
+import {
+    ankiDeckName,
+    collectExportGuids,
+    collectExportNotes,
+} from "src/import-export/export-collector";
 import { formatGuidComment } from "src/import-export/guid-comment";
 import { setLocale } from "src/lang/translate";
 
@@ -64,6 +68,14 @@ describe("collectExportNotes", () => {
         );
         const { notes } = await collectExportNotes(deck, settings);
         expect(notes.map((note) => note.front).sort()).toEqual(["Q1", "Q2"]);
+    });
+
+    test("a stored Anki identity belongs to one question even in two decks", async () => {
+        const root = await deckFromText(
+            `#flashcards/A #flashcards/B\n\nCapital::Madrid\n${formatGuidComment("cw-123abc")}\n`,
+            settings,
+        );
+        expect(await collectExportGuids(root, settings)).toEqual(new Set(["cw-123abc"]));
     });
 
     test("exports notes with the Anki guid an import left, and gives others a stable id", async () => {

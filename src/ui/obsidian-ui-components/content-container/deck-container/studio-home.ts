@@ -29,6 +29,7 @@ export interface HomeActions {
     openStatistics: () => void;
     openSettings: () => void;
     /** Opens the exam setup. Absent: no "Take an exam" row. */
+    openSmart?: () => void;
     openExams?: () => void;
     learnerName: string;
 }
@@ -148,6 +149,14 @@ export function renderStudioHome(
         );
     });
 
+    if (actions.openSmart) {
+        const button = container.createEl("button", {
+            cls: "fs-smart-launch",
+            text: t("SMART_STUDY"),
+            attr: { type: "button" },
+        });
+        button.addEventListener("click", actions.openSmart);
+    }
     // Exams
     const openExams = actions.openExams;
     if (openExams !== undefined) {

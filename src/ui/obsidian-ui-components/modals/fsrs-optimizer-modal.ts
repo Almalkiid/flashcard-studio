@@ -3,6 +3,12 @@ import { default_w as defaultWeights } from "ts-fsrs";
 
 import { t } from "src/lang/translate";
 import { parseFsrsSteps, parseFsrsWeights } from "src/scheduling/fsrs/fsrs-settings";
+import { calibrationOf } from "src/scheduling/fsrs7/calibration";
+import {
+    calibrateFsrs7,
+    CalibrationResult,
+    MIN_CALIBRATION_REVIEWS,
+} from "src/scheduling/fsrs7/fit-calibration";
 import { FitMetrics } from "src/scheduling/optimizer/evaluate";
 import {
     MIN_REVIEWS_TO_OPTIMIZE,
@@ -43,6 +49,7 @@ export class FsrsOptimizerModal extends Modal {
         app: App,
         private plugin: FlashcardStudioPlugin,
         private apply: (weights: number[]) => Promise<void>,
+        private applyCalibration?: (factor: number) => Promise<void>,
     ) {
         super(app);
     }
@@ -63,6 +70,8 @@ export class FsrsOptimizerModal extends Modal {
         const { contentEl } = this;
         contentEl.empty();
 
+        if (this.applyCalibration && this.plugin.dataManager.data.settings.fsrsVersion === 7)
+            this.renderCalibrationForm();
         new Setting(contentEl)
             .setName(t("OPTIMIZER_DECK_FILTER"))
             .setDesc(t("OPTIMIZER_DECK_FILTER_DESC"))
@@ -78,6 +87,134 @@ export class FsrsOptimizerModal extends Modal {
                 .setClass("fs-optimizer-run")
                 .onClick(() => void this.run()),
         );
+    }
+
+    private renderCalibrationForm(): void {
+        const { contentEl } = this;
+        const current = calibrationOf(this.plugin.dataManager.data.settings.fsrs7Calibration);
+        contentEl.createEl("h3", { text: t("CALIBRATION_TITLE") });
+        contentEl.createEl("p", {
+            text: t("CALIBRATION_DESCRIPTION", { min: MIN_CALIBRATION_REVIEWS }),
+        });
+        const row = new Setting(contentEl)
+            .setName(
+                current === 1
+                    ? t("CALIBRATION_DEFAULT")
+                    : t("CALIBRATION_PERSONAL", { factor: current.toFixed(2) }),
+            )
+            .addButton((button) =>
+                button
+                    .setButtonText(t("CALIBRATION_CHECK"))
+                    .setCta()
+                    .setClass("fs-calibration-run")
+                    .onClick(() => void this.runCalibration(current)),
+            );
+        if (current !== 1) {
+            row.addButton((button) =>
+                button
+                    .setButtonText(t("CALIBRATION_RESET"))
+                    .setClass("fs-calibration-reset")
+                    .onClick(() => this.saveCalibration(button, 1)),
+            );
+        }
+        contentEl.createEl("h3", { text: t("CALIBRATION_FSRS6_TITLE") });
+        contentEl.createEl("p", {
+            text: t("CALIBRATION_FSRS6_DESC"),
+        });
+    }
+
+    private async saveCalibration(button: ButtonComponent, factor: number): Promise<void> {
+        if (this.closed || !this.applyCalibration) return;
+        button.setDisabled(true);
+        await this.applyCalibration(factor);
+        this.close();
+    }
+
+    private async runCalibration(current: number): Promise<void> {
+        if (this.running) return;
+        this.running = true;
+        try {
+            this.showMessage(t("OPTIMIZER_LOADING"));
+            const entries = await this.plugin.dataManager.reviewLog.readAll();
+            if (this.closed) return;
+            this.showMessage(t("CALIBRATION_RUNNING"));
+            await letScreenPaint();
+            if (this.closed) return;
+            const result = await calibrateFsrs7(entries, current, async () => {
+                await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+                return !this.closed;
+            });
+            if (result && !this.closed) this.renderCalibration(result);
+        } catch (error) {
+            if (this.closed) return;
+            this.showMessage(
+                t("OPTIMIZER_ERROR", {
+                    reason: error instanceof Error ? error.message : String(error),
+                }),
+                "fs-optimizer-error",
+            );
+            this.addCloseButton();
+        } finally {
+            this.running = false;
+        }
+    }
+
+    private renderCalibration(result: CalibrationResult): void {
+        if (result.status !== "tested") {
+            this.showMessage(
+                result.status === "sparse"
+                    ? t("CALIBRATION_SPARSE", { count: result.count, min: MIN_CALIBRATION_REVIEWS })
+                    : t("CALIBRATION_UNBALANCED"),
+                "fs-optimizer-too-few",
+            );
+            this.addCloseButton();
+            return;
+        }
+        this.showMessage(
+            t("CALIBRATION_SUMMARY", { training: result.training, heldOut: result.heldOut }),
+            "fs-optimizer-summary",
+        );
+        const { contentEl } = this;
+        const percent = (value: number) => (100 * value).toFixed(1) + "%";
+        contentEl.createEl("p", {
+            text: t("CALIBRATION_OBSERVED", {
+                observed: percent(result.observed),
+                current: percent(result.currentMean),
+                proposed: percent(result.candidateMean),
+            }),
+        });
+        contentEl.createEl("p", {
+            text: t("CALIBRATION_LOSS", {
+                current: result.currentLoss.toFixed(4),
+                proposed: result.candidateLoss.toFixed(4),
+                baseline: result.defaultLoss.toFixed(4),
+            }),
+        });
+        if (!result.recommended) {
+            contentEl.createEl("p", {
+                text: t("CALIBRATION_UNCHANGED"),
+            });
+            this.addCloseButton();
+            return;
+        }
+        contentEl.createEl("p", {
+            text: t(
+                result.candidate > result.current ? "CALIBRATION_SHORTER" : "CALIBRATION_LONGER",
+                {
+                    from: result.current.toFixed(2),
+                    to: result.candidate.toFixed(2),
+                },
+            ),
+        });
+        new Setting(contentEl)
+            .addButton((button) =>
+                button
+                    .setButtonText(t("OPTIMIZER_APPLY"))
+                    .setCta()
+                    .setClass("fs-calibration-apply")
+                    .onClick(() => this.saveCalibration(button, result.candidate)),
+            )
+            .addButton(this.cancelButton);
     }
 
     private showMessage(text: string, cls = "fs-optimizer-message"): void {

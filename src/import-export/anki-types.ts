@@ -1,3 +1,5 @@
+import type { StudyData } from "src/import-export/anki-progress";
+
 /**
  * How a note maps to cards. Anki has many note types, but only these shapes matter when the content is written as
  * flashcard Markdown.
@@ -24,6 +26,10 @@ export interface AnkiNote {
     /** Raw field contents (HTML), in the order of `fieldNames`. */
     fields: string[];
     tags: string[];
+    /** Template/cloze numbers for duplicate detection even when no history is requested. */
+    cardOrdinals?: number[];
+    /** Present only for an opt-in migration from a package. */
+    study?: StudyData;
 }
 
 /** Problems the user can act on: a file that is not an Anki package, a newer format, an empty file. */

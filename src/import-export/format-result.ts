@@ -69,10 +69,18 @@ export function summariseImport(
             }),
         );
     }
-    if (result.skipped > 0) {
+    const dividers = result.skippedDividers ?? 0;
+    if (dividers > 0) {
+        details.push(
+            t("ANKI_IMPORT_DIVIDER_SKIPPED", {
+                skipped: countOf(dividers, "ANKI_UNIT_CARDS"),
+            }),
+        );
+    }
+    if (result.skipped > dividers) {
         details.push(
             t("ANKI_IMPORT_RESULT_SKIPPED", {
-                skipped: countOf(result.skipped, "ANKI_UNIT_CARDS"),
+                skipped: countOf(result.skipped - dividers, "ANKI_UNIT_CARDS"),
             }),
         );
     }

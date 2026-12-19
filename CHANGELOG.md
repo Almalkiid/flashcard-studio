@@ -4,8 +4,23 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ## Unreleased
 
+### Added
+
+- [Smart study](docs/docs/smart-study.md) plans reviews from a time budget, optional exam date and concept evidence. It includes confidence checks, prerequisites, local Studio backup reading and card repair.
+- Optional FSRS-7 recall calibration, typed numeric answers, a tutor for revealed cards and card generation from selected PDF pages.
+- Optional personal progress in Anki packages, plain-text deck packs and explicit transfer of unfinished exams.
+
 ### Fixed
 
+- Preserve supported inline and matrix math clozes through Anki package conversion, including spacing after edits and math inside lists and callouts.
+- Check for duplicate cards during import and verify timed-out writes before saving Anki review history. Keep literal card dividers from changing the question or its direction.
+- Keep FSRS-7 recall calibration separate from the stability saved for FSRS-6.
+- Keep siblings hidden when reopening Smart study, allow due learning steps to return and count copies of the same exam prompt once per concept.
+- Stop shared deck imports when the vault would ignore the new note.
+- Resume unfinished Anki review history after closing the app during import. The preview flags the interrupted import before restoring missing answers.
+- Count identical multiple-choice questions once per topic across local exams and Test Prep Studio backups when checking delayed recall.
+- Verify questions, schedules and card IDs before resuming an interrupted import. Check the final deck note after saving history and keep cloze cards readable if a later deck fails.
+- Keep sibling cards hidden for the correct day when a study session crosses the daily reset.
 - Changing the Anki sync settings, or turning the plugin off and on, while a sync was running could start a second sync alongside it and add a card to Anki twice. Syncs now always run one at a time, also while the open Anki profile is being linked.
 - Turning the Anki sync off no longer makes one more sync when one was waiting.
 

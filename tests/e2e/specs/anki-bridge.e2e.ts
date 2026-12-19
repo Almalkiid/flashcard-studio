@@ -466,10 +466,10 @@ describe("anki bridge", function () {
             "Plants make food by {{c1::photosynthesis}} in the {{c2::chloroplast}}.",
         );
 
-        // Importing the export into the same folder finds every Anki note again: only the 4 new ones are cards
+        // The four cards written in Obsidian have no Anki comments, but are already here too.
         const again = await importVaultFile(file);
-        expect(again).toContain("Imported 4 cards");
-        expect(again).toContain("5 duplicates skipped, already imported.");
+        expect(again).toContain("Imported 0 cards in 0 decks.");
+        expect(again).toContain("9 duplicates skipped, already imported.");
     });
 
     it("exports one deck as a text file in Anki's format", async function () {

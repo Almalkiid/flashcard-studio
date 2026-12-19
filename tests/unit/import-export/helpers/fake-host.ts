@@ -1,4 +1,8 @@
+import { Deck } from "src/data/decks/deck";
+import { DEFAULT_SETTINGS } from "src/data/settings-model";
 import { ImportHost } from "src/import-export/anki-importer";
+
+import { deckFromText } from "./deck-from-text";
 
 /** An in-memory vault for the importer: notes and binary files by path. */
 export class FakeHost implements ImportHost {
@@ -7,6 +11,14 @@ export class FakeHost implements ImportHost {
     folders = new Set<string>();
     /** Every write, in order, to check what was done and in which order. */
     log: string[] = [];
+
+    constructor(private readonly settings = DEFAULT_SETTINGS) {}
+
+    async getExportSource() {
+        const root = new Deck("Root", null);
+        for (const [path, text] of this.texts) await deckFromText(text, this.settings, path, root);
+        return { root, settings: this.settings };
+    }
 
     async exists(path: string): Promise<boolean> {
         return this.texts.has(path) || this.binaries.has(path) || this.folders.has(path);

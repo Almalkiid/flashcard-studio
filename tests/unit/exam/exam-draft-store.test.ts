@@ -1,6 +1,7 @@
 import { ExamAnswer, ExamCardInput, ExamSetup, pickExamQuestions } from "src/exam/exam";
 import { draftText, makeDraft } from "src/exam/exam-draft";
 import {
+    acceptExamDraft,
     discardExamDraft,
     markExamGone,
     markExamLive,
@@ -282,5 +283,36 @@ describe("moving the drafts out of the plugin's data", () => {
             }),
         ).toBe(false);
         log.mockRestore();
+    });
+});
+
+describe("accepting a transfer", () => {
+    test("rejects live, saved and concurrently accepted attempts without replacing progress", async () => {
+        const { plugin, writes } = fakePlugin();
+        const draft = draftAt(99000, 99999);
+        markExamLive(draft.id);
+        try {
+            await expect(acceptExamDraft(plugin, draft)).rejects.toThrow("already");
+        } finally {
+            markExamGone(draft.id);
+        }
+        const first = acceptExamDraft(plugin, draft);
+        const second = acceptExamDraft(plugin, draftAt(99000, 100002, { chosen: [1] }));
+        await first;
+        await expect(second).rejects.toThrow("already");
+        expect(writes).toHaveLength(1);
+        expect((await unfinishedExams(plugin))[0].answers).toEqual(draft.answers);
+    });
+
+    test("a failed transfer can be retried, and cannot overwrite a pending local change", async () => {
+        const { plugin, behaviour } = fakePlugin();
+        const draft = draftAt(13400, 15000);
+        behaviour.failWrites = 1;
+        await expect(acceptExamDraft(plugin, draft)).rejects.toThrow("disk full");
+        await acceptExamDraft(plugin, draft);
+        const writing = writeExamDraft(plugin, draftAt(15500, 16000, { flagged: true }));
+        await expect(acceptExamDraft(plugin, draftAt(15500, 16800))).rejects.toThrow("already");
+        await writing;
+        expect((await unfinishedExams(plugin))[0].answers[0].flagged).toBe(true);
     });
 });

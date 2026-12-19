@@ -13,6 +13,7 @@ import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { hasAnkiCloze } from "src/import-export/anki-cloze";
+import type { ExportProgress } from "src/import-export/anki-export-progress";
 import { ANKI_DECK_SEPARATOR } from "src/import-export/anki-types";
 import { BLANK_LINE_IN_CARD } from "src/import-export/card-builder";
 import { convertClozesToAnki } from "src/import-export/export-cloze";
@@ -20,6 +21,7 @@ import { decodeGuid } from "src/import-export/guid-comment";
 import en from "src/lang/en-strings";
 import { fillParameters } from "src/lang/translate";
 import { imagePathOf, occlusionSourceOf, parseOcclusionBlock } from "src/occlusion/occlusion-block";
+import { ReviewItemState } from "src/scheduling/schedule/review-item";
 import { cyrb53 } from "src/utils/hash";
 
 export type ExportKind = "basic" | "reversed" | "cloze";
@@ -37,6 +39,8 @@ export interface ExportNote {
     guid: string;
     /** The note the card is in, which the files it embeds are found from. */
     sourcePath: string;
+    /** Opt in when building a personal package. Never included in a text export. */
+    progress?: ExportProgress[];
 }
 
 export interface Collected {
@@ -136,7 +140,7 @@ export function questionSides(
         return null;
     }
     if (type === CardType.Cloze) {
-        const converted = convertClozesToAnki(text, settings.clozePatterns);
+        const converted = convertClozesToAnki(text, settings.clozePatterns, settings.latexClozes);
         if (converted === null) return null;
         const parts = splitClozeExtra(converted.trim());
         sides.push({ kind: "cloze", front: parts.text, back: parts.extra });
@@ -165,6 +169,25 @@ interface QuestionEntry {
     imported: { guid: string; guidLine: number } | null;
 }
 
+/** A mixed prose/math cloze could already be exported before math macros were supported.
+ * Keep the old identity for Anki to find that note, while rendering all its deletions now.
+ * A math-only card that used to be skipped has no previous identity to preserve. */
+function generatedGuid(
+    entry: QuestionEntry,
+    side: QuestionEntry["sides"][number],
+    settings: StudioSettings,
+): string {
+    let { front, back } = side;
+    if (side.kind === "cloze" && settings.latexClozes) {
+        const text = entry.question.questionText.actualQuestion;
+        if (text.includes("$") || text.includes("\\cloze")) {
+            const legacy = convertClozesToAnki(text, settings.clozePatterns, false);
+            if (legacy !== null) ({ text: front, extra: back } = splitClozeExtra(legacy.trim()));
+        }
+    }
+    return "cw-" + cyrb53([entry.deckName, side.kind, front, back].join("\u001f"));
+}
+
 /**
  * The questions of a deck hierarchy (and its subdecks) as notes to write, each question once, in the order of the deck
  * hierarchy, and in each deck in the order of their notes and lines. The part of the export that linked cards share.
@@ -172,6 +195,7 @@ interface QuestionEntry {
  * @param occlusion - What to do with an image occlusion block: `export` makes a basic note of each mask, `skip` leaves
  *                    the block out as not synced.
  * @param include - Decks to leave out, by their Anki name (none left out when not given).
+ * @param perDeck - Include shared questions once per deck when checking all possible export identities.
  * @returns The questions, and the ones Anki cannot show (an image cloze, a cloze that cannot be read, a skipped occlusion).
  */
 async function readQuestionEntries(
@@ -179,6 +203,7 @@ async function readQuestionEntries(
     settings: StudioSettings,
     occlusion: "export" | "skip",
     include: (deckName: string) => boolean = () => true,
+    perDeck = false,
 ): Promise<{ entries: QuestionEntry[]; skipped: NotSynced[] }> {
     const entries: QuestionEntry[] = [];
     const skipped: NotSynced[] = [];
@@ -188,6 +213,7 @@ async function readQuestionEntries(
     for (const deck of root.toDeckArray()) {
         const deckName = ankiDeckName(deck.getTopicPath().path, settings.flashcardTags);
         if (!include(deckName)) continue;
+        if (perDeck) seenQuestions.clear();
         const questions: Question[] = [];
         for (const item of [...deck.newReviewItems, ...deck.dueReviewItems]) {
             if (!(item instanceof Card) || seenQuestions.has(item.question)) continue;
@@ -228,6 +254,41 @@ async function readQuestionEntries(
     return { entries, skipped };
 }
 
+/** Each repeated card in a deck needs its own stable Anki identity. */
+function exportGuid(
+    entry: QuestionEntry,
+    side: QuestionEntry["sides"][number],
+    settings: StudioSettings,
+    seen: Set<string>,
+): string {
+    const base = entry.imported?.guid ?? generatedGuid(entry, side, settings);
+    let guid = base;
+    for (let repeat = 2; seen.has(guid); repeat++) guid = `${base}-${repeat}`;
+    seen.add(guid);
+    return guid;
+}
+
+/** A question in two decks is exported only once, but either deck can be selected
+ * alone. Recognise both possible identities without changing normal export order. */
+export async function collectExportGuids(
+    root: Deck,
+    settings: StudioSettings,
+): Promise<Set<string>> {
+    const { entries } = await readQuestionEntries(root, settings, "export", undefined, true);
+    const guids = new Set<string>();
+    const linked = new Set<Question>();
+    for (const entry of entries) {
+        // A stored Anki GUID is independent of deck selection. A second placement
+        // of the same question must not claim the GUID of a second copy.
+        if (entry.imported) {
+            if (linked.has(entry.question)) continue;
+            linked.add(entry.question);
+        }
+        for (const side of entry.sides) exportGuid(entry, side, settings, guids);
+    }
+    return guids;
+}
+
 /**
  * Reads the flashcards of a deck hierarchy (and its subdecks) as notes to export. A question with several cards, such
  * as a reversed card or a cloze, is one note. Notes come in the order of the deck hierarchy, and in each deck in the order of
@@ -235,20 +296,34 @@ async function readQuestionEntries(
  *
  * @param root - The deck to export: the root of the tree for everything, or one deck of it.
  */
-export async function collectExportNotes(root: Deck, settings: StudioSettings): Promise<Collected> {
+export async function collectExportNotes(
+    root: Deck,
+    settings: StudioSettings,
+    withProgress = false,
+): Promise<Collected> {
     const { entries, skipped } = await readQuestionEntries(root, settings, "export");
     const collected: Collected = { notes: [], skipped: skipped.length };
     const seenGuids = new Set<string>();
+    const shared = new Set<string>();
+    if (withProgress) {
+        // A copy outside the selected deck can carry the same id. Never attach its private log.
+        let vault = root;
+        while (vault.parent) vault = vault.parent;
+        const seen = new Set<string>();
+        for (const card of new Set(
+            vault.getFlattenedReviewItemArray(ReviewItemState.AnyItem, true),
+        )) {
+            if (!card.meta?.id) continue;
+            if (seen.has(card.meta.id)) shared.add(card.meta.id);
+            seen.add(card.meta.id);
+        }
+    }
 
-    for (const { question, deckName, sides, path, imported } of entries) {
-        for (const { kind, front, back } of sides) {
-            // Cards made in Obsidian get an id from their content, so that exporting them again gives the same note
-            let guid =
-                imported?.guid ?? "cw-" + cyrb53([deckName, kind, front, back].join("\u001f"));
-            // Two notes of one guid would be one note in Anki: the same card twice in a deck gets a number
-            const baseGuid = guid;
-            for (let repeat = 2; seenGuids.has(guid); repeat++) guid = `${baseGuid}-${repeat}`;
-            seenGuids.add(guid);
+    for (const entry of entries) {
+        const { question, deckName, sides, path } = entry;
+        for (const side of sides) {
+            const { kind, front, back } = side;
+            const guid = exportGuid(entry, side, settings, seenGuids);
 
             collected.notes.push({
                 deck: deckName,
@@ -258,6 +333,16 @@ export async function collectExportNotes(root: Deck, settings: StudioSettings): 
                 tags: ankiTagsOf(question.note.file.getAllTagsFromCache(), settings),
                 guid,
                 sourcePath: path,
+                ...(withProgress &&
+                question.questionType !== CardType.ImageOcclusion &&
+                !question.cards.some((card) => shared.has(card.meta.id))
+                    ? {
+                          progress: question.cards.map((card) => ({
+                              meta: card.meta,
+                              schedule: card.scheduleInfo,
+                          })),
+                      }
+                    : {}),
             });
         }
     }

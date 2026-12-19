@@ -3,6 +3,8 @@
  * covers what cards use: bold, italic, strikethrough, highlight, inline code and code blocks, lists, headings,
  * quotes, links, images and other embedded files, line breaks, and LaTeX. Anything else is written as text.
  */
+import { renderMathClozes } from "src/import-export/anki-cloze";
+import { findMathSpans } from "src/math/math-spans";
 
 export interface HtmlContext {
     /**
@@ -74,17 +76,22 @@ function inlineToHtml(text: string, context: HtmlContext): string {
         return `${MARK_START}${kept.length - 1}${MARK_END}`;
     };
 
-    let result = text
+    // Follow the review parser's boundaries. An escaped dollar in a formula (e.g. \$20)
+    // must not split an Anki cloze across MathJax delimiters and leave an empty card.
+    let masked = "";
+    let from = 0;
+    for (const { start, end } of text.includes("$") ? findMathSpans(text) : []) {
+        const display = text.startsWith("$$", start);
+        const width = display ? 2 : 1;
+        const tex = escapeHtmlText(renderMathClozes(text.slice(start + width, end - width).trim()));
+        masked +=
+            text.slice(from, start) + keep(display ? "\\[" + tex + "\\]" : "\\(" + tex + "\\)");
+        from = end;
+    }
+    let result = (masked + text.slice(from))
         // Code, whose content is not Markdown
         .replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_match, _ticks, code: string) =>
             keep(`<code>${escapeHtmlText(code.trim())}</code>`),
-        )
-        // Math: `$$...$$` and `$...$` (which must not start or end at a space or be followed by a digit, like Obsidian)
-        .replace(/\$\$([\s\S]+?)\$\$/g, (_match, tex: string) =>
-            keep(`\\[${escapeHtmlText(tex.trim())}\\]`),
-        )
-        .replace(/\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, (_match, tex: string) =>
-            keep(`\\(${escapeHtmlText(tex)}\\)`),
         )
         // A backslash escape is the character itself, and must not take part in emphasis
         .replace(/\\([\\`*_{}[\]()#+\-.!|~=>$])/g, (_match, char: string) =>
@@ -154,17 +161,19 @@ function inlineToHtml(text: string, context: HtmlContext): string {
 interface ListItem {
     indent: number;
     ordered: boolean;
-    text: string;
+    lines: string[];
 }
 
-const LIST_LINE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+// A logical line can contain an entire display formula, including its own newlines.
+const LIST_LINE = /^([ \t]*)([-*+]|\d+[.)])[ \t]+([\s\S]*)$/;
 
 function listToHtml(items: ListItem[], context: HtmlContext): string {
     let html = "";
     const open: { indent: number; ordered: boolean }[] = [];
     const closeTo = (indent: number): void => {
         while (open.length > 0 && open[open.length - 1].indent > indent) {
-            const list = open.pop();
+            const list = open[open.length - 1];
+            open.pop();
             html += `</li></${list.ordered ? "ol" : "ul"}>`;
         }
     };
@@ -183,7 +192,7 @@ function listToHtml(items: ListItem[], context: HtmlContext): string {
             html += item.ordered ? "<ol>" : "<ul>";
             open.push({ indent: item.indent, ordered: item.ordered });
         }
-        html += `<li>${inlineToHtml(item.text, context)}`;
+        html += `<li>${item.lines.map((line) => inlineToHtml(line, context)).join("<br>")}`;
     }
     closeTo(-1);
     return html;
@@ -191,15 +200,33 @@ function listToHtml(items: ListItem[], context: HtmlContext): string {
 
 /** A callout's first line (`[!tip] Title`) becomes a bold title, the rest is a quote. */
 function calloutTitle(line: string): string {
-    const callout = /^\[!([\w-]+)\][+-]?\s*(.*)$/.exec(line);
+    const callout = /^\[!([\w-]+)\][+-]?[ \t]*([\s\S]*)$/.exec(line);
     if (callout === null) return line;
     const title = callout[2].trim() || callout[1];
     return `**${title}**`;
 }
 
+/** Keep multiline display math intact for inlineToHtml. Splitting a matrix here would turn its
+ * rows into HTML, drop backslashes and leave the dollar delimiters in the Anki field. */
+function markdownLines(source: string): string[] {
+    if (!source.includes("$$") || !source.includes("\n")) return source.split("\n");
+    const spans = findMathSpans(source);
+    const lines: string[] = [];
+    let from = 0;
+    let span = 0;
+    for (const { index } of source.matchAll(/\n/g)) {
+        while (span < spans.length && index >= spans[span].end) span++;
+        if (span < spans.length && index >= spans[span].start) continue;
+        lines.push(source.slice(from, index));
+        from = index + 1;
+    }
+    lines.push(source.slice(from));
+    return lines;
+}
+
 /** Converts the Markdown of a card, or of one side of it, to HTML. */
 export function markdownToHtml(markdown: string, context: HtmlContext): string {
-    const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+    const lines = markdownLines(markdown.replace(/\r\n?/g, "\n"));
     const blocks: string[] = [];
     let paragraph: string[] = [];
     // A blank line between two paragraphs is a blank line in the result
@@ -223,7 +250,7 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const fence = /^\s*(```|~~~)/.exec(line);
-
+        const heading = /^\s*(#{1,6})\s+(\S[\s\S]*)$/.exec(line);
         if (fence !== null) {
             endParagraph();
             const code: string[] = [];
@@ -231,9 +258,8 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
             while (i < lines.length && !lines[i].trimStart().startsWith(fence[1]))
                 code.push(lines[i++]);
             pushBlock(`<pre><code>${escapeHtmlText(code.join("\n"))}</code></pre>`);
-        } else if (/^\s*#{1,6}\s+\S/.test(line)) {
+        } else if (heading !== null) {
             endParagraph();
-            const heading = /^\s*(#{1,6})\s+(.*)$/.exec(line);
             pushBlock(
                 `<h${heading[1].length}>${inlineToHtml(heading[2], context)}</h${heading[1].length}>`,
             );
@@ -243,12 +269,26 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
         } else if (LIST_LINE.test(line)) {
             endParagraph();
             const items: ListItem[] = [];
-            for (; i < lines.length && LIST_LINE.test(lines[i]); i++) {
+            for (; i < lines.length; i++) {
                 const item = LIST_LINE.exec(lines[i]);
+                if (item === null) {
+                    // A display starting on an indented continuation belongs to the item.
+                    const last = items[items.length - 1];
+                    const indent = /^[ \t]*/.exec(lines[i])[0].replace(/\t/g, "    ").length;
+                    const body = lines[i].trimStart();
+                    if (
+                        indent <= last.indent ||
+                        !body.startsWith("$$") ||
+                        findMathSpans(body)[0]?.start !== 0
+                    )
+                        break;
+                    last.lines.push(body);
+                    continue;
+                }
                 items.push({
                     indent: item[1].replace(/\t/g, "    ").length,
                     ordered: /^\d/.test(item[2]),
-                    text: item[3],
+                    lines: [item[3]],
                 });
             }
             i--;
@@ -257,7 +297,9 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
             endParagraph();
             const quote: string[] = [];
             for (; i < lines.length && /^\s*>/.test(lines[i]); i++) {
-                quote.push(lines[i].replace(/^\s*>\s?/, ""));
+                // Remove exactly one quote marker from every physical row, including
+                // the closing $$ row. Recursion handles further quote levels.
+                quote.push(lines[i].replace(/^[ \t]*>[ \t]?/gm, ""));
             }
             i--;
             quote[0] = calloutTitle(quote[0]);

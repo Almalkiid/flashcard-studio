@@ -1,0 +1,51 @@
+.fs-repair-bar {
+    display: flex;
+    gap: var(--size-4-2);
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: var(--size-4-3);
+}
+
+.fs-repair-bar select {
+    max-width: 100%;
+    margin-inline-end: auto;
+}
+
+.fs-repair-summary,
+.fs-repair-bar span {
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+}
+
+.fs-repair-rows {
+    max-height: 55vh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.fs-repair-row,
+.fs-repair-source {
+    display: grid;
+    gap: var(--size-4-1);
+    border-top: 1px solid var(--background-modifier-border);
+    padding-block: var(--size-4-3);
+}
+
+.fs-repair-row summary {
+    color: var(--text-accent);
+    cursor: pointer;
+    width: fit-content;
+    padding-block: var(--size-4-1);
+}
+
+.fs-repair-source {
+    background: var(--background-secondary);
+    border-radius: var(--radius-m);
+    border: none;
+    margin-top: var(--size-4-1);
+    padding: var(--size-4-2);
+}
+
+.fs-repair-source button {
+    justify-self: start;
+}

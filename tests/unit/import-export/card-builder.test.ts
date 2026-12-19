@@ -164,6 +164,52 @@ describe("what buildCard writes is read back by the plugin's parser", () => {
         ]);
     });
 
+    test.each([
+        ["basic", "?", "??", CardType.MultiLineBasic],
+        ["reversed", "??", "?", CardType.MultiLineReversed],
+    ] as const)(
+        "literal divider lines preserve both sides and the direction of a %s card",
+        (kind, divider, opposite, expected) => {
+            const front = "Question\n" + divider + "\nmore";
+            const back = "A\n  " + opposite + "\nB";
+            const { type, sides } = roundTrip(kind, [front, back], "single");
+            expect(type).toBe(expected);
+            const rendered = (text: string) => text.replaceAll("&#63;", "?");
+            expect(sides.map(({ front, back }) => [rendered(front), rendered(back)])).toEqual(
+                kind === "basic"
+                    ? [[front, back]]
+                    : [
+                          [front, back],
+                          [back, front],
+                      ],
+            );
+        },
+    );
+
+    test("a custom divider is protected only on its own line outside fenced code", () => {
+        const separators = {
+            singleLine: "::",
+            singleLineReversed: ":::",
+            multiLine: "---",
+            multiLineReversed: "🔄",
+        };
+        const back = "a 🔄 b\n~~~\n🔄\n~~~\n🔄\ntail";
+        const text = markdown(buildCard("basic", ["Question", back], "multi", separators));
+        const [parsed] = parse(text, {
+            ...options,
+            multilineCardSeparator: "---",
+            multilineReversedCardSeparator: "🔄",
+        });
+        expect(parsed.cardType).toBe(CardType.MultiLineBasic);
+        expect(text).toBe("Question\n---\na 🔄 b\n~~~\n🔄\n~~~\n&#128260;\ntail");
+    });
+
+    test("skips an ambiguous question instead of splitting inside its code sample", () => {
+        expect(buildCard("basic", ["Code:\n```\n?\n```", "Answer"], "multi")).toEqual({
+            skipped: "ambiguous-divider",
+        });
+    });
+
     test("a front that has the separator is still one multi-line card", () => {
         const { type, sides } = roundTrip("basic", ["std::vector", "A"], "single");
         expect(type).toBe(CardType.MultiLineBasic);

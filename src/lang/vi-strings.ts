@@ -6,6 +6,265 @@ import type { IBaseLocale } from "src/lang/en-strings";
  */
 const vi: IBaseLocale = {
     // Màn hình ôn tập và danh sách bộ thẻ
+    SMART_STUDY: "Học thông minh",
+    SMART_REPAIR: "Cải thiện thẻ",
+    SMART_HANDOFF: "Chuyển bài thi chưa hoàn thành",
+    SMART_SHARE: "Chia sẻ hoặc nhập gói bộ thẻ",
+    SMART_PDF: "Tạo thẻ từ PDF",
+    SMART_TUTOR: "Gia sư học tập",
+    SMART_CONFIDENCE: "Độ tự tin",
+    SMART_SURE: "Chắc chắn",
+    SMART_UNSURE: "Chưa chắc",
+
+    SMART_PLAN_LOADING: "Đang đọc thẻ và kết quả gần đây…",
+    SMART_PLAN_MINUTES: "Số phút",
+    SMART_PLAN_EXAM_DATE: "Ngày thi (không bắt buộc)",
+    SMART_PLAN_BACKUP_OPEN: "Mở bản sao lưu tiến độ từ ứng dụng liên kết",
+    SMART_PLAN_BACKUP_USE: "Dùng bản sao lưu Studio…",
+    SMART_PLAN_BACKUP_CLEAR: "Bỏ chọn bản sao lưu",
+    SMART_PLAN_CONCEPTS: "Khái niệm",
+    SMART_PLAN_SEARCH: "Tìm khái niệm",
+    SMART_PLAN_HOW: "Cách hoạt động của kế hoạch",
+    SMART_PLAN_EVIDENCE:
+        "Khả năng nhớ được tính theo lần ôn đầu tiên của mỗi thẻ trong từng ngày học suốt 30 ngày qua. Mỗi câu hỏi đã trả lời trong 50 bài thi gần nhất và bản sao lưu đã chọn chỉ được tính một lần khi kiểm tra. Câu hỏi tự chấm không được tính. Các chỉ số này giúp bạn luyện tập và không dự đoán điểm thi.",
+    SMART_PLAN_GROUPS:
+        "Tiêu đề nhóm các thẻ trong từng ghi chú. Đặt fs-concept và fs-prerequisites trong thuộc tính ghi chú để liên kết các khái niệm theo tên. Ghi chú liên quan dựa trên các liên kết Obsidian hiện có. Bản sao lưu từ ứng dụng liên kết chỉ được liên kết khi tên khái niệm khớp chính xác và duy nhất trong toàn kho. Dữ liệu chỉ được giữ trong bộ nhớ khi cửa sổ này mở.",
+    SMART_PLAN_CHECK_TITLE: "Kiểm tra · ${concept}",
+    SMART_PLAN_NO_QUESTIONS: "Khái niệm này không có câu hỏi phù hợp để thi.",
+    SMART_PLAN_EXAM_FAILED: "Không thể mở bài thi.",
+    SMART_PLAN_NO_CONCEPTS: "Không có khái niệm phù hợp.",
+    SMART_PLAN_RECALL: "Khả năng nhớ",
+    SMART_PLAN_FIRST: "Lần thử đầu",
+    SMART_PLAN_MISSES: "Sai dù chắc chắn",
+    SMART_PLAN_CHECK: "Kiểm tra khái niệm",
+    SMART_PLAN_MOVED: "Ghi chú nguồn đã được di chuyển. Hãy mở lại cửa sổ này.",
+    SMART_PLAN_PREREQUISITES: "Kiến thức tiên quyết",
+    SMART_PLAN_RELATED: "Ghi chú liên quan",
+    SMART_PLAN_ALL_DECKS: "Đang hiện tất cả bộ thẻ để tìm khái niệm này.",
+    SMART_PLAN_MORE: "Hiện thêm",
+    SMART_PLAN_MATCHED:
+        "Có ${matched} trên ${total} câu trả lời trong bản sao lưu khớp với khái niệm trong kho.",
+    SMART_PLAN_SKIPPED: "Đã bỏ qua ${count} thẻ do không thể xác định rõ.",
+    SMART_PLAN_CROSS_DECK: "Kết quả bao gồm các bộ thẻ khác có cùng khái niệm.",
+    SMART_PLAN_INVALID: "Chọn số phút nguyên từ 1 đến 1.440 và ngày từ hôm nay trở đi.",
+    SMART_PLAN_SUMMARY: "Đến hạn ${due} · Mới ${newCount} · Khoảng ${minutes} phút",
+    SMART_PLAN_START: "Bắt đầu ôn",
+    SMART_PLAN_REVIEW_FAILED: "Không thể bắt đầu ôn.",
+    SMART_PLAN_PACE: "Chưa xem ${unseen} · Đặt mục tiêu ${pace} thẻ mới mỗi ngày trước kỳ thi.",
+    SMART_PLAN_SHORTFALL:
+        "Kế hoạch chưa đạt mục tiêu hôm nay. Hãy kiểm tra thời gian, giới hạn hằng ngày và cài đặt ẩn các thẻ liên quan.",
+    SMART_PLAN_LEFT:
+        "Có ${count} thẻ đến hạn ngoài phiên này. Ngày đến hạn của các thẻ đó vẫn giữ nguyên.",
+    SMART_PLAN_TIMED: "Ước tính dựa trên thời gian trả lời gần đây.",
+    SMART_PLAN_UNTIMED: "Ước tính 10 giây cho mỗi câu trả lời.",
+    SMART_PLAN_NOTE:
+        "Các lần lặp lại khi học có thể cần thêm thời gian. Việc ôn tập sẽ cập nhật lịch.",
+    SMART_PLAN_LARGE: "Chọn bản sao lưu có dung lượng tối đa 25 MB.",
+    SMART_PLAN_EMPTY: "Bản sao lưu này không có câu trả lời hoàn chỉnh.",
+    SMART_PLAN_BACKUP_ERROR:
+        "Không thể đọc bản sao lưu này. Chọn bản sao lưu JSON phiên bản 1 hợp lệ.",
+    SMART_PLAN_FAILED: "Không thể lập kế hoạch. Kiểm tra kho và mở lại cửa sổ này.",
+    SMART_PLAN_MISCONCEPTION: "Kiểm tra xem có hiểu sai không",
+    SMART_PLAN_DIFFERENT: "Thử câu hỏi khác",
+    SMART_PLAN_SOURCE: "Xem lại nguồn",
+    SMART_PLAN_FIRST_TRY: "Kiểm tra lần đầu",
+    SMART_PLAN_LATER: "Kiểm tra lại vào ngày khác",
+    SMART_PLAN_DELAYED: "Nhớ đúng qua các câu hỏi khác nhau cách nhau một ngày",
+    SMART_PLAN_WEAK: "Kiến thức tiên quyết cho khái niệm cần củng cố · ${advice}",
+
+    STUDY_HELP_PDF_RANGE: "Chọn tối đa ${limit} trang liên tiếp từ trang 1 đến trang ${total}.",
+    STUDY_HELP_PDF_OCR:
+        "Trang ${page} không có văn bản đọc được. Hãy chọn các trang khác hoặc chạy nhận dạng ký tự quang học (OCR) trước.",
+    STUDY_HELP_PDF_TEXT_LIMIT: "Văn bản quá dài. Hãy chọn ít trang hơn.",
+    STUDY_HELP_PDF_PAGE: "Trang ${page}",
+    STUDY_HELP_PDF_SIZE: "Tệp PDF này lớn hơn 100 MB. Hãy trích riêng một chương ngắn hơn trước.",
+    STUDY_HELP_PDF_INSTRUCTIONS:
+        "Chọn tối đa ${limit} trang liên tiếp, tính trang bìa là trang 1. Văn bản được trích xuất trên thiết bị này. Hãy kiểm tra trước khi gửi bất cứ nội dung nào cho AI.",
+    STUDY_HELP_PDF_FIRST: "Trang đầu",
+    STUDY_HELP_PDF_LAST: "Trang cuối",
+    STUDY_HELP_PDF_PREVIEW: "Xem trước văn bản",
+    STUDY_HELP_PDF_INVALID: "Chọn từ 1 đến ${limit} trang liên tiếp, bắt đầu từ trang 1 trở đi.",
+    STUDY_HELP_PDF_READING: "Đang đọc các trang…",
+    STUDY_HELP_PDF_READ_ERROR:
+        "Không đọc được tệp PDF này. Hãy kiểm tra xem tệp có mở được và có được bảo vệ bằng mật khẩu không.",
+    STUDY_HELP_PDF_REVIEW:
+        "Kiểm tra văn bản đã trích xuất, nhất là công thức và các cột. Khi bạn nhấn “${generate}”, văn bản này và chỉ dẫn của bạn sẽ được gửi đi. Tệp PDF vẫn ở trên thiết bị của bạn.",
+    STUDY_HELP_PDF_NOTE:
+        "Các thẻ đã duyệt sẽ được lưu trong một ghi chú mới cùng thư mục với tệp PDF, kèm liên kết đến trang đầu tiên đã chọn.",
+    STUDY_HELP_AI_CHANGED: "Cài đặt AI đã thay đổi. Hãy kiểm tra nơi nhận trước khi gửi.",
+    STUDY_HELP_EXPLAIN: "Giải thích đáp án",
+    STUDY_HELP_CONTRAST: "So sánh các khái niệm tương tự",
+    STUDY_HELP_PRACTISE: "Luyện tập với tình huống mới",
+    STUDY_HELP_IMPROVE: "Cải thiện thẻ này",
+    STUDY_HELP_SETUP: "Hãy thiết lập nhà cung cấp trong “${settings}” trước khi dùng gia sư.",
+    STUDY_HELP_DESTINATION:
+        "Khi bạn nhấn “${ask}”, chỉ văn bản bên dưới và nhiệm vụ đã chọn được gửi đến ${provider} · ${model}. Các chỉnh sửa ở đây không làm thay đổi thẻ.",
+    STUDY_HELP_FOCUS: "Bạn thấy khó ở điểm nào? (không bắt buộc)",
+    STUDY_HELP_TASK: "Nhiệm vụ của gia sư",
+    STUDY_HELP_ASK: "Hỏi",
+    STUDY_HELP_BOTH: "Hãy nhập cả câu hỏi và câu trả lời.",
+    STUDY_HELP_WAIT: "Đang chờ phản hồi…",
+    STUDY_HELP_SOLUTION: "Xem lời giải từng bước",
+    STUDY_HELP_CHECK:
+        "Đối chiếu lời giải thích với tài liệu gốc. Thẻ sẽ không bị chấm điểm hay thay đổi lịch ôn.",
+    STUDY_HELP_TUTOR_CHANGED: "Cài đặt AI đã thay đổi. Mở lại gia sư để kiểm tra nơi nhận.",
+    STUDY_HELP_TRUNCATED: "Phản hồi đã bị cắt ngắn.",
+    STUDY_HELP_CHECKING: "Đang kiểm tra thẻ…",
+    STUDY_HELP_HISTORY: "Không đọc được một phần lịch sử. Các gợi ý có thể thiếu sót.",
+    STUDY_HELP_RETRY: "Không kiểm tra được thẻ. Hãy mở lại “Cải thiện thẻ” để thử lại.",
+    STUDY_HELP_SUMMARY:
+        "Các gợi ý dựa trên thẻ của bạn, các lượt ôn trong 30 ngày qua và tối đa ${limit} bài thi gần đây. Không có nội dung nào được tự động chỉnh sửa.",
+    STUDY_HELP_EMPTY: "Hiện chưa có gợi ý cải thiện thẻ.",
+    STUDY_HELP_FILTER: "Lọc gợi ý",
+    STUDY_HELP_ALL: "Tất cả gợi ý (${count})",
+    STUDY_HELP_PAGE: "${first}–${last} trên ${total}",
+    STUDY_HELP_COMPARE: "So sánh nguồn",
+    STUDY_HELP_REVIEW: "Xem lại nguồn",
+    STUDY_HELP_OPEN_ERROR:
+        "Không mở được ghi chú gốc. Hãy kiểm tra xem ghi chú có bị di chuyển không.",
+    STUDY_HELP_CONFLICT: "Đáp án khác nhau",
+    STUDY_HELP_CONFUSION: "Câu trả lời sai lặp lại",
+    STUDY_HELP_MISSED: "Thẻ khó",
+    STUDY_HELP_DUPLICATE: "Có thể trùng lặp",
+    STUDY_HELP_SPLIT: "Đáp án dài",
+    STUDY_HELP_ITEMS: "Đáp án có danh sách gồm ${count} mục.",
+    STUDY_HELP_CHARACTERS: "Đáp án có ${count} ký tự.",
+    STUDY_HELP_ITEM_ADVICE: "Thử đặt câu hỏi riêng cho từng mục. Giữ lại danh sách gốc để tóm tắt.",
+    STUDY_HELP_LONG_ADVICE: "Thử chỉ giữ một ý ở mặt sau và chuyển lời giải thích vào ghi chú.",
+    STUDY_HELP_REPEATED: "Bạn đã trả lời sai “${answer}” trong ${count} bài thi.",
+    STUDY_HELP_CONTRAST_ADVICE: "Thêm câu hỏi so sánh. Dấu hiệu nào giúp loại trừ đáp án này?",
+    STUDY_HELP_AGAIN: "Bạn đã chọn “${again}” trong ${count} lượt ôn trong 30 ngày qua.",
+    STUDY_HELP_LEECH: "Đã đánh dấu là thẻ khó nhớ.",
+    STUDY_HELP_CUE: "Thêm gợi ý để phân biệt khái niệm này hoặc ôn trước kiến thức tiên quyết.",
+    STUDY_HELP_MATCH: "Cả câu hỏi lẫn đáp án đều trùng nhau.",
+    STUDY_HELP_HISTORY_ADVICE:
+        "Kiểm tra cả hai nguồn trước khi ngừng dùng một bản sao. Hai thẻ có thể có lịch sử ôn khác nhau.",
+    STUDY_HELP_DIFFERENT: "Những thẻ này có cùng câu hỏi nhưng nội dung ở mặt sau khác nhau.",
+    STUDY_HELP_CONTEXT_ADVICE: "So sánh các đáp án và bổ sung ngữ cảnh còn thiếu vào từng câu hỏi.",
+
+    STUDY_SHARE_RECEIVE: "Nhận trên thiết bị này",
+    STUDY_SHARE_EMPTY: "Chưa có tệp chuyển đến thiết bị này.",
+    STUDY_SHARE_FILE: "Tệp chuyển bài thi",
+    STUDY_SHARE_PREVIEW: "Xem trước bài thi chuyển đến",
+    STUDY_SHARE_SEND: "Gửi bản sao",
+    STUDY_SHARE_FIRST: "Trước tiên, hãy đóng bài thi chưa hoàn thành để lưu tiến độ.",
+    STUDY_SHARE_PRIVATE:
+        "Chỉ dùng kho riêng tư. Tệp chứa tiêu đề, các lựa chọn và câu trả lời đã nhập ở dạng văn bản thuần. Mã chỉ xác định thiết bị nhận, không mã hóa tệp. Chỉ làm tiếp trên một thiết bị và xóa tệp sau khi chuyển.",
+    STUDY_SHARE_PAUSED: "Bài thi đã tạm dừng",
+    STUDY_SHARE_OTHER: "Mã thiết bị kia",
+    STUDY_SHARE_SAVE: "Lưu tệp chuyển bài thi vào kho",
+    STUDY_SHARE_ENTER: "Nhập mã của thiết bị kia.",
+    STUDY_SHARE_CHANGED: "Bài làm đã thay đổi. Hãy mở lại hộp thoại chuyển bài thi.",
+    STUDY_SHARE_LARGE: "Tệp chuyển bài thi vượt quá 2 MB.",
+    STUDY_SHARE_UNTIMED: "Không giới hạn thời gian",
+    STUDY_SHARE_COPY:
+        "Bản sao trên thiết bị này sẽ tắt tính năng chấm điểm bằng AI. Bản gốc vẫn ở thiết bị kia. Đừng nộp cả hai bản.",
+    STUDY_SHARE_RESULTS: "Nhập và xem kết quả",
+    STUDY_SHARE_RESUME: "Nhập và làm tiếp",
+    STUDY_SHARE_SUBMITTED: "Bài thi này đã được nộp.",
+    STUDY_SHARE_STALE: "Tệp chuyển bài thi đã thay đổi. Hãy xem trước lại.",
+    STUDY_SHARE_NEWER: "Có tệp chuyển bài thi mới hơn. Hãy mở tệp mới nhất.",
+    STUDY_SHARE_LOAD: "Không thể tải ghi chú và bài thi đã lưu.",
+    STUDY_SHARE_DEVICE:
+        "Mã thiết bị này là ${device}. Hãy chờ kho đồng bộ xong rồi làm tiếp. Đồng hồ thi vẫn chạy.",
+    STUDY_SHARE_SAVED: "Đã lưu ${path}. Sau khi đồng bộ, hãy chạy cùng lệnh trên thiết bị kia.",
+    STUDY_SHARE_STATUS: "Đã trả lời ${answered}/${total} câu · Đã lưu lúc ${date}",
+    STUDY_SHARE_DEADLINE: "Hạn nộp ${date}",
+    STUDY_SHARE_ENTER_VALID: "Nhập mã hiển thị trên thiết bị kia.",
+    STUDY_SHARE_INVALID_EXAM: "Tệp chuyển bài thi không hợp lệ hoặc không đầy đủ.",
+    STUDY_SHARE_WRONG_DEVICE: "Tệp này dành cho thiết bị khác.",
+    STUDY_SHARE_EXAM_TITLE: "Bài thi đã chuyển",
+    STUDY_SHARE_MISSING_CARD:
+        "Có thẻ bị thiếu, không xác định được hoặc đã thay đổi. Hãy đồng bộ ghi chú và thử lại.",
+    STUDY_SHARE_CONTENTS:
+        "Gói gồm tên gói và các câu hỏi, câu trả lời trên một dòng. Thẻ hai chiều trở thành hai câu hỏi. Gói không chứa dữ liệu ôn tập riêng tư, liên kết, tệp đa phương tiện, định dạng đặc biệt hay thẻ tạm ngưng.",
+    STUDY_SHARE_IMPORT: "Nhập gói",
+    STUDY_SHARE_PACK_FILE: "Tệp gói bộ thẻ",
+    STUDY_SHARE_PREVIEW_IMPORT: "Xem trước khi nhập",
+    STUDY_SHARE_EXPORT: "Xuất bộ thẻ và các bộ thẻ con",
+    STUDY_SHARE_NO_DECK: "Chưa có bộ thẻ để xuất.",
+    STUDY_SHARE_DECK: "Bộ thẻ cần xuất",
+    STUDY_SHARE_CHOOSE: "Chọn bộ thẻ",
+    STUDY_SHARE_PUBLIC: "Tên công khai của gói",
+    STUDY_SHARE_PREVIEW_EXPORT: "Xem trước khi xuất",
+    STUDY_SHARE_SELECT: "Chọn bộ thẻ bạn muốn chia sẻ.",
+    STUDY_SHARE_REVIEW: "Xem lại toàn bộ câu hỏi và câu trả lời",
+    STUDY_SHARE_REDUCE: "Hãy chọn bộ thẻ nhỏ hơn. Mỗi gói tối đa 2 MB.",
+    STUDY_SHARE_SAVE_PACK: "Lưu gói vào kho",
+    STUDY_SHARE_DECK_CHANGED: "Bộ thẻ đã thay đổi. Hãy xem trước lại.",
+    STUDY_SHARE_PACK_LIMIT: "Gói này vượt quá 2 MB.",
+    STUDY_SHARE_CREATE: "Tạo ghi chú mới",
+    STUDY_SHARE_PACK_CHANGED: "Gói hoặc kho đã thay đổi. Hãy xem trước lại.",
+    STUDY_SHARE_DECK_LOAD: "Không thể tải các bộ thẻ.",
+    STUDY_SHARE_PLACE: "Đặt tệp ${suffix} ở bất kỳ đâu trong kho này rồi mở lại lệnh.",
+    STUDY_SHARE_COUNT: "${count} thẻ. ${message}",
+    STUDY_SHARE_SOURCE:
+        "Nguồn là ${deck}, bao gồm các bộ thẻ con. Đã bỏ qua ${skipped} thẻ trùng hoặc không được hỗ trợ. Hãy kiểm tra nội dung riêng tư. Tệp vẫn nằm trong kho và có thể đồng bộ sang thiết bị khác.",
+    STUDY_SHARE_PACK_SAVED: "Đã lưu gói vào ${path}",
+    STUDY_SHARE_DUPLICATES:
+        "Đã bỏ qua ${skipped} thẻ trùng. Tạo ${path} mà không kèm lịch sử ôn tập.",
+    STUDY_SHARE_ANKI: "Bộ thẻ này liên kết với Anki. Các thẻ có thể được đồng bộ tự động.",
+    STUDY_SHARE_IMPORTED: "Đã nhập ${count} thẻ vào ${path}",
+    STUDY_SHARE_NAME:
+        "Đặt tên gói tối đa 50 ký tự gồm chữ cái, chữ số, khoảng trắng, dấu gạch nối hoặc gạch dưới.",
+    STUDY_SHARE_EMPTY_PACK: "Bộ thẻ này không có thẻ văn bản thuần phù hợp.",
+    STUDY_SHARE_MAX_CARDS: "Hãy chọn bộ thẻ nhỏ hơn, tối đa 1.000 thẻ.",
+    STUDY_SHARE_OVERSIZE: "Gói bộ thẻ quá lớn.",
+    STUDY_SHARE_INVALID_PACK: "Gói bộ thẻ không hợp lệ hoặc phiên bản không được hỗ trợ.",
+    STUDY_SHARE_ALL_DUPLICATES: "Mọi thẻ trong gói đều đã có trong kho.",
+    STUDY_SHARE_TAG: "Trước tiên, hãy chọn thẻ gắn cho các thẻ ghi nhớ trong phần cài đặt.",
+    STUDY_SHARE_PLAIN: "Thẻ ${number} không phải là cặp câu hỏi và câu trả lời dạng văn bản thuần.",
+    STUDY_SHARE_WRITE: "Không thể ghi thẻ ${number}. ${reason}",
+    STUDY_SHARE_INVALID_PATH: "Đường dẫn chuyển tệp không hợp lệ.",
+    STUDY_SHARE_EXISTS: "Đích đã tồn tại. Không có thay đổi nào.",
+    STUDY_SHARE_INVALID_JSON: "Tệp chuyển không hợp lệ. Hãy kiểm tra định dạng JSON.",
+    STUDY_SHARE_FAILED: "Không thể hoàn tất việc chuyển tệp.",
+    STUDY_SHARE_ALREADY_HERE:
+        "Một bài thi bắt đầu cùng thời điểm đã được mở hoặc lưu trên thiết bị này.",
+
+    ANKI_PROGRESS_EXPORT: "Bao gồm tiến độ ôn tập",
+    ANKI_PROGRESS_EXPORT_DESC:
+        "Chỉ dành cho mục đích cá nhân. Bao gồm ngày đến hạn và lịch sử trả lời riêng tư của các thẻ được hỗ trợ. Hãy tắt tùy chọn này khi chia sẻ bộ thẻ.",
+    ANKI_PROGRESS_INCLUDED:
+        "Đã bao gồm · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews}",
+    ANKI_PROGRESS_EXPORT_UNSUPPORTED:
+        "Đã xuất ${cards} mà không kèm tiến độ vì không thể đối chiếu an toàn trạng thái, vùng che ảnh hoặc mã thẻ.",
+    ANKI_PROGRESS_EXPORT_OMITTED: "Số dòng lịch sử bị bỏ qua: ${count}",
+    ANKI_PROGRESS_TRACES:
+        "Với ${cards}, tệp xuất giữ độ ổn định của FSRS-7 ở mức xác suất nhớ 90% và độ khó, nhưng không bao gồm hai dấu vết trí nhớ.",
+    ANKI_PROGRESS_IMPORT: "Nhập tiến độ ôn tập",
+    ANKI_PROGRESS_IMPORT_DESC:
+        "Xem trước ngày đến hạn, cờ, trạng thái tạm dừng và câu trả lời trước đây có thể nhập. Các thẻ hiện có không thay đổi.",
+    ANKI_PROGRESS_PREVIEW: "Xem trước khi nhập",
+    ANKI_PROGRESS_VERIFIED:
+        "Đã xác minh · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews} · Thẻ tạm dừng ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Một lần nhập trước đó đã bị gián đoạn. Nếu bạn tiếp tục, các câu trả lời đã lưu sẽ được kiểm tra và các lượt ôn tập còn thiếu sẽ được khôi phục từ gói này.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Không thể tiếp tục nhập lịch sử ôn tập của ${path} một cách an toàn. Hãy kiểm tra gói gốc, ghi chú của bộ thẻ và cài đặt nhập. Giữ bản sao lưu cho đến khi bạn kiểm tra xong tất cả câu trả lời.",
+    ANKI_PROGRESS_READY:
+        "Sẵn sàng nhập · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews} · Thẻ tạm dừng ${suspended}",
+    ANKI_PROGRESS_ESTIMATED:
+        "Đã ước tính các thông số ghi nhớ hoặc độ dễ cho ${cards}. Ngày đến hạn được giữ nguyên.",
+    ANKI_PROGRESS_IMPORT_UNSUPPORTED:
+        "Chỉ nhập nội dung của ${cards} có lịch ôn hoặc mẫu không được hỗ trợ, bao gồm thẻ đang học hoặc nằm trong bộ thẻ đã lọc.",
+    ANKI_PROGRESS_IMPORT_OMITTED:
+        "Số dòng lịch sử bị bỏ qua (thủ công, không hợp lệ hoặc không được hỗ trợ): ${count}",
+    ANKI_PROGRESS_TITLE: "Kiểm tra trước khi nhập",
+    ANKI_PROGRESS_NOTES: "${notes} trong ${decks}",
+    ANKI_PROGRESS_BACKUP:
+        "Chưa có tệp nào thay đổi. Hãy sao lưu kho trước khi nhập. Các tệp đa phương tiện sẽ được kiểm tra trong quá trình nhập.",
+    ANKI_IMPORT_PROGRESS_RETRY:
+        "Quá trình nhập đã dừng tại ${path}. Thao tác thêm thẻ mới vào ghi chú này đã được hoàn tác. Hãy khắc phục lỗi rồi thử lại với cùng gói và cài đặt.",
+    ANKI_IMPORT_PROGRESS_INCOMPLETE:
+        "Lịch sử ôn tập của ${path} có thể chưa đầy đủ. Hãy khôi phục bản sao lưu đã tạo trước khi nhập rồi thử lại. Nếu thử lại như bình thường, các thẻ đã thêm sẽ bị bỏ qua.",
+    ANKI_PROGRESS_INVALID_FOLDER: "Chọn thư mục nhật ký ôn tập hợp lệ.",
+    ANKI_PROGRESS_UNEXPECTED_LOG: "Phát hiện nhật ký ôn tập không mong đợi tại ${path}",
+    ANKI_PROGRESS_CONFLICT: "Lịch sử ôn tập tại ${path} có dữ liệu xung đột.",
+    ANKI_PROGRESS_VERIFY_LOG: "Không thể xác minh lịch sử ôn tập tại ${path}",
+    ANKI_PROGRESS_VERIFY_NOTE:
+        "Không thể xác minh kết quả nhập. Hãy kiểm tra ghi chú của bộ thẻ tại ${path}.",
+
     CRAM_MODE: "Học dồn tất cả",
     REVIEW_MODE: "Theo lịch ôn",
     DECKS: "Bộ thẻ",
@@ -312,6 +571,32 @@ const vi: IBaseLocale = {
         "Các tham số hiện tại của bạn đã khớp với lịch sử tốt bằng hoặc hơn, nên không có gì để áp dụng.",
     OPTIMIZER_APPLY: "Áp dụng",
     OPTIMIZER_ERROR: "Tối ưu thất bại: ${reason}",
+    CALIBRATION_TITLE: "Hiệu chỉnh dự đoán khả năng nhớ lại của FSRS-7",
+    CALIBRATION_DESCRIPTION:
+        "Thiết bị này dùng ít nhất ${min} lượt ôn để hiệu chỉnh dự đoán khả năng nhớ lại cho tất cả các bộ thẻ. Mỗi lượt ôn phải cách lần trả lời trước của cùng thẻ ít nhất 12 giờ. 20% số lượt ôn gần nhất được dùng để kiểm tra kết quả.",
+    CALIBRATION_DEFAULT: "Đường cong ghi nhớ mặc định",
+    CALIBRATION_PERSONAL: "Số mũ ghi nhớ cá nhân ${factor}",
+    CALIBRATION_CHECK: "Kiểm tra khả năng nhớ lại của tôi",
+    CALIBRATION_RESET: "Đặt lại hiệu chỉnh",
+    CALIBRATION_FSRS6_TITLE: "Tham số FSRS-6",
+    CALIBRATION_FSRS6_DESC: "Trình tối ưu bên dưới chỉ tác động đến các thẻ dùng FSRS-6.",
+    CALIBRATION_RUNNING: "Đang đối chiếu dự đoán của FSRS-7 với các lượt ôn sau…",
+    CALIBRATION_SPARSE:
+        "Đã tìm thấy ${count} trong số ${min} lượt ôn cần thiết cách lần trả lời trước ít nhất 12 giờ. Hãy tiếp tục ôn và thử lại sau.",
+    CALIBRATION_UNBALANCED:
+        "Để so sánh đáng tin cậy, cả hai nhóm lượt ôn trước và sau cần có thêm thẻ khác nhau, ngày ôn khác nhau, câu trả lời đúng hoặc lần quên.",
+    CALIBRATION_SUMMARY:
+        "Đã hiệu chỉnh dựa trên ${training} lượt ôn trước và kiểm tra trên ${heldOut} lượt ôn sau.",
+    CALIBRATION_OBSERVED:
+        "Trong các lượt ôn sau, tỷ lệ bạn nhớ lại được là ${observed}. Đường cong hiện tại dự đoán trung bình là ${current}, còn đường cong đề xuất dự đoán là ${proposed}.",
+    CALIBRATION_LOSS:
+        "Log loss (càng thấp càng tốt) · Hiện tại ${current} · Đề xuất ${proposed} · Mặc định ${baseline}",
+    CALIBRATION_UNCHANGED:
+        "Các lượt ôn sau không cho thấy cải thiện rõ rệt. Cài đặt của bạn được giữ nguyên.",
+    CALIBRATION_SHORTER:
+        "Đổi số mũ ghi nhớ từ ${from} thành ${to} thường rút ngắn khoảng cách giữa các lần ôn FSRS-7 sau này trong mọi bộ thẻ. Các ngày đến hạn hiện tại được giữ nguyên.",
+    CALIBRATION_LONGER:
+        "Đổi số mũ ghi nhớ từ ${from} thành ${to} thường kéo dài khoảng cách giữa các lần ôn FSRS-7 sau này trong mọi bộ thẻ. Các ngày đến hạn hiện tại được giữ nguyên.",
     EXPORT_REVLOG_CSV: "Xuất nhật ký ôn tập cho trình tối ưu FSRS (CSV)",
     EXPORT_REVLOG_DONE: "Đã xuất ${count} lượt ôn vào ${path}.",
     EXPORT_REVLOG_EMPTY: "Chưa có lịch sử ôn tập nào để xuất.",
@@ -517,7 +802,7 @@ const vi: IBaseLocale = {
     ANKI_EXPORT_CMD: "Xuất thẻ sang Anki",
     ANKI_IMPORT_TITLE: "Nhập bộ thẻ Anki",
     ANKI_IMPORT_DESC:
-        "Đưa các ghi chú Anki trong gói Anki (.apkg, .colpkg) hoặc tệp văn bản (.txt, .csv, .tsv) vào kho của bạn dưới dạng thẻ ghi nhớ. Lịch ôn không được nhập.",
+        "Đưa các ghi chú Anki trong gói Anki (.apkg, .colpkg) hoặc tệp văn bản (.txt, .csv, .tsv) vào kho của bạn dưới dạng thẻ ghi nhớ.",
     ANKI_IMPORT_FILE: "Tệp",
     ANKI_IMPORT_FILE_DESC: "Chọn một tệp từ thiết bị này.",
     ANKI_IMPORT_CHOOSE_FILE: "Chọn tệp",
@@ -551,6 +836,8 @@ const vi: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Đã nhập ${cards} trong ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Đã nhập ${cards} trong ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "Đã bỏ qua ${duplicates} vì đã nhập trước đó.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "Đã bỏ qua ${skipped} vì một dòng mã ở mặt trước trùng với dấu phân cách của thẻ.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "Đã bỏ qua ${skipped} vì thiếu mặt trước, thiếu mặt sau hoặc chỗ trống bị hỏng.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Không có trong gói nên bị bỏ qua: ${names}",
@@ -589,8 +876,7 @@ const vi: IBaseLocale = {
     ANKI_IMPORT_ERR_EMPTY: "Tệp không có ghi chú nào để nhập.",
     ANKI_IMPORT_ERR_FAILED: "Nhập thất bại: ${detail}",
     ANKI_EXPORT_TITLE: "Xuất thẻ sang Anki",
-    ANKI_EXPORT_DESC:
-        "Lưu các thẻ ghi nhớ của bạn thành tệp mà Anki có thể nhập. Lịch ôn không được xuất.",
+    ANKI_EXPORT_DESC: "Lưu các thẻ ghi nhớ của bạn thành tệp mà Anki có thể nhập.",
     ANKI_EXPORT_SCOPE: "Bộ thẻ",
     ANKI_EXPORT_SCOPE_ALL: "Tất cả bộ thẻ",
     ANKI_EXPORT_FORMAT: "Định dạng",
@@ -1444,7 +1730,7 @@ const vi: IBaseLocale = {
         "Mỗi thẻ giữ nguyên ngày đến hạn. Lần tới khi bạn trả lời một thẻ, lịch ôn của thẻ được ghi theo định dạng SM-2 và dữ liệu ghi nhớ FSRS của thẻ bị bỏ.",
     SETTINGS_SCHEDULING_VERSION_NAME: "Phiên bản FSRS",
     SETTINGS_SCHEDULING_VERSION_DESC:
-        "FSRS-7 dùng tham số mặc định. Tham số tùy chỉnh và Tối ưu áp dụng cho FSRS-6.",
+        "Bạn có thể dùng Tối ưu tham số để hiệu chỉnh dự đoán khả năng nhớ lại của FSRS-7 hoặc điều chỉnh trọng số của FSRS-6. Tham số tùy chỉnh áp dụng cho FSRS-6.",
     SETTINGS_SCHEDULING_SWITCH_7_TITLE: "Chuyển sang FSRS-7?",
     SETTINGS_SCHEDULING_SWITCH_6_TITLE: "Chuyển sang FSRS-6?",
     SETTINGS_SCHEDULING_SWITCH_7_BODY:
@@ -1458,6 +1744,8 @@ const vi: IBaseLocale = {
     SETTINGS_SCHEDULING_OPTIMIZE_DESC:
         "Điều chỉnh FSRS theo các lượt ôn tập của riêng bạn. Cần ít nhất ${count} lượt ôn tập.",
     SETTINGS_SCHEDULING_OPTIMIZE_DONE: "Đã cập nhật tham số FSRS.",
+    SETTINGS_SCHEDULING_CALIBRATION_RESET: "Đã đặt lại hiệu chỉnh FSRS-7.",
+    SETTINGS_SCHEDULING_CALIBRATION_APPLIED: "Đã áp dụng hiệu chỉnh FSRS-7.",
     SETTINGS_SCHEDULING_ADVANCED_NAME: "FSRS nâng cao",
     SETTINGS_SCHEDULING_ADVANCED_DEFAULT: "Mặc định",
     SETTINGS_SCHEDULING_ADVANCED_CUSTOM: "Tùy chỉnh",

@@ -22,6 +22,7 @@ Flashcard Studio turns the Markdown you already write into spaced repetition fla
 - **Know where you are weak.** The statistics rank your decks by how well you remembered them in the last 30 days, against your target, and the home screen puts the weakest one first with one tap to study it.
 - **Fix mistakes while they are fresh.** At the end of a session, **Review mistakes** goes over exactly the cards you missed.
 - **Practise like the real thing.** Exams with a timer from your multiple choice cards, or all your cards, from decks or the notes you choose, with a question map, a score against your pass mark and the score of each deck, progress that survives closing the tab, and one tap to study what you missed.
+- **[Smart study](docs/docs/smart-study.md).** Plan around the time you have and your exam date, check a concept on fresh questions, and investigate confident mistakes.
 - **Anki's scheduling.** FSRS-7 or FSRS-6, with learning steps, Anki's learn ahead limit, daily limits, custom study, and an optimizer that fits FSRS to your own reviews.
 - **Full control.** Undo, suspend, bury, flags and leeches, and a card info screen with every review of a card.
 - **Cards written for you.** Generate cards from a note with your own AI provider (Anthropic, OpenAI, Gemini, DeepSeek, Mistral, xAI, OpenRouter or a local model), look them over, and add only the ones you want.
@@ -119,7 +120,7 @@ On a phone, the same actions are in the card menu.
 
 When you switch to FSRS-7, nothing is rewritten at once, and every card keeps its due date. From its next answer, a new card uses FSRS-7, and so does a card whose whole review history is in the review log: its memory is rebuilt from that history, as Anki does. A card without a full history (for example one carried over from the Spaced Repetition plugin) stays on FSRS-6. Switching back to FSRS-6 also takes effect at each card's next answer.
 
-FSRS-7 uses its default parameters for now. **Custom parameters** and **Optimize parameters** apply to FSRS-6. Cards answered with FSRS-7 can still be reviewed by an older Flashcard Studio on another device; such a card then counts as an FSRS-6 card again.
+FSRS-7 uses its default weights. **Optimize parameters → Check my recall** offers an optional vault-wide correction when it improves prediction on later reviews. **Custom parameters** and full parameter fitting apply to FSRS-6. Cards answered with FSRS-7 can still be reviewed by an older Flashcard Studio on another device; such a card then counts as an FSRS-6 card again.
 
 ### Multiple choice
 
@@ -182,7 +183,7 @@ To be asked about particular notes rather than whole decks, switch **Cards from*
 
 The exam shows one question at a time, with "12 / 125" and the time left at the top. The time turns orange under five minutes, and the exam is submitted when it reaches zero. Flag a question to come back to it. The question map, beside the question on a desktop and a sheet from the bottom on a phone, shows what is answered and what is flagged, and jumps to any question. Press 1 to 9 to choose an option, the left and right arrows to move, F to flag and Enter to go on; the keys are read by where they are on the keyboard, so they work on an Arabic or an AZERTY layout, and they only work while the exam is the pane you are in. **Submit** asks first, and says how many questions are unanswered or flagged.
 
-Your progress is saved as you go: after every answer, flag and move, and when you pause typing, and only when something changed. If you close the tab, or quit Obsidian, the exam is still there. Obsidian offers to **Resume exam** when it starts, and **Exams** lists it first, even when no cards are left to make a new exam from. A timed exam keeps its deadline: time passes while it is closed, as in a real exam, and one that ran out is submitted as you left it. **Discard** (two presses) or **Leave** in the exam throws it away. An exam is resumed on the device that started it.
+Your progress is saved as you go: after every answer, flag and move, and when you pause typing, and only when something changed. If you close the tab, or quit Obsidian, the exam is still there. Obsidian offers to **Resume exam** when it starts, and **Exams** lists it first, even when no cards are left to make a new exam from. A timed exam keeps its deadline: time passes while it is closed, as in a real exam, and one that ran out is submitted as you left it. **Discard** (two presses) or **Leave** in the exam throws it away. To resume elsewhere, use **Transfer an unfinished exam** with a private synced vault and matching cards. The transfer file contains your answers in plain text. See [Smart study](docs/docs/smart-study.md#work-across-devices).
 
 The results show your score against the pass mark, the time taken, the score of each deck (of each note, for an exam from several notes), and every question with your answer, the right one and the explanation. The pass mark is 75% until you change it in **Settings, Exams**. The CIA reports a scaled score, so this is a practice target, not the official pass mark. **Study the ones I missed** starts a review of exactly those cards, and a question left unanswered counts as missed.
 
@@ -237,10 +238,12 @@ Or open [Flashcard Studio in the community directory](https://community.obsidian
 
 ## Network use
 
-Flashcard Studio works offline. It makes a network request only in five cases:
+Flashcard Studio works offline. Network access is used for the following features.
 
 - You turn on **Show update available status bar item** in the settings (it is off by default). Flashcard Studio then asks GitHub for the latest release of this repository, at most once a day while the status bar item is shown, and compares its version number with yours. The request carries no information about you or your notes.
 - You run **Generate cards with AI**, which sends the note or selection you chose, and your extra instructions, to the provider you set up in the settings. Nothing is sent until you choose **Generate**.
+- In **Study tutor**, pressing **Ask** sends the selected task and the displayed question, answer and optional focus to your configured AI provider.
+- With **Generate cards from PDF**, the plugin reads selected pages locally. Generating cards sends the previewed text and your instructions to your configured AI provider.
 - You turn on **Check meaning with AI** in the typed-answer settings (it is off by default). Then, when you reveal a typed answer on a basic or reversed card that does not match exactly, the question, the expected answer and your typed answer are sent to that same provider. Nothing else from the note is sent.
 - You turn on **AI checks typed answers** when you set up an exam (it is off by default). Then, when you submit it, each typed answer that does not match exactly is sent with its question and expected answer to that same provider. Nothing else from the note is sent.
 - You turn on **Sync with Anki** in the settings (it is off by default). Flashcard Studio then talks only to the AnkiConnect add-on in Anki on this computer, at the address in the settings (default `http://127.0.0.1:8765`), never to AnkiWeb.
