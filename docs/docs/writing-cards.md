@@ -1,6 +1,6 @@
 # Basic, reversed, and multi-line cards
 
-Put `#flashcards` anywhere in a note, unless you use folders as decks. The default separators are shown below. Obsidian renders Markdown inside a card, so links, images, code, math, and footnotes can be used.
+Put `#flashcards` anywhere in a note, unless you use folders as decks. The default separators are shown below. Obsidian renders Markdown inside a card, so links, images, audio, code, math, and footnotes can be used.
 
 ## One-line card
 

@@ -165,4 +165,8 @@ Defaults are for a new install. “Shown when” names a condition that hides or
 | Log scheduling details / parser details                        | Writes diagnostics to the developer console.                | Off / Off                     | Always     |
 | Documentation / Report a problem / Discussions / Release notes | Opens the corresponding web page.                           | —                             | Always     |
 
+## Language
+
+Flashcard Studio follows Obsidian's language: English, Arabic, Chinese (Simplified and Traditional), French, German, Indonesian, Italian, Japanese, Korean, Portuguese, Russian, Spanish, Turkish and Vietnamese. The settings tab is translated too. In Arabic the screens run from right to left. Corrections from native speakers are welcome.
+
 See [Scheduling](scheduling.md), [Writing cards](writing-cards.md), and [Data and storage](data-storage.md) for the effects of these choices.

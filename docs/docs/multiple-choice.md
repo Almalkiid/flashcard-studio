@@ -1,6 +1,6 @@
 # Multiple-choice cards
 
-A multi-line card becomes multiple choice when its answer is one checklist with at least two items and at least one checked item.
+A multi-line card becomes multiple choice when its answer is one checklist with at least two items and at least one checked item. No new syntax is needed.
 
 ```markdown
 Which body sets the internal audit charter?
@@ -13,7 +13,9 @@ Which body sets the internal audit charter?
       Explanation: the board approves the charter.
 ```
 
-Lines after the checklist are shown as an explanation. In review, choose an option or use keys 1–9. One correct option suggests **Good**; a wrong answer suggests **Again**. Multiple checked items require selecting all answers and then choosing **Check**.
+Lines after the checklist are shown as an explanation, after you answer. Text before the list stays above the options. In the Spaced Repetition plugin this is an ordinary card, so your notes keep working there.
+
+In a review the options are tiles. Tap one, or press its number (1 to 9), and the answer shows with the right option in green, a wrong choice in red, and the explanation. One correct option suggests **Good**; a wrong answer suggests **Again**. The suggested rating is outlined and tagged **Suggested**; you still choose the rating. With several checked options the question says **Select all that apply**; choose them and then press **Check**. To see the answer without choosing, press Space or tap the question, and nothing is suggested.
 
 **Shuffle choices** is on by default. A one-item list, a list with no checked item, nested items, or mixed plain bullets remains an ordinary card. `??` still creates the reverse card; its front is the checklist and its back is the question.
 

@@ -14,7 +14,7 @@ A line such as `??` in an answer stays visible without changing the card's direc
 
 ## Export to Anki
 
-Run **Export cards to Anki**. Select decks and choose an Anki package (`.apkg`) or text file. Exports go to `Flashcards/Exports` by default. To move your own progress, select **Include review progress** for an Anki package. This includes private answer history. Leave it off when sharing. Text exports contain no schedules. The dialog reports cards it skips because Anki cannot represent them.
+Run **Export cards to Anki**. Select decks and choose an Anki package (`.apkg`) or text file. Cloze cards inside math are included. Exports go to `Flashcards/Exports` by default. To move your own progress, select **Include review progress** for an Anki package. This includes private answer history. Leave it off when sharing. Text exports contain no schedules. The dialog reports cards it skips because Anki cannot represent them.
 
 Image-occlusion masks export as basic cards with the question and image on the front and the mask answer on the back.
 

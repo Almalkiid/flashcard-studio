@@ -1,6 +1,6 @@
 # Cloze cards and math clozes
 
-A cloze hides part of a paragraph. The default pattern is `==answer==`.
+A cloze hides part of a paragraph. The default pattern is `==answer==`. `**bold**` and `{{curly braces}}` also make cloze deletions.
 
 ```markdown
 The forgetting curve describes how ==memory== fades over time.
