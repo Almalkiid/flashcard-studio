@@ -1,7 +1,7 @@
 # Sync with Anki
 
 Flashcard Studio can keep the cards of chosen decks the same in Anki, both ways. Write and edit cards in Obsidian,
-review them in Anki on any device, fix a typo while reviewing in Anki: each change reaches the other side on its own.
+review them in Anki on any device, fix a typo while reviewing in Anki: each change reaches the other side on its own, and syncs never run at the same time.
 
 ## What you need
 

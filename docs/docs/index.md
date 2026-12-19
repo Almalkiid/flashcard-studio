@@ -4,11 +4,9 @@ Flashcard Studio turns Markdown in your Obsidian vault into flashcards and sched
 
 ## Install
 
-Once Flashcard Studio is listed in Obsidian’s community plugin directory, install it from **Settings → Community plugins**, search for **Flashcard Studio**, then enable it.
+Open **Settings → Community plugins → Browse**, search for **Flashcard Studio**, then choose **Install** and **Enable**. It is also on the [community plugin directory](https://community.obsidian.md/plugins/flashcard-studio).
 
-Until then, use BRAT:
-
-Until Flashcard Studio is listed in Obsidian's community plugin directory, install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat):
+To try beta versions before they are released, use [BRAT](https://github.com/TfTHacker/obsidian42-brat):
 
 1. Install and enable BRAT from Community plugins.
 2. Run **BRAT: Add a beta plugin for testing** and enter `Almalkiid/flashcard-studio`.

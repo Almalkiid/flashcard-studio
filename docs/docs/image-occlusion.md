@@ -34,6 +34,28 @@ mask: c1 rect 0.1 0.1 0.2 0.2 | France
 ![Image occlusion editor](../media/screenshots/occlusion-editor-light-desktop.png)
 ```
 
+## Using the editor
+
+Drag on the picture to draw a rectangle or an ellipse, drag a mask to move it, drag its handles to resize it, and type what is under it in the answer field. It works with a mouse and with a finger. A mask smaller than 1% of the picture is ignored, and Delete removes the selected mask.
+
+Every mask is one card. Coordinates are fractions of the picture, so the masks fit it at any size.
+
+## What the card looks like
+
+On the front the mask that is asked about is filled and the others are grey. On the back it turns into an outline, and its answer is shown under the picture. The picture is as wide as the card, so what is written on it can be read, and the card scrolls to the mask that is asked about. On the back, click or tap the picture, or the magnifier in its corner, to zoom. On the front a click or tap on the picture shows the answer, like any card.
+
+In a note, the block shows the picture with every answer on its mask and a pencil that reopens the editor. The Spaced Repetition plugin sees a code block and no card.
+
+## Schedules and editing
+
+The schedules of the masks share one `<!--SR:...-->` comment after the block, like the deck of a cloze card. Editing a block in the editor moves each schedule with its mask: delete a mask and the others keep theirs, and a new mask starts as a new card.
+
+Schedules follow the masks by their position in the block. If you delete or break a `mask:` line in the text, the schedules that come after it move onto the wrong masks, so once a block has been reviewed, edit its masks in the editor. A block that has no image, or no mask that reads, is not a card, and its schedule comment is left as it is.
+
+The image is a link to a file, and Obsidian does not update links inside code blocks. If you rename or move the image, the card shows "Image not found" and keeps its schedule; change the `image:` line to the new name.
+
+**Edit card** in the study screen opens the same editor with the masks locked: you can move and resize them, change their answers and the question, but not add or delete a mask, because the cards of the block are in the queue. Add or delete masks from the note.
+
 ## Image cloze
 
 An image cloze block asks its masks like text clozes. Each mask says on which cards it is asked, and can carry a hint. There is no answer field: the answer is the part of the picture under the mask. Run **Add image cloze** (a command, and an item in the editor menu on a line with an image).
