@@ -283,7 +283,8 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
             endParagraph();
             const quote: string[] = [];
             for (; i < lines.length && /^\s*>/.test(lines[i]); i++) {
-                quote.push(lines[i].replace(/^\s*>\s?/, ""));
+                // A multiline formula is one entry here: each of its lines has its own marker
+                for (const part of lines[i].split("\n")) quote.push(part.replace(/^\s*>\s?/, ""));
             }
             i--;
             quote[0] = calloutTitle(quote[0]);

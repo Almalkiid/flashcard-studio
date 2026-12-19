@@ -154,3 +154,21 @@ describe("helpers", () => {
         expect(escapeHtmlText("<a> & &amp; &#58; &b")).toBe("&lt;a&gt; &amp; &amp; &#58; &amp;b");
     });
 });
+
+describe("display math inside a quote or callout", () => {
+    test("a callout's multiline $$ block loses the quote markers", () => {
+        expect(html("> [!note]\n> $$\n> x = 1\n> $$")).toBe(
+            "<blockquote><b>note</b><br>\\[x = 1\\]</blockquote>",
+        );
+    });
+    test("a quote keeps the lines around the formula and every row of a matrix", () => {
+        expect(html("> before\n> $$\n> a & b \\\\\n> c & d\n> $$\n> after")).toBe(
+            "<blockquote>before<br>\\[a &amp; b \\\\\nc &amp; d\\]<br>after</blockquote>",
+        );
+    });
+    test("a nested quote strips both markers", () => {
+        expect(html("> > $$\n> > y\n> > $$")).toBe(
+            "<blockquote><blockquote>\\[y\\]</blockquote></blockquote>",
+        );
+    });
+});
