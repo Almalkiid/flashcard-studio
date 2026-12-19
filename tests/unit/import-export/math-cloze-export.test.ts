@@ -311,3 +311,16 @@ describe("math cloze export (#84)", () => {
         expect(html("~~~\n$$\n1\n$$\n~~~")).toBe("<pre><code>$$\n1\n$$</code></pre>");
     });
 });
+
+describe("spaces export adds next to TeX commands come off again on import", () => {
+    test.each([
+        ["$\\alpha\\cloze[1]{b}{}$", "$\\alpha{{c1:: b}}$"],
+        ["$\\cloze[1]{\\beta}{}x$", "${{c1::\\beta }}x$"],
+    ])("%s round-trips through Anki unchanged", (vault, anki) => {
+        expect(convert(vault)).toBe(anki);
+        expect(convertAnkiClozes(anki, true)).toBe(vault);
+    });
+    test("a space the person typed in the formula is kept", () => {
+        expect(convertAnkiClozes("$x = {{c1:: b}}$", true)).toBe("$x = \\cloze[1]{ b}{}$");
+    });
+});

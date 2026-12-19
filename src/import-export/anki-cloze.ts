@@ -56,7 +56,24 @@ export function splitClozes(text: string, latexClozes = false): Piece[] | null {
             while (formula < math.length && math[formula].end <= start) formula++;
             const span: ClozeSpan = { text: buffer, ids: activeIds(), hint: "" };
             const range = math[formula];
-            if (range && range.start < start && i < range.end) span.inMath = true;
+            if (range && range.start < start && i < range.end) {
+                span.inMath = true;
+                // Undo the spaces export adds to keep a TeX command apart from a letter (export-cloze.ts)
+                const before = pieces[pieces.length - 1];
+                if (
+                    top.firstSpan === pieces.length &&
+                    typeof before === "string" &&
+                    /\\[A-Za-z]+$/.test(before) &&
+                    /^ [A-Za-z]/.test(span.text)
+                )
+                    span.text = span.text.slice(1);
+                if (
+                    text.startsWith("}}", i) &&
+                    /\\[A-Za-z]+ $/.test(span.text) &&
+                    /^(?:[A-Za-z]|\{\{c\d)/.test(text.slice(i + 2))
+                )
+                    span.text = span.text.slice(0, -1);
+            }
             pieces.push(span);
         }
         buffer = "";
