@@ -244,6 +244,8 @@ const ja: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "インポートをプレビュー",
     ANKI_PROGRESS_VERIFIED:
         "確認済み · 期日${schedules}件 · 過去の回答${reviews}件 · 休止中のカード${suspended}枚",
+    ANKI_PROGRESS_RESUME:
+        "以前のインポートが中断されました。続行すると、保存済みの回答を確認し、このパッケージから不足している復習履歴を復元します。",
     ANKI_PROGRESS_READY:
         "インポート準備完了 · 期日${schedules}件 · 過去の回答${reviews}件 · 休止中のカード${suspended}枚",
     ANKI_PROGRESS_ESTIMATED:

@@ -238,6 +238,8 @@ const vi: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "Xem trước khi nhập",
     ANKI_PROGRESS_VERIFIED:
         "Đã xác minh · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews} · Thẻ tạm dừng ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Một lần nhập trước đó đã bị gián đoạn. Nếu bạn tiếp tục, các câu trả lời đã lưu sẽ được kiểm tra và các lượt ôn tập còn thiếu sẽ được khôi phục từ gói này.",
     ANKI_PROGRESS_READY:
         "Sẵn sàng nhập · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews} · Thẻ tạm dừng ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

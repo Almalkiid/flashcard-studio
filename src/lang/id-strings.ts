@@ -249,6 +249,8 @@ const id: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "Pratinjau impor",
     ANKI_PROGRESS_VERIFIED:
         "Terverifikasi · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews} · Kartu ditangguhkan ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Impor sebelumnya terhenti. Jika Anda melanjutkan, jawaban yang tersimpan akan diperiksa dan riwayat ulasan yang hilang akan dipulihkan dari paket ini.",
     ANKI_PROGRESS_READY:
         "Siap diimpor · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews} · Kartu ditangguhkan ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

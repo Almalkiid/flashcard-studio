@@ -247,6 +247,8 @@ const ru: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "Предпросмотр импорта",
     ANKI_PROGRESS_VERIFIED:
         "Проверено · Сроки повторения ${schedules} · Прошлые ответы ${reviews} · Исключённые карточки ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Предыдущий импорт был прерван. Если продолжить, сохранённые ответы будут проверены, а недостающие записи о повторениях будут восстановлены из этого пакета.",
     ANKI_PROGRESS_READY:
         "Готово к импорту · Сроки повторения ${schedules} · Прошлые ответы ${reviews} · Исключённые карточки ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

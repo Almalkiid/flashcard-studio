@@ -256,6 +256,8 @@ const fr: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "Aperçu de l’importation",
     ANKI_PROGRESS_VERIFIED:
         "Données vérifiées · Échéances ${schedules} · Réponses précédentes ${reviews} · Cartes suspendues ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "Une importation précédente a été interrompue. Si vous continuez, les réponses enregistrées seront vérifiées et les révisions manquantes seront restaurées à partir de ce paquet.",
     ANKI_PROGRESS_READY:
         "Prêt à importer · Échéances ${schedules} · Réponses précédentes ${reviews} · Cartes suspendues ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

@@ -48,6 +48,7 @@ import {
 } from "src/import-export/guid-comment";
 import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
 import { t } from "src/lang/translate";
+import { cyrb53 } from "src/utils/hash";
 
 /** The vault operations an import needs. Obsidian's implementation is in `ObsidianImportHost`. */
 export interface ImportHost {
@@ -106,6 +107,8 @@ export interface ImportContext {
 }
 
 export interface ImportResult {
+    /** The preview includes unfinished history from a previous import. */
+    resumingHistory?: boolean;
     migration?: MigrationSummary;
     /** Notes written as cards. */
     cards: number;
@@ -300,6 +303,48 @@ function progressError(path: string, recovered: boolean, error: unknown): Error 
     return Object.assign(new Error(message), { cause: error });
 }
 
+// The note and its pending marker are one write. No answer text or review data
+// goes in the marker. Only the selected package can supply the missing reviews.
+const PENDING = "<!--fs-anki-pending:v1:";
+
+function markedNote(
+    body: string,
+    path: string,
+    migration: MigrationOptions,
+    cards: ImportedCard[],
+    progress: Map<string, MigratedProgress>,
+): string {
+    const rows = cards.flatMap(({ guid }) => progress.get(guid)?.entries ?? []);
+    if (!rows.length) return body;
+    const id = cyrb53(
+        JSON.stringify([
+            path,
+            migration.logFolder,
+            migration.scheduler,
+            migration.foldersAsDecks,
+            cyrb53(body),
+            cards.map((card) => card.guid),
+            rows,
+        ]),
+    );
+    return body + PENDING + cards.length + ":" + id + "-->\n";
+}
+
+async function finishHistory(host: ImportHost, path: string, marked: string, body: string) {
+    if (marked === body) return;
+    try {
+        await host.processText(path, (current) => {
+            // Preserve edits appended while the history was being saved.
+            if (!current.startsWith(marked))
+                throw new Error(t("ANKI_PROGRESS_VERIFY_NOTE", { path }));
+            return body + current.slice(marked.length);
+        });
+    } catch (error) {
+        // A provider may have finished the write before the connection failed.
+        if ((await host.readText(path).catch((): null => null)) !== body) throw error;
+    }
+}
+
 /** Undo only this deck's write if its history failed. Keep any previously saved months
  * for an idempotent retry. An intervening edit, even a single character, aborts recovery. */
 async function undoImportedCards(
@@ -356,11 +401,15 @@ export async function importNotes(
     // A card can retain its schedule after its separate Anki GUID comment was removed.
     // Use the same fresh vault scan to prevent two cards sharing an imported history.
     const existingIds = new Set<string>();
-    const { facts, vaultGuids } = await new NoteFactsCache().read(
+    const interrupted = new Map<string, string>();
+    const { facts, vaultGuids, guidPaths } = await new NoteFactsCache().read(
         host,
         context.flashcardTag,
         (done, total) => progress("scanning", done, total),
-        (text) => collectImportedIds(text, existingIds),
+        (text, path) => {
+            collectImportedIds(text, existingIds);
+            if (text.includes(PENDING)) interrupted.set(path, text);
+        },
     );
     const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
@@ -396,13 +445,46 @@ export async function importNotes(
         const { root, settings } = await host.getExportSource();
         exportedGuids = await collectExportGuids(root, settings);
     }
+    // The final N GUIDs belong to the interrupted append. Earlier cards, including
+    // cards whose history was deliberately removed, remain ordinary duplicates.
+    const resume = new Map<string, { body: string; marked: string }>();
+    const continuing = new Set<string>();
+    if (interrupted.size) {
+        const source = new Map(notes.map((n) => [n.guid, n]));
+        const counts = new Map<string, number>();
+        for (const guids of guidPaths.values()) {
+            for (const guid of guids) counts.set(guid, (counts.get(guid) ?? 0) + 1);
+        }
+        for (const [path, marked] of interrupted) {
+            const guids = guidPaths.get(path) ?? [];
+            if (
+                !guids.some((guid) => source.has(guid)) &&
+                !batchDecks.some((name) => entryOf(name)?.path === path)
+            )
+                continue;
+            const match = /<!--fs-anki-pending:v1:([1-9]\d*):[a-f0-9]+-->\n$/.exec(marked);
+            const count = Number(match?.[1]);
+            if (!migration || !match || count > guids.length)
+                throw progressError(path, false, null);
+            const body = marked.slice(0, match.index);
+            for (const guid of guids.slice(-count)) {
+                const note = source.get(guid);
+                if (!note || counts.get(guid) !== 1 || entryOf(note.deck)?.path !== path)
+                    throw progressError(path, false, null);
+                continuing.add(guid);
+            }
+            resume.set(path, { body, marked });
+            result.resumingHistory = true;
+        }
+    }
     const pending = new Map<string, AnkiNote>();
     for (const note of notes) {
         if (
-            vaultGuids.has(note.guid) ||
-            exportedGuids?.has(note.guid) ||
             pending.has(note.guid) ||
-            hasImportedId(note, existingIds)
+            (!continuing.has(note.guid) &&
+                (vaultGuids.has(note.guid) ||
+                    exportedGuids?.has(note.guid) ||
+                    hasImportedId(note, existingIds)))
         ) {
             result.duplicates++;
         } else {
@@ -554,6 +636,16 @@ export async function importNotes(
         if (index % 50 === 49) await yieldToUi();
     }
 
+    for (const [path, interruptedDeck] of resume) {
+        const cards = Array.from(decks).find(([key]) => writable.get(key)?.path === path)?.[1]
+            .cards;
+        if (
+            !cards ||
+            markedNote(interruptedDeck.body, path, migration, cards, progressByGuid) !==
+                interruptedDeck.marked
+        )
+            throw progressError(path, false, null);
+    }
     // Refuse conflicting history before writing any deck, even on a call without the UI preview.
     if (migration)
         await writeImportedReviews(
@@ -577,6 +669,8 @@ export async function importNotes(
         const stamp = stampOf.get(path);
         const exists = entry.status === "owned";
         let proposed: string | null = null;
+        const recovery = resume.get(path);
+        let body: string;
         let original: string;
         const propose = (text: string): string => {
             // Sync can deliver the same card after the scan. Check inside the
@@ -593,7 +687,11 @@ export async function importNotes(
                     throw new Error(t("ANKI_PROGRESS_VERIFY_NOTE", { path }));
             }
             original = text;
-            proposed = proposeNote(text, exists ? "append" : "new");
+            body = proposeNote(text, exists ? "append" : "new");
+            proposed =
+                body !== null && migration
+                    ? markedNote(body, path, migration, deck.cards, progressByGuid)
+                    : body;
             return proposed ?? (stamp === undefined ? text : stampedText(text, stamp));
         };
         const proposeNote = (existing: string, how: "append" | "new"): string | null => {
@@ -614,7 +712,11 @@ export async function importNotes(
         };
         let acknowledged = true;
         try {
-            if (preview) {
+            if (recovery) {
+                body = recovery.body;
+                proposed = recovery.marked;
+                acknowledged = false;
+            } else if (preview) {
                 propose(exists ? await host.readText(path) : "");
             } else if (exists) {
                 await host.processText(path, propose);
@@ -669,6 +771,8 @@ export async function importNotes(
                         ));
                     throw progressError(path, recovered, error);
                 }
+                // A failure here must never roll back a deck with verified history.
+                await finishHistory(host, path, proposed, body);
             }
             for (const { summary } of recorded) {
                 result.migration.schedules += summary.schedules;

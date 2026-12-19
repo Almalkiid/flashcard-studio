@@ -467,6 +467,12 @@ class ProgressPreview extends Modal {
             text: this.name + " → " + (this.folder || "/"),
             cls: "fs-anki-result-headline",
         });
+        if (this.result.resumingHistory === true) {
+            this.contentEl.createEl("p", {
+                text: t("ANKI_PROGRESS_RESUME"),
+                cls: "fs-anki-intro",
+            });
+        }
         const list = this.contentEl.createEl("ul", { cls: "fs-anki-result-details" });
         for (const line of [
             t("ANKI_PROGRESS_NOTES", {

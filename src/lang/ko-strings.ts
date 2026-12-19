@@ -236,6 +236,8 @@ const ko: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "가져오기 미리 보기",
     ANKI_PROGRESS_VERIFIED:
         "확인 완료 · 복습 예정일 ${schedules}건 · 이전 답변 ${reviews}건 · 일시중단된 카드 ${suspended}장",
+    ANKI_PROGRESS_RESUME:
+        "이전 가져오기가 중단되었습니다. 계속하면 저장된 답변을 확인하고 이 패키지에서 누락된 복습 기록을 복원합니다.",
     ANKI_PROGRESS_READY:
         "가져오기 준비 완료 · 복습 예정일 ${schedules}건 · 이전 답변 ${reviews}건 · 일시중단된 카드 ${suspended}장",
     ANKI_PROGRESS_ESTIMATED:

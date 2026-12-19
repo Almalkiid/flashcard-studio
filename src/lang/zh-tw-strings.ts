@@ -224,6 +224,8 @@ const zhTw: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "預覽匯入內容",
     ANKI_PROGRESS_VERIFIED:
         "已驗證 · 到期日期 ${schedules} 筆 · 過去作答紀錄 ${reviews} 筆 · 已擱置卡片 ${suspended} 張",
+    ANKI_PROGRESS_RESUME:
+        "先前的匯入已中斷。繼續後將核對已儲存的答案，並從此套件還原缺漏的複習紀錄。",
     ANKI_PROGRESS_READY:
         "準備匯入 · 到期日期 ${schedules} 筆 · 過去作答紀錄 ${reviews} 筆 · 已擱置卡片 ${suspended} 張",
     ANKI_PROGRESS_ESTIMATED: "${cards} 的記憶狀態或輕鬆度採用估計值。到期日期維持不變。",

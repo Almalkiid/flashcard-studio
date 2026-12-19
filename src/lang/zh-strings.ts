@@ -223,6 +223,8 @@ const zh: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "预览导入内容",
     ANKI_PROGRESS_VERIFIED:
         "已验证 · 到期日期 ${schedules} 个 · 历史答题记录 ${reviews} 条 · 已暂停卡片 ${suspended} 张",
+    ANKI_PROGRESS_RESUME:
+        "之前的导入已中断。继续后将核对已保存的答案，并从此包中恢复缺失的复习记录。",
     ANKI_PROGRESS_READY:
         "可导入 · 到期日期 ${schedules} 个 · 历史答题记录 ${reviews} 条 · 已暂停卡片 ${suspended} 张",
     ANKI_PROGRESS_ESTIMATED: "${cards} 的记忆状态或简易度采用估算值。到期日期保持不变。",

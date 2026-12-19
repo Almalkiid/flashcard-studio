@@ -235,6 +235,8 @@ const ar: IBaseLocale = {
     ANKI_PROGRESS_PREVIEW: "معاينة الاستيراد",
     ANKI_PROGRESS_VERIFIED:
         "تم التحقّق · تواريخ الاستحقاق ${schedules} · الإجابات السابقة ${reviews} · البطاقات المعلّقة ${suspended}",
+    ANKI_PROGRESS_RESUME:
+        "توقّف استيراد سابق قبل اكتماله. عند المتابعة، سيتم التحقق من الإجابات المحفوظة واستعادة المراجعات الناقصة من هذه الحزمة.",
     ANKI_PROGRESS_READY:
         "جاهز للاستيراد · تواريخ الاستحقاق ${schedules} · الإجابات السابقة ${reviews} · البطاقات المعلّقة ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

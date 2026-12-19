@@ -813,3 +813,132 @@ test.each([false, true])(
         expect(host.texts.has(history)).toBe(false);
     },
 );
+
+const februaryLog = "Study log/2024-02 anki-import.md";
+
+function reopenVault(original: FakeHost): FakeHost {
+    const host = new FakeHost();
+    host.texts = new Map(original.texts);
+    host.folders = new Set(original.folders);
+    for (const [file, bytes] of original.binaries) host.binaries.set(file, bytes.slice());
+    return host;
+}
+
+async function abandonImport(after: "create" | "append" | "first month") {
+    const host = new FakeHost();
+    if (after === "append")
+        host.texts.set(path, "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n");
+    const expected = reopenVault(host);
+    const collection = Collection.open(apkg, SQL);
+    collection.data.revlog.find((r) => r.id === time - 1000).id = Date.UTC(2024, 1, 20, 12);
+    const bytes = await collection.toUint8Array(SQL);
+    await run(expected, false, SchedulerKind.FSRS, bytes);
+
+    // Leave the original write unsettled. Unlike throwing an I/O error, this
+    // gives the import no chance to run its catch handlers before restart.
+    const target = after === "first month" ? februaryLog : path;
+    let snapshot: (disk: FakeHost) => void;
+    const stopped = new Promise<FakeHost>((resolve) => {
+        snapshot = resolve;
+    });
+    const freeze = (file: string) => {
+        if (file !== target) return;
+        snapshot(reopenVault(host));
+        return new Promise<void>(() => {});
+    };
+    const create = host.createText.bind(host);
+    const process = host.processText.bind(host);
+    host.createText = async (file, text) => {
+        await create(file, text);
+        await freeze(file);
+    };
+    host.processText = async (file, transform) => {
+        await process(file, transform);
+        await freeze(file);
+    };
+    const fresh = await Promise.race([
+        stopped,
+        run(host, false, SchedulerKind.FSRS, bytes).then(() => {
+            throw new Error("The import did not reach the selected crash point");
+        }),
+    ]);
+    expect(fresh.texts.get(path)).toContain(formatGuidComment("guid-hola"));
+    expect(fresh.texts.has(februaryLog)).toBe(after === "first month");
+    expect(fresh.texts.has(history)).toBe(false);
+    return { fresh, bytes, expected };
+}
+
+test.each(["create", "append", "first month"] as const)(
+    "a hard stop after %s recovers all scheduled cards and answers exactly once on restart",
+    async (after) => {
+        const { fresh, bytes, expected } = await abandonImport(after);
+        const before = reopenVault(fresh);
+        const preview = await run(fresh, true, SchedulerKind.FSRS, bytes);
+        expect(preview.resumingHistory).toBe(true);
+        expect(fresh.log).toEqual([]);
+        expect(fresh.texts).toEqual(before.texts);
+        expect(fresh.folders).toEqual(before.folders);
+        expect(fresh.binaries).toEqual(before.binaries);
+        const resumed = await run(fresh, false, SchedulerKind.FSRS, bytes);
+        expect(resumed.migration).toEqual(preview.migration);
+
+        const answers = (disk: FakeHost) =>
+            [februaryLog, history].flatMap((file) =>
+                ReviewLogStore.parseFile(disk.texts.get(file) ?? ""),
+            );
+        expect(answers(expected)).toHaveLength(4);
+        expect(answers(fresh)).toEqual(answers(expected));
+        for (const file of [path, "Test/Spanish/Verbs/Verbs.md"])
+            expect(fresh.texts.get(file)).toBe(expected.texts.get(file));
+        expect(fresh.binaries).toEqual(expected.binaries);
+        if (after === "first month")
+            expect(fresh.texts.get(februaryLog)).toBe(before.texts.get(februaryLog));
+        const again = reopenVault(fresh);
+        expect(await run(again, false, SchedulerKind.FSRS, bytes)).toMatchObject({
+            cards: 0,
+            duplicates: 6,
+            migration: { reviews: 0, schedules: 0 },
+        });
+        expect(again.texts).toEqual(fresh.texts);
+        expect(again.binaries).toEqual(fresh.binaries);
+    },
+);
+
+test("a hard stop followed by an edited saved answer blocks recovery before further writes", async () => {
+    const { fresh, bytes } = await abandonImport("first month");
+    fresh.texts.set(februaryLog, fresh.texts.get(februaryLog).replace('"r":1', '"r":4'));
+    expect(ReviewLogStore.parseFile(fresh.texts.get(februaryLog))[0].r).toBe(4);
+    const before = reopenVault(fresh);
+    for (const preview of [true, false]) {
+        await expect(run(fresh, preview, SchedulerKind.FSRS, bytes)).rejects.toThrow(
+            /conflicting review history|backup/i,
+        );
+        expect(fresh.log).toEqual([]);
+        expect(fresh.texts).toEqual(before.texts);
+        expect(fresh.binaries).toEqual(before.binaries);
+    }
+});
+
+test("a hard stop never authorizes recovery into an edited note or with different settings", async () => {
+    const { fresh, bytes } = await abandonImport("create");
+    const before = reopenVault(fresh);
+    await expect(run(fresh, true, SchedulerKind.SM2, bytes)).rejects.toThrow(/backup/i);
+    expect(fresh.texts).toEqual(before.texts);
+    fresh.texts.set(path, fresh.texts.get(path).replace("hola", "changed"));
+    const edited = reopenVault(fresh);
+    await expect(run(fresh, false, SchedulerKind.FSRS, bytes)).rejects.toThrow(/backup/i);
+    expect(fresh.texts).toEqual(edited.texts);
+    expect(fresh.log).toEqual([]);
+});
+
+test("a finished import leaves no pending history and never recreates deliberately deleted answers", async () => {
+    const host = new FakeHost();
+    await run(host);
+    expect(host.texts.get(path)).not.toContain("fs-anki-pending");
+    host.texts.delete(history);
+    const before = reopenVault(host);
+    const retry = await run(host);
+    expect(retry.resumingHistory).toBeUndefined();
+    expect(retry.migration.reviews).toBe(0);
+    expect(host.texts).toEqual(before.texts);
+});

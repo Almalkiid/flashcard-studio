@@ -25,7 +25,7 @@ fs-prerequisites:
 
 A weak concept raises the priority of its immediate prerequisites when they lack delayed recall evidence. Ordinary links to notes with one concept appear separately as related material. The deck filter limits cards you can study. Evidence for a shared concept includes its other decks.
 
-**Use Studio backup…** reads a version 1 Study Studio progress backup or Test Prep Studio backup (JSON, up to 25 MB). Only responses with an exact, unique concept match contribute to the view. The file stays local. **Clear backup** or closing the window removes this evidence. The command never writes to either app.
+**Use Studio backup…** reads a version 1 Study Studio progress backup or Test Prep Studio backup (JSON, up to 25 MB). Only responses with an exact, unique concept match contribute to the view. Within a Test Prep Studio topic, identical question text and choices count as one prompt even when IDs differ or choices are reordered. Records without usable question text keep their IDs. The file stays local. **Clear backup** or closing the window removes this evidence. The command never writes to either app.
 
 ## Personalise review intervals
 
