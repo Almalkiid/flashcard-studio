@@ -1,7 +1,14 @@
 import { ClozeCrafter, ClozeTypeEnum } from "clozecraft";
 import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
 
-import { MathCloze, mathClozeOf, prepareMathClozes, restoreMathClozes } from "src/math/math-cloze";
+import { asMathCloze } from "src/import-export/anki-cloze";
+import {
+    MathCloze,
+    mathClozeOf,
+    prepareMathClozes,
+    restoreMathClozes,
+    tokenizeMathClozes,
+} from "src/math/math-cloze";
 
 /** Anki takes two closing braces for the end of a deletion, even when one closes a TeX group. */
 function clozeArgument(value: string): string {
@@ -17,6 +24,52 @@ function macroAnswer(text: string, macro: MathCloze): string {
     if (/\\[A-Za-z]+$/.test(answer) && /^(?:[A-Za-z]|\\cloze)/.test(text.slice(macro.end)))
         answer += " ";
     return answer;
+}
+
+/** Preserve spaces the author typed, including between adjacent TeX braces.
+ * Only undo separators that the exporter had to add to the original argument. */
+function withoutPadding(original: string, exported: string, edited: string): string {
+    if (original === exported) return edited;
+    if (edited === exported) return original;
+    let value = edited;
+    if (exported.startsWith(" ") && !original.startsWith(" ")) value = value.replace(/^ /, "");
+    if (exported.endsWith(" ") && !original.endsWith(" ")) value = value.replace(/ $/, "");
+    const closings = original.match(/} *(?=})/g) ?? [];
+    // If the edit changed how groups nest, the old gaps no longer identify the new ones.
+    if (closings.length !== (value.match(/} +(?=})/g)?.length ?? 0)) return value;
+    let index = 0;
+    return value.replace(/} +(?=})/g, (gap) =>
+        closings[index++] === "}" && gap === "} " ? "}" : gap,
+    );
+}
+
+/** On a sync pull the existing note tells us which spaces were added for Anki.
+ * Keep the received spelling if the macro moved or removing a space would
+ * change the field on the next push. Standalone imports have no such evidence. */
+export function restoreMathSpacing(original: string, edited: string): string {
+    if (!original.includes("\\cloze")) return edited;
+    const macros = (text: string) => tokenizeMathClozes(text).clozes.filter((m) => m.inMath);
+    const before = macros(original);
+    const after = macros(edited);
+    if (before.length !== after.length) return edited;
+
+    let result = "";
+    let from = 0;
+    for (const [index, macro] of after.entries()) {
+        const prior = before[index];
+        if (prior.seq !== null && prior.seq !== macro.seq) continue;
+        const answer = withoutPadding(prior.answer, macroAnswer(original, prior), macro.answer);
+        const hint = withoutPadding(prior.hint, clozeArgument(prior.hint), macro.hint);
+        if (answer === macro.answer && hint === macro.hint) continue;
+        if (
+            macroAnswer(edited, { ...macro, answer }) !== macro.answer ||
+            clozeArgument(hint) !== macro.hint
+        )
+            continue;
+        result += edited.slice(from, macro.start) + asMathCloze({ text: answer, hint }, macro.seq);
+        from = macro.end;
+    }
+    return result + edited.slice(from);
 }
 
 /**

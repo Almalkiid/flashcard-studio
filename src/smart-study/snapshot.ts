@@ -1,4 +1,5 @@
 import type { Card } from "src/data/data-structures/card/flashcard";
+import { parseMultipleChoice } from "src/data/data-structures/card/questions/multiple-choice";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import type { ExamResult } from "src/exam/exam";
 import { t } from "src/lang/translate";
@@ -42,6 +43,23 @@ export interface StudyInput {
 // Ambiguous identifiers are never resolved by whichever note happened to be scanned last.
 function addUnique<T>(index: Map<string, T | null>, key: string, value: T): void {
     index.set(key, index.has(key) && index.get(key) !== value ? null : value);
+}
+
+// Compare the question shown to the learner within a concept. Keep case, punctuation,
+// units and option text. Shuffling options or changing an explanation adds no new prompt.
+export function promptKey({ front, back }: Pick<Card, "front" | "back">): string {
+    const clean = (text: string) => text.trim().replace(/\r\n?/g, "\n").normalize("NFC");
+    const choice = parseMultipleChoice(back);
+    return JSON.stringify(
+        choice
+            ? [
+                  clean(front),
+                  clean(choice.lead),
+                  choice.multiSelect,
+                  choice.options.map((o) => clean(o.text)).sort(),
+              ]
+            : [clean(front), clean(back)],
+    );
 }
 
 export function snapshot(input: StudyInput) {
@@ -112,22 +130,29 @@ export function snapshot(input: StudyInput) {
         if (e.r !== 1) topic.recallHits++;
     }
     const checks: Check[] = [];
-    const tested = new Set<string>();
+    const seenPrompts = new Map<StudyTopic, Set<string>>();
     for (const exam of exams) {
         for (const { q, a, right } of exam.items) {
             const card = byId.get(q.cardId);
             if (!card || q.front !== card.front || q.back !== card.back) continue;
-            const id = cardKey(card);
-            tested.add(id);
+            const topic = grouped.get(card);
+            const prompt = promptKey(card);
+            if (!seenPrompts.has(topic)) seenPrompts.set(topic, new Set());
+            seenPrompts.get(topic).add(prompt);
             if (right === null || q.kind === "self") continue;
             checks.push({
-                concept: grouped.get(card).key,
-                item: "card/" + id,
+                concept: topic.key,
+                item: "card/" + prompt,
                 at: exam.endedMs,
                 right,
                 sure: a.sure,
             });
         }
+    }
+    // Copies share exposure, but their separate schedules and review histories are untouched.
+    const tested = new Set<string>();
+    for (const [card, topic] of grouped) {
+        if (seenPrompts.get(topic)?.has(promptKey(card))) tested.add(cardKey(card));
     }
     let matched = 0;
     for (const check of input.companion) {

@@ -35,7 +35,11 @@ export function hasAnkiCloze(text: string): boolean {
 }
 
 /** Splits text into plain text and cloze spans, flattening nested clozes. Null when the braces do not balance. */
-export function splitClozes(text: string, latexClozes = false): Piece[] | null {
+export function splitClozes(
+    text: string,
+    latexClozes = false,
+    mode: "import" | "sync" = "import",
+): Piece[] | null {
     const pieces: Piece[] = [];
     const math = latexClozes ? findMathSpans(text) : [];
     let formula = 0;
@@ -56,8 +60,9 @@ export function splitClozes(text: string, latexClozes = false): Piece[] | null {
             while (formula < math.length && math[formula].end <= start) formula++;
             const span: ClozeSpan = { text: buffer, ids: activeIds(), hint: "" };
             const range = math[formula];
-            if (range && range.start < start && i < range.end) {
-                span.inMath = true;
+            if (range && range.start < start && i < range.end) span.inMath = true;
+            // Sync compares with the author's original spelling before undoing any padding.
+            if (span.inMath && mode === "import") {
                 // Undo the spaces export adds to keep a TeX command apart from a letter (export-cloze.ts)
                 const before = pieces[pieces.length - 1];
                 if (
@@ -194,7 +199,7 @@ export function restoreMathClozesFromAnki(tex: string): string {
 }
 
 /** Include an empty hint when needed so a following TeX group is never consumed as a hint. */
-export function asMathCloze(piece: ClozeSpan, label: string | null): string {
+export function asMathCloze(piece: Pick<ClozeSpan, "text" | "hint">, label: string | null): string {
     const number = label === null ? "" : `[${label}]`;
     return `\\cloze${number}{${piece.text}}{${piece.hint}}`;
 }
@@ -210,9 +215,13 @@ export function asMathCloze(piece: ClozeSpan, label: string | null): string {
  * @returns The converted text, or null when the text has no cloze, its braces do not balance or a cloze number is
  * above 500, so that it is left as it is.
  */
-export function convertAnkiClozes(text: string, latexClozes = false): string | null {
+export function convertAnkiClozes(
+    text: string,
+    latexClozes = false,
+    mode: "import" | "sync" = "import",
+): string | null {
     if (!hasAnkiCloze(text)) return null;
-    const pieces = splitClozes(text, latexClozes);
+    const pieces = splitClozes(text, latexClozes, mode);
     if (pieces === null) return null;
 
     const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");

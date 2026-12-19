@@ -857,6 +857,8 @@ const it: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Importazione completata: ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Importazione completata: ${cards} in ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "Duplicati già importati, quindi saltati: ${duplicates}.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} saltate perché una riga di codice sul fronte coincide con il separatore della carta.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "Carte senza fronte, senza retro o con un cloze non valido, quindi saltate: ${skipped}.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Non presenti nel pacchetto, quindi esclusi: ${names}",

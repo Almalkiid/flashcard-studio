@@ -15,6 +15,7 @@ import type { StudioSettings } from "src/data/settings-model";
 import { t } from "src/lang/translate";
 import type { Note } from "src/note-review/note";
 import { sameCardNumbers } from "src/occlusion/image-cloze-edit";
+import { hasOmittedSmartSibling } from "src/scheduling/custom-study";
 import type { DailyLimits } from "src/scheduling/daily-limits";
 import { cardDueDayKey, DueDateHistogram } from "src/scheduling/due-histogram";
 import { DeckStats } from "src/scheduling/review/deck-stats";
@@ -26,7 +27,7 @@ import { ReviewItemState, ReviewResponse } from "src/scheduling/schedule/review-
 import type { ScheduleState } from "src/scheduling/schedule/schedule-state";
 import type { IScheduler } from "src/scheduling/schedule/scheduler-kind";
 import { UndoHistory, UndoResult } from "src/scheduling/undo-history";
-import { globalDateProvider } from "src/utils/clock";
+import { globalDateProvider, studyDayStartOn } from "src/utils/clock";
 
 /** The note could not be written, so nothing was saved and the card is as it was: the same action can be tried again. */
 export class NoteWriteError extends Error {
@@ -518,7 +519,7 @@ export class ReviewSession implements IReviewSession {
             this.pending.push(card, dueUnix);
         } else if (requeue === "immediate" || response === ReviewResponse.Reset) {
             if (this.settings.burySiblingCards) {
-                await this.burySiblings(card.question);
+                await this.burySiblings(card.question, response !== ReviewResponse.Reset);
                 takenSiblings = this.takeOutSiblings(card, () => {
                     for (const sibling of card.question.cards) {
                         if (sibling !== card) {
@@ -581,12 +582,27 @@ export class ReviewSession implements IReviewSession {
     }
 
     /**
-     * Hides the question's other cards for the rest of the day, also in later sessions. A question with one card in the
-     * current deck is left alone, as in the original plugin.
+     * Keep eligible siblings hidden in later sessions even if Smart study left them out of
+     * this queue. A reset or a repeat of the learning step needs no new burial for those cards.
      */
-    private async burySiblings(question: Question): Promise<void> {
-        if (this.currentDeck.getQuestionReviewItemCount(question) > 1) {
-            this.postponed.add(question);
+    private async burySiblings(question: Question, answered = true): Promise<void> {
+        const smart = answered && hasOmittedSmartSibling(this.originalRoot, question);
+        if (
+            this.currentDeck.getQuestionReviewItemCount(question) > 1 ||
+            (smart && !this.postponed.includes(question))
+        ) {
+            const card = this.currentCard;
+            const step = card.scheduleInfo;
+            const repeatsToday =
+                smart &&
+                step?.interval < 1 &&
+                step.dueDate &&
+                step.dueDateAsUnix <
+                    studyDayStartOn(
+                        globalDateProvider.today.add(1, "day"),
+                        globalDateProvider.getDayBoundary(),
+                    ).valueOf();
+            this.postponed.add(question, repeatsToday ? card.meta.id : undefined);
             try {
                 await this.postponed.write();
             } catch (error) {

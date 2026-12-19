@@ -862,6 +862,8 @@ const de: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Importiert: ${cards}, ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Importiert: ${cards}, ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} übersprungen, bereits importiert.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} übersprungen, weil eine Codezeile auf der Vorderseite dem Kartentrennzeichen entspricht.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} übersprungen, weil sie keine Vorderseite, keine Rückseite oder einen fehlerhaften Lückentext haben.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Nicht im Paket enthalten, daher weggelassen: ${names}",

@@ -12,7 +12,11 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 
 ### Fixed
 
-- Preserve supported inline and matrix math clozes through Anki package conversion.
+- Preserve supported inline and matrix math clozes through Anki package conversion, including spacing after edits and math inside lists and callouts.
+- Check for duplicate cards during import and verify timed-out writes before saving Anki review history. Keep literal card dividers from changing the question or its direction.
+- Keep FSRS-7 recall calibration separate from the stability saved for FSRS-6.
+- Keep siblings hidden when reopening Smart study, allow due learning steps to return and count copies of the same exam prompt once per concept.
+- Stop shared deck imports when the vault would ignore the new note.
 
 ## [0.29.0]
 

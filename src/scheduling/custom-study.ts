@@ -1,5 +1,6 @@
 import { isBuried } from "src/data/card-meta";
 import { Card } from "src/data/data-structures/card/flashcard";
+import type { Question } from "src/data/data-structures/card/question";
 import { Deck } from "src/data/decks/deck";
 import { TICKS_PER_DAY } from "src/data/formats";
 import { ReviewLogEntry } from "src/data/review-log/review-log-entry";
@@ -184,6 +185,14 @@ function cardLimit(spec: CustomStudySpec): number {
     return 0;
 }
 
+// A smart plan normally selects just one side of a question. Keep track of the other
+// eligible sides without putting them in the review queue or retaining the source deck.
+const omittedSiblings = new WeakMap<Deck, WeakSet<Question>>();
+
+export function hasOmittedSmartSibling(tree: Deck, question: Question): boolean {
+    return omittedSiblings.get(tree)?.has(question) ?? false;
+}
+
 /**
  * The deck hierarchy a custom study session is served from: a copy of the full tree that only holds the chosen cards, in
  * the same decks. The review session takes it in place of the normal queue.
@@ -194,7 +203,22 @@ export function buildCustomStudyTree(
     context: CustomStudyContext,
 ): Deck {
     const predicate = limitCards(customStudyPredicate(spec, context), cardLimit(spec));
-    return fullTree.copyWithReviewItemFilter(predicate);
+    if (spec.type !== "smart") return fullTree.copyWithReviewItemFilter(predicate);
+
+    const omitted = new WeakSet<Question>();
+    const tree = fullTree.copyWithReviewItemFilter((card) => {
+        if (predicate(card)) return true;
+        if (
+            card.question.cards.length > 1 &&
+            isAvailable(card, context.todayYmd) &&
+            (card.isDue || card.isNew)
+        ) {
+            omitted.add(card.question);
+        }
+        return false;
+    });
+    omittedSiblings.set(tree, omitted);
+    return tree;
 }
 
 // #endregion

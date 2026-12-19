@@ -842,6 +842,8 @@ const id: IBaseLocale = {
     ANKI_IMPORT_RESULT: "${cards} diimpor dalam ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "${cards} diimpor dalam ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} dilewati karena sudah diimpor.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} dilewati karena satu baris kode di sisi depan sama dengan pemisah kartu.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} dilewati karena tidak punya sisi depan, tidak punya sisi belakang, atau isian rumpangnya rusak.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Tidak ada di paket, jadi dilewati: ${names}",

@@ -838,6 +838,8 @@ const ja: IBaseLocale = {
     ANKI_IMPORT_RESULT: "${decks}の${cards}をインポートしました。",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "${decks}の${cards}をインポートしました（${media}）。",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates}は、インポート済みのためスキップしました。",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "表面のコードの行がカードの区切り記号と一致するため、${skipped}をスキップしました。",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped}は、表面または裏面がない、または穴埋めが壊れているためスキップしました。",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "パッケージに含まれていないため除外しました：${names}",

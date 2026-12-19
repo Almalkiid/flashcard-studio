@@ -40,7 +40,12 @@ import {
     findMediaReferences,
     isExternalReference,
 } from "src/import-export/field-to-markdown";
-import { DeckLine, setDeckLine, startsWithTagLine } from "src/import-export/guid-comment";
+import {
+    DeckLine,
+    findGuids,
+    setDeckLine,
+    startsWithTagLine,
+} from "src/import-export/guid-comment";
 import { FactsVault, NoteFactsCache } from "src/import-export/note-facts";
 import { t } from "src/lang/translate";
 
@@ -109,8 +114,10 @@ export interface ImportResult {
     mediaFiles: number;
     /** Notes left out because an earlier import already brought them. */
     duplicates: number;
-    /** Notes left out because they have no front or no back, or a broken cloze. */
+    /** Total notes that could not be converted safely. */
     skipped: number;
+    /** Subset of skipped notes whose question would split inside a code block. */
+    skippedDividers?: number;
     /** True when there are clozes, which need the curly-bracket cloze pattern in the settings. */
     hasClozes: boolean;
     /** Media files the notes refer to that the package does not have. */
@@ -269,6 +276,30 @@ export async function vaultFlashcardTags(
     return tags;
 }
 
+function collectImportedIds(text: string, ids: Set<string>): void {
+    if (!text.includes("id=ak")) return;
+    for (const [comment] of text.matchAll(/<!--SR:.*?-->/g))
+        for (const meta of parseCommentMeta(comment))
+            if (meta.id?.startsWith("ak")) ids.add(meta.id);
+}
+
+// A missing GUID comment need not mean the corresponding schedule was removed.
+// Check actual ordinals, including sparse clozes, even on content-only imports.
+function hasImportedId(note: AnkiNote, ids: ReadonlySet<string>): boolean {
+    if (!ids.size) return false;
+    if (ids.has(importedCardId(note.guid, 0))) return true;
+    const ordinals = note.cardOrdinals ?? note.study?.cards.map(({ card }) => card.ord);
+    return ordinals?.some((ord) => ord !== 0 && ids.has(importedCardId(note.guid, ord))) ?? false;
+}
+
+function progressError(path: string, recovered: boolean, error: unknown): Error {
+    const detail = error instanceof Error ? error.message : error;
+    const message =
+        t(recovered ? "ANKI_IMPORT_PROGRESS_RETRY" : "ANKI_IMPORT_PROGRESS_INCOMPLETE", { path }) +
+        (typeof detail === "string" ? " " + detail : "");
+    return Object.assign(new Error(message), { cause: error });
+}
+
 /** Undo only this deck's write if its history failed. Keep any previously saved months
  * for an idempotent retry. An intervening edit, even a single character, aborts recovery. */
 async function undoImportedCards(
@@ -325,17 +356,11 @@ export async function importNotes(
     // A card can retain its schedule after its separate Anki GUID comment was removed.
     // Use the same fresh vault scan to prevent two cards sharing an imported history.
     const existingIds = new Set<string>();
-    const collectIds = (text: string) => {
-        if (!text.includes("id=ak")) return;
-        for (const [comment] of text.matchAll(/<!--SR:.*?-->/g))
-            for (const meta of parseCommentMeta(comment))
-                if (meta.id?.startsWith("ak")) existingIds.add(meta.id);
-    };
     const { facts, vaultGuids } = await new NoteFactsCache().read(
         host,
         context.flashcardTag,
         (done, total) => progress("scanning", done, total),
-        collectIds,
+        (text) => collectImportedIds(text, existingIds),
     );
     const vaultTags = await vaultFlashcardTags(host, options.targetFolder, context.flashcardTag);
     const batchDecks = Array.from(new Set(notes.map((note) => note.deck)));
@@ -371,27 +396,20 @@ export async function importNotes(
         const { root, settings } = await host.getExportSource();
         exportedGuids = await collectExportGuids(root, settings);
     }
-    const seen = new Set<string>();
-    const unseen: AnkiNote[] = [];
+    const pending = new Map<string, AnkiNote>();
     for (const note of notes) {
         if (
             vaultGuids.has(note.guid) ||
             exportedGuids?.has(note.guid) ||
-            seen.has(note.guid) ||
-            // Use the actual ordinals, including sparse clozes. Never infer a range
-            // from their maximum or load progress to identify a content-only import.
-            (existingIds.size > 0 &&
-                (existingIds.has(importedCardId(note.guid, 0)) ||
-                    (note.cardOrdinals ?? note.study?.cards.map(({ card }) => card.ord))?.some(
-                        (ord) => ord !== 0 && existingIds.has(importedCardId(note.guid, ord)),
-                    )))
+            pending.has(note.guid) ||
+            hasImportedId(note, existingIds)
         ) {
             result.duplicates++;
         } else {
-            seen.add(note.guid);
-            unseen.push(note);
+            pending.set(note.guid, note);
         }
     }
+    const unseen = Array.from(pending.values());
 
     // A deck whose note is held, or whose new note's path has a file in it, gets nothing and is reported
     const writable = new Map<string, DeckEntry>();
@@ -493,6 +511,8 @@ export async function importNotes(
         );
         if ("skipped" in card) {
             result.skipped++;
+            if (card.skipped === "ambiguous-divider")
+                result.skippedDividers = (result.skippedDividers ?? 0) + 1;
             continue;
         }
         result.hasClozes ||= card.clozeNeedsCurlyPattern;
@@ -559,6 +579,19 @@ export async function importNotes(
         let proposed: string | null = null;
         let original: string;
         const propose = (text: string): string => {
+            // Sync can deliver the same card after the scan. Check inside the
+            // atomic transform so the append cannot give two cards one history.
+            if (exists) {
+                const guids = new Set(findGuids(text));
+                const ids = new Set<string>();
+                collectImportedIds(text, ids);
+                if (
+                    deck.cards.some(
+                        ({ guid }) => guids.has(guid) || hasImportedId(pending.get(guid), ids),
+                    )
+                )
+                    throw new Error(t("ANKI_PROGRESS_VERIFY_NOTE", { path }));
+            }
             original = text;
             proposed = proposeNote(text, exists ? "append" : "new");
             return proposed ?? (stamp === undefined ? text : stampedText(text, stamp));
@@ -579,16 +612,30 @@ export async function importNotes(
             );
             return marked.find((text) => readsBack(existing, text, deck.cards)) ?? null;
         };
-        if (preview) {
-            propose(exists ? await host.readText(path) : "");
-        } else if (exists) {
-            await host.processText(path, propose);
-        } else {
-            const text = propose("");
-            if (text !== "" && proposed !== null) {
-                await host.ensureFolder(path.slice(0, path.lastIndexOf("/")));
-                await host.createText(path, text);
+        let acknowledged = true;
+        try {
+            if (preview) {
+                propose(exists ? await host.readText(path) : "");
+            } else if (exists) {
+                await host.processText(path, propose);
+            } else {
+                const text = propose("");
+                if (text !== "" && proposed !== null) {
+                    await host.ensureFolder(path.slice(0, path.lastIndexOf("/")));
+                    await host.createText(path, text);
+                }
             }
+        } catch (error: unknown) {
+            if (!migration || preview || proposed === null) throw error;
+            // A provider can commit the deck but lose its acknowledgement.
+            // Only complete history for an exact read-back. Never roll back
+            // this ambiguous write, since another writer might own it.
+            const current = await host.readText(path).catch((): null => null);
+            if (exists && current === original) throw error;
+            if (!exists && current === null && !(await host.exists(path).catch(() => true)))
+                throw error;
+            if (current !== proposed) throw progressError(path, false, error);
+            acknowledged = false;
         }
         if (proposed === null) {
             result.refusedDecks.push(deckName);
@@ -612,21 +659,15 @@ export async function importNotes(
                 } catch (error: unknown) {
                     // Never delete a vault file. Leave newly created notes with their
                     // deck owner line so a retry appends to the same path and tag.
-                    const recovered = await undoImportedCards(
-                        host,
-                        path,
-                        proposed,
-                        exists ? original : formatDeckNote(entry.tag, [], deckName),
-                    );
-                    const detail = error instanceof Error ? error.message : error;
-                    const message =
-                        t(
-                            recovered
-                                ? "ANKI_IMPORT_PROGRESS_RETRY"
-                                : "ANKI_IMPORT_PROGRESS_INCOMPLETE",
-                            { path },
-                        ) + (typeof detail === "string" ? " " + detail : "");
-                    throw Object.assign(new Error(message), { cause: error });
+                    const recovered =
+                        acknowledged &&
+                        (await undoImportedCards(
+                            host,
+                            path,
+                            proposed,
+                            exists ? original : formatDeckNote(entry.tag, [], deckName),
+                        ));
+                    throw progressError(path, recovered, error);
                 }
             }
             for (const { summary } of recorded) {

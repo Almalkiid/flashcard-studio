@@ -815,6 +815,8 @@ const en = {
     ANKI_IMPORT_RESULT: "Imported ${cards} in ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Imported ${cards} in ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} skipped, already imported.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "${skipped} skipped because a line of code on the front matches the card separator.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} skipped because they have no front, no back or a broken cloze.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Not in the package, so left out: ${names}",

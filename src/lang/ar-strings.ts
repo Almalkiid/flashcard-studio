@@ -814,6 +814,8 @@ const ar: IBaseLocale = {
     ANKI_IMPORT_RESULT: "تم استيراد ${cards} في ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "تم استيراد ${cards} في ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "تم تخطي ${duplicates} لأنها مستوردة من قبل.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "تم تخطي ${skipped} لأن سطرًا برمجيًا على وجه البطاقة يطابق الفاصل بين السؤال والإجابة.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "تم تخطي ${skipped} لأنها بلا وجه أو بلا ظهر أو فيها ملء فراغات معطوب.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "غير موجودة في الحزمة فاستُبعدت: ${names}",

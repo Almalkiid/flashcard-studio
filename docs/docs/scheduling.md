@@ -8,6 +8,8 @@ FSRS estimates how likely you are to recall a card. **Desired retention** is the
 
 New cards normally use `1m 10m`: answer through those learning waits before graduation. After a lapse, `10m` is the default relearning wait. **Learn ahead** can show a learning card early when the queue is otherwise empty. **Next day starts at** defines when daily limits and “tomorrow” change; at `04:00`, a card buried at 02:00 remains buried until 04:00.
 
+**FSRS-7 calibration** adjusts the recall estimate and the next interval in this vault. When you answer, the card still stores the base model’s 90% interval as its stability so that FSRS-6 can read it. Applying or resetting calibration leaves existing due dates unchanged.
+
 ## SM-2 in plain words
 
 SM-2 stores an ease and interval for note review and optional flashcard scheduling. With the default 250% starting ease, an Easy bonus of 130%, and a Good interval of 10 days, Easy is configured to be longer than Good; Hard applies its configured 50% multiplier. These settings do not affect FSRS cards. Switching algorithms keeps due dates until a card is answered again, then rewrites its stored schedule in the selected format.

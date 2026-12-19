@@ -13,7 +13,7 @@ import { createCardRisk } from "src/scheduling/review/review-order";
 import { ReviewItemState } from "src/scheduling/schedule/review-item";
 import { readCompanion } from "src/smart-study/companion";
 import { Check, planStudy, validDate } from "src/smart-study/plan";
-import { snapshot, Source, StudyTopic } from "src/smart-study/snapshot";
+import { promptKey, snapshot, Source, StudyTopic } from "src/smart-study/snapshot";
 import type FlashcardStudioPlugin from "src/studio-plugin";
 import { currentDayKeyFn } from "src/ui/statistics-view/stats-data";
 import { globalDateProvider } from "src/utils/clock";
@@ -93,7 +93,8 @@ export class SmartStudyModal extends Modal {
             const eligible = new Set(
                 [...cards].filter(
                     (c) =>
-                        isAvailable(c, today) && !data.vaultIndex.buriedCards.includes(c.question),
+                        isAvailable(c, today) &&
+                        !data.vaultIndex.buriedCards.includes(c.question, c),
                 ),
             );
             const sources = new Map<string, Source>();
@@ -209,11 +210,18 @@ export class SmartStudyModal extends Modal {
                 const pool = collectExamCards(tree).filter(
                     (c) => included.has(c.id) && topic.ids.has(c.id),
                 );
+                const seen = new Set<string>();
                 const scored = pickExamQuestions(
                     pool,
                     { ...setup, count: pool.length },
                     Math.random,
-                ).filter((q) => q.kind !== "self");
+                ).filter((q) => {
+                    if (q.kind === "self") return false;
+                    const key = promptKey(q);
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
                 const fresh = scored.filter((q) => !view.tested.has(q.cardId));
                 const questions = (fresh.length ? fresh : scored).slice(0, setup.count);
                 if (!questions.length) {

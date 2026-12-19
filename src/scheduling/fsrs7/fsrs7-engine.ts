@@ -138,9 +138,12 @@ export class Fsrs7Engine {
         return card;
     }
 
-    /** Days until recall falls to 90%: the stability an FSRS-6 reader (older versions, statistics) understands. */
+    /**
+     * FSRS-6 reads this field as model stability. Keep the base curve's 90% interval
+     * portable even when this vault uses a calibrated target to choose due dates.
+     */
     s90(memory: Fsrs7Memory): number {
-        return this.scheduler.model.nextInterval(memory, modelRetention(0.9, this.calibration));
+        return this.scheduler.model.nextInterval(memory, 0.9);
     }
 
     /** The probability of recall `days` after the review. */

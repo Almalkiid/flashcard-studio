@@ -832,6 +832,8 @@ const vi: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Đã nhập ${cards} trong ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Đã nhập ${cards} trong ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "Đã bỏ qua ${duplicates} vì đã nhập trước đó.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "Đã bỏ qua ${skipped} vì một dòng mã ở mặt trước trùng với dấu phân cách của thẻ.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "Đã bỏ qua ${skipped} vì thiếu mặt trước, thiếu mặt sau hoặc chỗ trống bị hỏng.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Không có trong gói nên bị bỏ qua: ${names}",

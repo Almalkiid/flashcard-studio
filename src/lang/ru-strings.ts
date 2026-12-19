@@ -844,6 +844,8 @@ const ru: IBaseLocale = {
     ANKI_IMPORT_RESULT: "Импортировано: ${cards}, ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "Импортировано: ${cards}, ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "Пропущено как уже импортированные: ${duplicates}.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "Пропущено ${skipped}, так как строка кода на лицевой стороне совпадает с разделителем карточки.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "Пропущено: ${skipped} (нет лицевой стороны, нет обратной или пропуск повреждён).",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Нет в пакете, поэтому не добавлены: ${names}",

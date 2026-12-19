@@ -161,10 +161,11 @@ function inlineToHtml(text: string, context: HtmlContext): string {
 interface ListItem {
     indent: number;
     ordered: boolean;
-    text: string;
+    lines: string[];
 }
 
-const LIST_LINE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+// A logical line can contain an entire display formula, including its own newlines.
+const LIST_LINE = /^([ \t]*)([-*+]|\d+[.)])[ \t]+([\s\S]*)$/;
 
 function listToHtml(items: ListItem[], context: HtmlContext): string {
     let html = "";
@@ -191,7 +192,7 @@ function listToHtml(items: ListItem[], context: HtmlContext): string {
             html += item.ordered ? "<ol>" : "<ul>";
             open.push({ indent: item.indent, ordered: item.ordered });
         }
-        html += `<li>${inlineToHtml(item.text, context)}`;
+        html += `<li>${item.lines.map((line) => inlineToHtml(line, context)).join("<br>")}`;
     }
     closeTo(-1);
     return html;
@@ -199,7 +200,7 @@ function listToHtml(items: ListItem[], context: HtmlContext): string {
 
 /** A callout's first line (`[!tip] Title`) becomes a bold title, the rest is a quote. */
 function calloutTitle(line: string): string {
-    const callout = /^\[!([\w-]+)\][+-]?\s*(.*)$/.exec(line);
+    const callout = /^\[!([\w-]+)\][+-]?[ \t]*([\s\S]*)$/.exec(line);
     if (callout === null) return line;
     const title = callout[2].trim() || callout[1];
     return `**${title}**`;
@@ -270,11 +271,24 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
             const items: ListItem[] = [];
             for (; i < lines.length; i++) {
                 const item = LIST_LINE.exec(lines[i]);
-                if (item === null) break;
+                if (item === null) {
+                    // A display starting on an indented continuation belongs to the item.
+                    const last = items[items.length - 1];
+                    const indent = /^[ \t]*/.exec(lines[i])[0].replace(/\t/g, "    ").length;
+                    const body = lines[i].trimStart();
+                    if (
+                        indent <= last.indent ||
+                        !body.startsWith("$$") ||
+                        findMathSpans(body)[0]?.start !== 0
+                    )
+                        break;
+                    last.lines.push(body);
+                    continue;
+                }
                 items.push({
                     indent: item[1].replace(/\t/g, "    ").length,
                     ordered: /^\d/.test(item[2]),
-                    text: item[3],
+                    lines: [item[3]],
                 });
             }
             i--;
@@ -283,8 +297,9 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
             endParagraph();
             const quote: string[] = [];
             for (; i < lines.length && /^\s*>/.test(lines[i]); i++) {
-                // A multiline formula is one entry here: each of its lines has its own marker
-                for (const part of lines[i].split("\n")) quote.push(part.replace(/^\s*>\s?/, ""));
+                // Remove exactly one quote marker from every physical row, including
+                // the closing $$ row. Recursion handles further quote levels.
+                quote.push(lines[i].replace(/^[ \t]*>[ \t]?/gm, ""));
             }
             i--;
             quote[0] = calloutTitle(quote[0]);

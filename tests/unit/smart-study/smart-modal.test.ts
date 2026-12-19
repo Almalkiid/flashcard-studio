@@ -370,3 +370,33 @@ test("closed and failed loads cannot render a runnable plan", async () => {
     expect(failed.root.textContent).toContain("Could not prepare a plan");
     expect(failed.root.querySelector("button")).toBeNull();
 });
+
+test("a concept check asks each distinct prompt once and prefers an unseen prompt over a copy", async () => {
+    const a = card("a"),
+        b = card("b"),
+        c = card("c");
+    b.front = a.front;
+    for (const prior of [false, true]) {
+        const { modal, root, actions, cache } = fixture([a, b, c]);
+        for (const source of ["a.md", "b.md", "c.md"])
+            cache.set(source, { "fs-concept": "Forces" });
+        if (prior)
+            jest.mocked(readExamResults).mockResolvedValue([
+                {
+                    endedMs: 42,
+                    items: [
+                        {
+                            q: { cardId: "a", front: a.front, back: a.back, kind: "typed" },
+                            a: { sure: true },
+                            right: true,
+                        },
+                    ],
+                } as unknown as ExamResult,
+            ]);
+        await modal.onOpen();
+        button(root, "Check concept").click();
+        expect(actions.exam.mock.calls).toMatchObject([[{ setup: { count: prior ? 1 : 2 } }]]);
+        if (prior)
+            expect(actions.exam.mock.calls).toMatchObject([[{ questions: [{ cardId: "c" }] }]]);
+    }
+});

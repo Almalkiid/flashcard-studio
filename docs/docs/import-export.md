@@ -10,6 +10,8 @@ When it can't tell which note is a deck's, it holds that deck and adds nothing t
 
 Card text, decks, and compatible media are converted to Markdown. Packages default to content only. Turn on **Import review progress** for a preview of compatible schedules and past answers on newly added cards. Existing cards keep their progress. If an Anki cloze requires it, Flashcard Studio adds a compatible cloze pattern.
 
+A line such as `??` in an answer stays visible without changing the card's direction. If a line inside a fenced code block on the front would split the question, the importer skips the card.
+
 ## Export to Anki
 
 Run **Export cards to Anki**. Select decks and choose an Anki package (`.apkg`) or text file. Exports go to `Flashcards/Exports` by default. To move your own progress, select **Include review progress** for an Anki package. This includes private answer history. Leave it off when sharing. Text exports contain no schedules. The dialog reports cards it skips because Anki cannot represent them.
@@ -20,9 +22,11 @@ Image-occlusion masks export as basic cards with the question and image on the f
 
 Back up both collections before migrating. Import supports compatible `.apkg` and `.colpkg` files. Export with progress uses `.apkg`. Check the preview and summary before relying on transferred progress. Basic, reversed and numbered cloze cards in new or review state can carry compatible information. Unsupported or ambiguous mappings, temporary learning states and manual log entries can lose progress. FSRS-7's two traces cannot be preserved in this format. Try a small package first and compare the next due date, flags, suspension and review counts.
 
-### If a history write fails
+### If an import is interrupted
 
-Flashcard Studio retries the affected month once. If the retry fails, the import stops. When the affected note still matches what the importer wrote, Flashcard Studio removes the cards it just added to that note and verifies the result. Earlier decks and saved months remain on disk.
+When appending to a note, Flashcard Studio checks again for incoming note and history IDs to catch copies that arrived during the import. If a write times out, it continues saving progress only when the note on disk matches the proposed text exactly.
+
+Flashcard Studio retries the affected month once. If the retry fails, the import stops. When storage confirmed the note write and the note still matches what the importer wrote, Flashcard Studio removes the cards it just added to that note and verifies the result. Earlier decks and saved months remain on disk.
 
 - If the message confirms that the new cards were rolled back, fix the storage error and retry with the same package and settings. The importer recognises the answers it already saved.
 - If the message says history may be incomplete, restore your pre-import backup before trying again. The importer could not safely restore the note, and a normal retry would skip cards already added.

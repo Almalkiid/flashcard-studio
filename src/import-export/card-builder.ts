@@ -1,3 +1,4 @@
+import { closesFence, openingFence } from "src/cards/parse";
 import { convertAnkiClozes, hasAnkiCloze } from "src/import-export/anki-cloze";
 import { NoteKind } from "src/import-export/anki-types";
 
@@ -30,7 +31,8 @@ export const DEFAULT_SEPARATORS: CardSeparators = {
 export const BLANK_LINE_IN_CARD = "<br>";
 
 export type CardResult =
-    { markdown: string; clozeNeedsCurlyPattern: boolean } | { skipped: "empty" | "invalid-cloze" };
+    | { markdown: string; clozeNeedsCurlyPattern: boolean }
+    | { skipped: "empty" | "invalid-cloze" | "ambiguous-divider" };
 
 /**
  * How many backticks come before and after `index` on the line decides whether the parser sees the marker at
@@ -124,6 +126,29 @@ function singleLineCard(
 }
 
 /**
+ * The parser takes the direction from the last divider outside code, then expansion
+ * splits at the first matching line, even inside code. Keep literal dividers visible
+ * with a character reference. In a fenced question that would change the displayed
+ * code, so decline the ambiguous card instead of attaching its history to a new prompt.
+ */
+function protectDivider(text: string, divider: string, side: "front" | "back"): string | null {
+    if (!divider || !text.includes(divider)) return text;
+    const lines = text.split("\n");
+    let fence: string | null = null;
+    for (const [i, line] of lines.entries()) {
+        if (fence !== null) {
+            if (side === "front" && line.trim() === divider) return null;
+            if (closesFence(line, fence)) fence = null;
+        } else if (line.trim() === divider) {
+            lines[i] = line.replace(/\S/u, (char) => `&#${char.codePointAt(0)};`);
+        } else {
+            fence = openingFence(line);
+        }
+    }
+    return lines.join("\n");
+}
+
+/**
  * Writes one Anki note as flashcard Markdown.
  *
  * @param kind - The kind of note.
@@ -171,6 +196,13 @@ export function buildCard(
     if (oneLine !== null) return { markdown: oneLine, clozeNeedsCurlyPattern: false };
 
     const separator = reversed ? separators.multiLineReversed : separators.multiLine;
-    const safeFront = protectLeadingTag(protectSeparators(front, separators));
-    return { markdown: `${safeFront}\n${separator}\n${back}`, clozeNeedsCurlyPattern: false };
+    const opposite = reversed ? separators.multiLine : separators.multiLineReversed;
+    const safeFront = protectDivider(
+        protectLeadingTag(protectSeparators(front, separators)),
+        separator,
+        "front",
+    );
+    const safeBack = protectDivider(back, opposite, "back");
+    if (safeFront === null || safeBack === null) return { skipped: "ambiguous-divider" };
+    return { markdown: `${safeFront}\n${separator}\n${safeBack}`, clozeNeedsCurlyPattern: false };
 }

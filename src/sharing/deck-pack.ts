@@ -1,7 +1,7 @@
 import { appendProblem, formatGeneratedCards, GeneratedCard } from "src/ai/card-generation";
 import { CardType } from "src/data/data-structures/card/question";
 import type { Deck } from "src/data/decks/deck";
-import type { StudioSettings } from "src/data/settings-model";
+import { SettingsUtil, type StudioSettings } from "src/data/settings-model";
 import { noteInLinkedDecks } from "src/import-export/export-collector";
 import { t } from "src/lang/translate";
 import { ReviewItemState } from "src/scheduling/schedule/review-item";
@@ -123,10 +123,22 @@ export function planPackImport(pack: DeckPack, root: Deck, settings: StudioSetti
     }
     const content = tag + formatGeneratedCards(cards, settings) + "\n";
     const path = `Flashcard Studio/Shared/Pack-${name}/Deck-${cyrb53(JSON.stringify(pack.cards))}.md`;
+    // Both the preview and the final plan must target a note the vault scanner can index.
+    const logFolder = settings.reviewLogFolder.replace(/\/+$/, "");
+    if (
+        SettingsUtil.isPathInFoldersToIgnore(settings, path) ||
+        (logFolder && path.startsWith(logFolder + "/"))
+    ) {
+        throw new Error(t("NOTE_IN_IGNORED_FOLDER"));
+    }
+    const tags = tag ? [tag.trim()] : [];
+    if (SettingsUtil.isAnyTagIgnoredForFlashcards(settings, tags)) {
+        throw new Error(t("NOTE_HAS_IGNORED_TAG"));
+    }
     const linked =
         settings.ankiSyncEnabled &&
         noteInLinkedDecks(
-            { path, getAllTagsFromCache: () => (tag ? [tag.trim()] : []) },
+            { path, getAllTagsFromCache: () => tags },
             settings,
             settings.ankiLinkedDecks,
         );

@@ -836,6 +836,8 @@ const tr: IBaseLocale = {
     ANKI_IMPORT_RESULT: "${decks} içinde ${cards} içe aktarıldı.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "${decks} içinde ${cards} içe aktarıldı (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "${duplicates} atlandı, zaten içe aktarılmıştı.",
+    ANKI_IMPORT_DIVIDER_SKIPPED:
+        "Ön yüzdeki bir kod satırı kart ayırıcıyla aynı olduğu için ${skipped} atlandı.",
     ANKI_IMPORT_RESULT_SKIPPED:
         "${skipped} atlandı, çünkü ön yüzü yok, arka yüzü yok ya da boşluk doldurması bozuk.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "Pakette yok, bu yüzden dışarıda bırakıldı: ${names}",

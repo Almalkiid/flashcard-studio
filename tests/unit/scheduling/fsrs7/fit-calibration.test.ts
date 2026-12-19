@@ -1,16 +1,21 @@
 import { Card } from "src/data/data-structures/card/flashcard";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { cloneDefaultSettings, upgradeSettings } from "src/data/settings-model";
-import { calibrationOf, modelRetention } from "src/scheduling/fsrs7/calibration";
+import { CardDueDateHistogram } from "src/scheduling/due-histogram";
+import { FsrsScheduler } from "src/scheduling/fsrs/fsrs-scheduler";
+import { calibrationOf, fsrs7Interval, modelRetention } from "src/scheduling/fsrs7/calibration";
 import { calibrateFsrs7 } from "src/scheduling/fsrs7/fit-calibration";
 import { Fsrs7Engine } from "src/scheduling/fsrs7/fsrs7-engine";
+import { Fsrs7Scheduler } from "src/scheduling/fsrs7/fsrs7-scheduler";
 import { createCardRisk } from "src/scheduling/review/review-order";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
+import { ReviewResponse } from "src/scheduling/schedule/review-item";
 import { freshInstallSettings, resetSettingsInPlace } from "src/settings/fresh-defaults";
 import { estimateDailyReviews } from "src/settings/workload";
 import { retrievability } from "src/stats/cards";
 import { toStatsCard } from "src/ui/statistics-view/stats-data";
 import { moment } from "src/utils/moment-en";
+import { CommentParser } from "src/utils/schedule-comment";
 
 const DAY = 86_400_000;
 const START = Date.UTC(2025, 2, 1);
@@ -154,6 +159,58 @@ describe("FSRS-7 calibration", () => {
         expect(modelRetention(0.9, 1.15) ** 1.15).toBeCloseTo(0.9, 10);
     });
 
+    test("a shorter local forecast preserves the base model’s 90% interval", () => {
+        const memory = { stability: 10, stabilityFast: 3, difficulty: 5 };
+        const engine = new Fsrs7Engine({ ...freshInstallSettings(), fsrs7Calibration: 1.15 });
+        const forecast = fsrs7Interval(memory, 0.9, 1.15);
+        expect(forecast).toBeCloseTo(8.8230982, 6);
+        expect(engine.recall(memory, forecast)).toBeCloseTo(0.9, 9);
+        expect(engine.s90(memory)).toBeCloseTo(12.24498374, 6);
+    });
+
+    test.each([0.85, 1.15])(
+        "answers and replay preserve FSRS-6 stability and the f7 token at exponent %p",
+        (factor) => {
+            const settings = {
+                ...freshInstallSettings(),
+                fsrsEnableFuzz: false,
+                fsrsLoadBalance: false,
+            };
+            const scheduler = new Fsrs7Scheduler({ ...settings, fsrs7Calibration: factor });
+            const answer = (s: Fsrs7Scheduler) =>
+                s.scheduleNew(
+                    ReviewResponse.Easy,
+                    moment(START),
+                    new CardDueDateHistogram(),
+                    "card.md",
+                );
+            const baseline = answer(new Fsrs7Scheduler(settings));
+            const adjusted = answer(scheduler);
+            expect(adjusted.interval).not.toEqual(baseline.interval);
+            const saved = adjusted.formatScheduleAsComment();
+            const restored = CommentParser.parseMultiScheduleComment(saved)[0] as FsrsState;
+            expect(restored.stability).toEqual(baseline.stability);
+            // Hold the first due date fixed when comparing the next FSRS-6 answer.
+            const fsrs6 = new FsrsScheduler({ ...settings, fsrsVersion: 6 });
+            const nextGood = (card: FsrsState) =>
+                fsrs6.schedule(
+                    card,
+                    ReviewResponse.Good,
+                    restored.dueDate.clone(),
+                    new CardDueDateHistogram(),
+                ).interval;
+            const control = CommentParser.parseMultiScheduleComment(saved)[0] as FsrsState;
+            control.stability = baseline.stability;
+            expect(nextGood(restored)).toEqual(nextGood(control));
+            expect(restored.fsrs7).toEqual(baseline.fsrs7);
+            expect(saved.split(",f7=")[1]).toEqual(
+                baseline.formatScheduleAsComment().split(",f7=")[1],
+            );
+            const replayed = scheduler.fromHistory(baseline, [{ t: START, rating: 4 }]);
+            expect(replayed.formatScheduleAsComment()).toEqual(baseline.formatScheduleAsComment());
+        },
+    );
+
     test.each([1, 0.85, 1.15])(
         "statistics, risk order and the engine agree at exponent %p",
         (factor) => {
@@ -186,7 +243,9 @@ describe("FSRS-7 calibration", () => {
                     10,
                 );
             }
-            expect(engine.recall(memory, s90)).toBeCloseTo(0.9, 6);
+            expect(s90).toBeCloseTo(fsrs7Interval(memory, 0.9), 6);
+            expect(engine.recall(memory, s90)).toBeCloseTo(0.9 ** factor, 6);
+            expect(engine.recall(memory, fsrs7Interval(memory, 0.9, factor))).toBeCloseTo(0.9, 6);
         },
     );
 });

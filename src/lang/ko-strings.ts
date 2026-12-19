@@ -820,6 +820,7 @@ const ko: IBaseLocale = {
     ANKI_IMPORT_RESULT: "가져오기 완료: ${cards}, ${decks}.",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "가져오기 완료: ${cards}, ${decks} (${media}).",
     ANKI_IMPORT_RESULT_DUPLICATES: "이미 가져와서 건너뜀: ${duplicates}.",
+    ANKI_IMPORT_DIVIDER_SKIPPED: "앞면의 코드 한 줄이 카드 구분자와 일치하여 ${skipped} 건너뜀.",
     ANKI_IMPORT_RESULT_SKIPPED: "앞면이나 뒷면이 없거나 빈칸 채우기가 깨져서 건너뜀: ${skipped}.",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "패키지에 없어서 제외됨: ${names}",
     ANKI_IMPORT_RESULT_REFUSED:

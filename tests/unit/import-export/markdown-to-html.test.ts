@@ -172,3 +172,52 @@ describe("display math inside a quote or callout", () => {
         );
     });
 });
+
+describe("multiline formulas in Markdown containers", () => {
+    test("the callout title closes after the whole formula, never inside the TeX", () => {
+        expect(html("> [!tip]- Demo $$\n> a\n> $$\n> After")).toBe(
+            "<blockquote><b>Demo \\[a\\]</b><br>After</blockquote>",
+        );
+    });
+
+    test("a quoted list keeps one ordered list across a matrix and the next item", () => {
+        const source = [
+            "> 1. Proof $$",
+            ">    a & b \\\\",
+            ">    c & d",
+            ">    $$",
+            "> 2. Done",
+        ].join("\n");
+        expect(html(source)).toBe(
+            "<blockquote><ol><li>Proof \\[a &amp; b \\\\\n   c &amp; d\\]</li><li>Done</li></ol></blockquote>",
+        );
+    });
+
+    test("a nested item can start with a multiline display", () => {
+        expect(html("- Outer\n  + $$\n    a^2\n    $$\n- Done")).toBe(
+            "<ul><li>Outer<ul><li>\\[a^2\\]</li></ul></li><li>Done</li></ul>",
+        );
+    });
+
+    test("an indented display stays with its item, an unindented one stays outside", () => {
+        expect(html("- Proof\n  $$\n  a^2\n  $$\n- Done\n$$\nx\n$$")).toBe(
+            "<ul><li>Proof<br>\\[a^2\\]</li><li>Done</li></ul>\\[x\\]",
+        );
+    });
+
+    test("nested quotes leave inequality signs and escaped currency intact", () => {
+        expect(html(">> $$\r\n>> x > \\$5\r\n>> $$")).toBe(
+            "<blockquote><blockquote>\\[x &gt; \\$5\\]</blockquote></blockquote>",
+        );
+    });
+
+    test("a quoted code block keeps literal delimiters", () => {
+        expect(html("> ~~~\n> $$\n> x\n> $$\n> ~~~")).toBe(
+            "<blockquote><pre><code>$$\nx\n$$</code></pre></blockquote>",
+        );
+    });
+
+    test("a literal dollar pair and an inline code sample do not start displays", () => {
+        expect(html("- \\$\\$\n- `$$x$$`")).toBe("<ul><li>$$</li><li><code>$$x$$</code></li></ul>");
+    });
+});

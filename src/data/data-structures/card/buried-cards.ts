@@ -1,3 +1,4 @@
+import type { Card } from "src/data/data-structures/card/flashcard";
 import type { Question } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import type { PluginData } from "src/data/stored-data";
@@ -7,8 +8,8 @@ import { formatDate, globalDateProvider } from "src/utils/clock";
 /** The questions whose other cards are put off to another day. */
 export interface IBuriedCards {
     clear(): void;
-    add(question: Question): void;
-    includes(question: Question): boolean;
+    add(question: Question, repeatId?: string): void;
+    includes(question: Question, card?: Card): boolean;
     remove(question: Question): void;
     write(): Promise<void>;
 }
@@ -25,18 +26,37 @@ export class BuriedCards implements IBuriedCards {
         this.list.length = 0;
     }
 
-    add(question: Question): void {
+    // Existing entries are plain hashes. A Smart study repeat appends the one card ID
+    // allowed back when due, so reopening the vault still hides its siblings.
+    private indexOf(question: Question): number {
         const { textHash } = question.questionText;
-        if (!this.list.includes(textHash)) this.list.push(textHash);
+        const prefix = textHash + ":";
+        return this.list.findIndex(
+            (key) => key === textHash || (typeof key === "string" && key.startsWith(prefix)),
+        );
     }
 
-    includes(question: Question): boolean {
+    add(question: Question, repeatId?: string): void {
         const { textHash } = question.questionText;
-        return this.list.includes(textHash);
+        const at = this.indexOf(question);
+        if (at === -1) this.list.push(repeatId ? textHash + ":" + repeatId : textHash);
+        else if (!repeatId) this.list[at] = textHash;
+    }
+
+    includes(question: Question, card?: Card): boolean {
+        const at = this.indexOf(question);
+        if (at === -1) return false;
+        if (
+            card?.meta.id &&
+            this.list[at] === question.questionText.textHash + ":" + card.meta.id
+        ) {
+            return !(card.isDue && card.scheduleInfo.interval < 1);
+        }
+        return true;
     }
 
     remove(question: Question): void {
-        const at = this.list.indexOf(question.questionText.textHash);
+        const at = this.indexOf(question);
         if (at !== -1) this.list.splice(at, 1);
     }
 

@@ -499,7 +499,7 @@ test("an unavailable deck during recovery preserves the backup warning", async (
     expect(host.texts.has(history)).toBe(false);
 });
 
-test("a retry retains the card IDs of a previously saved month without duplicating answers", async () => {
+async function retryAfterFebruaryCommit() {
     const host = new FakeHost();
     const collection = Collection.open(apkg, SQL);
     collection.data.revlog.find((r) => r.id === time - 1000).id = Date.UTC(2024, 1, 20, 12);
@@ -511,11 +511,16 @@ test("a retry retains the card IDs of a previously saved month without duplicati
         await create(p, text);
     };
     await expect(run(host, false, SchedulerKind.FSRS, bytes)).rejects.toThrow("Disk full");
+    host.createText = create;
+    return { host, bytes, earlier };
+}
+
+test("a retry retains the card IDs of a previously saved month without duplicating answers", async () => {
+    const { host, bytes, earlier } = await retryAfterFebruaryCommit();
     const saved = host.texts.get(earlier);
     const previous = ReviewLogStore.parseFile(saved);
     expect(previous).toHaveLength(1);
     expect(host.texts.get(path)).not.toContain("hola");
-    host.createText = create;
     expect((await run(host, false, SchedulerKind.FSRS, bytes)).migration.reviews).toBe(4);
     expect(host.texts.get(earlier)).toBe(saved);
     expect(parseCommentMeta(host.texts.get(path))[0].id).toBe(previous[0].c);
@@ -567,3 +572,244 @@ test("an answer already written under the deck's old folder is the same answer",
         writeImportedReviews(host, folder, [{ ...moved, r: entry.r === 4 ? 3 : 4 }]),
     ).rejects.toThrow("Conflicting review history");
 });
+
+async function movedAfterPartial() {
+    const { host, bytes, earlier } = await retryAfterFebruaryCommit();
+    const moved = "Test/Moved/Spanish.md";
+    host.texts.set(moved, host.texts.get(path));
+    host.texts.delete(path);
+    host.log.length = 0;
+    return { host, bytes, earlier, moved };
+}
+
+test("recovering a moved deck: preview, recover, retry, and verify all four answers", async () => {
+    const { host, bytes, earlier, moved } = await movedAfterPartial();
+    const before = new Map(host.texts);
+    const media = new Map(host.binaries);
+    const folders = new Set(host.folders);
+    const preview = await run(host, true, SchedulerKind.FSRS, bytes);
+    expect(preview).toMatchObject({ cards: 6, migration: { reviews: 4, schedules: 3 } });
+    expect(host.log).toEqual([]);
+    expect(host.texts).toEqual(before);
+    expect(host.binaries).toEqual(media);
+    expect(host.folders).toEqual(folders);
+    const actual = await run(host, false, SchedulerKind.FSRS, bytes);
+    expect(actual.migration).toEqual(preview.migration);
+    expect(actual.notePaths).toContain(moved);
+    expect(host.texts.has(path)).toBe(false);
+    expect(host.texts.get(earlier)).toBe(before.get(earlier));
+    const answers = (p: string) => ReviewLogStore.parseFile(host.texts.get(p));
+    const rows = [...answers(earlier), ...answers(history)];
+    expect(answers(earlier)).toHaveLength(1);
+    expect(answers(history)).toHaveLength(3);
+    expect(rows.map(({ c, t, r }) => [c, t, r])).toEqual([
+        [importedCardId("guid-hola", 0), Date.UTC(2024, 1, 20, 12), 1],
+        [importedCardId("guid-hola", 0), time, 3],
+        [importedCardId("guid-gracias", 1), time + 1, 3],
+        [importedCardId("guid-cloze", 1), time + 2, 3],
+    ]);
+    expect(rows[0].f).toBe(path);
+    expect(rows[1].f).toBe(moved);
+    for (const id of new Set(rows.map((e) => e.c))) {
+        expect(
+            actual.notePaths
+                .map((p) => host.texts.get(p))
+                .join("\n")
+                .split("id=" + id),
+        ).toHaveLength(2);
+    }
+    const after = new Map(host.texts);
+    expect(await run(host, false, SchedulerKind.FSRS, bytes)).toMatchObject({
+        cards: 0,
+        duplicates: 6,
+        migration: { reviews: 0, schedules: 0 },
+    });
+    expect(host.texts).toEqual(after);
+});
+
+test("recovering a moved deck: different rating on the earlier answer is a conflict", async () => {
+    const { host, bytes, earlier } = await movedAfterPartial();
+    host.texts.set(earlier, host.texts.get(earlier).replace('"r":1', '"r":4'));
+    expect(ReviewLogStore.parseFile(host.texts.get(earlier))[0].r).toBe(4);
+    const before = new Map(host.texts);
+    for (const preview of [true, false]) {
+        await expect(run(host, preview, SchedulerKind.FSRS, bytes)).rejects.toThrow(
+            "Conflicting review history",
+        );
+        expect(host.texts).toEqual(before);
+        expect(host.log).toEqual([]);
+    }
+});
+
+test("recovering a moved deck: simulated Anki sync and another import do not duplicate answers", async () => {
+    const { setup, settings } = await import("../anki-sync/sync-setup");
+    const { unitTestSetupStandardDataStoreAlgorithm } = await import("../support/setup");
+    const { CURLY_CLOZE_PATTERN } = await import("src/import-export/anki-cloze");
+    const over = {
+        algorithm: SchedulerKind.FSRS,
+        clozePatterns: [...new Set([...settings.clozePatterns, CURLY_CLOZE_PATTERN])],
+    };
+    unitTestSetupStandardDataStoreAlgorithm({ ...settings, ...over });
+    const { host, bytes, earlier, moved } = await movedAfterPartial();
+    const written = await run(host, false, SchedulerKind.FSRS, bytes);
+    const { vault, fake, runner, store, entries } = setup(Object.fromEntries(host.texts), over);
+    vault.binaries = new Map(host.binaries);
+    const pack = await openAnkiPackage(bytes, SQL, true);
+    for (const note of pack.notes) {
+        fake.addFakeNote({
+            deck: note.deck,
+            modelName: note.noteTypeName,
+            fields: Object.fromEntries(note.fieldNames.map((n, i) => [n, note.fields[i]])),
+        });
+    }
+    const rows = [earlier, history].flatMap((p) => ReviewLogStore.parseFile(host.texts.get(p)));
+    entries.push(...rows.map((entry) => ({ device: "anki-import", entry })));
+    const a = await runner.syncNow();
+    const cold = setup({}, over, { vault, fake, store });
+    cold.entries.push(...entries);
+    const b = await cold.runner.syncNow();
+    for (const report of [a, b]) {
+        expect(report).toMatchObject({
+            pulled: 0,
+            pushed: 0,
+            reviewsSent: 0,
+            errors: [],
+            conflicts: [],
+        });
+    }
+    expect(fake.notes.size).toBe(6);
+    expect(await run(vault, false, SchedulerKind.FSRS, bytes)).toMatchObject({
+        cards: 0,
+        duplicates: 6,
+        migration: { reviews: 0 },
+    });
+    expect(vault.texts.has(path)).toBe(false);
+    expect(vault.texts.has(moved)).toBe(true);
+    expect([earlier, history].flatMap((p) => ReviewLogStore.parseFile(vault.texts.get(p)))).toEqual(
+        rows,
+    );
+    for (const id of new Set(rows.map((e) => e.c))) {
+        expect(
+            written.notePaths
+                .map((p) => vault.texts.get(p))
+                .join("\n")
+                .split("id=" + id),
+        ).toHaveLength(2);
+    }
+}, 90000);
+
+test.each([false, true])(
+    "a lost deck acknowledgement still completes matching history (append=%s)",
+    async (append) => {
+        const host = new FakeHost();
+        const create = host.createText.bind(host);
+        const update = host.processText.bind(host);
+        if (append)
+            host.texts.set(
+                path,
+                "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n",
+            );
+        const lost = () => {
+            throw new Error("acknowledgement lost");
+        };
+        host.createText = async (p, text) => {
+            await create(p, text);
+            if (p === path) lost();
+        };
+        host.processText = async (p, modify) => {
+            await update(p, modify);
+            if (p === path) lost();
+        };
+        expect(await run(host)).toMatchObject({
+            cards: 6,
+            migration: { reviews: 4, schedules: 3 },
+        });
+        if (append) expect(host.texts.get(path)).toContain("Capital::Madrid");
+        const saved = new Map(host.texts);
+        const rows = ReviewLogStore.parseFile(saved.get(history));
+        expect(rows).toHaveLength(4);
+        expect(rows.filter((e) => e.c === importedCardId("guid-hola", 0))).toHaveLength(2);
+        expect(await run(host)).toMatchObject({ cards: 0, duplicates: 6 });
+        expect(host.texts).toEqual(saved);
+    },
+);
+
+test.each(["edited", "unreadable", "history"])(
+    "an unconfirmed deck write never rolls back another writer's note (%s)",
+    async (failure) => {
+        const host = new FakeHost();
+        const create = host.createText.bind(host);
+        const read = host.readText.bind(host);
+        let saved: string;
+        host.createText = async (p, text) => {
+            if (p === history) throw new Error("history unavailable");
+            await create(p, text);
+            if (p !== path) return;
+            saved = failure === "edited" ? text + "\nEdited elsewhere" : text;
+            host.texts.set(path, saved);
+            if (failure === "unreadable")
+                host.readText = (file) =>
+                    file === path ? Promise.reject(new Error("offline")) : read(file);
+            throw new Error("acknowledgement lost");
+        };
+        await expect(run(host)).rejects.toThrow(/Spanish\.md.*backup/i);
+        expect(host.texts.get(path)).toBe(saved);
+        expect(host.texts.has(history)).toBe(false);
+        expect(host.log).not.toContain("process " + path);
+    },
+);
+
+test.each(["guid", "schedule", "both"])(
+    "an incoming synced copy stops an atomic append by %s",
+    async (identity) => {
+        const host = new FakeHost();
+        const source = new FakeHost();
+        await run(source);
+        host.texts.set(path, "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n");
+        let incoming = source.texts.get(path).split("\n\ngracias")[0] + "\n";
+        if (identity === "guid") incoming = incoming.replace(/<!--SR:.*?-->/g, "");
+        if (identity === "schedule")
+            incoming = incoming.replace(formatGuidComment("guid-hola"), "");
+        expect(incoming).toContain("hola");
+        expect(incoming.includes(formatGuidComment("guid-hola"))).toBe(identity !== "schedule");
+        expect(incoming.includes("id=" + importedCardId("guid-hola", 0))).toBe(identity !== "guid");
+        const process = host.processText.bind(host);
+        host.processText = async (p, transform) => {
+            if (p === path) host.texts.set(path, incoming);
+            await process(p, transform);
+        };
+        await expect(run(host)).rejects.toThrow(/Import verification failed.*Spanish\.md/);
+        expect(host.texts.get(path)).toBe(incoming);
+        expect(host.texts.has(history)).toBe(false);
+    },
+);
+
+test("a concurrent unrelated edit is preserved when the deck append succeeds", async () => {
+    const host = new FakeHost();
+    host.texts.set(path, "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n");
+    const process = host.processText.bind(host);
+    host.processText = async (p, transform) => {
+        if (p === path) host.texts.set(path, host.texts.get(path) + "\nUser change\n");
+        await process(p, transform);
+    };
+    expect(await run(host)).toMatchObject({ cards: 6, migration: { reviews: 4 } });
+    expect(host.texts.get(path)).toContain("User change");
+});
+
+test.each([false, true])(
+    "a failed deck write with no changes propagates the storage error (append=%s)",
+    async (append) => {
+        const host = new FakeHost();
+        const old = "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n";
+        if (append) host.texts.set(path, old);
+        const failure = new Error("deck not writable");
+        host.createText = () => Promise.reject(failure);
+        host.processText = async (p, fn) => {
+            fn(await host.readText(p));
+            throw failure;
+        };
+        await expect(run(host)).rejects.toBe(failure);
+        expect(host.texts.get(path)).toBe(append ? old : undefined);
+        expect(host.texts.has(history)).toBe(false);
+    },
+);

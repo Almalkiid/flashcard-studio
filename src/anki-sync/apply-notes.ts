@@ -45,6 +45,7 @@ import {
     joinPath,
     tagLine,
 } from "src/import-export/deck-note";
+import { restoreMathSpacing } from "src/import-export/export-cloze";
 import {
     clozeNumbersOf,
     ExportKind,
@@ -261,7 +262,7 @@ function clozeInCardSyntax(
     currentText: string,
     settings: StudioSettings,
 ): string | null {
-    const pieces = splitClozes(ankiText, settings.latexClozes);
+    const pieces = splitClozes(ankiText, settings.latexClozes, "sync");
     if (pieces !== null) {
         const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");
         for (const raw of settings.clozePatterns) {
@@ -305,7 +306,7 @@ function clozeInCardSyntax(
                 .join("");
         }
     }
-    return convertAnkiClozes(ankiText, settings.latexClozes);
+    return convertAnkiClozes(ankiText, settings.latexClozes, "sync");
 }
 
 /** The lines of one file, with the edits the actions make to them (see `applyToNotes`). */
@@ -375,7 +376,10 @@ function editLines(
             const core = current.actual.replace(/(\s*<!--[\s\S]*?-->)+\s*$/, "").trim();
             const at = core === "" ? -1 : region.indexOf(core);
             if (converted !== null && at >= 0) {
-                const newText = [protectSeparators(converted, separators), markdown.back.trim()]
+                const cloze = settings.latexClozes
+                    ? restoreMathSpacing(core, converted)
+                    : converted;
+                const newText = [protectSeparators(cloze, separators), markdown.back.trim()]
                     .filter((part) => part !== "")
                     .join(`\n${BLANK_LINE_IN_CARD}\n`);
                 updated = region.slice(0, at) + newText + region.slice(at + core.length);

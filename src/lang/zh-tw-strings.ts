@@ -785,6 +785,7 @@ const zhTw: IBaseLocale = {
     ANKI_IMPORT_RESULT: "已匯入 ${decks} 中的 ${cards}。",
     ANKI_IMPORT_RESULT_WITH_MEDIA: "已匯入 ${decks} 中的 ${cards}（${media}）。",
     ANKI_IMPORT_RESULT_DUPLICATES: "已略過 ${duplicates}，因為先前已匯入。",
+    ANKI_IMPORT_DIVIDER_SKIPPED: "已略過 ${skipped}，因為正面有一行程式碼與卡片分隔符號相同。",
     ANKI_IMPORT_RESULT_SKIPPED: "已略過 ${skipped}，因為它們沒有正面、沒有背面，或克漏字已損壞。",
     ANKI_IMPORT_RESULT_MISSING_MEDIA: "套件中沒有，因此未納入：${names}",
     ANKI_IMPORT_RESULT_REFUSED: "未新增，因為這些卡片寫入後無法被筆記讀回成同樣的卡片：${names}",
