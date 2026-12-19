@@ -16,6 +16,8 @@ SM-2 stores an ease and interval for note review and optional flashcard scheduli
 
 Daily limits default to 20 new cards and 200 reviews across all decks. Learning and relearning steps do not count against either cap. **Card order** can put due cards or new cards first, sequentially or shuffled; the any-deck option ignores deck order. Otherwise deck order finishes one deck at a time, sequentially or shuffled. **Bury related cards** hides sibling cards until the next study day.
 
+**Most at risk first**, Smart study and the retrievability in Statistics estimate recall with the card's own model: FSRS-7 cards use FSRS-7's two memory traces, FSRS-6 and SM-2 cards their stability or interval.
+
 ## Leeches
 
 An FSRS card becomes a leech after eight lapses by default. Set the threshold to 0 to disable leeches. The default action marks and suspends it; the alternative only marks it. Rewording an unclear card is usually more useful than repeatedly reviewing it.
