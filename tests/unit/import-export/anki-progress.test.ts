@@ -1192,3 +1192,83 @@ test("a refused cloze deck leaves the parser settings alone", async () => {
     expect(result.refusedDecks).toEqual(["Spanish"]);
     expect(beforeClozeWrite).not.toHaveBeenCalled();
 });
+
+const savedAnswers = (disk: FakeHost) =>
+    [februaryLog, history].flatMap((file) => ReviewLogStore.parseFile(disk.texts.get(file) ?? ""));
+
+test.each([
+    ["text added below the pending marker", (text: string) => text + "\nmy note\n"],
+    ["Windows line endings after a sync", (text: string) => text.replace(/\n/g, "\r\n")],
+] as const)("a hard stop still recovers every answer exactly once after %s", async (_, change) => {
+    const { fresh, bytes, expected } = await abandonImport("first month");
+    const edited = change(fresh.texts.get(path));
+    fresh.texts.set(path, edited);
+    const preview = await run(fresh, true, SchedulerKind.FSRS, bytes);
+    expect(preview.resumingHistory).toBe(true);
+    expect(fresh.log).toEqual([]);
+    const resumed = await run(fresh, false, SchedulerKind.FSRS, bytes);
+    expect(resumed.migration).toEqual(preview.migration);
+    expect(savedAnswers(expected)).toHaveLength(4);
+    expect(savedAnswers(fresh)).toEqual(savedAnswers(expected));
+    expect(fresh.texts.get(path)).not.toContain("fs-anki-pending");
+    expect(fresh.texts.get(path).replace(/\r\n/g, "\n")).toBe(
+        change(expected.texts.get(path)).replace(/\r\n/g, "\n"),
+    );
+    const again = reopenVault(fresh);
+    expect(await run(again, false, SchedulerKind.FSRS, bytes)).toMatchObject({
+        cards: 0,
+        duplicates: 6,
+        migration: { reviews: 0, schedules: 0 },
+    });
+    expect(again.texts).toEqual(fresh.texts);
+});
+
+test.each([["an added line", (text: string) => text + "\nmy note\n"]] as const)(
+    "a hard stop with edited cards and %s is refused before any write",
+    async (_, change) => {
+        const { fresh, bytes } = await abandonImport("first month");
+        fresh.texts.set(path, change(fresh.texts.get(path)).replace("hola", "changed"));
+        const before = reopenVault(fresh);
+        for (const preview of [true, false]) {
+            await expect(run(fresh, preview, SchedulerKind.FSRS, bytes)).rejects.toThrow(/backup/i);
+            expect(fresh.log).toEqual([]);
+            expect(fresh.texts).toEqual(before.texts);
+        }
+    },
+);
+
+test("the pending marker tells a person who opens the note not to delete it", async () => {
+    const { fresh } = await abandonImport("first month");
+    expect(fresh.texts.get(path)).toMatch(
+        /<!--fs-anki-pending:v[12]:\d+:[a-f0-9]+ Flashcard Studio: import not finished, do not delete this line-->\n/,
+    );
+});
+
+test("recovery counts the cards already in the vault as existing, not as new", async () => {
+    const { fresh, bytes, expected } = await abandonImport("first month");
+    const guids = (disk: FakeHost) =>
+        Array.from(disk.texts.values())
+            .join("\n")
+            .match(/<!--anki:/g)?.length ?? 0;
+    const added = guids(expected) - guids(fresh); // cards the recovery really writes
+    expect(added).toBeLessThan(6);
+    const preview = await run(reopenVault(fresh), true, SchedulerKind.FSRS, bytes);
+    expect(preview.resumingHistory).toBe(true);
+    expect(preview).toMatchObject({ cards: added, duplicates: 6 - added });
+    expect(preview.migration.reviews).toBeGreaterThan(0);
+    const resumed = await run(fresh, false, SchedulerKind.FSRS, bytes);
+    expect(resumed).toMatchObject({ cards: added, duplicates: 6 - added });
+    expect(resumed.migration.reviews).toBeGreaterThan(0);
+});
+
+test("a refused retry says nothing changed and does not promise that a retry skips cards", async () => {
+    const { fresh, bytes } = await abandonImport("create");
+    const before = reopenVault(fresh);
+    await expect(run(fresh, true, SchedulerKind.SM2, bytes)).rejects.toThrow(
+        /cannot safely resume/i,
+    );
+    await expect(run(fresh, true, SchedulerKind.SM2, bytes)).rejects.not.toThrow(
+        /normal retry skips/i,
+    );
+    expect(fresh.texts).toEqual(before.texts);
+});

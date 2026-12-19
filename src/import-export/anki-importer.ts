@@ -314,6 +314,12 @@ function progressError(path: string, recovered: boolean, error: unknown): Error 
 // The note and its pending marker are one write. No answer text or review data
 // goes in the marker. Only the selected package can supply the missing reviews.
 const PENDING = "<!--fs-anki-pending:";
+// Said in the marker, for a person who opens the note's source
+const PENDING_NOTE = " Flashcard Studio: import not finished, do not delete this line";
+// Found anywhere in the note: text added below it is kept, as finishHistory keeps it, and
+// a sync may turn the line endings into CRLF.
+const PENDING_MARKER =
+    /<!--fs-anki-pending:v([12]):([1-9]\d*):([a-f0-9]+)(?: [^>]*)?-->(?:\r?\n|$)/g;
 
 function markedNote(
     body: string,
@@ -352,7 +358,9 @@ function markedNote(
             rows,
         ]),
     );
-    return body + PENDING + (source ? "v2:" : "v1:") + cards.length + ":" + id + "-->\n";
+    return (
+        body + PENDING + (source ? "v2:" : "v1:") + cards.length + ":" + id + PENDING_NOTE + "-->\n"
+    );
 }
 
 async function finishHistory(host: ImportHost, path: string, marked: string, body: string) {
@@ -480,7 +488,17 @@ export async function importNotes(
     }
     // The final N GUIDs belong to the interrupted append. Earlier cards, including
     // cards whose history was deliberately removed, remain ordinary duplicates.
-    const resume = new Map<string, { body: string; marked: string; legacy: boolean }>();
+    // `marked` is the note up to and including its marker as found; `checks` the texts
+    // before the marker that may carry the hash, as written and with LF line endings,
+    // and `marker` the marker as markedNote writes it.
+    type Resume = {
+        body: string;
+        marked: string;
+        legacy: boolean;
+        checks: string[];
+        marker: string;
+    };
+    const resume = new Map<string, Resume>();
     const continuing = new Set<string>();
     if (interrupted.size) {
         const source = new Map(notes.map((n) => [n.guid, n]));
@@ -488,18 +506,20 @@ export async function importNotes(
         for (const guids of guidPaths.values()) {
             for (const guid of guids) counts.set(guid, (counts.get(guid) ?? 0) + 1);
         }
-        for (const [path, marked] of interrupted) {
+        for (const [path, text] of interrupted) {
             const guids = guidPaths.get(path) ?? [];
             if (
                 !guids.some((guid) => source.has(guid)) &&
                 !batchDecks.some((name) => entryOf(name)?.path === path)
             )
                 continue;
-            const match = /<!--fs-anki-pending:v([12]):([1-9]\d*):[a-f0-9]+-->\n$/.exec(marked);
+            const found = Array.from(text.matchAll(PENDING_MARKER));
+            const match = found.length === 1 ? found[0] : null;
             const count = Number(match?.[2]);
             if (!migration || !match || count > guids.length)
                 throw new Error(t("ANKI_PROGRESS_RESUME_MISMATCH", { path }));
-            const body = marked.slice(0, match.index);
+            const body = text.slice(0, match.index);
+            const marked = text.slice(0, match.index + match[0].length);
             for (const guid of guids.slice(-count)) {
                 const note = source.get(guid);
                 if (
@@ -511,7 +531,22 @@ export async function importNotes(
                     throw new Error(t("ANKI_PROGRESS_RESUME_MISMATCH", { path }));
                 continuing.add(guid);
             }
-            resume.set(path, { body, marked, legacy: match[1] === "1" });
+            resume.set(path, {
+                body,
+                marked,
+                legacy: match[1] === "1",
+                checks: [body, body.replace(/\r\n/g, "\n")],
+                marker:
+                    PENDING +
+                    "v" +
+                    match[1] +
+                    ":" +
+                    match[2] +
+                    ":" +
+                    match[3] +
+                    PENDING_NOTE +
+                    "-->\n",
+            });
             result.resumingHistory = true;
         }
     }
@@ -680,7 +715,9 @@ export async function importNotes(
             }
         }
         decks.set(deckKey(note.deck), deck);
-        result.cards++;
+        // Recovery writes no card: those already in the vault count as existing.
+        if (continuing.has(note.guid)) result.duplicates++;
+        else result.cards++;
         if (index % 50 === 49) await yieldToUi();
     }
 
@@ -689,18 +726,20 @@ export async function importNotes(
             .cards;
         if (
             !cards ||
-            (interruptedDeck.legacy &&
-                !interruptedDeck.body.endsWith(
-                    "\n\n" + cards.map(formatCard).join("\n\n") + "\n",
-                )) ||
-            markedNote(
-                interruptedDeck.body,
-                path,
-                migration,
-                cards,
-                progressByGuid,
-                interruptedDeck.legacy ? undefined : pending,
-            ) !== interruptedDeck.marked
+            !interruptedDeck.checks.some(
+                (body) =>
+                    (!interruptedDeck.legacy ||
+                        body.endsWith("\n\n" + cards.map(formatCard).join("\n\n") + "\n")) &&
+                    markedNote(
+                        body,
+                        path,
+                        migration,
+                        cards,
+                        progressByGuid,
+                        interruptedDeck.legacy ? undefined : pending,
+                    ) ===
+                        body + interruptedDeck.marker,
+            )
         )
             throw new Error(t("ANKI_PROGRESS_RESUME_MISMATCH", { path }));
     }
@@ -814,7 +853,7 @@ export async function importNotes(
         }
         if (proposed === null) {
             result.refusedDecks.push(deckName);
-            result.cards -= deck.cards.length;
+            result.cards -= deck.cards.filter(({ guid }) => !continuing.has(guid)).length;
             continue;
         }
         if (migration) {
@@ -823,7 +862,9 @@ export async function importNotes(
                 .filter((item): item is MigratedProgress => item !== undefined);
             if (!preview) {
                 try {
-                    if ((await host.readText(path)) !== proposed) {
+                    const current = await host.readText(path);
+                    // A recovered note may have text added below its marker
+                    if (recovery ? !current.startsWith(proposed) : current !== proposed) {
                         throw new Error(t("ANKI_PROGRESS_VERIFY_NOTE", { path }));
                     }
                     await writeImportedReviews(
