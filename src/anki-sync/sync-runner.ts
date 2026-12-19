@@ -167,7 +167,7 @@ const SHARED_LOCK = Symbol.for("flashcard-studio.anki-sync-lock");
 
 /** The lock every Anki sync runner of this window syncs under, made on first use. */
 export function sharedSyncLock(): SyncLock {
-    const holder = globalThis as unknown as Record<symbol, SyncLock | undefined>;
+    const holder = window as unknown as Record<symbol, SyncLock | undefined>;
     return (holder[SHARED_LOCK] ??= new SyncLock());
 }
 
