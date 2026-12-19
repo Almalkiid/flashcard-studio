@@ -233,6 +233,8 @@ const en = {
         "Verified · Due dates ${schedules} · Past answers ${reviews} · Suspended cards ${suspended}",
     ANKI_PROGRESS_RESUME:
         "An earlier import was interrupted. Continuing will verify saved answers and restore missing reviews from this package.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Cannot safely resume importing review history for ${path}. Check the original package, deck note and import settings. Keep your backup until you verify all answers.",
     ANKI_PROGRESS_READY:
         "Ready to import · Due dates ${schedules} · Past answers ${reviews} · Suspended cards ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

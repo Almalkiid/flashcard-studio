@@ -6,6 +6,7 @@ import { t } from "src/lang/translate";
 import { cardKey, placeKey } from "src/scheduling/custom-study";
 import type { DailyLimits } from "src/scheduling/daily-limits";
 import { isReviewCard } from "src/scheduling/schedule/fsrs-state";
+import type { CompanionCheck } from "src/smart-study/companion";
 import {
     assess,
     Candidate,
@@ -14,6 +15,7 @@ import {
     evidenceByConcept,
     Topic,
 } from "src/smart-study/plan";
+import { choiceKey, cleanPrompt } from "src/smart-study/prompt";
 import { DayKeyFn, MS_PER_DAY } from "src/stats/day-keys";
 
 export interface Source {
@@ -33,7 +35,7 @@ export interface StudyInput {
     sources: Map<string, Source>;
     reviews: ReviewLogEntry[];
     exams: ExamResult[];
-    companion: Check[];
+    companion: CompanionCheck[];
     now: number;
     limits: DailyLimits;
     recall: (card: Card) => number;
@@ -48,18 +50,15 @@ function addUnique<T>(index: Map<string, T | null>, key: string, value: T): void
 // Compare the question shown to the learner within a concept. Keep case, punctuation,
 // units and option text. Shuffling options or changing an explanation adds no new prompt.
 export function promptKey({ front, back }: Pick<Card, "front" | "back">): string {
-    const clean = (text: string) => text.trim().replace(/\r\n?/g, "\n").normalize("NFC");
     const choice = parseMultipleChoice(back);
-    return JSON.stringify(
-        choice
-            ? [
-                  clean(front),
-                  clean(choice.lead),
-                  choice.multiSelect,
-                  choice.options.map((o) => clean(o.text)).sort(),
-              ]
-            : [clean(front), clean(back)],
-    );
+    return choice
+        ? choiceKey(
+              front,
+              choice.options.map((o) => o.text),
+              choice.lead,
+              choice.multiSelect,
+          )
+        : JSON.stringify([cleanPrompt(front), cleanPrompt(back)]);
 }
 
 export function snapshot(input: StudyInput) {
@@ -131,14 +130,17 @@ export function snapshot(input: StudyInput) {
     }
     const checks: Check[] = [];
     const seenPrompts = new Map<StudyTopic, Set<string>>();
+    function markSeen(topic: StudyTopic, prompt: string): void {
+        if (!seenPrompts.has(topic)) seenPrompts.set(topic, new Set());
+        seenPrompts.get(topic).add(prompt);
+    }
     for (const exam of exams) {
         for (const { q, a, right } of exam.items) {
             const card = byId.get(q.cardId);
             if (!card || q.front !== card.front || q.back !== card.back) continue;
             const topic = grouped.get(card);
             const prompt = promptKey(card);
-            if (!seenPrompts.has(topic)) seenPrompts.set(topic, new Set());
-            seenPrompts.get(topic).add(prompt);
+            markSeen(topic, prompt);
             if (right === null || q.kind === "self") continue;
             checks.push({
                 concept: topic.key,
@@ -149,17 +151,22 @@ export function snapshot(input: StudyInput) {
             });
         }
     }
-    // Copies share exposure, but their separate schedules and review histories are untouched.
-    const tested = new Set<string>();
-    for (const [card, topic] of grouped) {
-        if (seenPrompts.get(topic)?.has(promptKey(card))) tested.add(cardKey(card));
-    }
     let matched = 0;
     for (const check of input.companion) {
         const topic = byName.get(check.concept);
         if (!topic || check.at > now) continue;
         matched++;
-        checks.push({ ...check, concept: topic.key });
+        if (check.choiceKey) markSeen(topic, check.choiceKey);
+        checks.push({
+            ...check,
+            concept: topic.key,
+            item: check.choiceKey ? "card/" + check.choiceKey : check.item,
+        });
+    }
+    // Copies share exposure, but their separate schedules and review histories are untouched.
+    const tested = new Set<string>();
+    for (const [card, topic] of grouped) {
+        if (seenPrompts.get(topic)?.has(promptKey(card))) tested.add(cardKey(card));
     }
     const evidence = evidenceByConcept(checks, now);
     for (const topic of topics.values()) {

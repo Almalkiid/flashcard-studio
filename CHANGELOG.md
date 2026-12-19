@@ -18,7 +18,9 @@ All notable changes to Flashcard Studio are listed here. Versions follow [semant
 - Keep siblings hidden when reopening Smart study, allow due learning steps to return and count copies of the same exam prompt once per concept.
 - Stop shared deck imports when the vault would ignore the new note.
 - Resume unfinished Anki review history after closing the app during import. The preview flags the interrupted import before restoring missing answers.
-- Count duplicate Test Prep Studio questions once per topic when checking delayed recall.
+- Count identical multiple-choice questions once per topic across local exams and Test Prep Studio backups when checking delayed recall.
+- Verify questions, schedules and card IDs before resuming an interrupted import. Check the final deck note after saving history and keep cloze cards readable if a later deck fails.
+- Keep sibling cards hidden for the correct day when a study session crosses the daily reset.
 - Changing the Anki sync settings, or turning the plugin off and on, while a sync was running could start a second sync alongside it and add a card to Anki twice. Syncs now always run one at a time, also while the open Anki profile is being linked.
 - Turning the Anki sync off no longer makes one more sync when one was waiting.
 

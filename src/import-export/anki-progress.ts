@@ -286,8 +286,23 @@ export async function writeImportedReviews(
         throw new Error(t("ANKI_PROGRESS_INVALID_FOLDER"));
     if (!preview) await host.ensureFolder(folder);
     const months = new Map<string, ReviewLogEntry[]>();
+    const adjacent = new Map<string, ReviewLogEntry[]>();
+    const logPath = (month: string) => joinPath(folder, month + " anki-import.md");
+    const maxOffset = 14 * 60 * 60 * 1000;
     for (const entry of entries) {
-        const path = joinPath(folder, moment(entry.t).format("YYYY-MM") + " anki-import.md");
+        const local = moment(entry.t);
+        const path = logPath(local.format("YYYY-MM"));
+        // A retry can run in another time zone. Only check a second log if
+        // the possible local dates for this instant span a month boundary.
+        const earliest = new Date(entry.t - maxOffset);
+        const latest = new Date(entry.t + maxOffset);
+        if (earliest.getUTCMonth() !== latest.getUTCMonth()) {
+            const other = local.month() === earliest.getUTCMonth() ? latest : earliest;
+            const otherPath = logPath(other.toISOString().slice(0, 7));
+            const candidates = adjacent.get(otherPath) ?? [];
+            candidates.push(entry);
+            adjacent.set(otherPath, candidates);
+        }
         const group = months.get(path) ?? [];
         group.push(entry);
         months.set(path, group);
@@ -296,24 +311,39 @@ export async function writeImportedReviews(
     // The note path and deck record where the card was when it was answered: an answer
     // already written before its deck folder moved is the same answer
     const answer = (e: ReviewLogEntry): string => serializeEntry({ ...e, f: "", dk: "" });
-    for (const [path, group] of months) {
+    const index = (text: string) =>
+        new Map(ReviewLogStore.parseFile(text).map((e) => [e.c + ":" + e.t, answer(e)]));
+    const verified = new Set<ReviewLogEntry>();
+    for (const [path, candidates] of adjacent) {
+        if (!(await host.exists(path))) continue;
+        const text = await host.readText(path);
+        if (!text.startsWith(header)) continue;
+        const seen = index(text);
+        for (const entry of candidates) {
+            const saved = seen.get(entry.c + ":" + entry.t);
+            if (saved === undefined) continue;
+            if (saved !== answer(entry))
+                throw new ImportLogConflict(t("ANKI_PROGRESS_CONFLICT", { path }));
+            verified.add(entry);
+        }
+    }
+    for (const [path, rows] of months) {
+        const group = verified.size ? rows.filter((row) => !verified.has(row)) : rows;
         const append = (before: string): string => {
             if (!before.startsWith(header))
                 throw new ImportLogConflict(t("ANKI_PROGRESS_UNEXPECTED_LOG", { path }));
-            const seen = new Map(
-                ReviewLogStore.parseFile(before).map((e) => [e.c + ":" + e.t, answer(e)]),
-            );
+            const seen = index(before);
             let after = before.endsWith("\n") ? before : before + "\n";
-            for (const entry of group) {
+            for (const entry of rows) {
                 const key = entry.c + ":" + entry.t;
                 if (seen.has(key) && seen.get(key) !== answer(entry))
                     throw new ImportLogConflict(t("ANKI_PROGRESS_CONFLICT", { path }));
-                if (!seen.has(key)) after += serializeEntry(entry) + "\n";
+                if (!seen.has(key) && !verified.has(entry)) after += serializeEntry(entry) + "\n";
                 seen.set(key, answer(entry));
             }
             return after;
         };
-        if (preview) {
+        if (preview || !group.length) {
             append((await host.exists(path)) ? await host.readText(path) : header);
             continue;
         }

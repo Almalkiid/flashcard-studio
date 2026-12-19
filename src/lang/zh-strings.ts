@@ -225,6 +225,8 @@ const zh: IBaseLocale = {
         "已验证 · 到期日期 ${schedules} 个 · 历史答题记录 ${reviews} 条 · 已暂停卡片 ${suspended} 张",
     ANKI_PROGRESS_RESUME:
         "之前的导入已中断。继续后将核对已保存的答案，并从此包中恢复缺失的复习记录。",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "无法安全地继续导入 ${path} 的复习历史。请检查原始牌组包、牌组笔记和导入设置。核对完所有答案之前，请保留备份。",
     ANKI_PROGRESS_READY:
         "可导入 · 到期日期 ${schedules} 个 · 历史答题记录 ${reviews} 条 · 已暂停卡片 ${suspended} 张",
     ANKI_PROGRESS_ESTIMATED: "${cards} 的记忆状态或简易度采用估算值。到期日期保持不变。",

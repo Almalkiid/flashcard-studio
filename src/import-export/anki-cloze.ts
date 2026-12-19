@@ -4,6 +4,7 @@
  * written in the plugin's own curly-bracket cloze syntax, `{{1;;answer;;hint}}`, or a math macro inside
  * a formula when the vault masks ordinary cloze patterns there.
  */
+import type { SettingsManager } from "src/data/stored-data";
 import { findMathSpans } from "src/math/math-spans";
 import { isTexHint, splitAtAlignment } from "src/math/tex-format";
 
@@ -252,4 +253,19 @@ export function ensureCurlyClozePattern(settings: {
     settings.clozePatterns = [...settings.clozePatterns, CURLY_CLOZE_PATTERN];
     settings.convertCurlyBracketsToClozes = true;
     return true;
+}
+
+/** A failed save must leave the next import able to retry the same change. */
+export async function saveCurlyClozePattern(manager: SettingsManager): Promise<boolean> {
+    const { settings } = manager;
+    const { clozePatterns, convertCurlyBracketsToClozes } = settings;
+    if (!ensureCurlyClozePattern(settings)) return false;
+    try {
+        await manager.saveOrThrow();
+        return true;
+    } catch (error) {
+        settings.clozePatterns = clozePatterns;
+        settings.convertCurlyBracketsToClozes = convertCurlyBracketsToClozes;
+        throw error;
+    }
 }

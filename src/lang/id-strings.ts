@@ -251,6 +251,8 @@ const id: IBaseLocale = {
         "Terverifikasi · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews} · Kartu ditangguhkan ${suspended}",
     ANKI_PROGRESS_RESUME:
         "Impor sebelumnya terhenti. Jika Anda melanjutkan, jawaban yang tersimpan akan diperiksa dan riwayat ulasan yang hilang akan dipulihkan dari paket ini.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Impor riwayat ulasan untuk ${path} tidak dapat dilanjutkan dengan aman. Periksa paket asli, catatan dek, dan pengaturan impor. Simpan cadangan Anda sampai semua jawaban selesai diperiksa.",
     ANKI_PROGRESS_READY:
         "Siap diimpor · Tanggal jatuh tempo ${schedules} · Jawaban sebelumnya ${reviews} · Kartu ditangguhkan ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

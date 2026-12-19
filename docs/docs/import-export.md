@@ -24,7 +24,7 @@ Back up both collections before migrating. Import supports compatible `.apkg` an
 
 ### If an import is interrupted
 
-If Obsidian closes during a progress import, choose the same package and settings with **Import review progress** enabled. The preview identifies unfinished history. Confirm to verify saved answers and restore missing ones. The importer uses a temporary comment saved with the deck and removes it after checking the history. It leaves completed imports alone. If the deck or the history has changed, keep a backup and resolve the conflict before retrying.
+If Obsidian closes during a progress import, choose the same package and settings with **Import review progress** enabled. The preview identifies unfinished history. Confirm to verify saved answers and restore missing ones. The importer uses a temporary comment saved with the deck and removes it after checking the history. It leaves completed imports alone. Recovery checks the original questions, schedules, card identities and saved answers. If they have changed, keep your backup and resolve the mismatch before retrying. The recovery comment is only present for progress imports started with a version that supports it.
 
 When appending to a note, Flashcard Studio checks again for incoming note and history IDs to catch copies that arrived during the import. If a write times out, it continues saving progress only when the note on disk matches the proposed text exactly.
 

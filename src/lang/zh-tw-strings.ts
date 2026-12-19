@@ -226,6 +226,8 @@ const zhTw: IBaseLocale = {
         "已驗證 · 到期日期 ${schedules} 筆 · 過去作答紀錄 ${reviews} 筆 · 已擱置卡片 ${suspended} 張",
     ANKI_PROGRESS_RESUME:
         "先前的匯入已中斷。繼續後將核對已儲存的答案，並從此套件還原缺漏的複習紀錄。",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "無法安全地繼續匯入 ${path} 的複習歷史。請檢查原始牌組套件、牌組筆記和匯入設定。核對完所有答案之前，請保留備份。",
     ANKI_PROGRESS_READY:
         "準備匯入 · 到期日期 ${schedules} 筆 · 過去作答紀錄 ${reviews} 筆 · 已擱置卡片 ${suspended} 張",
     ANKI_PROGRESS_ESTIMATED: "${cards} 的記憶狀態或輕鬆度採用估計值。到期日期維持不變。",

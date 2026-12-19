@@ -248,6 +248,8 @@ const tr: IBaseLocale = {
         "Doğrulandı · Tekrar tarihleri ${schedules} · Önceki yanıtlar ${reviews} · Askıdaki kartlar ${suspended}",
     ANKI_PROGRESS_RESUME:
         "Önceki bir içe aktarma işlemi yarıda kaldı. Devam ederseniz kayıtlı yanıtlar doğrulanacak ve eksik tekrarlar bu paketten geri yüklenecek.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "${path} için tekrar geçmişini içe aktarma işlemine güvenle devam edilemiyor. Orijinal paketi, deste notunu ve içe aktarma ayarlarını kontrol edin. Tüm yanıtları doğrulayana kadar yedeğinizi saklayın.",
     ANKI_PROGRESS_READY:
         "İçe aktarmaya hazır · Tekrar tarihleri ${schedules} · Önceki yanıtlar ${reviews} · Askıdaki kartlar ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

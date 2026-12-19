@@ -257,6 +257,8 @@ const de: IBaseLocale = {
         "Geprüft · Fälligkeitstermine ${schedules} · Frühere Antworten ${reviews} · Ausgesetzte Karten ${suspended}",
     ANKI_PROGRESS_RESUME:
         "Ein früherer Import wurde unterbrochen. Beim Fortsetzen werden gespeicherte Antworten überprüft und fehlende Wiederholungen aus diesem Paket wiederhergestellt.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Der Import des Wiederholungsverlaufs für ${path} kann nicht sicher fortgesetzt werden. Prüfe das ursprüngliche Paket, die Stapelnotiz und die Importeinstellungen. Bewahre deine Sicherung auf, bis du alle Antworten überprüft hast.",
     ANKI_PROGRESS_READY:
         "Bereit zum Import · Fälligkeitstermine ${schedules} · Frühere Antworten ${reviews} · Ausgesetzte Karten ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

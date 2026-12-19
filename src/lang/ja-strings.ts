@@ -246,6 +246,8 @@ const ja: IBaseLocale = {
         "確認済み · 期日${schedules}件 · 過去の回答${reviews}件 · 休止中のカード${suspended}枚",
     ANKI_PROGRESS_RESUME:
         "以前のインポートが中断されました。続行すると、保存済みの回答を確認し、このパッケージから不足している復習履歴を復元します。",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "${path} の復習履歴のインポートを安全に再開できません。元のパッケージ、デッキのノート、インポート設定を確認してください。すべての回答を確認するまでバックアップを保管してください。",
     ANKI_PROGRESS_READY:
         "インポート準備完了 · 期日${schedules}件 · 過去の回答${reviews}件 · 休止中のカード${suspended}枚",
     ANKI_PROGRESS_ESTIMATED:

@@ -1,3 +1,4 @@
+import { DEFAULT_DATA } from "src/data/stored-data";
 import { cardKey } from "src/scheduling/custom-study";
 import { FlashcardReviewMode } from "src/scheduling/review/review-mode";
 import { ReviewResponse } from "src/scheduling/schedule/review-item";
@@ -188,4 +189,60 @@ test("ordinary review still writes a plain hash, and a whole-question burial sup
     expect(c.buriedCards.includes(question, first)).toBe(true);
     c.buriedCards.clear();
     expect(c.buriedCards.includes(question, first)).toBe(false);
+});
+
+function atBoundary(iso: string, hour: number) {
+    clockAt(iso);
+    globalDateProvider.setDayBoundary({ hour, minute: 0, second: 0 });
+}
+
+test.each([
+    [0, "2023-09-05T23:59:00Z", "2023-09-06T00:00:01Z", true],
+    [4, "2023-09-06T03:59:00Z", "2023-09-06T04:00:01Z", true],
+    [4, "2023-09-06T03:59:00Z", "2023-09-06T04:00:01Z", false],
+] as const)(
+    "answering after the %i:00 boundary buries the reverse for the new day (%s to %s, smart=%s)",
+    async (hour, before, after, smart) => {
+        atBoundary(before, hour);
+        const c = await Session.open(reversed, {
+            settings: { burySiblingCards: true, fsrsVersion: 7 },
+        });
+        const state = { ...DEFAULT_DATA, buryDate: "2023-09-05", buryList: c.buriedCards.list };
+        state.buryList.push("yesterday");
+        await c.buriedCards.clearIfNewDay(state);
+        const session = smart ? await start(c) : c.reviewSession;
+        atBoundary(after, hour);
+        await session.processReview(ReviewResponse.Easy);
+        expect(state.buryDate).toBe("2023-09-06");
+        expect(state.buryList).toHaveLength(1);
+        expect(state.buryList).not.toContain("yesterday");
+        // The next sync must not discard the burial that was just saved.
+        await c.buriedCards.clearIfNewDay(state);
+        await c.reopen();
+        expect(c.queueFronts()).toEqual([]);
+        expect(await session.undoLastAnswer()).toBe(UndoResult.Requeued);
+        expect(state.buryList).toEqual([]);
+        await c.reopen();
+        expect(c.queueFronts()).toEqual(["Paris", "France"]);
+    },
+);
+
+test("a pending smart answer from yesterday does not count as an existing burial for today's undo", async () => {
+    atBoundary("2023-09-06T03:58:00Z", 4);
+    const c = await Session.open(reversed, {
+        settings: { burySiblingCards: true, fsrsVersion: 7 },
+    });
+    const state = { ...DEFAULT_DATA, buryDate: "2023-09-05", buryList: c.buriedCards.list };
+    await c.buriedCards.clearIfNewDay(state);
+    const plan = await start(c);
+    await plan.processReview(ReviewResponse.Again);
+    expect(state.buryList).toHaveLength(1);
+    atBoundary("2023-09-06T04:01:00Z", 4);
+    plan.refreshCurrentDeck();
+    expect(plan.currentCard.front).toBe("Paris");
+    await plan.processReview(ReviewResponse.Easy);
+    await c.buriedCards.clearIfNewDay(state);
+    expect(state.buryList).toHaveLength(1);
+    expect(await plan.undoLastAnswer()).toBe(UndoResult.Requeued);
+    expect(state.buryList).toEqual([]);
 });

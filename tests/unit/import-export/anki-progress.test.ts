@@ -2,9 +2,12 @@
 import { Collection, Deck, Note, Notetype, Package, RevlogRow } from "ankipack";
 import type { SqlJsStatic } from "sql.js";
 
+import { parse, parserOptionsFromSettings } from "src/cards/parse";
 import { parseCommentMeta } from "src/data/card-meta";
 import { readSchedules } from "src/data/data-store/schedule-comment";
 import { ReviewLogStore } from "src/data/review-log/review-log-store";
+import { SettingsManager } from "src/data/stored-data";
+import { CURLY_CLOZE_PATTERN, saveCurlyClozePattern } from "src/import-export/anki-cloze";
 import { importNotes, ImportOptions } from "src/import-export/anki-importer";
 import { openAnkiPackage } from "src/import-export/anki-package-reader";
 import { importedCardId, writeImportedReviews } from "src/import-export/anki-progress";
@@ -13,6 +16,7 @@ import { loadSql } from "src/import-export/sql-loader";
 import { FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
 import { Sm2State } from "src/scheduling/schedule/sm2-state";
+import { freshInstallSettings } from "src/settings/fresh-defaults";
 
 import { buildSyntheticApkg, toLegacyLayout } from "./helpers/build-apkg";
 import { FakeHost } from "./helpers/fake-host";
@@ -824,8 +828,9 @@ function reopenVault(original: FakeHost): FakeHost {
     return host;
 }
 
-async function abandonImport(after: "create" | "append" | "first month") {
+async function abandonImport(after: "create" | "append" | "first month", mediaCollision = false) {
     const host = new FakeHost();
+    if (mediaCollision) host.binaries.set("Test/attachments/cat.png", new Uint8Array([99]));
     if (after === "append")
         host.texts.set(path, "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\nCapital::Madrid\n");
     const expected = reopenVault(host);
@@ -941,4 +946,249 @@ test("a finished import leaves no pending history and never recreates deliberate
     expect(retry.resumingHistory).toBeUndefined();
     expect(retry.migration.reviews).toBe(0);
     expect(host.texts).toEqual(before.texts);
+});
+
+test("a completed cloze deck stays readable if a later basic deck is interrupted", async () => {
+    const pack = await openAnkiPackage(apkg, SQL, true);
+    const notes = pack.notes
+        .filter((n) => n.guid === "guid-hola" || n.guid === "guid-cloze")
+        .map((n) => (n.guid === "guid-cloze" ? { ...n, deck: "First" } : n));
+    const host = new FakeHost();
+    const first = "Test/First/First.md";
+    let saved = freshInstallSettings();
+    const save = jest.fn(async () => {
+        expect(host.texts.has(first)).toBe(false);
+        saved = { ...manager.settings };
+    });
+    const manager = new SettingsManager({ ...saved }, save);
+    const attempt = (vault: FakeHost, preview: boolean) =>
+        importNotes(
+            notes,
+            pack,
+            {
+                ...opts,
+                migration: {
+                    scheduler: SchedulerKind.FSRS,
+                    preview,
+                    logFolder: folder,
+                    foldersAsDecks: false,
+                },
+            },
+            {
+                host: vault,
+                htmlToMarkdown: simpleHtmlToMarkdown,
+                flashcardTag: "#flashcards",
+                beforeClozeWrite: async () => {
+                    await saveCurlyClozePattern(manager);
+                },
+            },
+        );
+
+    const create = host.createText.bind(host);
+    host.createText = async (file, text) => {
+        if (file === path) throw new Error("deck write interrupted");
+        await create(file, text);
+    };
+    await attempt(host, true);
+    expect(save).not.toHaveBeenCalled();
+    expect(manager.settings.clozePatterns).not.toContain(CURLY_CLOZE_PATTERN);
+    await expect(attempt(host, false)).rejects.toThrow("deck write interrupted");
+    expect(host.texts.get(first)).toContain("{{1;;hablo");
+    const fresh = reopenVault(host);
+    expect(await attempt(fresh, false)).toMatchObject({
+        cards: 1,
+        duplicates: 1,
+        hasClozes: false,
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(parse(fresh.texts.get(first), parserOptionsFromSettings(saved))).toHaveLength(1);
+});
+
+test("a settings save failure stops a cloze import and can be retried in the same session", async () => {
+    const pack = await openAnkiPackage(apkg, SQL, true);
+    const notes = pack.notes.filter((n) => n.kind === "cloze");
+    const host = new FakeHost();
+    const save = jest
+        .fn()
+        .mockRejectedValueOnce(new Error("settings write failed"))
+        .mockResolvedValue(undefined);
+    const manager = new SettingsManager(freshInstallSettings(), save);
+    const attempt = () =>
+        importNotes(notes, pack, opts, {
+            host,
+            htmlToMarkdown: simpleHtmlToMarkdown,
+            flashcardTag: "#flashcards",
+            beforeClozeWrite: async () => {
+                await saveCurlyClozePattern(manager);
+            },
+        });
+    await expect(attempt()).rejects.toThrow("settings write failed");
+    expect(host.log).toEqual([]);
+    expect(manager.settings.clozePatterns).not.toContain(CURLY_CLOZE_PATTERN);
+    expect(manager.settings.convertCurlyBracketsToClozes).toBe(false);
+    expect((await attempt()).cards).toBe(1);
+    expect(manager.settings.clozePatterns).toContain(CURLY_CLOZE_PATTERN);
+    expect(manager.settings.convertCurlyBracketsToClozes).toBe(true);
+    expect(await saveCurlyClozePattern(manager)).toBe(false);
+    expect(save).toHaveBeenCalledTimes(2);
+});
+
+test.each(["question", "schedule", "review"] as const)(
+    "after a restart, a different %s in the source with identical GUIDs must not authorize recovery",
+    async (change) => {
+        const { fresh, bytes } = await abandonImport("create");
+        const pkg = Collection.open(bytes, SQL);
+        const row = pkg.data.notes.find((n) => n.guid === "guid-hola");
+        if (change === "question") row.flds = "adiós\u001fgoodbye";
+        if (change === "schedule") pkg.data.cards.find((c) => c.nid === row.id).due += 10;
+        if (change === "review") pkg.data.revlog.find((r) => r.id === time).ease = 1;
+        const changed = await pkg.toUint8Array(SQL);
+        const before = reopenVault(fresh);
+        const attempt = run(fresh, false, SchedulerKind.FSRS, changed);
+        await expect(attempt).rejects.toThrow(/backup|conflict|verify|different/i);
+        expect(fresh.texts).toEqual(before.texts);
+        expect(fresh.binaries).toEqual(before.binaries);
+    },
+);
+
+test("after a restart, a second note holding an imported schedule ID without its GUID makes recovery ambiguous", async () => {
+    const { fresh, bytes } = await abandonImport("create");
+    const sr = fresh.texts.get(path).match(/<!--SR:.*?-->/)[0];
+    expect(sr).toContain(importedCardId("guid-hola", 0));
+    fresh.texts.set(
+        "My copy.md",
+        "#flashcards/Personal\n\nOther question::Other answer\n" + sr + "\n",
+    );
+    const before = reopenVault(fresh);
+    await expect(run(fresh, false, SchedulerKind.FSRS, bytes)).rejects.toThrow(
+        /backup|conflict|verify|different/i,
+    );
+    expect(fresh.texts).toEqual(before.texts);
+});
+
+test("after a restart, late cleanup that silently drops text must not report verified success", async () => {
+    const { fresh, bytes } = await abandonImport("append");
+    const update = fresh.processText.bind(fresh);
+    fresh.processText = async (p, fn) => {
+        await update(p, fn);
+        if (p === path) fresh.texts.set(p, fresh.texts.get(p).slice(0, 28));
+    };
+    await expect(run(fresh, false, SchedulerKind.FSRS, bytes)).rejects.toThrow(
+        /backup|verification/i,
+    );
+});
+
+test.each(["before", "after"] as const)(
+    "after a restart, a second crash %s marker cleanup recovers the entire package",
+    async (when) => {
+        const { fresh, bytes, expected } = await abandonImport("first month");
+        const update = fresh.processText.bind(fresh);
+        let snapshot: (h: FakeHost) => void;
+        const stopped = new Promise<FakeHost>((resolve) => {
+            snapshot = resolve;
+        });
+        fresh.processText = async (p, fn) => {
+            if (p !== path) return update(p, fn);
+            if (when === "after") await update(p, fn);
+            snapshot(reopenVault(fresh));
+            return new Promise<void>(() => {});
+        };
+        const again = await Promise.race([
+            stopped,
+            run(fresh, false, SchedulerKind.FSRS, bytes).then(() => {
+                throw new Error("cleanup did not start");
+            }),
+        ]);
+        expect(again.texts.get(path).includes("fs-anki-pending")).toBe(when === "before");
+        await run(again, false, SchedulerKind.FSRS, bytes);
+        expect(again.texts).toEqual(expected.texts);
+        expect(again.binaries).toEqual(expected.binaries);
+    },
+);
+
+test("after a restart, an old reviewed card survives a new append without resurrecting cleared answers", async () => {
+    const original = new FakeHost();
+    const pack = await openAnkiPackage(apkg, SQL, true);
+    await importNotes(
+        pack.notes.filter((n) => n.guid === "guid-hola"),
+        pack,
+        {
+            ...opts,
+            migration: {
+                preview: false,
+                scheduler: SchedulerKind.FSRS,
+                logFolder: folder,
+                foldersAsDecks: false,
+            },
+        },
+        { host: original, htmlToMarkdown: simpleHtmlToMarkdown, flashcardTag: "#flashcards" },
+    );
+    original.texts.delete(history);
+    const oldText = original.texts.get(path).replace("2024-03-20", "2032-08-30");
+    expect(oldText).toContain("2032-08-30");
+    original.texts.set(path, oldText);
+    const update = original.processText.bind(original);
+    let snapshot: (h: FakeHost) => void;
+    const stopped = new Promise<FakeHost>((resolve) => {
+        snapshot = resolve;
+    });
+    original.processText = async (p, fn) => {
+        await update(p, fn);
+        if (p !== path) return;
+        snapshot(reopenVault(original));
+        return new Promise<void>(() => {});
+    };
+    const again = await Promise.race([
+        stopped,
+        run(original).then(() => {
+            throw new Error("deck append did not start");
+        }),
+    ]);
+    await run(again);
+    expect(again.texts.get(path).startsWith(oldText)).toBe(true);
+    expect(again.texts.get(path).split(formatGuidComment("guid-hola"))).toHaveLength(2);
+    const reviews = ReviewLogStore.parseFile(again.texts.get(history));
+    expect(reviews).toHaveLength(2);
+    expect(reviews.some((e) => e.c === importedCardId("guid-hola", 0))).toBe(false);
+});
+
+test("after a restart, changing the pending note itself prevents further writes", async () => {
+    const { fresh, bytes } = await abandonImport("first month");
+    fresh.texts.set(path, fresh.texts.get(path).replace("hola", "edited after restart"));
+    const before = reopenVault(fresh);
+    await expect(run(fresh, false, SchedulerKind.FSRS, bytes)).rejects.toThrow(/backup/i);
+    expect(fresh.texts).toEqual(before.texts);
+    expect(fresh.log).toEqual([]);
+});
+
+test("recovery preview resolves a renamed attachment without writing anything", async () => {
+    const { fresh, bytes, expected } = await abandonImport("create", true);
+    const before = reopenVault(fresh);
+    expect(fresh.texts.get(path)).toContain("cat 2.png");
+    const preview = await run(fresh, true, SchedulerKind.FSRS, bytes);
+    expect(preview.resumingHistory).toBe(true);
+    expect(fresh.log).toEqual([]);
+    expect(fresh.texts).toEqual(before.texts);
+    expect(fresh.binaries).toEqual(before.binaries);
+    await run(fresh, false, SchedulerKind.FSRS, bytes);
+    expect(fresh.texts).toEqual(expected.texts);
+    expect(fresh.binaries).toEqual(expected.binaries);
+});
+
+test("a refused cloze deck leaves the parser settings alone", async () => {
+    const pack = await openAnkiPackage(apkg, SQL, true);
+    const notes = pack.notes
+        .filter((n) => n.kind === "cloze")
+        .map((n) => ({ ...n, deck: "Spanish" }));
+    const host = new FakeHost();
+    host.texts.set(path, "#flashcards/Spanish\n<!--anki-deck:Spanish-->\n\n```\nunclosed code\n");
+    const beforeClozeWrite = jest.fn();
+    const result = await importNotes(notes, pack, opts, {
+        host,
+        htmlToMarkdown: simpleHtmlToMarkdown,
+        flashcardTag: "#flashcards",
+        beforeClozeWrite,
+    });
+    expect(result.refusedDecks).toEqual(["Spanish"]);
+    expect(beforeClozeWrite).not.toHaveBeenCalled();
 });

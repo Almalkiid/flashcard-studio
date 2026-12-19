@@ -16,6 +16,9 @@ export interface IBuriedCards {
 
 /** The buried siblings, as the hashes of their question texts; `list` is the array that is kept in the plugin data. */
 export class BuriedCards implements IBuriedCards {
+    // Keep the date paired with this list when a review outlives the study day.
+    private dayState?: Pick<PluginData, "buryDate">;
+
     constructor(
         private readonly pluginDataManager: PluginDataManager | null,
         _settings: StudioSettings,
@@ -37,6 +40,8 @@ export class BuriedCards implements IBuriedCards {
     }
 
     add(question: Question, repeatId?: string): void {
+        // The caller saves the updated date and the new burial together.
+        this.rollOver(this.pluginDataManager?.pluginData ?? this.dayState);
         const { textHash } = question.questionText;
         const at = this.indexOf(question);
         if (at === -1) this.list.push(repeatId ? textHash + ":" + repeatId : textHash);
@@ -46,6 +51,9 @@ export class BuriedCards implements IBuriedCards {
     includes(question: Question, card?: Card): boolean {
         const at = this.indexOf(question);
         if (at === -1) return false;
+        // A previous day's entry must not block a new burial or count towards its undo.
+        const data = this.pluginDataManager?.pluginData ?? this.dayState;
+        if (data && data.buryDate !== formatDate(globalDateProvider.today.valueOf())) return false;
         if (
             card?.meta.id &&
             this.list[at] === question.questionText.textHash + ":" + card.meta.id
@@ -70,12 +78,16 @@ export class BuriedCards implements IBuriedCards {
      * only. Call it after the day boundary is set.
      */
     async clearIfNewDay(data: PluginData): Promise<void> {
-        // The study day, so a day that starts at 04:00 keeps its buried siblings until 04:00
+        this.dayState = data;
+        if (this.rollOver(data)) await this.write();
+    }
+
+    private rollOver(data?: Pick<PluginData, "buryDate">): boolean {
+        if (!data) return false;
         const studyDay = formatDate(globalDateProvider.today.valueOf());
-        if (studyDay !== data.buryDate) {
-            data.buryDate = studyDay;
-            this.clear();
-            await this.write();
-        }
+        if (studyDay === data.buryDate) return false;
+        data.buryDate = studyDay;
+        this.clear();
+        return true;
     }
 }

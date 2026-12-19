@@ -256,6 +256,8 @@ const es: IBaseLocale = {
         "Datos verificados · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews} · Tarjetas suspendidas ${suspended}",
     ANKI_PROGRESS_RESUME:
         "Se interrumpió una importación anterior. Al continuar, se verificarán las respuestas guardadas y se restaurarán los repasos que falten de este paquete.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "No se puede reanudar de forma segura la importación del historial de repasos de ${path}. Revisa el paquete original, la nota del mazo y la configuración de importación. Conserva la copia de seguridad hasta que hayas verificado todas las respuestas.",
     ANKI_PROGRESS_READY:
         "Listo para importar · Fechas de vencimiento ${schedules} · Respuestas anteriores ${reviews} · Tarjetas suspendidas ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

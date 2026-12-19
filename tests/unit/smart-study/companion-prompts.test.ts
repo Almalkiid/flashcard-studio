@@ -1,5 +1,9 @@
 import { Card } from "src/data/data-structures/card/flashcard";
-import type { Question } from "src/data/data-structures/card/question";
+import { CardType, type Question } from "src/data/data-structures/card/question";
+import { Deck } from "src/data/decks/deck";
+import { emptyAnswer, ExamSetup, pickExamQuestions, scoreExam } from "src/exam/exam";
+import { collectExamCards } from "src/exam/exam-cards";
+import { formatExamFile, parseExamFile } from "src/exam/exam-results-file";
 import { DailyLimits } from "src/scheduling/daily-limits";
 import { readCompanion } from "src/smart-study/companion";
 import { snapshot } from "src/smart-study/snapshot";
@@ -33,19 +37,18 @@ function backup(questions: unknown[], attempts = [attempt("a", day), attempt("b"
         }),
     );
 }
-function scored(companion: ReturnType<typeof readCompanion>) {
-    const question = {
-        note: { filePath: "Stats.md" },
-        questionText: { textHash: "local" },
-    } as unknown as Question;
-    const card = new Card({ question, front: "Local question", back: "Answer" });
+function viewFor(
+    companion: ReturnType<typeof readCompanion>,
+    card: Card,
+    exams: ReturnType<typeof parseExamFile>[] = [],
+) {
     const cards = new Set([card]);
-    const view = snapshot({
+    return snapshot({
         cards,
         eligible: cards,
         companion,
         reviews: [],
-        exams: [],
+        exams,
         now: 4 * day,
         sources: new Map([
             ["Stats.md", { concept: "Median", needs: [] as string[], links: [] as string[] }],
@@ -57,6 +60,14 @@ function scored(companion: ReturnType<typeof readCompanion>) {
         recall: () => 1,
         day: makeDayKeyFn(0),
     });
+}
+function scored(companion: ReturnType<typeof readCompanion>) {
+    const question = {
+        note: { filePath: "Stats.md" },
+        questionText: { textHash: "local" },
+    } as unknown as Question;
+    const card = new Card({ question, front: "Local question", back: "Answer" });
+    const view = viewFor(companion, card);
     return view.topics.get("topic/Median");
 }
 test("two Test Prep IDs for the same question cannot prove delayed recall", () => {
@@ -117,4 +128,79 @@ test("older entries without readable question text retain independent IDs, and a
         expect(backup(questions).map((c) => c.item)).toEqual(["bank/a", "bank/b"]);
     }
     expect(() => backup([first, first])).toThrow("Ambiguous question id");
+});
+
+function localExam() {
+    const question = {
+        note: { filePath: "Stats.md" },
+        questionType: CardType.MultiLineBasic,
+        questionText: { textHash: "local" },
+    } as unknown as Question;
+    const card = new Card({
+        question,
+        cardIdx: 0,
+        front: first.text,
+        back: "- [ ] One\n- [x] Two\n- [ ] Three\n- [ ] Four",
+    });
+    card.meta.id = "local";
+    const tree = Deck.emptyDeck;
+    tree.newReviewItems.push(card);
+    const setup: ExamSetup = {
+        title: "Median",
+        filter: "all",
+        decks: [],
+        passPercent: 75,
+        minutes: null,
+        count: 1,
+        shuffleOptions: false,
+    };
+    const q = pickExamQuestions(collectExamCards(tree), setup, () => 0);
+    const r = scoreExam(
+        setup,
+        q,
+        [{ ...emptyAnswer(), chosen: [1], sure: true }],
+        day - 5000,
+        day,
+        false,
+    );
+    const exams = [parseExamFile(formatExamFile(r))];
+    expect(exams[0].items[0].right).toBe(true);
+    return { card, exams };
+}
+
+test("a local exam and the same Test Prep question share one first attempt and exposure", () => {
+    const { card, exams } = localExam();
+    for (const options of [first.options, ["Four", "Two", "One", "Three"]]) {
+        const checks = backup([{ ...copy, options }], [attempt("b", 2 * day)]);
+        const topic = viewFor(checks, card, exams).topics.get("topic/Median");
+        expect(topic).toMatchObject({
+            priority: 1,
+            checks: { attempts: 1, firstRight: 1, delayed: false },
+        });
+        expect(viewFor(checks, card).tested.has("local")).toBe(true);
+    }
+    const earlyMiss = backup([copy], [attempt("b", day / 2, false)]);
+    expect(viewFor(earlyMiss, card, exams).topics.get("topic/Median").checks).toMatchObject({
+        attempts: 1,
+        firstRight: 0,
+        confidentErrors: 1,
+        delayed: false,
+    });
+});
+
+test("different Test Prep options remain independent and another topic does not expose a card", () => {
+    const { card, exams } = localExam();
+    const later = [attempt("b", 2 * day)];
+    const changed = backup([{ ...copy, options: ["Four", "Two", "One", "Five"] }], later);
+    expect(viewFor(changed, card, exams).topics.get("topic/Median").checks).toMatchObject({
+        attempts: 2,
+        firstRight: 2,
+        delayed: true,
+    });
+    for (const q of [
+        { ...copy, topic: "Other" },
+        { ...copy, options: undefined },
+    ]) {
+        expect(viewFor(backup([q], later), card).tested.has("local")).toBe(false);
+    }
 });

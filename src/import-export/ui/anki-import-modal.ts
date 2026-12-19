@@ -9,7 +9,7 @@ import {
 } from "obsidian";
 
 import { parserOptionsFromSettings } from "src/cards/parse";
-import { CURLY_CLOZE_PATTERN, ensureCurlyClozePattern } from "src/import-export/anki-cloze";
+import { CURLY_CLOZE_PATTERN, saveCurlyClozePattern } from "src/import-export/anki-cloze";
 import {
     ImportContext,
     importNotes,
@@ -340,6 +340,7 @@ export class AnkiImportModal extends Modal {
                 keepTags: this.keepTags,
                 plainText,
             };
+            let clozePatternAdded = false;
             const context: ImportContext = {
                 host: this.host,
                 htmlToMarkdown,
@@ -357,6 +358,9 @@ export class AnkiImportModal extends Modal {
                 markers: {
                     start: settings.multilineCardStartMarker ?? "",
                     end: settings.multilineCardEndMarker,
+                },
+                beforeClozeWrite: async () => {
+                    clozePatternAdded = await saveCurlyClozePattern(settingsManager);
                 },
                 onProgress: (phase, done, total) =>
                     this.showStatus(this.progressText(phase, done, total)),
@@ -388,9 +392,6 @@ export class AnkiImportModal extends Modal {
                 options.migration.preview = false;
             }
             const result = await importNotes(notes, media, options, context);
-
-            const clozePatternAdded = result.hasClozes && ensureCurlyClozePattern(settings);
-            if (clozePatternAdded) await settingsManager.save();
 
             // The decks come from tags, which Obsidian reads a moment after a note is created
             await this.host.waitForIndexing(result.notePaths);

@@ -258,6 +258,8 @@ const fr: IBaseLocale = {
         "Données vérifiées · Échéances ${schedules} · Réponses précédentes ${reviews} · Cartes suspendues ${suspended}",
     ANKI_PROGRESS_RESUME:
         "Une importation précédente a été interrompue. Si vous continuez, les réponses enregistrées seront vérifiées et les révisions manquantes seront restaurées à partir de ce paquet.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Impossible de reprendre en toute sécurité l’importation de l’historique des révisions de ${path}. Vérifiez le paquet d’origine, la note du paquet et les réglages d’importation. Conservez votre sauvegarde jusqu’à ce que vous ayez vérifié toutes les réponses.",
     ANKI_PROGRESS_READY:
         "Prêt à importer · Échéances ${schedules} · Réponses précédentes ${reviews} · Cartes suspendues ${suspended}",
     ANKI_PROGRESS_ESTIMATED:

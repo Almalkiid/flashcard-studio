@@ -240,6 +240,8 @@ const vi: IBaseLocale = {
         "Đã xác minh · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews} · Thẻ tạm dừng ${suspended}",
     ANKI_PROGRESS_RESUME:
         "Một lần nhập trước đó đã bị gián đoạn. Nếu bạn tiếp tục, các câu trả lời đã lưu sẽ được kiểm tra và các lượt ôn tập còn thiếu sẽ được khôi phục từ gói này.",
+    ANKI_PROGRESS_RESUME_MISMATCH:
+        "Không thể tiếp tục nhập lịch sử ôn tập của ${path} một cách an toàn. Hãy kiểm tra gói gốc, ghi chú của bộ thẻ và cài đặt nhập. Giữ bản sao lưu cho đến khi bạn kiểm tra xong tất cả câu trả lời.",
     ANKI_PROGRESS_READY:
         "Sẵn sàng nhập · Ngày đến hạn ${schedules} · Câu trả lời trước đây ${reviews} · Thẻ tạm dừng ${suspended}",
     ANKI_PROGRESS_ESTIMATED:
