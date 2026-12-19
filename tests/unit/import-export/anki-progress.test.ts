@@ -554,3 +554,16 @@ test.each([1, 2])(
         expect(host.texts).toEqual(before);
     },
 );
+
+test("an answer already written under the deck's old folder is the same answer", async () => {
+    const host = new FakeHost();
+    await run(host);
+    const before = host.texts.get(history);
+    const [entry] = ReviewLogStore.parseFile(before);
+    const moved = { ...entry, f: "Moved/" + entry.f, dk: entry.dk + "/Moved" };
+    await writeImportedReviews(host, folder, [moved]);
+    expect(host.texts.get(history)).toEqual(before);
+    await expect(
+        writeImportedReviews(host, folder, [{ ...moved, r: entry.r === 4 ? 3 : 4 }]),
+    ).rejects.toThrow("Conflicting review history");
+});

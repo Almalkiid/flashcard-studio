@@ -293,21 +293,23 @@ export async function writeImportedReviews(
         months.set(path, group);
     }
     const header = ReviewLogStore.header("anki-import");
+    // The note path and deck record where the card was when it was answered: an answer
+    // already written before its deck folder moved is the same answer
+    const answer = (e: ReviewLogEntry): string => serializeEntry({ ...e, f: "", dk: "" });
     for (const [path, group] of months) {
         const append = (before: string): string => {
             if (!before.startsWith(header))
                 throw new ImportLogConflict(t("ANKI_PROGRESS_UNEXPECTED_LOG", { path }));
             const seen = new Map(
-                ReviewLogStore.parseFile(before).map((e) => [e.c + ":" + e.t, serializeEntry(e)]),
+                ReviewLogStore.parseFile(before).map((e) => [e.c + ":" + e.t, answer(e)]),
             );
             let after = before.endsWith("\n") ? before : before + "\n";
             for (const entry of group) {
                 const key = entry.c + ":" + entry.t;
-                const line = serializeEntry(entry);
-                if (seen.has(key) && seen.get(key) !== line)
+                if (seen.has(key) && seen.get(key) !== answer(entry))
                     throw new ImportLogConflict(t("ANKI_PROGRESS_CONFLICT", { path }));
-                if (!seen.has(key)) after += line + "\n";
-                seen.set(key, line);
+                if (!seen.has(key)) after += serializeEntry(entry) + "\n";
+                seen.set(key, answer(entry));
             }
             return after;
         };
@@ -327,10 +329,8 @@ export async function writeImportedReviews(
             if (error instanceof ImportLogConflict) throw error;
             await write();
         }
-        const saved = new Set(
-            ReviewLogStore.parseFile(await host.readText(path)).map(serializeEntry),
-        );
-        if (!group.every((e) => saved.has(serializeEntry(e))))
+        const saved = new Set(ReviewLogStore.parseFile(await host.readText(path)).map(answer));
+        if (!group.every((e) => saved.has(answer(e))))
             throw new Error(t("ANKI_PROGRESS_VERIFY_LOG", { path }));
     }
 }
