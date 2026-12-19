@@ -34,3 +34,50 @@ test("a runner's idle waits for a pass of another runner on the same lock", asyn
     expect([...first.fake.notes.values()].map((note) => note.fields.Front)).toEqual(["hola"]);
     await pass;
 });
+
+// A plugin turned off and on (or updated) loads this code again: its new runners must still wait for the old pass
+test("the lock is the same after the sync code is loaded again", () => {
+    let first: unknown;
+    let second: unknown;
+    jest.isolateModules(() => {
+        first = (
+            require("src/anki-sync/sync-runner") as typeof import("src/anki-sync/sync-runner")
+        ).sharedSyncLock();
+    });
+    jest.isolateModules(() => {
+        second = (
+            require("src/anki-sync/sync-runner") as typeof import("src/anki-sync/sync-runner")
+        ).sharedSyncLock();
+    });
+    expect(first).toBeDefined();
+    expect(second).toBe(first);
+});
+
+test("a stopped runner does not make the pass that was waiting for the running one", async () => {
+    const { runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+    const passes = jest.spyOn(runner as unknown as { runPass: () => Promise<unknown> }, "runPass");
+    const running = runner.syncNow();
+    const queued = runner.syncNow();
+    runner.stop();
+    await Promise.all([running, queued]);
+    await runner.idle();
+    expect(passes).toHaveBeenCalledTimes(1);
+});
+
+test("a stopped runner still makes a pass when asked after the stop (Sync now)", async () => {
+    const { runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+    const passes = jest.spyOn(runner as unknown as { runPass: () => Promise<unknown> }, "runPass");
+    runner.stop();
+    await runner.syncNow();
+    expect(passes).toHaveBeenCalledTimes(1);
+});
+
+test("idle settles even when a pass ended in an error thrown by a listener", async () => {
+    const { runner } = setup({ [A]: "#flashcards/Spanish\n\nhola::hello\n" });
+    runner.onStatus(() => {
+        throw new Error("listener failed");
+    });
+    const pass = runner.syncNow();
+    pass.catch((): void => undefined);
+    await expect(runner.idle()).resolves.toBeUndefined();
+});
