@@ -13,7 +13,7 @@ import { Extension } from "@codemirror/state";
 import { getAllTags, getLanguage, Notice, Platform, Plugin } from "obsidian";
 
 import { AnkiConnect, checkConnection } from "src/anki-sync/anki-connect";
-import { SyncRunner } from "src/anki-sync/sync-runner";
+import { sharedSyncLock, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
@@ -249,6 +249,8 @@ export default class FlashcardStudioPlugin extends Plugin {
         if (!settings.ankiSyncEnabled) return;
         const vault = new ObsidianVaultHost(this.app);
         const runner = new SyncRunner({
+            // An old runner's pass, also one of this plugin before it was loaded again, never overlaps a new one's
+            lock: sharedSyncLock(),
             client: new AnkiConnect(settings.ankiConnectUrl),
             settings: () => data.settingsManager.settings,
             store: this.ankiSyncStore(),
@@ -360,11 +362,16 @@ export default class FlashcardStudioPlugin extends Plugin {
         if (typeof status === "object") throw new Error(status.error);
         if (status !== "connected") throw new Error(ankiStatusText(status));
         if (!profile) throw new Error(ankiStatusText("no-profile"));
-        // No pass may run while the link changes
-        this.ankiSync?.stop();
-        await this.ankiSync?.idle();
-        await this.ankiSyncStore().setLinkedProfile(profile);
-        this.restartAnkiSync();
+        // No pass may run while the link changes: not this runner's, nor one waiting to start after a restart
+        const runner = this.ankiSync;
+        runner?.stop();
+        this.ankiSync = null;
+        try {
+            await runner?.idle();
+            await sharedSyncLock().run(() => this.ankiSyncStore().setLinkedProfile(profile));
+        } finally {
+            this.restartAnkiSync();
+        }
         return profile;
     }
 

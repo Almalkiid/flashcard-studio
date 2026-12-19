@@ -15,6 +15,8 @@ const mockRun = {
     dot: [] as (string | null)[],
     /** The status listeners of the runners made, newest last. */
     statusListeners: [] as ((status: string) => void)[],
+    /** When a runner's passes have ended. */
+    idle: () => Promise.resolve(),
 };
 
 jest.mock("obsidian", () => ({
@@ -44,13 +46,22 @@ jest.mock("src/anki-sync/sync-runner", () => ({
     SyncRunner: jest.fn(() => ({
         start: jest.fn(() => mockRun.order.push("ankiSyncStart")),
         stop: jest.fn(() => mockRun.order.push("ankiSyncStop")),
-        idle: () => Promise.resolve(),
+        idle: () => mockRun.idle(),
         noteModified: jest.fn(),
         onStatus: (listener: (status: string) => void) => {
             mockRun.statusListeners.push(listener);
             return (): void => undefined;
         },
     })),
+    sharedSyncLock: () => ({
+        run: async <T>(job: () => Promise<T>): Promise<T> => {
+            mockRun.order.push("lock");
+            const result = await job();
+            mockRun.order.push("unlock");
+            return result;
+        },
+        idle: () => Promise.resolve(),
+    }),
 }));
 jest.mock("src/anki-sync/anki-connect", () => ({
     AnkiConnect: class {
@@ -58,8 +69,16 @@ jest.mock("src/anki-sync/anki-connect", () => ({
             mockRun.order.push(`client ${url}`);
         }
     },
+    checkConnection: () => Promise.resolve({ status: "connected", profile: "User 2" }),
 }));
-jest.mock("src/anki-sync/sync-state", () => ({ SyncStateStore: class {} }));
+jest.mock("src/anki-sync/sync-state", () => ({
+    SyncStateStore: class {
+        setLinkedProfile(): Promise<void> {
+            mockRun.order.push("setLinkedProfile");
+            return Promise.resolve();
+        }
+    },
+}));
 jest.mock("src/import-export/obsidian-vault-host", () => ({ ObsidianVaultHost: class {} }));
 jest.mock("src/import-export/export-collector", () => ({ noteInLinkedDecks: jest.fn() }));
 jest.mock("src/data/review-log/device-id", () => ({ getDeviceId: () => "test-device" }));
@@ -173,6 +192,7 @@ beforeEach(() => {
     mockRun.desktop = true;
     mockRun.dot = [];
     mockRun.statusListeners = [];
+    mockRun.idle = () => Promise.resolve();
     (Notice as unknown as jest.Mock).mockClear();
     (registerStudioCommands as jest.Mock).mockClear();
     jest.spyOn(console, "error").mockImplementation(() => undefined);
@@ -360,6 +380,34 @@ describe("Anki sync", () => {
 
         expect(mockRun.order.filter((step) => !step.startsWith("client"))).toEqual([
             "ankiSyncStop",
+            "ankiSyncStart",
+        ]);
+    });
+
+    test("no sync starts while the open profile is being linked, even one waiting after a restart", async () => {
+        mockRun.ankiSyncEnabled = true;
+        const plugin = newPlugin();
+        await plugin.onload();
+        mockRun.layoutReady?.();
+        await tick();
+        // The first runner's pass is still running
+        let passEnds = (): void => undefined;
+        const pass = new Promise<void>((resolve) => (passEnds = resolve));
+        mockRun.idle = () => pass;
+        plugin.restartAnkiSync();
+        mockRun.order = [];
+
+        const linked = plugin.linkOpenAnkiProfile();
+        await tick();
+        passEnds();
+        await expect(linked).resolves.toBe("User 2");
+        await tick();
+
+        expect(mockRun.order.filter((step) => !step.startsWith("client"))).toEqual([
+            "ankiSyncStop",
+            "lock",
+            "setLinkedProfile",
+            "unlock",
             "ankiSyncStart",
         ]);
     });
