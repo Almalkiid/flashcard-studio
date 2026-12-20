@@ -26,23 +26,37 @@
 
 <br>
 
-<table>
-  <tr>
-    <td width="33%" valign="top"><h3>✍️ Plain Markdown</h3>Cards live in your notes as <code>Question::Answer</code>, clozes and diagrams. Nothing is locked away.</td>
-    <td width="33%" valign="top"><h3>🧠 Anki's scheduling</h3>FSRS-7 or FSRS-6, learning steps, daily limits, undo, and an optimizer fitted to your reviews.</td>
-    <td width="33%" valign="top"><h3>🎯 Exams and Smart study</h3>Timed exams with a score, and a plan built from the minutes you have and your exam date.</td>
-  </tr>
-  <tr>
-    <td valign="top"><h3>🔁 Two-way Anki sync</h3>Edit in Obsidian or in Anki: each change reaches the other side on its own.</td>
-    <td valign="top"><h3>✨ AI when you want it</h3>Cards from a note or a PDF, and a study tutor, with your own provider or a local model.</td>
-    <td valign="top"><h3>🔒 Your data stays yours</h3>Plain files in your vault, a full review history, and sync without conflicts.</td>
-  </tr>
-</table>
+<p align="center">
+  <img alt="Eight features: Plain Markdown, cards are lines in your notes. FSRS scheduling, FSRS-7 or FSRS-6 with learning steps, daily limits and undo. Designed for focus, desktop and phone, light and dark. Rich card types, clozes, diagrams, multiple choice and typed answers. Exams and Smart study, timed exams and a plan built around your exam date. Statistics, retention, streaks and what is coming up. Anki sync, two-way with Anki desktop plus import and export. AI when you want it, from your own provider or a local model." src="docs/media/readme/features.png" width="760">
+</p>
+
+## Start in a minute
+
+1. **Install** Flashcard Studio from **Settings → Community plugins → Browse**, and enable it.
+2. **Write cards** in any note tagged `#flashcards`, like the example below.
+3. **Study:** run **Review the flashcards that are due** from the command palette, or click the ribbon icon.
+
+<!-- prettier-ignore -->
+```markdown
+#flashcards
+
+What does RBC stand for?::Red blood cell
+France:::Paris
+The ==mitochondria== releases energy for the cell.
+
+Which planet is closest to the Sun?
+?
+- [ ] Venus
+- [x] Mercury
+- [ ] Mars
+```
+
+That is a basic card, a two-way card, a cloze and a multiple-choice question.
 
 <br>
 
 <p align="center">
-  <img alt="Designed to be opened every day: the home screen, a review, the statistics and the session summary on a phone" src="docs/media/readme/designed.png">
+  <img alt="Designed to be opened every day: an image occlusion card, a multiple-choice answer with its reason, a typed answer and the session summary on a phone" src="docs/media/readme/designed.png">
 </p>
 
 ## Write cards as you take notes
@@ -80,7 +94,7 @@
 <p align="center"><img alt="Taking a short exam: answering questions, the question map, and the score" src="docs/media/readme/exam.gif" width="820"></p>
 
 - Multiple choice only, or all cards, from the decks or notes you choose, with a pass mark and a score for each deck.
-- Progress is saved after every answer. Close the tab and **Resume exam** picks up where you left off.
+- Progress is saved after every answer. Close the tab and **Resume exam** picks up where you left off. A timed exam's clock keeps running while it is closed, as in a real exam.
 - One tap studies the questions you missed. Typed answers can be checked by AI, if you turn it on.
 
 [Exams and statistics](docs/docs/statistics-exams.md)
@@ -104,7 +118,7 @@
 
 <p align="center"><img alt="The same deck in Obsidian and in Anki, kept in sync" src="docs/media/promo/anki-sync.png" width="820"></p>
 
-- **Two-way sync** with Anki desktop through AnkiConnect, for the decks you choose. Syncs never overlap.
+- **Two-way sync** with Anki desktop through AnkiConnect, for the decks you choose. It runs in the Obsidian desktop app, and image occlusion cards stay in Obsidian.
 - **Import** `.apkg`, `.colpkg` and text files with their media and decks, and **export** back to Anki.
 - **Take your progress with you:** schedules and past answers can travel in both directions.
 
@@ -134,15 +148,15 @@ English, Arabic, Chinese (Simplified and Traditional), French, German, Indonesia
 
 **Your cards and schedules work unchanged, and you can switch back at any time.** Flashcard Studio reads and writes the note format of the [Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition) plugin. Disable it, enable Flashcard Studio, and use **Settings → Data → Import from Spaced Repetition** to keep your settings.
 
-|                  | Spaced Repetition                  | Flashcard Studio                                                                  |
-| ---------------- | ---------------------------------- | --------------------------------------------------------------------------------- |
-| **Card types**   | Basic, reversed, multi-line, cloze | All of those, plus image occlusion, multiple choice, typed answers and numbers    |
-| **Scheduling**   | FSRS or SM-2                       | FSRS-7 or FSRS-6, learning steps, optimizer, daily limits, undo, suspend and flag |
-| **Testing**      | —                                  | Timed exams, Smart study with an exam date, concept checks                        |
-| **AI**           | —                                  | Cards from notes and PDFs, a study tutor, AI-checked typed answers                |
-| **Anki**         | —                                  | Two-way sync, import and export with review progress                              |
-| **Your history** | The current schedule, in the note  | Every answer kept, so you can undo and see your progress                          |
-| **Design**       | One review window                  | A study screen made for focus, a desktop interface and a phone layout             |
+|                  | Spaced Repetition                  | Flashcard Studio                                                                                             |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Card types**   | Basic, reversed, multi-line, cloze | All of those, plus image occlusion, multiple choice, typed answers and numbers                               |
+| **Scheduling**   | FSRS or SM-2                       | FSRS-7 or FSRS-6, learning steps, daily limits, undo, suspend and flag; FSRS-6 can be fitted to your reviews |
+| **Testing**      | —                                  | Timed exams, Smart study with an exam date, concept checks                                                   |
+| **AI**           | —                                  | Cards from notes and PDFs, a study tutor, AI-checked typed answers                                           |
+| **Anki**         | —                                  | Two-way sync, import and export with review progress                                                         |
+| **Your history** | The current schedule, in the note  | Every answer kept, so you can undo and see your progress                                                     |
+| **Design**       | One review window                  | A study screen made for focus, a desktop interface and a phone layout                                        |
 
 ## Install
 

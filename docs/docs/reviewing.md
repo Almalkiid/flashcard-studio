@@ -1,6 +1,6 @@
 # Reviewing cards
 
-Start **Review flashcards from all notes** from the command palette, or click the ribbon icon, choose a deck, then reveal each card and rate its recall. **Again** means you did not remember; **Hard**, **Good**, and **Easy** express increasing confidence. The buttons optionally show their next intervals. After an answer, a toast shows when you will see the card again, with an **Undo** button.
+Start **Review the flashcards that are due** from the command palette, or click the ribbon icon, choose a deck, then reveal each card and rate its recall. **Again** means you did not remember; **Hard**, **Good**, and **Easy** express increasing confidence. The buttons optionally show their next intervals. After an answer, a toast shows when you will see the card again, with an **Undo** button.
 
 Above each card, **Show where a card comes from** shows the note title and the headings the card sits under. On the question side of a cloze card, a cloze inside those headings shows as `[...]`, so the heading does not give the answer away.
 

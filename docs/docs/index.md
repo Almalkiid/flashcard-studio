@@ -22,7 +22,7 @@ Create a note with this content:
 What does FSRS stand for::Free Spaced Repetition Scheduler
 ```
 
-Open **Flashcard Studio: Review flashcards from all notes** from the command palette, or use the ribbon icon. Reveal the answer, choose a rating, and the plugin writes the schedule into your note.
+Open **Flashcard Studio: Review the flashcards that are due** from the command palette, or use the ribbon icon. Reveal the answer, choose a rating, and the plugin writes the schedule into your note.
 
 Add two more cards, then select the `#flashcards` deck from the picker. Use `?` on a line alone for a longer answer, and see [Writing cards](writing-cards.md) for the complete syntax.
 
