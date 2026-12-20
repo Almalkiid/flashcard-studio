@@ -31,8 +31,8 @@ beforeAll(() => {
         empty(this: HTMLElement) {
             this.replaceChildren();
         },
-        addClass(this: HTMLElement, cls: string) {
-            this.classList.add(cls);
+        addClass(this: HTMLElement, ...cls: string[]) {
+            this.classList.add(...cls);
         },
         setText(this: HTMLElement, text: string) {
             this.textContent = text;
@@ -399,4 +399,21 @@ test("a concept check asks each distinct prompt once and prefers an unseen promp
         if (prior)
             expect(actions.exam.mock.calls).toMatchObject([[{ questions: [{ cardId: "c" }] }]]);
     }
+});
+
+test("the window uses the Studio look: its buttons are Studio buttons and Start review is the main one", async () => {
+    const { modal, root } = fixture([card("a"), card("b")], [], {
+        minutes: 20,
+        deck: "",
+        exam: "",
+    });
+    await modal.onOpen();
+    expect(modal.modalEl.classList.contains("fs-studio")).toBe(true);
+    const buttons = [...root.querySelectorAll("button")];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const b of buttons) expect(b.classList.contains("fs-smart-btn")).toBe(true);
+    const primary = root.querySelectorAll(".fs-smart-summary button.is-primary");
+    expect(primary).toHaveLength(1);
+    expect(primary[0].classList.contains("mod-cta")).toBe(true);
+    expect(root.querySelectorAll("button.is-primary")).toHaveLength(1);
 });
