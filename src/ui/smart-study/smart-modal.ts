@@ -48,7 +48,7 @@ export function openSmartStudy(plugin: FlashcardStudioPlugin, actions?: Actions)
 function button(parent: HTMLElement, label: string, run: () => void, primary = false) {
     const item = parent.createEl("button", {
         text: label,
-        cls: primary ? "mod-cta" : "",
+        cls: primary ? "fs-button fs-smart-btn mod-cta is-primary" : "fs-button fs-smart-btn",
         attr: { type: "button" },
     });
     item.addEventListener("click", run);
@@ -68,7 +68,7 @@ export class SmartStudyModal extends Modal {
         this.contentEl.empty();
     }
     async onOpen(): Promise<void> {
-        this.modalEl.addClass("fs-smart-modal");
+        this.modalEl.addClass("fs-smart-modal", "fs-studio");
         this.setTitle(t("SMART_STUDY"));
         const root = this.contentEl;
         root.setText(t("SMART_PLAN_LOADING"));
