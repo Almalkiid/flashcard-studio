@@ -4,7 +4,7 @@ Commands are available from Obsidian’s command palette. Commands which operate
 
 | Command                                                        | What it does                                                         | Available when              |
 | -------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------- |
-| Review flashcards from all notes                               | Opens the deck picker and normal review.                             | Plugin initialised          |
+| Review the flashcards that are due                             | Opens the deck picker and normal review.                             | Plugin initialised          |
 | Cram flashcards                                                | Opens a deck picker for unscheduled cram study.                      | Plugin initialised          |
 | Review flashcards in this note                                 | Reviews cards in the active note.                                    | Tagged active Markdown note |
 | Cram flashcards in this note                                   | Cram-studies cards in the active note.                               | Tagged active Markdown note |

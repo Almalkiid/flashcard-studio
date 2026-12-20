@@ -2,15 +2,15 @@
 
 A multi-line card becomes multiple choice when its answer is one checklist with at least two items and at least one checked item. No new syntax is needed.
 
+<!-- prettier-ignore -->
 ```markdown
 Which body sets the internal audit charter?
 ?
-
 - [ ] The CAE
 - [x] The board
 - [ ] External auditors
 - [ ] Senior management
-      Explanation: the board approves the charter.
+Explanation: the board approves the charter.
 ```
 
 Lines after the checklist are shown as an explanation, after you answer. Text before the list stays above the options. In the Spaced Repetition plugin this is an ordinary card, so your notes keep working there.
@@ -19,15 +19,14 @@ In a review the options are tiles. Tap one, or press its number (1 to 9), and th
 
 **Shuffle choices** is on by default. A one-item list, a list with no checked item, nested items, or mixed plain bullets remains an ordinary card. `??` still creates the reverse card; its front is the checklist and its back is the question.
 
+<!-- prettier-ignore -->
 ```markdown
 One item?
 ?
-
 - [x] Only answer
 
 No checked answer?
 ?
-
 - [ ] A
 - [ ] B
 ```

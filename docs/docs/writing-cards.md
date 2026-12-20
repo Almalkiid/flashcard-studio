@@ -22,10 +22,10 @@ France:::Paris
 
 Put `?` on a line by itself.
 
+<!-- prettier-ignore -->
 ```markdown
 What are the purposes of internal auditing?
 ?
-
 - Provide independent, objective assurance and consulting.
 - Add value and improve an organisation's operations.
 ```
