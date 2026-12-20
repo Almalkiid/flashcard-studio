@@ -24,10 +24,10 @@ Put `?` on a line by itself.
 
 <!-- prettier-ignore -->
 ```markdown
-What are the purposes of internal auditing?
+What are the two stages of photosynthesis?
 ?
-- Provide independent, objective assurance and consulting.
-- Add value and improve an organisation's operations.
+- The light-dependent reactions, in the thylakoids.
+- The Calvin cycle, in the stroma.
 ```
 
 Use `??` instead of `?` to create the reverse card as well. A blank line ends an ordinary multi-line card. Use [card regions](card-regions.md) when either side needs blank lines.
