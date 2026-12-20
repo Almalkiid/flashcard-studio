@@ -4,13 +4,13 @@ A multi-line card becomes multiple choice when its answer is one checklist with 
 
 <!-- prettier-ignore -->
 ```markdown
-Which body sets the internal audit charter?
+Which gas do plants take in for photosynthesis?
 ?
-- [ ] The CAE
-- [x] The board
-- [ ] External auditors
-- [ ] Senior management
-Explanation: the board approves the charter.
+- [ ] Oxygen
+- [x] Carbon dioxide
+- [ ] Nitrogen
+- [ ] Hydrogen
+Explanation: plants take in carbon dioxide and give out oxygen.
 ```
 
 Lines after the checklist are shown as an explanation, after you answer. Text before the list stays above the options. In the Spaced Repetition plugin this is an ordinary card, so your notes keep working there.
