@@ -27,7 +27,7 @@
 <br>
 
 <p align="center">
-  <img alt="Six features: Plain Markdown, cards are lines in your notes. Anki's scheduling, FSRS-7 or FSRS-6 with learning steps and daily limits. Exams and Smart study, timed exams and a plan built around your exam date. Two-way Anki sync, edit in Obsidian or Anki desktop. AI when you want it, from your own provider or a local model. Your data stays yours, plain files and a full history." src="docs/media/readme/features.png" width="760">
+  <img alt="Eight features: Plain Markdown, cards are lines in your notes. FSRS scheduling, FSRS-7 or FSRS-6 with learning steps, daily limits and undo. Designed for focus, desktop and phone, light and dark. Rich card types, clozes, diagrams, multiple choice and typed answers. Exams and Smart study, timed exams and a plan built around your exam date. Statistics, retention, streaks and what is coming up. Anki sync, two-way with Anki desktop plus import and export. AI when you want it, from your own provider or a local model." src="docs/media/readme/features.png" width="760">
 </p>
 
 ## Start in a minute
