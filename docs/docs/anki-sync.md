@@ -164,13 +164,15 @@ moves it would make and asks first.
 
 - **No direct AnkiWeb protocol implementation.** The path is Obsidian, AnkiConnect/Anki, then AnkiWeb. Automatic AnkiWeb sync is optional and requires the API v1 operation support described above.
 - **Desktop only.** The sync runs in the Obsidian desktop app. Reviews you do in Flashcard Studio on your phone are
-  kept, and are sent to Anki the next time the desktop syncs. Reviews you do in the Anki phone app reach Obsidian
-  after Anki desktop has synced with AnkiWeb.
+  kept, and are sent to Anki the next time the desktop syncs. The resulting schedules of reviews you do in the Anki phone app reach Obsidian
+  after Anki desktop has synced with AnkiWeb; the individual review events do not.
 - **Image occlusion and image cloze cards are not synced.** They stay in Obsidian and are listed under **Not synced**.
 - **Cards in an Anki filtered deck keep their due date.** While a card is in a custom study session, its date in Obsidian
   stays as it is. It is updated once the card is back in its own deck.
 - **A cloze card from Anki turns on the curly cloze style.** It is written as `{{1;;answer}}`, so the sync turns that cloze
   pattern on in the settings, as the import does, and tells you.
+- **Imported history is not replayed.** Reviews imported from an Anki collection remain in Flashcard Studio history
+  and statistics but are not sent back to Anki as new answers.
 - **Answers count at the time they are sent.** An answer you gave while Anki was closed is recorded in Anki when the
   sync sends it, not at the time you answered.
 - **Anki keeps the schedule for linked decks.** After a sync, Anki's due dates replace Flashcard Studio's. An answer

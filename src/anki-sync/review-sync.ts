@@ -3,7 +3,7 @@ import type { Moment } from "moment";
 import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
 import type { CardState, LinkRecord, WaitingReview } from "src/anki-sync/sync-state";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
-import type { DeviceReviewEntry } from "src/data/review-log/review-log-store";
+import { ANKI_IMPORT_DEVICE, type DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import type { LinkedCard } from "src/import-export/export-collector";
 import { easeToDifficulty, FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
@@ -358,8 +358,8 @@ export interface SendResult {
  * - Sent: entries newer than their device's watermark (each device's log arrives through vault sync on its own
  *   schedule, so a phone's answer that arrives after a later desktop sync is still sent), given after their card was
  *   linked (`linkedAt`: the history from before is never replayed), with a rating (0, a manual reset or reschedule,
- *   is skipped), of a card whose id is on a linked segment. An entry of a card not linked when it is sent is passed
- *   over once its device's watermark moves past it.
+ *   is skipped), of a card whose id is on a linked segment. Imported Anki history is never replayed.
+ *   An entry of a card not linked when it is sent is passed over once its device's watermark moves past it.
  * - Never applied twice: Anki's review history of the cards is read first (`getReviewsOfCards`). An entry older than
  *   the card's newest review in Anki is dropped: the card was also reviewed in Anki, and Anki's state wins. An answer
  *   this sync sent but could not mark (a stop between the send and the save) is dropped the same way, because Anki
@@ -458,6 +458,12 @@ export async function sendReviews(
     // pass stays while its link exists. One for an id no card has is counted from `missingSince`, and goes after 30 days.
     const retries: WaitingReview[] = [];
     for (const item of [...waiting]) {
+        // Old versions may have queued imported Anki reviews. Keep their historical log, but never answer them again.
+        if (item.device === ANKI_IMPORT_DEVICE) {
+            waiting.splice(waiting.indexOf(item), 1);
+            result.dropped++;
+            continue;
+        }
         const id = item.entry.c;
         const segment = segmentOfId.get(id);
         const leave = (counter: "dropped" | "expired" | "ambiguous" | "unlinked"): void => {
@@ -488,6 +494,7 @@ export async function sendReviews(
     const fresh: Queued[] = [];
     const movedPast = new Map<string, number>();
     for (const { device, entry } of entries) {
+        if (device === ANKI_IMPORT_DEVICE) continue;
         if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) continue;
         if (options.skipIds?.has(entry.c)) continue;
         const segment = segmentOfId.get(entry.c);

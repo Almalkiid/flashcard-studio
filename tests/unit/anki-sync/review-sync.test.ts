@@ -289,6 +289,23 @@ describe("sendReviews", () => {
         expect(fake.answers.map((a) => a.cardId)).toEqual([2000]);
     });
 
+    test("imported Anki history is never replayed, including a legacy waiting answer", async () => {
+        const fake = ankiForBasic();
+        const { client, linked } = await linkedBasic(fake);
+        const imported = entry(1000, "aaa111", 3, 4000, "anki-import");
+        const waiting = [imported];
+        const result = await sendReviews(
+            client,
+            [imported, entry(2000, "aaa111", 4, 4000, "anki-import"), entry(3000, "bbb222")],
+            linked,
+            { lastSentReviewT: {}, refusedReviews: waiting },
+        );
+        expect(result).toMatchObject({ sent: 1, dropped: 1, lastT: { mac: 3000 } });
+        expect(waiting).toEqual([]);
+        expect(fake.answers.map((a) => [a.cardId, a.ease])).toEqual([[2000, 3]]);
+        expect(imported.entry.r).toBe(3);
+    });
+
     test("an answer sent but not saved (a crash) is not sent again: Anki's review is newer", async () => {
         const fake = ankiForBasic();
         fake.nowMs = 9000;
