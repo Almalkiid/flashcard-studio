@@ -2,6 +2,17 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.31.0]
+
+### Added
+
+- When **Generate cards with AI** puts the cards in a new note, that note now links back to its source in a `source` property, so the source note's backlinks list it. ([#95](https://github.com/Almalkiid/flashcard-studio/pull/95))
+
+### Fixed
+
+- The Smart study window now has the same look as the rest of the Studio. ([#93](https://github.com/Almalkiid/flashcard-studio/pull/93))
+- Clearer Italian wording on the settings tab. Thanks to [@fily1212](https://github.com/fily1212). ([#94](https://github.com/Almalkiid/flashcard-studio/pull/94))
+
 ## [0.30.0]
 
 ### Added
