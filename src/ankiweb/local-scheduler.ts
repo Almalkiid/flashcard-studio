@@ -1,11 +1,19 @@
 /**
  * Schedules an answer to a card of the local copy of the AnkiWeb collection the way Anki's own scheduler (v3, SM-2
  * mode) does: learning and relearning steps, graduating intervals, ease, the hard/good/easy multipliers, interval fuzz
- * and leeches. Written from Anki's documented behaviour and checked against Anki itself in the AnkiWeb tests; no code
- * of Anki's is copied. FSRS collections are not scheduled here yet.
+ * and leeches; with FSRS on, intervals and memory states from FSRS (local-fsrs.ts). Written from Anki's documented
+ * behaviour and checked against Anki itself in the AnkiWeb tests; no code of Anki's is copied.
  *
  * Everything here is pure: the caller reads the card and its deck options, and writes back the card and revlog row.
  */
+
+import {
+    decayOf,
+    type FsrsNextStates,
+    fsrsNextStates,
+    fullParams,
+    roundedForJson,
+} from "src/ankiweb/local-fsrs";
 
 const DAY_SECS = 86_400;
 const INITIAL_EASE = 2.5;
@@ -38,6 +46,9 @@ export interface DeckOptions {
     leechSuspends: boolean;
     leechThreshold: number;
     capAnswerTimeSecs: number;
+    /** FSRS-6 parameters, else FSRS-5's, else FSRS-4.5's; empty for the defaults. */
+    fsrsParams: number[];
+    desiredRetention: number;
 }
 
 /** Anki's defaults for a new preset. */
@@ -56,6 +67,8 @@ export const DEFAULT_DECK_OPTIONS: DeckOptions = {
     leechSuspends: false,
     leechThreshold: 8,
     capAnswerTimeSecs: 60,
+    fsrsParams: [],
+    desiredRetention: 0.9,
 };
 
 // Reading deck options
@@ -109,8 +122,14 @@ function readFields(bytes: Uint8Array): RawField[] {
 
 const float32 = (bytes: Uint8Array): number =>
     new DataView(bytes.buffer, bytes.byteOffset, 4).getFloat32(0, true);
-/** Floats rounded to 6 significant digits, as Anki shows them (0.1 and not 0.10000000149). */
-const tidy = (value: number): number => Number(value.toPrecision(6));
+/** A 32-bit float in its shortest exact form (0.1 and not 0.10000000149), as Anki writes it to JSON. */
+function tidy(value: number): number {
+    for (let digits = 1; digits < 9; digits++) {
+        const candidate = Number(value.toPrecision(digits));
+        if (Math.fround(candidate) === value) return candidate;
+    }
+    return Number(value.toPrecision(9));
+}
 
 function floatsOf(fields: RawField[], field: number): number[] {
     const out: number[] = [];
@@ -151,15 +170,27 @@ export function deckOptionsFromProto(config: Uint8Array): DeckOptions {
         leechSuspends: uintOf(fields, 21) === 0,
         leechThreshold: uintOf(fields, 22),
         capAnswerTimeSecs: uintOf(fields, 24),
+        fsrsParams:
+            [6, 5, 3].map((field) => floatsOf(fields, field)).find((p) => p.length > 0) ?? [],
+        desiredRetention: floatOf(fields, 37),
     };
 }
 
 /** The preset id of a normal deck from the `kind` column of Anki's `decks` table, or null for a filtered deck. */
 export function deckConfigIdOfDeckKind(kind: Uint8Array): number | null {
+    return normalDeckOfKind(kind)?.presetId ?? null;
+}
+
+/** A normal deck's preset id and its own desired retention (FSRS), from the `kind` column; null if filtered. */
+export function normalDeckOfKind(
+    kind: Uint8Array,
+): { presetId: number; desiredRetention: number | null } | null {
     const top = readFields(kind);
     const normal = top.find((item) => item.field === 1 && typeof item.value !== "number");
     if (normal === undefined) return null;
-    return uintOf(readFields(normal.value as Uint8Array), 1) || 1;
+    const fields = readFields(normal.value as Uint8Array);
+    const retention = floatsOf(fields, 10);
+    return { presetId: uintOf(fields, 1) || 1, desiredRetention: retention[0] ?? null };
 }
 
 const numberOr = (value: unknown, fallback: number): number =>
@@ -195,6 +226,11 @@ export function deckOptionsFromJson(json: Record<string, unknown>): DeckOptions 
         leechSuspends: numberOr(lapse.leechAction, 1) === 0,
         leechThreshold: numberOr(lapse.leechFails, d.leechThreshold),
         capAnswerTimeSecs: numberOr(json.maxTaken, d.capAnswerTimeSecs),
+        fsrsParams:
+            [json.fsrsParams6, json.fsrsParams5, json.fsrsWeights]
+                .map((params) => numbersOr(params, []))
+                .find((params) => params.length > 0) ?? [],
+        desiredRetention: numberOr(json.desiredRetention, d.desiredRetention),
     };
 }
 
@@ -321,12 +357,21 @@ class Steps {
     }
 }
 
+interface Fsrs {
+    next: FsrsNextStates;
+    /** Short delays from FSRS itself (under half a day) stay in (re)learning. */
+    shortTerm: boolean;
+    /** Those short delays also when the preset has steps. */
+    shortTermWithSteps: boolean;
+}
+
 interface Context {
     options: DeckOptions;
     steps: Steps;
     relearnSteps: Steps;
     /** In [0, 1): where in the fuzz range an interval lands; null for no fuzz. */
     fuzz: number | null;
+    fsrs: Fsrs | null;
 }
 
 function minMax(ctx: Context, minimum: number): [number, number] {
@@ -348,6 +393,18 @@ function fuzzDelta(days: number): number {
     );
 }
 
+/** The whole days the fuzz may move an interval of `days` to, within [minimum, maximum]. */
+function fuzzBounds(days: number, minimum: number, maximum: number): [number, number] {
+    const min = Math.min(minimum, maximum);
+    const clamped = Math.min(Math.max(days, min), maximum);
+    const delta = fuzzDelta(clamped);
+    const clampDay = (value: number) => Math.min(Math.max(value, min), maximum);
+    const lower = clampDay(Math.round(clamped - delta));
+    let upper = clampDay(Math.round(clamped + delta));
+    if (upper === lower && upper > 2 && upper < maximum) upper = lower + 1;
+    return [lower, upper];
+}
+
 /** Anki's interval fuzz: a whole number of days near `days`, within [minimum, maximum]. */
 export function fuzzedInterval(
     days: number,
@@ -355,14 +412,9 @@ export function fuzzedInterval(
     maximum: number,
     fuzz: number | null,
 ): number {
-    const min = Math.min(minimum, maximum);
-    if (fuzz === null) return Math.min(Math.max(Math.round(days), min), maximum);
-    const clamped = Math.min(Math.max(days, min), maximum);
-    const delta = fuzzDelta(clamped);
-    const clampDay = (value: number) => Math.min(Math.max(value, min), maximum);
-    const lower = clampDay(Math.round(clamped - delta));
-    let upper = clampDay(Math.round(clamped + delta));
-    if (upper === lower && upper > 2 && upper < maximum) upper = lower + 1;
+    if (fuzz === null)
+        return Math.min(Math.max(Math.round(days), Math.min(minimum, maximum)), maximum);
+    const [lower, upper] = fuzzBounds(days, minimum, maximum);
     return Math.floor(lower + fuzz * (1 + upper - lower));
 }
 
@@ -370,9 +422,41 @@ function reviewFuzz(ctx: Context, days: number, minimum: number, maximum: number
     return fuzzedInterval(days, minimum, maximum, ctx.fuzz);
 }
 
+/** A passing review interval: the interval multiplier (not with FSRS), the fuzz, and the bounds. */
 function constrainPassing(ctx: Context, days: number, minimum: number): number {
     const [min, max] = minMax(ctx, minimum);
-    return reviewFuzz(ctx, days * ctx.options.intervalMultiplier, min, max);
+    const scaled = ctx.fsrs ? days : days * ctx.options.intervalMultiplier;
+    return reviewFuzz(ctx, scaled, min, max);
+}
+
+/** With FSRS, the least a passing interval may be so that it does not fall under the last one. */
+function minimumFuzzInterval(days: number, previous: number, maximum: number): number {
+    const [, upper] = fuzzBounds(days, 1, maximum);
+    if (Math.round(days) > previous) return previous + 1;
+    return previous <= upper ? previous : 0;
+}
+
+/** True when FSRS's own delay is short enough to keep the card in (re)learning. */
+function shortTerm(ctx: Context, days: number, steps: Steps): boolean {
+    const { fsrs } = ctx;
+    return (
+        fsrs !== null &&
+        fsrs.shortTerm &&
+        (fsrs.shortTermWithSteps || steps.length === 0) &&
+        days < 0.5
+    );
+}
+
+/** The review interval after a lapse, before relearning: not fuzzed with FSRS (that comes after relearning). */
+function failingInterval(ctx: Context, review: ReviewState): number {
+    if (ctx.fsrs) return ctx.fsrs.next.again.interval;
+    const [min, max] = minMax(ctx, ctx.options.minimumLapseInterval);
+    return reviewFuzz(
+        ctx,
+        Math.max(review.scheduledDays, 1) * ctx.options.lapseMultiplier,
+        min,
+        max,
+    );
 }
 
 function leechThresholdMet(lapses: number, threshold: number): boolean {
@@ -381,8 +465,8 @@ function leechThresholdMet(lapses: number, threshold: number): boolean {
     return lapses >= threshold && (lapses - threshold) % half === 0;
 }
 
-function graduate(ctx: Context, days: number): CardState {
-    const [min, max] = minMax(ctx, 1);
+function graduate(ctx: Context, days: number, minimum = 1): CardState {
+    const [min, max] = minMax(ctx, minimum);
     return {
         kind: "review",
         scheduledDays: reviewFuzz(ctx, days, min, max),
@@ -393,44 +477,44 @@ function graduate(ctx: Context, days: number): CardState {
     };
 }
 
+const RATING_KEY = ["again", "hard", "good", "easy"] as const;
+
 function answerLearning(state: LearnState, rating: Rating, ctx: Context): CardState {
-    const { steps, options } = ctx;
-    if (rating === 1) {
-        const delay = steps.again();
-        return delay === undefined
-            ? graduate(ctx, Math.max(1, Math.round(options.graduatingIntervalGood)))
-            : { kind: "learn", remaining: steps.length, scheduledSecs: delay };
+    const { steps, options, fsrs } = ctx;
+    if (rating === 4) {
+        if (!fsrs) return graduate(ctx, options.graduatingIntervalEasy);
+        const [min, max] = minMax(ctx, 1);
+        const good = reviewFuzz(ctx, fsrs.next.good.interval, min, max);
+        return graduate(ctx, Math.max(1, Math.round(fsrs.next.easy.interval)), good + 1);
     }
-    if (rating === 2) {
-        const delay = steps.hard(state.remaining);
-        return delay === undefined
-            ? graduate(ctx, Math.max(1, Math.round(options.graduatingIntervalGood)))
-            : { kind: "learn", remaining: state.remaining, scheduledSecs: delay };
-    }
-    if (rating === 3) {
-        const delay = steps.good(state.remaining);
-        return delay === undefined
-            ? graduate(ctx, Math.max(1, Math.round(options.graduatingIntervalGood)))
-            : {
-                  kind: "learn",
-                  remaining: steps.remainingForGood(state.remaining),
-                  scheduledSecs: delay,
-              };
-    }
-    return graduate(ctx, options.graduatingIntervalEasy);
+    const delay =
+        rating === 1
+            ? steps.again()
+            : rating === 2
+              ? steps.hard(state.remaining)
+              : steps.good(state.remaining);
+    const remaining =
+        rating === 1
+            ? steps.length
+            : rating === 2
+              ? state.remaining
+              : steps.remainingForGood(state.remaining);
+    if (delay !== undefined) return { kind: "learn", remaining, scheduledSecs: delay };
+    const days = fsrs ? fsrs.next[RATING_KEY[rating - 1]].interval : options.graduatingIntervalGood;
+    if (shortTerm(ctx, days, steps))
+        return {
+            kind: "learn",
+            remaining: rating === 1 ? steps.length : state.remaining,
+            scheduledSecs: Math.trunc(days * DAY_SECS),
+        };
+    return graduate(ctx, Math.max(1, Math.round(days)));
 }
 
 function answerReview(state: ReviewState, rating: Rating, ctx: Context): CardState {
-    const { options } = ctx;
+    const { options, fsrs } = ctx;
     if (rating === 1) {
         const lapses = state.lapses + 1;
-        const [min, max] = minMax(ctx, options.minimumLapseInterval);
-        const days = reviewFuzz(
-            ctx,
-            Math.max(state.scheduledDays, 1) * options.lapseMultiplier,
-            min,
-            max,
-        );
+        const days = failingInterval(ctx, state);
         const review: ReviewState = {
             scheduledDays: Math.max(1, Math.round(days)),
             elapsedDays: 0,
@@ -439,23 +523,62 @@ function answerReview(state: ReviewState, rating: Rating, ctx: Context): CardSta
             leeched: leechThresholdMet(lapses, options.leechThreshold),
         };
         const delay = ctx.relearnSteps.again();
-        return delay === undefined
-            ? { kind: "review", ...review }
-            : {
-                  kind: "relearn",
-                  learn: { remaining: ctx.relearnSteps.length, scheduledSecs: delay },
-                  review,
-              };
+        if (delay !== undefined)
+            return {
+                kind: "relearn",
+                learn: { remaining: ctx.relearnSteps.length, scheduledSecs: delay },
+                review,
+            };
+        if (shortTerm(ctx, days, ctx.relearnSteps))
+            return {
+                kind: "relearn",
+                learn: {
+                    remaining: ctx.relearnSteps.length,
+                    scheduledSecs: Math.trunc(days * DAY_SECS),
+                },
+                review,
+            };
+        return { kind: "review", ...review };
     }
-    // Answers in a normal deck are never early: Anki counts a card shown before its day as due today.
-    const current = Math.max(state.scheduledDays, 1);
-    const late = Math.max(0, state.elapsedDays - state.scheduledDays);
-    const hardFactor = options.hardMultiplier;
-    const hard = constrainPassing(
-        ctx,
-        current * hardFactor,
-        hardFactor <= 1 ? 0 : state.scheduledDays + 1,
-    );
+    let hard: number;
+    let good: number;
+    let easy: number;
+    if (fsrs) {
+        const max = options.maximumReviewInterval;
+        const least = (days: number) => minimumFuzzInterval(days, state.scheduledDays, max);
+        const { next } = fsrs;
+        hard = constrainPassing(ctx, next.hard.interval, Math.max(1, least(next.hard.interval)));
+        good = constrainPassing(
+            ctx,
+            next.good.interval,
+            Math.max(hard + 1, least(next.good.interval)),
+        );
+        easy = constrainPassing(
+            ctx,
+            next.easy.interval,
+            Math.max(good + 1, least(next.easy.interval)),
+        );
+    } else {
+        // Answers in a normal deck are never early: Anki counts a card shown before its day as due today.
+        const current = Math.max(state.scheduledDays, 1);
+        const late = Math.max(0, state.elapsedDays - state.scheduledDays);
+        const hardFactor = options.hardMultiplier;
+        hard = constrainPassing(
+            ctx,
+            current * hardFactor,
+            hardFactor <= 1 ? 0 : state.scheduledDays + 1,
+        );
+        good = constrainPassing(
+            ctx,
+            (current + late / 2) * state.ease,
+            hardFactor <= 1 ? state.scheduledDays + 1 : hard + 1,
+        );
+        easy = constrainPassing(
+            ctx,
+            (current + late) * state.ease * options.easyMultiplier,
+            good + 1,
+        );
+    }
     const passed = (scheduledDays: number, ease: number): CardState => ({
         kind: "review",
         ...state,
@@ -465,17 +588,7 @@ function answerReview(state: ReviewState, rating: Rating, ctx: Context): CardSta
         leeched: false,
     });
     if (rating === 2) return passed(hard, Math.max(MINIMUM_EASE, state.ease + EASE_HARD_DELTA));
-    const good = constrainPassing(
-        ctx,
-        (current + late / 2) * state.ease,
-        hardFactor <= 1 ? state.scheduledDays + 1 : hard + 1,
-    );
     if (rating === 3) return passed(good, state.ease);
-    const easy = constrainPassing(
-        ctx,
-        (current + late) * state.ease * options.easyMultiplier,
-        good + 1,
-    );
     return passed(easy, state.ease + EASE_EASY_DELTA);
 }
 
@@ -485,48 +598,67 @@ function answerRelearning(
     ctx: Context,
 ): CardState {
     const steps = ctx.relearnSteps;
+    const { fsrs } = ctx;
     const review: ReviewState = { ...state.review, elapsedDays: 0, leeched: false };
     const back: CardState = { kind: "review", ...state.review, leeched: false };
-    if (rating === 1) {
-        const delay = steps.again();
-        if (delay === undefined) return back;
-        const [min, max] = minMax(ctx, ctx.options.minimumLapseInterval);
-        const days = reviewFuzz(
-            ctx,
-            Math.max(state.review.scheduledDays, 1) * ctx.options.lapseMultiplier,
-            min,
-            max,
-        );
+    const [min, max] = minMax(ctx, 1);
+    if (rating === 4) {
+        if (!fsrs)
+            return { kind: "review", ...review, scheduledDays: state.review.scheduledDays + 1 };
+        const good = reviewFuzz(ctx, fsrs.next.good.interval, min, max);
+        const [easyMin] = minMax(ctx, good + 1);
         return {
-            kind: "relearn",
-            learn: { remaining: steps.length, scheduledSecs: delay },
-            review: { ...review, scheduledDays: Math.max(1, Math.round(days)) },
+            kind: "review",
+            ...review,
+            scheduledDays: reviewFuzz(
+                ctx,
+                Math.max(1, Math.round(fsrs.next.easy.interval)),
+                easyMin,
+                max,
+            ),
         };
     }
-    if (rating === 2) {
-        const delay = steps.hard(state.learn.remaining);
-        return delay === undefined
-            ? back
-            : {
-                  kind: "relearn",
-                  learn: { remaining: state.learn.remaining, scheduledSecs: delay },
-                  review,
-              };
+    if (rating === 1) {
+        const delay = steps.again();
+        if (delay !== undefined)
+            return {
+                kind: "relearn",
+                learn: { remaining: steps.length, scheduledSecs: delay },
+                review: {
+                    ...review,
+                    scheduledDays: Math.max(1, Math.round(failingInterval(ctx, state.review))),
+                },
+            };
+    } else {
+        const delay =
+            rating === 2 ? steps.hard(state.learn.remaining) : steps.good(state.learn.remaining);
+        const remaining =
+            rating === 2 ? state.learn.remaining : steps.remainingForGood(state.learn.remaining);
+        if (delay !== undefined)
+            return { kind: "relearn", learn: { remaining, scheduledSecs: delay }, review };
     }
-    if (rating === 3) {
-        const delay = steps.good(state.learn.remaining);
-        return delay === undefined
-            ? back
-            : {
-                  kind: "relearn",
-                  learn: {
-                      remaining: steps.remainingForGood(state.learn.remaining),
-                      scheduledSecs: delay,
-                  },
-                  review,
-              };
-    }
-    return { kind: "review", ...review, scheduledDays: state.review.scheduledDays + 1 };
+    if (!fsrs) return back;
+    const days = fsrs.next[RATING_KEY[rating - 1]].interval;
+    const fsrsReview: ReviewState = {
+        ...state.review,
+        leeched: false,
+        scheduledDays: reviewFuzz(ctx, Math.max(1, Math.round(days)), min, max),
+    };
+    if (shortTerm(ctx, days, steps))
+        return {
+            kind: "relearn",
+            learn: {
+                remaining:
+                    rating === 1
+                        ? steps.length
+                        : rating === 2
+                          ? state.learn.remaining
+                          : steps.remainingForGood(state.learn.remaining),
+                scheduledSecs: Math.trunc(days * DAY_SECS),
+            },
+            review: fsrsReview,
+        };
+    return { kind: "review", ...fsrsReview };
 }
 
 function nextState(current: CardState, rating: Rating, ctx: Context): CardState {
@@ -593,7 +725,23 @@ export interface AnswerInput {
     takenMs: number;
     /** In [0, 1): the fuzz of an interval, or null for none. Defaults to one drawn from the card id and its reps. */
     fuzz?: number | null;
+    /** Set when the collection uses FSRS. */
+    fsrs?: FsrsInput | null;
 }
+
+export interface FsrsInput {
+    /** The preset's parameters (FSRS-6, else 5, else 4.5; none for the defaults). */
+    params: number[];
+    /** The deck's desired retention, or else the preset's. */
+    desiredRetention: number;
+    /** Anki's "short-term with learning steps" option (`fsrsShortTermWithStepsEnabled`). */
+    shortTermWithSteps: boolean;
+    /** When the card was last reviewed, from the revlog, for a card whose data does not say (`lrt`). */
+    lastReviewSecs: number | null;
+}
+
+/** An answer Anki's scheduler would not take either, or one this scheduler cannot work out the way Anki would. */
+export class SchedulingError extends Error {}
 
 export interface RevlogRow {
     id: number;
@@ -681,17 +829,6 @@ export function answerCard(input: AnswerInput): AnswerResult {
     const { card, options, rating, timing } = input;
     const nowSecs = Math.floor(input.nowMs / 1000);
     const fuzz = input.fuzz === undefined ? fuzzOf(card.id, card.reps) : input.fuzz;
-    const ctx: Context = {
-        options,
-        steps: new Steps(options.learnSteps),
-        relearnSteps: new Steps(options.relearnSteps),
-        fuzz,
-    };
-    const today = timing.daysElapsed;
-    const current = stateOfCard(card, options, today);
-    const next = nextState(current, rating, ctx);
-    const untilRollover = Math.max(0, timing.nextDayAt - nowSecs);
-
     let data: Record<string, unknown> = {};
     try {
         const parsed = JSON.parse(card.data || "{}") as unknown;
@@ -699,8 +836,58 @@ export function answerCard(input: AnswerInput): AnswerResult {
     } catch {
         // Damaged card data: start again
     }
+
+    let fsrs: Fsrs | null = null;
+    if (input.fsrs) {
+        const { params, desiredRetention } = input.fsrs;
+        const w = fullParams(params);
+        if (!w) throw new SchedulingError("The FSRS parameters of the card's preset are not valid");
+        const memory =
+            typeof data.s === "number" && typeof data.d === "number"
+                ? { stability: data.s, difficulty: data.d }
+                : null;
+        if (!memory && card.type !== CARD_TYPE.new)
+            throw new SchedulingError(
+                "The card has no FSRS memory state yet; Anki works it out from the card's history when it next opens the deck",
+            );
+        const last = typeof data.lrt === "number" ? data.lrt : input.fsrs.lastReviewSecs;
+        const daysElapsed =
+            last === null ? 0 : Math.floor(Math.max(0, timing.nextDayAt - last) / DAY_SECS);
+        const next = fsrsNextStates(w, memory, desiredRetention, daysElapsed);
+        if (!next) throw new SchedulingError("FSRS gave no usable memory state for the card");
+        fsrs = {
+            next,
+            shortTerm: params.length >= 19 ? params[17] > 0 && params[18] > 0 : params.length === 0,
+            shortTermWithSteps: input.fsrs.shortTermWithSteps,
+        };
+    }
+
+    const ctx: Context = {
+        options,
+        steps: new Steps(options.learnSteps),
+        relearnSteps: new Steps(options.relearnSteps),
+        fuzz,
+        fsrs,
+    };
+    const today = timing.daysElapsed;
+    const current = stateOfCard(card, options, today);
+    const next = nextState(current, rating, ctx);
+    const untilRollover = Math.max(0, timing.nextDayAt - nowSecs);
+
     if (current.kind === "new") data.pos = current.position;
     data.lrt = nowSecs;
+    const memory = fsrs ? fsrs.next[RATING_KEY[rating - 1]].memory : null;
+    if (memory && input.fsrs) {
+        data.s = roundedForJson(memory.stability, 4);
+        data.d = roundedForJson(memory.difficulty, 3);
+        data.dr = roundedForJson(input.fsrs.desiredRetention, 2);
+        data.decay = roundedForJson(decayOf(input.fsrs.params), 3);
+    } else {
+        // Anki drops the memory state of a card scheduled without FSRS
+        delete data.s;
+        delete data.d;
+        delete data.dr;
+    }
 
     const out: SchedulingFields = { ...card, reps: card.reps + 1 };
     const placeLearning = (secs: number) => {
@@ -740,7 +927,13 @@ export function answerCard(input: AnswerInput): AnswerResult {
         leeched = next.review.leeched;
     }
     if (leeched && options.leechSuspends) out.queue = CARD_QUEUE.suspended;
-    out.data = JSON.stringify(data);
+    // With FSRS, the revlog keeps the difficulty (as 0.1 to 1.1) where SM-2 keeps the ease
+    if (memory) revlogFactor = Math.fround(Math.fround((memory.difficulty - 1) / 9) + 0.1);
+    // In the order Anki writes the keys
+    const ordered: Record<string, unknown> = {};
+    for (const key of ["pos", "s", "d", "dr", "decay", "lrt", "cd"])
+        if (key in data) ordered[key] = data[key];
+    out.data = JSON.stringify({ ...ordered, ...data });
 
     const cap = options.capAnswerTimeSecs > 0 ? options.capAnswerTimeSecs * 1000 : Infinity;
     return {
@@ -752,7 +945,7 @@ export function answerCard(input: AnswerInput): AnswerResult {
             ease: rating,
             ivl: revlogInterval(asDays(intervalOf(next), untilRollover)),
             lastIvl: revlogInterval(asDays(intervalOf(current), untilRollover)),
-            factor: Math.round(revlogFactor * 1000),
+            factor: Math.round(Math.fround(revlogFactor * 1000)),
             time: Math.max(0, Math.min(Math.round(input.takenMs), cap)),
             type: REVLOG_KIND_OF[current.kind],
         },

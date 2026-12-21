@@ -5,12 +5,13 @@ import {
     answerCard,
     type DayTiming,
     dayTiming,
-    deckConfigIdOfDeckKind,
     type DeckOptions,
     deckOptionsFromJson,
     deckOptionsFromProto,
     DEFAULT_DECK_OPTIONS,
+    normalDeckOfKind,
     type Rating,
+    SchedulingError,
 } from "src/ankiweb/local-scheduler";
 import {
     ensureLegacyTable,
@@ -29,7 +30,7 @@ import { protoNumber, protoString, readProtoFields } from "src/import-export/pro
  *
  * Changes that Anki itself could only send to AnkiWeb with a full sync (a field added to an existing note type, a
  * note moved to another type) are refused with a message. Answers to cards are scheduled the way Anki schedules them
- * (`local-scheduler.ts`), except in collections that use FSRS, where they wait in Obsidian for now.
+ * (`local-scheduler.ts`), with SM-2 or FSRS as the collection is set.
  */
 
 const PENDING = -1;
@@ -934,17 +935,34 @@ export class LocalAnki {
     // Answering
     // ----------------------------------------------------------------
 
-    /** The options of the preset of a deck, or Anki's defaults when the preset is missing. */
+    /**
+     * The options of the preset of a deck, or Anki's defaults when the preset is missing. A deck's own desired
+     * retention (FSRS) takes the place of the preset's.
+     */
     private deckOptions(deckId: number): DeckOptions {
         const legacyDeck = readLegacy(this.db, "deck", deckId);
         let presetId: number | null = 1;
-        if (legacyDeck) presetId = legacyDeck.dyn ? null : num(legacyDeck.conf as number) || 1;
-        else {
+        let deckRetention: number | null = null;
+        if (legacyDeck) {
+            presetId = legacyDeck.dyn ? null : num(legacyDeck.conf as number) || 1;
+            // The legacy JSON keeps a deck's own retention as a whole percentage
+            if (typeof legacyDeck.desiredRetention === "number")
+                deckRetention = legacyDeck.desiredRetention / 100;
+        } else {
             const kind = rows(this.db, "SELECT kind FROM decks WHERE id = ?", [deckId])[0]?.[0];
-            if (kind instanceof Uint8Array) presetId = deckConfigIdOfDeckKind(kind);
+            if (kind instanceof Uint8Array) {
+                const normal = normalDeckOfKind(kind);
+                presetId = normal?.presetId ?? null;
+                deckRetention = normal?.desiredRetention ?? null;
+            }
         }
         if (presetId === null)
             throw new LocalAnkiError("The card is in a filtered deck", "invalidState");
+        const options = this.presetOptions(presetId);
+        return deckRetention === null ? options : { ...options, desiredRetention: deckRetention };
+    }
+
+    private presetOptions(presetId: number): DeckOptions {
         const legacy = readLegacy(this.db, "deckConfig", presetId);
         if (legacy) return deckOptionsFromJson(legacy);
         const config = rows(this.db, "SELECT config FROM deck_config WHERE id = ?", [
@@ -965,12 +983,7 @@ export class LocalAnki {
             [id],
         )[0];
         if (!found) throw new LocalAnkiError("Card not found.", "notFound");
-        const [, did, odid, queue, type, due, reps, mod] = found.map(num);
-        if (this.configValue("fsrs") === true)
-            throw new LocalAnkiError(
-                "This collection uses FSRS, which direct AnkiWeb sync does not schedule yet; the answer waits in Obsidian",
-                "invalidState",
-            );
+        const [, , odid, queue, type, due, reps, mod] = found.map(num);
         if (this.schedulerVersion() < 2)
             throw new LocalAnkiError(
                 "This collection uses Anki's old v1 scheduler; open it in Anki once to upgrade it",
@@ -978,12 +991,13 @@ export class LocalAnki {
             );
         if (queue < 0) throw new LocalAnkiError("The card is suspended or buried", "invalidState");
         if (odid !== 0) throw new LocalAnkiError("The card is in a filtered deck", "invalidState");
-        this.deckOptions(did);
+        // Refused now rather than at the answer: a card FSRS cannot schedule yet
+        this.schedule(id, 3, 0);
         return { id, token: [type, queue, due, reps, mod].join(":") };
     }
 
-    /** Schedules one answer as Anki would, writes the revlog row, and marks both for sync. */
-    private answer(id: number, rating: Rating, takenMs: number): void {
+    /** Works out an answer as Anki would, without writing it. */
+    private schedule(id: number, rating: Rating, takenMs: number) {
         const found = rows(
             this.db,
             "SELECT id, did, type, queue, due, ivl, factor, reps, lapses, left, data, nid FROM cards WHERE id = ?",
@@ -991,25 +1005,56 @@ export class LocalAnki {
         )[0];
         if (!found) throw new LocalAnkiError("Card not found.", "notFound");
         const nowMs = this.now();
-        const result = answerCard({
-            card: {
-                id: num(found[0]),
-                type: num(found[2]),
-                queue: num(found[3]),
-                due: num(found[4]),
-                ivl: num(found[5]),
-                factor: num(found[6]),
-                reps: num(found[7]),
-                lapses: num(found[8]),
-                left: num(found[9]),
-                data: String(found[10] ?? ""),
-            },
-            options: this.deckOptions(num(found[1])),
-            rating,
-            timing: this.timing(),
-            nowMs,
-            takenMs,
-        });
+        const options = this.deckOptions(num(found[1]));
+        const lastReview = rows(
+            this.db,
+            "SELECT id / 1000 FROM revlog WHERE cid = ? AND ease BETWEEN 1 AND 4 AND (type != 3 OR factor != 0) " +
+                "ORDER BY id DESC LIMIT 1",
+            [id],
+        )[0]?.[0];
+        const fsrs =
+            this.configValue("fsrs") === true
+                ? {
+                      params: options.fsrsParams,
+                      desiredRetention: options.desiredRetention,
+                      shortTermWithSteps:
+                          this.configValue("fsrsShortTermWithStepsEnabled") === true,
+                      lastReviewSecs: lastReview === undefined ? null : Math.floor(num(lastReview)),
+                  }
+                : null;
+        let result;
+        try {
+            result = answerCard({
+                card: {
+                    id: num(found[0]),
+                    type: num(found[2]),
+                    queue: num(found[3]),
+                    due: num(found[4]),
+                    ivl: num(found[5]),
+                    factor: num(found[6]),
+                    reps: num(found[7]),
+                    lapses: num(found[8]),
+                    left: num(found[9]),
+                    data: String(found[10] ?? ""),
+                },
+                options,
+                rating,
+                timing: this.timing(),
+                nowMs,
+                takenMs,
+                fsrs,
+            });
+        } catch (error) {
+            if (error instanceof SchedulingError)
+                throw new LocalAnkiError(error.message, "invalidState");
+            throw error;
+        }
+        return { result, nowMs, noteId: num(found[11]) };
+    }
+
+    /** Schedules one answer as Anki would, writes the revlog row, and marks both for sync. */
+    private answer(id: number, rating: Rating, takenMs: number): void {
+        const { result, nowMs, noteId } = this.schedule(id, rating, takenMs);
         const card = result.card;
         this.db.run(
             "UPDATE cards SET type = ?, queue = ?, due = ?, ivl = ?, factor = ?, reps = ?, lapses = ?, left = ?, " +
@@ -1045,7 +1090,7 @@ export class LocalAnki {
             log.time,
             log.type,
         ]);
-        if (result.leeched) this.addTags([num(found[11])], ["leech"]);
+        if (result.leeched) this.addTags([noteId], ["leech"]);
         markModified(this.db, nowMs);
     }
 

@@ -345,15 +345,25 @@ describe("LocalAnki", () => {
             "INSERT OR REPLACE INTO config (KEY, usn, mtime_secs, val) VALUES ('fsrs', 0, 0, ?)",
             [new TextEncoder().encode("true")],
         );
+        // With FSRS on, a card that has no memory state yet waits: Anki works it out from the card's history
         await expect(
             client.rpc("scheduling.predict", { cardId: String(cardId) }),
         ).rejects.toMatchObject({
             type: "invalidState",
-            message: expect.stringMatching(/FSRS/) as string,
+            message: expect.stringMatching(/memory state/) as string,
         });
         expect(await client.call("answerCards", { answers: [{ cardId, ease: 3 }] })).toEqual([
             false,
         ]);
+        // A card with one is scheduled by FSRS, and keeps its new memory state
+        col.db.run("UPDATE cards SET type = 2, queue = 2, ivl = 10, data = ?", [
+            '{"s":12.3,"d":6.2}',
+        ]);
+        expect(await client.call("answerCards", { answers: [{ cardId, ease: 3 }] })).toEqual([
+            true,
+        ]);
+        const [data] = all(col, "SELECT data FROM cards")[0] as string[];
+        expect(Object.keys(JSON.parse(data) as object)).toEqual(["s", "d", "dr", "decay", "lrt"]);
         expect(local).toBeDefined();
     });
 });

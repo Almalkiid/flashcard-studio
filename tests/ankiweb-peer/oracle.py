@@ -4,7 +4,7 @@ Anki's own scheduler as a test oracle for src/ankiweb/local-scheduler.ts.
     ANKI_TEST_MODE=1 python oracle.py <empty folder> '<json cases>'
 
 ANKI_TEST_MODE turns off Anki's interval fuzz, so results are exact. Each case gives a card's scheduling
-columns, optional preset changes (legacy JSON keys, e.g. {"new": {"delays": [1, 10]}}) and a rating. For
+columns (and FSRS memory state), optional preset changes (legacy JSON keys, e.g. {"new": {"delays": [1, 10]}}) and a rating. For
 each case the card is set up in a fresh collection, answered with Anki's scheduler, and reported with the
 timing and preset Anki used. Prints one JSON document on stdout.
 """
@@ -30,6 +30,8 @@ def run_case(folder: str, index: int, case: dict) -> dict:
     try:
         if case.get("fsrs"):
             col.set_config("fsrs", True)
+        if case.get("shortTermWithSteps"):
+            col.set_config("fsrsShortTermWithStepsEnabled", True)
         conf = col.decks.get_config(1)
         merge(conf, case.get("preset", {}))
         col.decks.update_config(conf)
@@ -47,6 +49,13 @@ def run_case(folder: str, index: int, case: dict) -> dict:
             card["type"], card["queue"], due, card["ivl"], card["factor"], card["reps"], card["lapses"],
             card["left"], cid,
         )
+        data = {}
+        if card.get("memory"):
+            data["s"], data["d"] = card["memory"]
+        if card.get("lrtDaysAgo") is not None:
+            data["lrt"] = int(time.time()) - int(card["lrtDaysAgo"] * 86400)
+        col.db.execute("update cards set data=? where id=?", json.dumps(data) if data else "", cid)
+        data_before = col.db.scalar("select data from cards where id=?", cid)
         before = col.get_card(cid)
         now = time.time()
         before.start_timer()
@@ -65,6 +74,7 @@ def run_case(folder: str, index: int, case: dict) -> dict:
             "creationOffset": col.get_config("creationOffset", None),
             "localOffset": col.get_config("localOffset", None),
             "due": due,
+            "dataBefore": data_before,
             "presetJson": col.decks.get_config(1),
             "presetProto": base64.b64encode(proto).decode(),
             "after": {
@@ -77,6 +87,7 @@ def run_case(folder: str, index: int, case: dict) -> dict:
                 "lapses": after.lapses,
                 "left": after.left,
                 "tags": col.get_note(after.nid).tags,
+                "data": col.db.scalar("select data from cards where id=?", cid),
             },
             "revlog": dict(zip(["ease", "ivl", "lastIvl", "factor", "type"], revlog)),
         }
