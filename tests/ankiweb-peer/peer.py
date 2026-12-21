@@ -125,6 +125,11 @@ def run(col: Collection, auth, command: str, args: dict):
         deck = col.decks.get(int(args["deck"]))
         col.decks.rename(deck, args["name"])
         return {"sync": sync(col, auth), **snapshot(col)}
+    if command == "force-full":
+        # A schema change, as editing a note type's fields in Anki makes: the next sync must be a full one
+        sync(col, auth)
+        col.mod_schema(check=False)
+        return {"sync": sync(col, auth, "upload"), **snapshot(col)}
     if command == "media":
         sync(col, auth)
         sync_media(col, auth)

@@ -198,6 +198,10 @@ export interface SyncRunnerHost {
     registerInterval?(id: number): number;
     /** Obsidian's `htmlToMarkdown` (the default); tests pass a stand-in. */
     htmlToMarkdown?: (html: string) => string;
+    /** Runs before each pass; a rejection stops the pass (direct AnkiWeb sync takes in AnkiWeb's changes here). */
+    beforePass?(): Promise<void>;
+    /** Runs after each pass that `beforePass` let start, also one that failed (direct sync sends its changes here). */
+    afterPass?(): Promise<void>;
 }
 
 function emptyReport(): SyncReport {
@@ -1276,7 +1280,10 @@ export class SyncRunner {
         const report = emptyReport();
         this.setStatus("syncing");
         let status: RunnerStatus;
+        let started = false;
         try {
+            await this.host.beforePass?.();
+            started = true;
             status = await this.pass(report);
         } catch (error) {
             addError(
@@ -1284,6 +1291,14 @@ export class SyncRunner {
                 error instanceof AnkiUnreachableError ? ANKI_UNREACHABLE : errorText(error),
             );
             status = "error";
+        }
+        if (started && this.host.afterPass) {
+            try {
+                await this.host.afterPass();
+            } catch (error) {
+                addError(report, errorText(error));
+                status = "error";
+            }
         }
         this.lastReport = report;
         this.lastReportAt = Date.now();
