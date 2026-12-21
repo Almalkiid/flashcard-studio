@@ -67,6 +67,16 @@ export interface ServerMeta {
     mediaUsn: number;
 }
 
+export type SyncStepMethod =
+    | "start"
+    | "applyGraves"
+    | "applyChanges"
+    | "chunk"
+    | "applyChunk"
+    | "sanityCheck2"
+    | "finish"
+    | "abort";
+
 export interface AnkiWebAuth {
     hostKey: string;
     endpoint: string;
@@ -189,6 +199,15 @@ export class AnkiWebClient {
         if (decoder.decode(bytes.subarray(0, SQLITE_MAGIC.length)) !== SQLITE_MAGIC)
             throw new AnkiWebError("protocol", "AnkiWeb's download was not a collection database.");
         return bytes;
+    }
+
+    /**
+     * Calls one step of a normal sync (start, applyGraves, applyChanges, chunk, applyChunk, sanityCheck2, finish,
+     * abort) with its JSON input, and returns the JSON reply. The steps share this client's session key, which is how
+     * AnkiWeb knows they belong together.
+     */
+    syncStep<T>(method: SyncStepMethod, input: unknown): Promise<T> {
+        return this.callJson<T>(method, input);
     }
 
     private async callJson<T>(method: string, input: unknown): Promise<T> {
