@@ -432,6 +432,21 @@ describe("writing cards into a note", () => {
         expect(newFlashcardsNoteText(cards, "#flashcards")).toBe("#flashcards\n\nQ::A\n\nQ2::A2\n");
         expect(newFlashcardsNoteText(cards, null)).toBe("Q::A\n\nQ2::A2\n");
     });
+
+    test("a new note links back to the note its cards came from", () => {
+        expect(newFlashcardsNoteText(cards, "#flashcards", { link: "[[Governance]]" })).toBe(
+            '---\nsource: "[[Governance]]"\n---\n\n#flashcards\n\nQ::A\n\nQ2::A2\n',
+        );
+    });
+
+    test("cards from a PDF also keep the pages they came from", () => {
+        expect(
+            newFlashcardsNoteText(cards, null, {
+                link: "[[Paper.pdf#page=3]]",
+                pages: { first: 3, last: 5 },
+            }),
+        ).toBe('---\nsource: "[[Paper.pdf#page=3]]"\npages: "3–5"\n---\n\nQ::A\n\nQ2::A2\n');
+    });
 });
 
 describe("freeFlashcardsNotePath", () => {

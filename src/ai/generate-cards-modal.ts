@@ -697,15 +697,18 @@ export class GenerateCardsModal extends Modal {
                     (candidate) => this.app.vault.getAbstractFileByPath(candidate) !== null,
                 );
                 watch = this.watchIndex(path, body);
-                let content = newFlashcardsNoteText(body, tag);
-                if (this.pdf) {
-                    const { first, last } = this.pdf;
-                    const link = this.app.fileManager
-                        .generateMarkdownLink(this.file, path, `#page=${first}`)
-                        .replace(/^!/, "");
-                    content = `---\nsource: ${JSON.stringify(link)}\npages: "${first}–${last}"\n---\n\n${content}`;
-                }
-                await this.app.vault.create(path, content);
+                const pages = this.pdf ?? undefined;
+                const link = this.app.fileManager
+                    .generateMarkdownLink(
+                        this.file,
+                        path,
+                        pages === undefined ? undefined : `#page=${pages.first}`,
+                    )
+                    .replace(/^!/, "");
+                await this.app.vault.create(
+                    path,
+                    newFlashcardsNoteText(body, tag, { link, pages }),
+                );
             }
         } catch {
             watch?.cancel();

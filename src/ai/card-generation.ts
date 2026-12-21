@@ -633,9 +633,20 @@ export function insertFlashcardsSection(
     return null;
 }
 
-/** The text of a new note that holds only the cards. */
-export function newFlashcardsNoteText(cardsText: string, tag: string | null): string {
-    return `${tag === null ? "" : `${tag}\n\n`}${cardsText}\n`;
+/**
+ * The text of a new note that holds only the cards. With a source, its properties link back to the note (or PDF
+ * pages) the cards came from, so that note's backlinks show its cards.
+ */
+export function newFlashcardsNoteText(
+    cardsText: string,
+    tag: string | null,
+    source?: { link: string; pages?: { first: number; last: number } },
+): string {
+    const body = `${tag === null ? "" : `${tag}\n\n`}${cardsText}\n`;
+    if (source === undefined) return body;
+    const pages =
+        source.pages === undefined ? "" : `pages: "${source.pages.first}–${source.pages.last}"\n`;
+    return `---\nsource: ${JSON.stringify(source.link)}\n${pages}---\n\n${body}`;
 }
 
 /** `<title> - flashcards.md` in the folder, or with a number when that name is taken. */
