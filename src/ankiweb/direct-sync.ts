@@ -46,7 +46,8 @@ export interface DirectSyncOptions {
     account: AccountStorage;
     /**
      * AnkiWeb asked for a full sync while this copy has changes not sent yet. True to replace the copy with AnkiWeb's
-     * collection (the unsent changes are lost; the card sync makes the Obsidian ones again), false to stop and wait.
+     * collection (the unsent changes are lost, and card edits from Obsidian among them may then come back to the notes
+     * as AnkiWeb has them), false to stop and wait.
      */
     confirmDownload: () => Promise<boolean>;
     nowMs?: () => number;

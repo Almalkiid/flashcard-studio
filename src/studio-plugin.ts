@@ -13,8 +13,15 @@ import { Extension } from "@codemirror/state";
 import { getAllTags, getLanguage, Notice, Platform, Plugin } from "obsidian";
 
 import { AnkiConnect, checkConnection } from "src/anki-sync/anki-connect";
-import { sharedSyncLock, SyncRunner } from "src/anki-sync/sync-runner";
+import {
+    ankiSyncRunsHere,
+    sharedSyncLock,
+    SyncRunner,
+    type SyncRunnerHost,
+} from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
+import { type AnkiWebDirect, profileFor } from "src/ankiweb/direct-sync";
+import { obsidianAnkiWeb } from "src/ankiweb/obsidian-direct";
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
 import { DataManager } from "src/data/data-hub";
@@ -67,6 +74,7 @@ export default class FlashcardStudioPlugin extends Plugin {
     private _reminderManager: ReminderManager | null = null;
     /** The two-way Anki sync, while it is on (desktop app only). */
     private ankiSync: SyncRunner | null = null;
+    private ankiWeb: AnkiWebDirect | null = null;
     private unloaded = false;
     /** Set when data.json was read again before the plugin was ready: the effects are redone once it is. */
     private settingsReloadedBeforeReady = false;
@@ -114,7 +122,11 @@ export default class FlashcardStudioPlugin extends Plugin {
         this.unloaded = true;
         void setClozeMathMacro(false);
         this._reminderManager?.stopReviewReminders();
-        this.ankiSync?.stop();
+        const runner = this.ankiSync;
+        runner?.stop();
+        // The copy of the AnkiWeb collection is saved once a pass still running has ended
+        const direct = this.ankiWeb;
+        if (direct) void (runner?.idle() ?? Promise.resolve()).then(() => direct.close());
         this._uiManager?.destroy();
     }
 
@@ -235,25 +247,29 @@ export default class FlashcardStudioPlugin extends Plugin {
     }
 
     /**
-     * Stops the Anki sync and starts it again from the current settings: on the desktop app, once the plugin is ready,
-     * when sync is turned on. The settings' effects call this when the switch, the address or the linked decks change.
+     * Stops the Anki sync and starts it again from the current settings, once the plugin is ready, when sync is turned
+     * on: through AnkiConnect on the desktop app, or with AnkiWeb directly on any device. The settings' effects call
+     * this when the switch, the way of syncing, the address or the linked decks change.
      */
     public restartAnkiSync(): void {
         const old = this.ankiSync;
         old?.stop();
         this.ankiSync = null;
         this._uiManager?.renderAnkiSync(null);
-        if (!this.isInitialized || this.unloaded || !Platform.isDesktopApp) return;
+        if (!this.isInitialized || this.unloaded) return;
         const data = this.dataManager;
         const settings = data.settingsManager.settings;
-        if (!settings.ankiSyncEnabled) return;
+        if (!settings.ankiSyncEnabled || !ankiSyncRunsHere(settings)) return;
+        const direct = settings.ankiSyncMode === "ankiweb" ? this.ankiWebDirect() : null;
         const vault = new ObsidianVaultHost(this.app);
         const runner = new SyncRunner({
             // An old runner's pass, also one of this plugin before it was loaded again, never overlaps a new one's
             lock: sharedSyncLock(),
-            client: new AnkiConnect(settings.ankiConnectUrl),
+            client: direct
+                ? new AnkiConnect("ankiweb://local", direct.request)
+                : new AnkiConnect(settings.ankiConnectUrl),
             settings: () => data.settingsManager.settings,
-            store: this.ankiSyncStore(),
+            store: direct ? this.ankiWebSyncStore(direct) : this.ankiSyncStore(),
             vault,
             // The decks as the notes are now (the scan reads only what changed)
             deckRoot: async () => {
@@ -286,6 +302,11 @@ export default class FlashcardStudioPlugin extends Plugin {
                 new Notice(t("ANKI_IMPORT_CLOZE_PATTERN_ADDED"));
             },
             registerInterval: (id) => this.registerInterval(id),
+            ...(direct && {
+                // AnkiWeb's changes come into this device's copy before the pass, and the pass's go out after it
+                beforePass: () => direct.beforePass(),
+                afterPass: () => direct.afterPass(),
+            }),
         });
         this.ankiSync = runner;
         runner.onStatus((status) => {
@@ -302,11 +323,77 @@ export default class FlashcardStudioPlugin extends Plugin {
         return this.ankiSync;
     }
 
+    /** Direct sync with AnkiWeb, made the first time it is needed and kept until the plugin unloads. */
+    private ankiWebDirect(): AnkiWebDirect {
+        this.ankiWeb ??= obsidianAnkiWeb(
+            this.app,
+            this.pluginFolder(),
+            getDeviceId(this.app),
+            this.manifest.version,
+            Platform.isMobile ? "obsidian-mobile" : "obsidian-desktop",
+        );
+        return this.ankiWeb;
+    }
+
+    /**
+     * The sync memory for AnkiWeb: kept under the account's own profile name, which is the profile it is linked to,
+     * so the profile linked for AnkiConnect is left as it is.
+     */
+    private ankiWebSyncStore(direct: AnkiWebDirect): SyncRunnerHost["store"] {
+        const store = this.ankiSyncStore();
+        return {
+            load: (profile) => store.load(profile),
+            save: (state) => store.save(state),
+            linkedProfile: () =>
+                Promise.resolve(direct.account ? profileFor(direct.account.username) : null),
+            setLinkedProfile: () => Promise.resolve(),
+        };
+    }
+
+    /** The AnkiWeb account this device signed in to, or null. */
+    public ankiWebUsername(): string | null {
+        return this.ankiWebDirect().account?.username ?? null;
+    }
+
+    /**
+     * Signs in to AnkiWeb (the password is sent this once and not kept), then starts the sync again. Rejects with
+     * AnkiWeb's words when the sign-in fails.
+     */
+    public async signInToAnkiWeb(username: string, password: string): Promise<string> {
+        const direct = this.ankiWebDirect();
+        return this.withAnkiSyncStopped(
+            async () => (await direct.signIn(username, password)).username,
+        );
+    }
+
+    /** Signs out of AnkiWeb and deletes this device's copy of the collection. */
+    public signOutOfAnkiWeb(): Promise<void> {
+        const direct = this.ankiWebDirect();
+        return this.withAnkiSyncStopped(() => direct.signOut());
+    }
+
+    /** Runs `job` with no pass running or waiting to start, then starts the sync again whatever happened. */
+    private async withAnkiSyncStopped<T>(job: () => Promise<T>): Promise<T> {
+        const runner = this.ankiSync;
+        runner?.stop();
+        this.ankiSync = null;
+        try {
+            await runner?.idle();
+            return await sharedSyncLock().run(job);
+        } finally {
+            this.restartAnkiSync();
+        }
+    }
+
+    private pluginFolder(): string {
+        return this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
+    }
+
     /** This device's Anki sync memory, beside the plugin. */
     private ankiSyncStore(): SyncStateStore {
         return new SyncStateStore(
             this.app.vault.adapter,
-            this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`,
+            this.pluginFolder(),
             getDeviceId(this.app),
         );
     }
@@ -363,15 +450,7 @@ export default class FlashcardStudioPlugin extends Plugin {
         if (status !== "connected") throw new Error(ankiStatusText(status));
         if (!profile) throw new Error(ankiStatusText("no-profile"));
         // No pass may run while the link changes: not this runner's, nor one waiting to start after a restart
-        const runner = this.ankiSync;
-        runner?.stop();
-        this.ankiSync = null;
-        try {
-            await runner?.idle();
-            await sharedSyncLock().run(() => this.ankiSyncStore().setLinkedProfile(profile));
-        } finally {
-            this.restartAnkiSync();
-        }
+        await this.withAnkiSyncStopped(() => this.ankiSyncStore().setLinkedProfile(profile));
         return profile;
     }
 

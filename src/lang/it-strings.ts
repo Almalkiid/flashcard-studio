@@ -1645,6 +1645,27 @@ const it: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Indirizzo di AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Dove ascolta AnkiConnect. Cambialo solo se l'hai cambiato anche in AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Sincronizza tramite",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect richiede Anki aperto su questo computer. AnkiWeb non richiede l'app Anki e funziona anche sui telefoni.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki su questo computer)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Mantiene uguali le carte dei mazzi spuntati nella tua collezione AnkiWeb, in entrambe le direzioni. Anki sugli altri tuoi dispositivi le riceve quando sincronizza.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Account AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Accesso effettuato come ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Accesso non effettuato. La password viene inviata ad AnkiWeb per accedere e non viene mai salvata.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "Email AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Password",
+    SETTINGS_ANKIWEB_SIGN_IN: "Accedi",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Esci",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Uscire da AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Questo dispositivo smette di sincronizzarsi con AnkiWeb ed elimina la sua copia della collezione; le modifiche non ancora inviate vanno perse. Le tue note e AnkiWeb non cambiano.",
+    ANKIWEB_FULL_SYNC_TITLE: "Scaricare la collezione da AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb chiede una sincronizzazione completa, e questo dispositivo ha modifiche non ancora su AnkiWeb. Scaricare sostituisce la copia di questo dispositivo con la collezione di AnkiWeb: quelle modifiche vanno perse, e le modifiche alle carte fatte in Obsidian tra queste possono essere annullate nelle tue note. Annulla per fermare la sincronizzazione finché non decidi.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Le carte multilinea e cloze si trovano solo dopo il primo ${start}.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

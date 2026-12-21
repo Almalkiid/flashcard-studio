@@ -78,6 +78,11 @@ const shown = (items: SettingDefinitionItem[]) =>
 /** A row's Setting, standing in for Obsidian's: its description, its control element and its buttons. */
 function fakeSetting() {
     const buttons: { text: string; click: () => unknown; disabled: boolean }[] = [];
+    const texts: {
+        input: HTMLInputElement;
+        placeholder: string;
+        change: (value: string) => void;
+    }[] = [];
     const setting = {
         desc: "",
         controlEl: document.createElement("div"),
@@ -100,13 +105,37 @@ function fakeSetting() {
                     entry.click = fn;
                     return button;
                 },
+                setCta() {
+                    return button;
+                },
             };
             make(button);
             buttons.push(entry);
             return setting;
         },
+        addText(make: (text: unknown) => unknown) {
+            const entry = {
+                input: document.body.createEl("input"),
+                placeholder: "",
+                change: (_value: string): void => undefined,
+            };
+            const text = {
+                inputEl: entry.input,
+                setPlaceholder(placeholder: string) {
+                    entry.placeholder = placeholder;
+                    return text;
+                },
+                onChange(fn: (value: string) => void) {
+                    entry.change = fn;
+                    return text;
+                },
+            };
+            make(text);
+            texts.push(entry);
+            return setting;
+        },
     };
-    return { setting, buttons };
+    return { setting, buttons, texts };
 }
 
 function render(definition: SettingDefinition, setting: ReturnType<typeof fakeSetting>["setting"]) {
@@ -142,6 +171,7 @@ describe("Anki sync settings", () => {
     test("on the desktop app: switch, address, status, profile and decks; the stored keys are on screen", () => {
         const { items } = build();
         expect(shown(items)).toEqual([
+            "Sync through",
             "Sync with Anki",
             "AnkiConnect address",
             "Status",
@@ -152,12 +182,116 @@ describe("Anki sync settings", () => {
             "ankiConnectUrl",
             "ankiLinkedDecks",
             "ankiSyncEnabled",
+            "ankiSyncMode",
         ]);
     });
 
-    test("on a phone: one line that says it runs on the desktop app", () => {
+    test("on a phone with AnkiConnect: the way of syncing, and a line that says AnkiConnect needs the desktop app", () => {
         platform.isDesktopApp = false;
-        expect(shown(build().items)).toEqual(["Anki sync runs on the desktop app"]);
+        expect(shown(build().items)).toEqual(["Sync through", "Anki sync runs on the desktop app"]);
+    });
+
+    test("with AnkiWeb, on the desktop app and on a phone alike: switch, account, status and decks", () => {
+        for (const desktop of [true, false]) {
+            platform.isDesktopApp = desktop;
+            const { items, settings } = build();
+            settings.ankiSyncMode = "ankiweb";
+            expect(shown(items)).toEqual([
+                "Sync through",
+                "Sync with Anki",
+                "AnkiWeb account",
+                "Status",
+                "Decks to sync",
+            ]);
+            // One switch for both ways of syncing, with words for each
+            const toggle = rows(items).find(
+                (item) => item.name === "Sync with Anki" && truth(item.visible),
+            );
+            expect(toggle?.desc).toBe(
+                "Keeps the cards of the ticked decks the same in your AnkiWeb collection, both ways. Anki on your other devices gets them when it syncs.",
+            );
+        }
+    });
+
+    test("AnkiWeb status while the sync is off: no button to ask Anki", () => {
+        const { items, settings } = build({ ankiSyncRunner: null });
+        settings.ankiSyncMode = "ankiweb";
+        const { setting, buttons } = fakeSetting();
+        render(row(items, "Status"), setting);
+        expect(setting.desc).toBe("Anki sync is off.");
+        expect(buttons).toEqual([]);
+    });
+
+    test("AnkiWeb account, signed out: email and password, sent once to sign in; the screen is drawn again", async () => {
+        const signInToAnkiWeb = jest.fn(() => Promise.resolve("me@example.com"));
+        const { items, settings, mocks } = build({
+            ankiWebUsername: (): string | null => null,
+            signInToAnkiWeb,
+        });
+        settings.ankiSyncMode = "ankiweb";
+        const { setting, buttons, texts } = fakeSetting();
+        render(row(items, "AnkiWeb account"), setting);
+        expect(setting.desc).toMatch(/never saved/);
+        expect(texts.map((text) => [text.placeholder, text.input.type])).toEqual([
+            ["AnkiWeb email", "email"],
+            ["Password", "password"],
+        ]);
+        texts[0].change("me@example.com");
+        texts[1].change("secret");
+        await buttons[0].click();
+        expect(signInToAnkiWeb).toHaveBeenCalledWith("me@example.com", "secret");
+        expect(mocks.rebuild).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(settings)).not.toContain("secret");
+    });
+
+    test("AnkiWeb account, a sign-in AnkiWeb refuses: its words in a notice, the form stays", async () => {
+        const signInToAnkiWeb = jest.fn(() =>
+            Promise.reject(new Error("AnkiWeb ID or password was incorrect.")),
+        );
+        const { items, settings, mocks } = build({
+            ankiWebUsername: (): string | null => null,
+            signInToAnkiWeb,
+        });
+        settings.ankiSyncMode = "ankiweb";
+        const { setting, buttons } = fakeSetting();
+        render(row(items, "AnkiWeb account"), setting);
+        (Notice as unknown as jest.Mock).mockClear();
+        await buttons[0].click();
+        expect(Notice).toHaveBeenCalledWith("AnkiWeb ID or password was incorrect.");
+        expect(mocks.rebuild).not.toHaveBeenCalled();
+        expect(buttons[0].disabled).toBe(false);
+    });
+
+    test("AnkiWeb account, signed in: who, and Sign out after asking", async () => {
+        const signOutOfAnkiWeb = jest.fn(() => Promise.resolve());
+        const { items, settings, mocks } = build({
+            ankiWebUsername: () => "me@example.com",
+            signOutOfAnkiWeb,
+        });
+        settings.ankiSyncMode = "ankiweb";
+        const { setting, buttons } = fakeSetting();
+        render(row(items, "AnkiWeb account"), setting);
+        expect(setting.desc).toBe("Signed in as me@example.com.");
+        buttons[0].click();
+        expect(signOutOfAnkiWeb).not.toHaveBeenCalled();
+        const [title, , onConfirm] = mocks.confirm.mock.calls[0];
+        expect(title).toBe("Sign out of AnkiWeb?");
+        await onConfirm();
+        expect(signOutOfAnkiWeb).toHaveBeenCalledTimes(1);
+        expect(mocks.rebuild).toHaveBeenCalledTimes(1);
+    });
+
+    test("AnkiWeb account with AnkiConnect chosen: nothing is read until AnkiWeb is chosen", () => {
+        const ankiWebUsername = jest.fn(() => "me@example.com");
+        const { items, settings, mocks } = build({ ankiWebUsername });
+        const { setting } = fakeSetting();
+        render(row(items, "AnkiWeb account"), setting);
+        expect(ankiWebUsername).not.toHaveBeenCalled();
+        const [keys, redraw] = mocks.watch.mock.calls[0];
+        expect(keys).toEqual(["ankiSyncMode"]);
+        settings.ankiSyncMode = "ankiweb";
+        redraw();
+        expect(setting.desc).toBe("Signed in as me@example.com.");
     });
 
     test("the address must be a web address", () => {
@@ -274,7 +408,12 @@ describe("Anki sync settings", () => {
         const { setting } = fakeSetting();
         render(row(items, "Status"), setting);
         const [keys, refresh] = mocks.watch.mock.calls[0];
-        expect([...keys].sort()).toEqual(["ankiConnectUrl", "ankiLinkedDecks", "ankiSyncEnabled"]);
+        expect([...keys].sort()).toEqual([
+            "ankiConnectUrl",
+            "ankiLinkedDecks",
+            "ankiSyncEnabled",
+            "ankiSyncMode",
+        ]);
 
         // Ticking a deck restarts the sync with a new runner before the watchers run
         const second = fakeRunner("syncing");

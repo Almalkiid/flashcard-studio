@@ -1610,6 +1610,27 @@ const id: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Alamat AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Alamat yang didengarkan AnkiConnect. Ubah hanya jika Anda mengubahnya di AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Sinkronkan melalui",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect memerlukan Anki terbuka di komputer ini. AnkiWeb tidak memerlukan aplikasi Anki, dan juga berfungsi di ponsel.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki di komputer ini)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Menjaga kartu dari dek yang dicentang tetap sama di koleksi AnkiWeb Anda, dua arah. Anki di perangkat Anda yang lain mendapatkannya saat sinkronisasi.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Akun AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Masuk sebagai ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Belum masuk. Kata sandi Anda dikirim ke AnkiWeb untuk masuk dan tidak pernah disimpan.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "Email AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Kata sandi",
+    SETTINGS_ANKIWEB_SIGN_IN: "Masuk",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Keluar",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Keluar dari AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Perangkat ini berhenti sinkronisasi dengan AnkiWeb dan menghapus salinan koleksinya; perubahan yang belum dikirim akan hilang. Catatan Anda dan AnkiWeb tidak berubah.",
+    ANKIWEB_FULL_SYNC_TITLE: "Unduh koleksi dari AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb meminta sinkronisasi penuh, dan perangkat ini memiliki perubahan yang belum ada di AnkiWeb. Mengunduh mengganti salinan perangkat ini dengan koleksi AnkiWeb: perubahan itu hilang, dan suntingan kartu dari Obsidian di antaranya mungkin dibatalkan di catatan Anda. Batalkan untuk menghentikan sinkronisasi sampai Anda memutuskan.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Kartu multi-baris dan kartu rumpang hanya ditemukan setelah ${start} pertama.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

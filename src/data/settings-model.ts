@@ -11,6 +11,8 @@ import { pathMatchesPattern } from "src/utils/paths";
 /** Which due cards a session shows first. */
 export type ReviewOrder = "dueDate" | "mostAtRisk";
 
+export type AnkiSyncMode = "ankiconnect" | "ankiweb";
+
 export interface StudioSettings {
     /** The address of an OpenAI-compatible server, up to and excluding /chat/completions. */
     aiBaseUrl: string;
@@ -24,8 +26,13 @@ export interface StudioSettings {
     ankiConnectUrl: string;
     /** Flashcard Studio deck paths kept in sync with Anki. */
     ankiLinkedDecks: string[];
-    /** Two-way sync with a running Anki (desktop only). */
+    /** Two-way sync with Anki. */
     ankiSyncEnabled: boolean;
+    /**
+     * How the sync reaches Anki: AnkiConnect in Anki open on this computer (desktop only), or AnkiWeb directly, with
+     * no Anki app (also on phones).
+     */
+    ankiSyncMode: AnkiSyncMode;
     answerKeys: AnswerKeys;
     /** A cloze card is only the line that holds the cloze, not the whole paragraph. */
     atomicClozes: boolean;
@@ -179,6 +186,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     ankiConnectUrl: "http://127.0.0.1:8765",
     ankiLinkedDecks: [],
     ankiSyncEnabled: false,
+    ankiSyncMode: "ankiconnect",
     answerKeys: "original",
     atomicClozes: false,
     autoNextNote: false,

@@ -1659,6 +1659,27 @@ const de: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect-Adresse",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Wo AnkiConnect lauscht. Ändere sie nur, wenn du sie auch in AnkiConnect geändert hast.",
+    SETTINGS_ANKI_MODE_NAME: "Synchronisieren über",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect braucht ein geöffnetes Anki auf diesem Computer. AnkiWeb braucht keine Anki-App und funktioniert auch auf Smartphones.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki auf diesem Computer)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Hält die Karten der angehakten Stapel in deiner AnkiWeb-Sammlung gleich, in beide Richtungen. Anki auf deinen anderen Geräten erhält sie beim Synchronisieren.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "AnkiWeb-Konto",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Angemeldet als ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Nicht angemeldet. Dein Passwort wird zum Anmelden an AnkiWeb gesendet und nie gespeichert.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "AnkiWeb-E-Mail",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Passwort",
+    SETTINGS_ANKIWEB_SIGN_IN: "Anmelden",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Abmelden",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Von AnkiWeb abmelden?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Dieses Gerät synchronisiert nicht mehr mit AnkiWeb und löscht seine Kopie der Sammlung; noch nicht gesendete Änderungen gehen verloren. Deine Notizen und AnkiWeb bleiben unverändert.",
+    ANKIWEB_FULL_SYNC_TITLE: "Sammlung von AnkiWeb herunterladen?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb verlangt eine vollständige Synchronisierung, und dieses Gerät hat Änderungen, die noch nicht auf AnkiWeb sind. Das Herunterladen ersetzt die Kopie dieses Geräts durch die Sammlung von AnkiWeb: Diese Änderungen gehen verloren, und Kartenänderungen aus Obsidian darunter können in deinen Notizen rückgängig gemacht werden. Abbrechen hält die Synchronisierung an, bis du dich entscheidest.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Mehrzeilige Karten und Lückentext-Karten werden nur nach dem ersten ${start} gefunden.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

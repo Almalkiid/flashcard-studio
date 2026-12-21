@@ -1574,6 +1574,27 @@ const ko: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect 주소",
     SETTINGS_ANKI_ADDRESS_DESC:
         "AnkiConnect가 대기하는 주소입니다. AnkiConnect에서 바꾼 경우에만 변경하세요.",
+    SETTINGS_ANKI_MODE_NAME: "동기화 방법",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect는 이 컴퓨터에서 Anki가 열려 있어야 합니다. AnkiWeb은 Anki 앱이 필요 없으며 휴대폰에서도 작동합니다.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (이 컴퓨터의 Anki)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "선택한 덱의 카드를 AnkiWeb 컬렉션과 양방향으로 같게 유지합니다. 다른 기기의 Anki는 동기화할 때 받습니다.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "AnkiWeb 계정",
+    SETTINGS_ANKIWEB_SIGNED_IN: "${username}(으)로 로그인했습니다.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "로그인하지 않았습니다. 비밀번호는 로그인을 위해 AnkiWeb으로 전송되며 저장되지 않습니다.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "AnkiWeb 이메일",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "비밀번호",
+    SETTINGS_ANKIWEB_SIGN_IN: "로그인",
+    SETTINGS_ANKIWEB_SIGN_OUT: "로그아웃",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "AnkiWeb에서 로그아웃할까요?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "이 기기는 AnkiWeb과의 동기화를 멈추고 컬렉션 사본을 삭제합니다. 아직 보내지 않은 변경 사항은 사라집니다. 노트와 AnkiWeb은 바뀌지 않습니다.",
+    ANKIWEB_FULL_SYNC_TITLE: "AnkiWeb에서 컬렉션을 다운로드할까요?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb이 전체 동기화를 요청하는데, 이 기기에는 아직 AnkiWeb에 없는 변경 사항이 있습니다. 다운로드하면 이 기기의 사본이 AnkiWeb 컬렉션으로 바뀌어 그 변경 사항은 사라지고, 그중 Obsidian에서 한 카드 편집은 노트에서도 되돌려질 수 있습니다. 결정할 때까지 동기화를 멈추려면 취소하세요.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "여러 줄 카드와 빈칸 채우기 카드는 첫 번째 ${start} 뒤에서만 찾습니다.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

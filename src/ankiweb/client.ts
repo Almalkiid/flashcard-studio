@@ -135,8 +135,9 @@ function acceptRedirect(current: string, location: string): string | null {
     return null;
 }
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// Made when first used: the module is loaded with the plugin, also where no request is ever sent
+const encoder = { encode: (text: string) => new TextEncoder().encode(text) };
+const decoder = { decode: (bytes: Uint8Array) => new TextDecoder().decode(bytes) };
 
 export class AnkiWebClient {
     private endpointUrl: string;

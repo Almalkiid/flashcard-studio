@@ -1617,6 +1617,27 @@ const ru: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Адрес AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Адрес, по которому слушает AnkiConnect. Меняйте, только если изменили его в AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Синхронизация через",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect требует открытого Anki на этом компьютере. AnkiWeb не требует приложения Anki и работает и на телефонах.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki на этом компьютере)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Поддерживает карточки отмеченных колод одинаковыми в вашей коллекции AnkiWeb, в обе стороны. Anki на других ваших устройствах получает их при синхронизации.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Аккаунт AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Вход выполнен как ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Вход не выполнен. Пароль отправляется в AnkiWeb для входа и никогда не сохраняется.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "Email AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Пароль",
+    SETTINGS_ANKIWEB_SIGN_IN: "Войти",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Выйти",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Выйти из AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Это устройство перестанет синхронизироваться с AnkiWeb и удалит свою копию коллекции; ещё не отправленные изменения будут потеряны. Ваши заметки и AnkiWeb не изменятся.",
+    ANKIWEB_FULL_SYNC_TITLE: "Загрузить коллекцию из AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb требует полной синхронизации, а на этом устройстве есть изменения, которых ещё нет в AnkiWeb. Загрузка заменит копию на этом устройстве коллекцией AnkiWeb: эти изменения будут потеряны, а правки карточек из Obsidian среди них могут быть отменены в ваших заметках. Нажмите «Отмена», чтобы остановить синхронизацию, пока вы не решите.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Многострочные карточки и карточки с пропусками ищутся только после первого ${start}.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

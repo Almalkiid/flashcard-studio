@@ -1485,6 +1485,26 @@ const zhTw: IBaseLocale = {
         "當 Anki 已開啟並安裝 AnkiConnect 附加元件時，讓勾選牌組中的卡片在 Anki 中保持一致，雙向同步。",
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect 位址",
     SETTINGS_ANKI_ADDRESS_DESC: "AnkiConnect 監聽的位址。只有在 AnkiConnect 中改過時才需要變更。",
+    SETTINGS_ANKI_MODE_NAME: "同步方式",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect 需要在這台電腦上開啟 Anki。AnkiWeb 不需要 Anki 應用程式，手機上也能用。",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect（這台電腦上的 Anki）",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "讓勾選牌組的卡片與你的 AnkiWeb 收藏雙向保持一致。你其他裝置上的 Anki 在同步時會收到它們。",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "AnkiWeb 帳戶",
+    SETTINGS_ANKIWEB_SIGNED_IN: "已登入為 ${username}。",
+    SETTINGS_ANKIWEB_SIGNED_OUT: "尚未登入。密碼僅在登入時傳送給 AnkiWeb，從不儲存。",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "AnkiWeb 電子郵件",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "密碼",
+    SETTINGS_ANKIWEB_SIGN_IN: "登入",
+    SETTINGS_ANKIWEB_SIGN_OUT: "登出",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "登出 AnkiWeb？",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "此裝置將停止與 AnkiWeb 同步，並刪除其收藏副本；尚未傳送的變更會遺失。你的筆記和 AnkiWeb 不會改變。",
+    ANKIWEB_FULL_SYNC_TITLE: "從 AnkiWeb 下載收藏？",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb 要求完整同步，而此裝置有尚未上傳到 AnkiWeb 的變更。下載會用 AnkiWeb 的收藏取代此裝置的副本：這些變更會遺失，其中來自 Obsidian 的卡片編輯可能會在筆記中被還原。選擇取消可暫停同步，直到你做出決定。",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "只有在第一個 ${start} 之後，才會找出多行卡片與克漏字卡片。",
     SETTINGS_FORMATS_REGIONS_PAIRS: "只有在成對的 ${start} 行之間，才會找出多行卡片與克漏字卡片。",

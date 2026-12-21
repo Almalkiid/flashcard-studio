@@ -10,6 +10,7 @@ const mockRun = {
     layoutReady: null as null | (() => void),
     order: [] as string[],
     ankiSyncEnabled: false,
+    ankiSyncMode: "ankiconnect",
     desktop: true,
     /** What the status bar dot was told, in order. */
     dot: [] as (string | null)[],
@@ -53,6 +54,8 @@ jest.mock("src/anki-sync/sync-runner", () => ({
             return (): void => undefined;
         },
     })),
+    ankiSyncRunsHere: (settings: { ankiSyncMode: string }) =>
+        settings.ankiSyncMode === "ankiweb" || mockRun.desktop,
     sharedSyncLock: () => ({
         run: async <T>(job: () => Promise<T>): Promise<T> => {
             mockRun.order.push("lock");
@@ -61,6 +64,22 @@ jest.mock("src/anki-sync/sync-runner", () => ({
             return result;
         },
         idle: () => Promise.resolve(),
+    }),
+}));
+jest.mock("src/ankiweb/obsidian-direct", () => ({
+    obsidianAnkiWeb: () => ({
+        account: {
+            username: "me@example.com",
+            hostKey: "k",
+            endpoint: "https://sync.ankiweb.net/",
+        },
+        request: jest.fn(),
+        beforePass: jest.fn(),
+        afterPass: jest.fn(),
+        close: jest.fn(() => {
+            mockRun.order.push("ankiWebClose");
+            return Promise.resolve();
+        }),
     }),
 }));
 jest.mock("src/anki-sync/anki-connect", () => ({
@@ -100,6 +119,7 @@ jest.mock("src/data/stored-data", () => ({
                 useCustomHotkeys: false,
                 latexClozes: false,
                 ankiSyncEnabled: mockRun.ankiSyncEnabled,
+                ankiSyncMode: mockRun.ankiSyncMode,
                 ankiConnectUrl: "http://127.0.0.1:8765",
             },
         };
@@ -189,6 +209,7 @@ beforeEach(() => {
     mockRun.layoutReady = null;
     mockRun.order = [];
     mockRun.ankiSyncEnabled = false;
+    mockRun.ankiSyncMode = "ankiconnect";
     mockRun.desktop = true;
     mockRun.dot = [];
     mockRun.statusListeners = [];
@@ -323,6 +344,22 @@ describe("Anki sync", () => {
             expect(plugin.isInitialized).toBe(true);
             expect(mockRun.order).not.toContain("ankiSyncStart");
         }
+    });
+
+    test("with AnkiWeb it starts on a phone too, on the copy of the collection, and saves the copy on unload", async () => {
+        mockRun.ankiSyncEnabled = true;
+        mockRun.ankiSyncMode = "ankiweb";
+        mockRun.desktop = false;
+        const plugin = newPlugin();
+        await plugin.onload();
+        mockRun.layoutReady?.();
+        await tick();
+        expect(mockRun.order).toContain("client ankiweb://local");
+        expect(mockRun.order).toContain("ankiSyncStart");
+        expect(plugin.ankiWebUsername()).toBe("me@example.com");
+        plugin.onunload();
+        await tick();
+        expect(mockRun.order.slice(-2)).toEqual(["ankiSyncStop", "ankiWebClose"]);
     });
 
     test("a restart (as a reload of the settings does) talks to the address the settings hold now", async () => {

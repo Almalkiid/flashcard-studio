@@ -16,8 +16,9 @@ export const MAX_FILES_IN_ZIP = 25;
 export const TARGET_ZIP_BYTES = 2.5 * 1024 * 1024;
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// Made when first used: the module is loaded with the plugin, also where media is never synced
+const encoder = { encode: (text: string) => new TextEncoder().encode(text) };
+const decoder = { decode: (bytes: Uint8Array) => new TextDecoder().decode(bytes) };
 
 function rows(db: Database, sql: string, params: SqlValue[] = []): SqlValue[][] {
     const statement = db.prepare(sql);

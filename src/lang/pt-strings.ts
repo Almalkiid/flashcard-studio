@@ -1630,6 +1630,27 @@ const pt: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Endereço do AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Onde o AnkiConnect escuta. Altere só se você o alterou no AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Sincronizar por",
+    SETTINGS_ANKI_MODE_DESC:
+        "O AnkiConnect precisa do Anki aberto neste computador. O AnkiWeb não precisa do app Anki e também funciona em celulares.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki neste computador)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Mantém iguais os cartões dos baralhos marcados na sua coleção do AnkiWeb, nos dois sentidos. O Anki nos seus outros dispositivos os recebe ao sincronizar.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Conta do AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Conectado como ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Não conectado. Sua senha é enviada ao AnkiWeb para entrar e nunca é salva.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "E-mail do AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Senha",
+    SETTINGS_ANKIWEB_SIGN_IN: "Entrar",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Sair",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Sair do AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Este dispositivo para de sincronizar com o AnkiWeb e apaga sua cópia da coleção; alterações ainda não enviadas são perdidas. Suas notas e o AnkiWeb não mudam.",
+    ANKIWEB_FULL_SYNC_TITLE: "Baixar a coleção do AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "O AnkiWeb pede uma sincronização completa, e este dispositivo tem alterações que ainda não estão no AnkiWeb. Baixar substitui a cópia deste dispositivo pela coleção do AnkiWeb: essas alterações são perdidas, e edições de cartões feitas no Obsidian entre elas podem ser desfeitas nas suas notas. Cancele para parar a sincronização até decidir.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Cartões de várias linhas e de lacunas só são encontrados depois do primeiro ${start}.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

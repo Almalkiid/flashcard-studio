@@ -1568,6 +1568,27 @@ const en = {
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect address",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Where AnkiConnect listens. Change it only if you changed it in AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Sync through",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect needs Anki open on this computer. AnkiWeb needs no Anki app, and works on phones too.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki on this computer)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Keeps the cards of the ticked decks the same in your AnkiWeb collection, both ways. Anki on your other devices gets them when it syncs.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "AnkiWeb account",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Signed in as ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Not signed in. Your password is sent to AnkiWeb to sign in and is never saved.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "AnkiWeb email",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Password",
+    SETTINGS_ANKIWEB_SIGN_IN: "Sign in",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Sign out",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Sign out of AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "This device stops syncing with AnkiWeb and deletes its copy of the collection; changes it has not sent yet are lost. Your notes and AnkiWeb are not changed.",
+    ANKIWEB_FULL_SYNC_TITLE: "Download the collection from AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb asks for a full sync, and this device has changes that are not on AnkiWeb yet. Downloading replaces this device's copy with AnkiWeb's collection: those changes are lost, and card edits from Obsidian among them may be undone in your notes. Cancel to stop syncing until you choose.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Multi-line and cloze cards are found only after the first ${start}.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

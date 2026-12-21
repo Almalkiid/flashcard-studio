@@ -52,7 +52,11 @@ export function readProtoFields(bytes: Uint8Array): ProtoField[] {
     return fields;
 }
 
-const utf8 = new TextDecoder();
+let decoder: TextDecoder | null = null;
+/** One decoder, made when first used: the module is loaded with the plugin, also where nothing is decoded. */
+const utf8 = {
+    decode: (bytes: Uint8Array): string => (decoder ??= new TextDecoder()).decode(bytes),
+};
 
 /** The text of the first string field with this number, or an empty string. */
 export function protoString(fields: ProtoField[], field: number): string {

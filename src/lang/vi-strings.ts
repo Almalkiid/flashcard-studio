@@ -1601,6 +1601,27 @@ const vi: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Địa chỉ AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Nơi AnkiConnect lắng nghe. Chỉ đổi nếu bạn đã đổi trong AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Đồng bộ qua",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect cần mở Anki trên máy tính này. AnkiWeb không cần ứng dụng Anki và cũng chạy trên điện thoại.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki trên máy tính này)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Giữ các thẻ của bộ thẻ đã chọn giống nhau trong bộ sưu tập AnkiWeb của bạn, theo cả hai chiều. Anki trên các thiết bị khác của bạn nhận chúng khi đồng bộ.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Tài khoản AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Đã đăng nhập là ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Chưa đăng nhập. Mật khẩu của bạn được gửi tới AnkiWeb để đăng nhập và không bao giờ được lưu.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "Email AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Mật khẩu",
+    SETTINGS_ANKIWEB_SIGN_IN: "Đăng nhập",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Đăng xuất",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Đăng xuất khỏi AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Thiết bị này ngừng đồng bộ với AnkiWeb và xóa bản sao bộ sưu tập của nó; các thay đổi chưa gửi sẽ mất. Ghi chú của bạn và AnkiWeb không thay đổi.",
+    ANKIWEB_FULL_SYNC_TITLE: "Tải bộ sưu tập từ AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb yêu cầu đồng bộ toàn bộ, và thiết bị này có thay đổi chưa có trên AnkiWeb. Tải xuống sẽ thay bản sao trên thiết bị này bằng bộ sưu tập của AnkiWeb: các thay đổi đó sẽ mất, và các chỉnh sửa thẻ từ Obsidian trong số đó có thể bị hoàn tác trong ghi chú của bạn. Chọn Hủy để dừng đồng bộ cho đến khi bạn quyết định.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Thẻ nhiều dòng và thẻ điền chỗ trống chỉ được tìm thấy sau ${start} đầu tiên.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

@@ -1613,6 +1613,27 @@ const ja: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect のアドレス",
     SETTINGS_ANKI_ADDRESS_DESC:
         "AnkiConnect が待ち受けているアドレスです。AnkiConnect 側で変更した場合のみ変更してください。",
+    SETTINGS_ANKI_MODE_NAME: "同期の方法",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect はこのコンピューターで Anki を開いておく必要があります。AnkiWeb は Anki アプリが不要で、スマートフォンでも使えます。",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect（このコンピューターの Anki）",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "チェックしたデッキのカードを AnkiWeb のコレクションと双方向で同じに保ちます。ほかのデバイスの Anki は同期したときに受け取ります。",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "AnkiWeb アカウント",
+    SETTINGS_ANKIWEB_SIGNED_IN: "${username} としてサインインしています。",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "サインインしていません。パスワードはサインインのために AnkiWeb に送られ、保存されることはありません。",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "AnkiWeb のメールアドレス",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "パスワード",
+    SETTINGS_ANKIWEB_SIGN_IN: "サインイン",
+    SETTINGS_ANKIWEB_SIGN_OUT: "サインアウト",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "AnkiWeb からサインアウトしますか？",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "このデバイスは AnkiWeb との同期をやめ、コレクションのコピーを削除します。まだ送っていない変更は失われます。ノートと AnkiWeb は変更されません。",
+    ANKIWEB_FULL_SYNC_TITLE: "AnkiWeb からコレクションをダウンロードしますか？",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb が完全同期を求めていますが、このデバイスには AnkiWeb にまだない変更があります。ダウンロードするとこのデバイスのコピーが AnkiWeb のコレクションに置き換わり、それらの変更は失われます。その中の Obsidian でのカード編集は、ノートでも元に戻ることがあります。決めるまで同期を止めるにはキャンセルしてください。",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "複数行カードと穴埋めカードは、最初の ${start} より後だけで検出されます。",
     SETTINGS_FORMATS_REGIONS_PAIRS:

@@ -1558,6 +1558,27 @@ const ar: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "عنوان AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "العنوان الذي يستمع عليه AnkiConnect. غيّره فقط إذا غيّرته في AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "المزامنة عبر",
+    SETTINGS_ANKI_MODE_DESC:
+        "يحتاج AnkiConnect إلى أن يكون Anki مفتوحًا على هذا الحاسوب. أما AnkiWeb فلا يحتاج إلى تطبيق Anki، ويعمل على الهواتف أيضًا.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (‏Anki على هذا الحاسوب)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "يُبقي بطاقات المجموعات المحددة متطابقة مع مجموعتك على AnkiWeb في الاتجاهين. يحصل عليها Anki على أجهزتك الأخرى عند مزامنته.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "حساب AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "تم تسجيل الدخول باسم ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "لم يتم تسجيل الدخول. تُرسل كلمة المرور إلى AnkiWeb لتسجيل الدخول ولا تُحفظ أبدًا.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "بريد AnkiWeb الإلكتروني",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "كلمة المرور",
+    SETTINGS_ANKIWEB_SIGN_IN: "تسجيل الدخول",
+    SETTINGS_ANKIWEB_SIGN_OUT: "تسجيل الخروج",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "تسجيل الخروج من AnkiWeb؟",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "يتوقف هذا الجهاز عن المزامنة مع AnkiWeb ويحذف نسخته من المجموعة، وتضيع التغييرات التي لم يرسلها بعد. لا تتغير ملاحظاتك ولا AnkiWeb.",
+    ANKIWEB_FULL_SYNC_TITLE: "تنزيل المجموعة من AnkiWeb؟",
+    ANKIWEB_FULL_SYNC_BODY:
+        "يطلب AnkiWeb مزامنة كاملة، ولدى هذا الجهاز تغييرات لم تصل إلى AnkiWeb بعد. التنزيل يستبدل نسخة هذا الجهاز بمجموعة AnkiWeb: تضيع تلك التغييرات، وقد يُتراجع في ملاحظاتك عن تعديلات البطاقات من Obsidian التي بينها. اختر إلغاء لإيقاف المزامنة حتى تقرر.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "يُعثَر على بطاقات الأسطر المتعددة وبطاقات الفراغ بعد أول ${start} فقط.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

@@ -1644,6 +1644,27 @@ const es: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Dirección de AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Dónde escucha AnkiConnect. Cámbiala solo si la cambiaste en AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Sincronizar mediante",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect necesita Anki abierto en este ordenador. AnkiWeb no necesita la app de Anki y también funciona en móviles.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki en este ordenador)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Mantiene iguales las tarjetas de los mazos marcados en tu colección de AnkiWeb, en ambos sentidos. Anki en tus otros dispositivos las recibe al sincronizar.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Cuenta de AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Sesión iniciada como ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Sin sesión iniciada. Tu contraseña se envía a AnkiWeb para iniciar sesión y nunca se guarda.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "Correo de AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Contraseña",
+    SETTINGS_ANKIWEB_SIGN_IN: "Iniciar sesión",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Cerrar sesión",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "¿Cerrar sesión en AnkiWeb?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Este dispositivo deja de sincronizar con AnkiWeb y borra su copia de la colección; se pierden los cambios que aún no haya enviado. Tus notas y AnkiWeb no cambian.",
+    ANKIWEB_FULL_SYNC_TITLE: "¿Descargar la colección de AnkiWeb?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb pide una sincronización completa y este dispositivo tiene cambios que aún no están en AnkiWeb. Descargar reemplaza la copia de este dispositivo por la colección de AnkiWeb: esos cambios se pierden, y las ediciones de tarjetas hechas en Obsidian entre ellos pueden deshacerse en tus notas. Cancela para detener la sincronización hasta que decidas.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Las tarjetas de varias líneas y de texto con huecos solo se encuentran después del primer ${start}.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

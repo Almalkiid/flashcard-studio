@@ -166,6 +166,11 @@ export class SyncLock {
 const SHARED_LOCK = Symbol.for("flashcard-studio.anki-sync-lock");
 
 /** The lock every Anki sync runner of this window syncs under, made on first use. */
+/** The sync through AnkiConnect needs the desktop app; the one with AnkiWeb runs on phones too. */
+export function ankiSyncRunsHere(settings: Pick<StudioSettings, "ankiSyncMode">): boolean {
+    return settings.ankiSyncMode === "ankiweb" || Platform.isDesktopApp;
+}
+
 export function sharedSyncLock(): SyncLock {
     const holder = window as unknown as Record<symbol, SyncLock | undefined>;
     return (holder[SHARED_LOCK] ??= new SyncLock());
@@ -608,7 +613,8 @@ export class SyncRunner {
 
     /** Starts the timers and a first pass, on the desktop app with sync turned on; otherwise does nothing. */
     start(): void {
-        if (this.started || !Platform.isDesktopApp || !this.host.settings().ankiSyncEnabled) return;
+        const settings = this.host.settings();
+        if (this.started || !ankiSyncRunsHere(settings) || !settings.ankiSyncEnabled) return;
         this.started = true;
         this.stopped = false;
         const id = window.setInterval((): void => void this.syncNow(), SYNC_INTERVAL_MS);

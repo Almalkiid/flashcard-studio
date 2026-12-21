@@ -1,6 +1,7 @@
-import { Editor, MarkdownFileInfo, Notice, Platform, TFile } from "obsidian";
+import { Editor, MarkdownFileInfo, Notice, TFile } from "obsidian";
 
 import { openGenerateCards } from "src/ai/open-generate-cards";
+import { ankiSyncRunsHere } from "src/anki-sync/sync-runner";
 import { unburyAllInText, unsuspendAllInText } from "src/data/card-meta";
 import { t } from "src/lang/translate";
 import { createSampleDeck, showWelcome } from "src/onboarding/onboarding";
@@ -239,12 +240,13 @@ export function registerStudioCommands(plugin: FlashcardStudioPlugin): void {
             new AnkiExportModal(plugin).open();
         },
     });
-    // The two-way Anki sync runs only on the desktop app, so the command is listed only there
+    // Through AnkiConnect the two-way Anki sync runs only on the desktop app; with AnkiWeb, everywhere
     plugin.addCommand({
         id: "anki-sync-now",
         name: t("ANKI_SYNC_NOW_CMD"),
         checkCallback: (checking: boolean) => {
-            if (!Platform.isDesktopApp || !plugin.isInitialized) return false;
+            if (!plugin.isInitialized) return false;
+            if (!ankiSyncRunsHere(plugin.dataManager.settingsManager.settings)) return false;
             if (!checking) void plugin.ankiSyncNow();
             return true;
         },

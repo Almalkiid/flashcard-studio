@@ -71,6 +71,7 @@ export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
     ankiSyncEnabled: ["ankiSync"],
     ankiConnectUrl: ["ankiSync"],
     ankiLinkedDecks: ["ankiSync"],
+    ankiSyncMode: ["ankiSync"],
 };
 
 /** What the rest of the plugin does for each effect; `pluginEffectHost` is the real one. */
@@ -111,6 +112,7 @@ const RELOAD_KEYS: readonly StoredKey[] = [
     "hideScheduleCommentsWhileEditing",
     "ankiSyncEnabled",
     "ankiConnectUrl",
+    "ankiSyncMode",
 ];
 
 /** The effects the changed keys call for, each once, in a fixed order. */

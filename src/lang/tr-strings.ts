@@ -1601,6 +1601,27 @@ const tr: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect adresi",
     SETTINGS_ANKI_ADDRESS_DESC:
         "AnkiConnect'in dinlediği adres. Yalnızca AnkiConnect'te değiştirdiyseniz değiştirin.",
+    SETTINGS_ANKI_MODE_NAME: "Şununla eşitle",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect, Anki'nin bu bilgisayarda açık olmasını gerektirir. AnkiWeb Anki uygulaması gerektirmez ve telefonlarda da çalışır.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (bu bilgisayardaki Anki)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "İşaretli destelerin kartlarını AnkiWeb koleksiyonunuzda iki yönlü olarak aynı tutar. Diğer cihazlarınızdaki Anki, eşitlediğinde bunları alır.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "AnkiWeb hesabı",
+    SETTINGS_ANKIWEB_SIGNED_IN: "${username} olarak oturum açıldı.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Oturum açılmadı. Parolanız oturum açmak için AnkiWeb'e gönderilir ve asla kaydedilmez.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "AnkiWeb e-postası",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Parola",
+    SETTINGS_ANKIWEB_SIGN_IN: "Oturum aç",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Oturumu kapat",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "AnkiWeb oturumu kapatılsın mı?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Bu cihaz AnkiWeb ile eşitlemeyi bırakır ve koleksiyonun kopyasını siler; henüz gönderilmemiş değişiklikler kaybolur. Notlarınız ve AnkiWeb değişmez.",
+    ANKIWEB_FULL_SYNC_TITLE: "Koleksiyon AnkiWeb'den indirilsin mi?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb tam eşitleme istiyor ve bu cihazda henüz AnkiWeb'de olmayan değişiklikler var. İndirmek bu cihazın kopyasını AnkiWeb koleksiyonuyla değiştirir: bu değişiklikler kaybolur ve aralarındaki Obsidian kart düzenlemeleri notlarınızda geri alınabilir. Siz karar verene kadar eşitlemeyi durdurmak için İptal'i seçin.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Çok satırlı ve boşluk doldurma kartları yalnızca ilk ${start} satırından sonra bulunur.",
     SETTINGS_FORMATS_REGIONS_PAIRS:

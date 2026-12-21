@@ -1668,6 +1668,27 @@ const fr: IBaseLocale = {
     SETTINGS_ANKI_ADDRESS_NAME: "Adresse d'AnkiConnect",
     SETTINGS_ANKI_ADDRESS_DESC:
         "L'adresse sur laquelle AnkiConnect écoute. Ne la modifiez que si vous l'avez modifiée dans AnkiConnect.",
+    SETTINGS_ANKI_MODE_NAME: "Synchroniser via",
+    SETTINGS_ANKI_MODE_DESC:
+        "AnkiConnect nécessite Anki ouvert sur cet ordinateur. AnkiWeb ne nécessite pas l'app Anki et fonctionne aussi sur téléphone.",
+    SETTINGS_ANKI_MODE_ANKICONNECT: "AnkiConnect (Anki sur cet ordinateur)",
+    SETTINGS_ANKI_MODE_ANKIWEB: "AnkiWeb",
+    SETTINGS_ANKIWEB_SYNC_DESC:
+        "Garde les cartes des paquets cochés identiques dans ta collection AnkiWeb, dans les deux sens. Anki sur tes autres appareils les reçoit en se synchronisant.",
+    SETTINGS_ANKIWEB_ACCOUNT_NAME: "Compte AnkiWeb",
+    SETTINGS_ANKIWEB_SIGNED_IN: "Connecté en tant que ${username}.",
+    SETTINGS_ANKIWEB_SIGNED_OUT:
+        "Non connecté. Ton mot de passe est envoyé à AnkiWeb pour te connecter et n'est jamais enregistré.",
+    SETTINGS_ANKIWEB_EMAIL_PLACEHOLDER: "E-mail AnkiWeb",
+    SETTINGS_ANKIWEB_PASSWORD_PLACEHOLDER: "Mot de passe",
+    SETTINGS_ANKIWEB_SIGN_IN: "Se connecter",
+    SETTINGS_ANKIWEB_SIGN_OUT: "Se déconnecter",
+    SETTINGS_ANKIWEB_SIGN_OUT_TITLE: "Se déconnecter d'AnkiWeb ?",
+    SETTINGS_ANKIWEB_SIGN_OUT_BODY:
+        "Cet appareil arrête de se synchroniser avec AnkiWeb et supprime sa copie de la collection ; les modifications pas encore envoyées sont perdues. Tes notes et AnkiWeb ne changent pas.",
+    ANKIWEB_FULL_SYNC_TITLE: "Télécharger la collection depuis AnkiWeb ?",
+    ANKIWEB_FULL_SYNC_BODY:
+        "AnkiWeb demande une synchronisation complète, et cet appareil a des modifications qui ne sont pas encore sur AnkiWeb. Le téléchargement remplace la copie de cet appareil par la collection d'AnkiWeb : ces modifications sont perdues, et les modifications de cartes faites dans Obsidian parmi elles peuvent être annulées dans tes notes. Annule pour arrêter la synchronisation jusqu'à ce que tu choisisses.",
     SETTINGS_FORMATS_REGIONS_AFTER_START:
         "Les cartes multilignes et à trous ne sont trouvées qu'après le premier ${start}.",
     SETTINGS_FORMATS_REGIONS_PAIRS:
