@@ -47,6 +47,8 @@ in Flashcard Studio. This is off by default, and only runs when at least one dec
 - At the first eligible local pass, and approximately every five minutes thereafter while both apps are running,
   Flashcard Studio asks Anki to sync its **entire open profile** (not just the selected decks) and media with AnkiWeb.
   The local pass waits for verified completion, then reads the collection afresh before reconciling cards.
+  A conflicting explicit Flashcard Studio ID at a previously linked Anki note, or duplicate IDs, pauses reconciliation
+  until the collection identity is corrected.
   Local changes made after that operation are sent to AnkiWeb on a later cloud pass.
 - Anki's own full-sync choice is never made by Flashcard Studio. If the status says Anki needs your decision,
   open Anki and resolve its dialog after checking which copy you want to keep.

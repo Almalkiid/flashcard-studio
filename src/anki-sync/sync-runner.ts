@@ -1452,6 +1452,25 @@ export class SyncRunner {
                     .map((link) => link.noteId),
             ),
         });
+        // A native full sync can replace the collection. A numeric note ID alone is not enough
+        // when an explicit FS id points at another link. Never apply cards or reviews to that note.
+        if (cloud.journal?.refreshRequired) {
+            const byId = new Map(notes.map((note) => [note.noteId, note]));
+            const guidCounts = new Map<string, number>();
+            for (const note of notes)
+                if (note.fsId !== null)
+                    guidCounts.set(note.fsId, (guidCounts.get(note.fsId) ?? 0) + 1);
+            for (const link of Object.values(state.links)) {
+                const note = byId.get(link.noteId);
+                if (
+                    (note?.fsId != null && note.fsId !== link.guid) ||
+                    (guidCounts.get(link.guid) ?? 0) > 1
+                )
+                    throw new Error(
+                        `AnkiWeb sync changed the identity of linked Anki note ${link.noteId}. Check the linked collection before syncing.`,
+                    );
+            }
+        }
         const plan = async (): Promise<SyncAction[]> => {
             const planned = assignGuids(
                 planSync({

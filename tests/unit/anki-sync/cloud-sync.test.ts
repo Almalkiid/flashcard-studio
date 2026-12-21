@@ -217,3 +217,24 @@ test("cloud intent is written before submission, and an interrupted journal rena
     await expect(cloudBeforeLocal(client, store, profile, true)).rejects.toThrow();
     expect(fake.rpcCalls.filter((call) => call.method === "collection.sync")).toHaveLength(1);
 });
+
+test("a cloud replacement with a different explicit FS id at a linked note ID fails closed", async () => {
+    const { fake, runner, vault, store } = setup(files);
+    await runner.syncNow();
+    const original = vault.texts.get(NOTE);
+    const [note] = fake.notes.values();
+    const cloudRunner = setup({}, enabled, { fake, vault, store });
+    const handle = cloud(fake, "succeeded");
+    fake.onRpc("collection.sync", () => {
+        note.fields["FS id"] = "different-card";
+        note.fields.Back = "Unrelated answer";
+        return handle;
+    });
+    const report = await cloudRunner.runner.syncNow();
+    expect(report.errors[0]).toMatch(/changed the identity/);
+    expect(cloudRunner.runner.status).toBe("error");
+    expect(vault.texts.get(NOTE)).toBe(original);
+    expect(fake.notes.size).toBe(1);
+    expect(fake.answers).toHaveLength(0);
+    expect((await store.loadCloud(profile))?.refreshRequired).toBe(true);
+});
