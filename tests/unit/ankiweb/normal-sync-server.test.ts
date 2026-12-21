@@ -5,6 +5,8 @@
  *
  * Needs ANKI_SYNC_SERVER (http://127.0.0.1:27701/), ANKI_SYNC_LOGIN (user:password) and ANKI_PEER_PYTHON (a Python
  * that has the `anki` package). An empty account is given a first collection. Skipped otherwise.
+ *
+ * The suites share one account, so run them one at a time: `jest tests/unit/ankiweb --runInBand`.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";

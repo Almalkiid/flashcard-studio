@@ -4,6 +4,8 @@
  * Runs against a real Anki sync server, the one Anki ships (`python -m anki.syncserver`), when
  * ANKI_SYNC_SERVER (for example http://127.0.0.1:27701/) and ANKI_SYNC_LOGIN (user:password) are set.
  * The account must already hold a collection. Without them the tests are skipped.
+ *
+ * The suites share one account, so run them one at a time: `jest tests/unit/ankiweb --runInBand`.
  */
 import { request as httpRequest } from "node:http";
 
