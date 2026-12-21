@@ -77,6 +77,13 @@ export type SyncStepMethod =
     | "finish"
     | "abort";
 
+/** One entry of AnkiWeb's media change list: a file added or changed, or removed when `sha1` is empty. */
+export interface MediaChange {
+    name: string;
+    usn: number;
+    sha1: string;
+}
+
 export interface AnkiWebAuth {
     hostKey: string;
     endpoint: string;
@@ -210,6 +217,71 @@ export class AnkiWebClient {
         return this.callJson<T>(method, input);
     }
 
+    /** Starts a media sync: AnkiWeb's media usn. */
+    async mediaBegin(): Promise<number> {
+        const reply = await this.mediaJson<{ usn?: unknown }>("begin", {
+            v: this.options.clientVersion,
+        });
+        if (typeof reply.usn !== "number")
+            throw new AnkiWebError("protocol", "AnkiWeb's media reply had no usn.");
+        return reply.usn;
+    }
+
+    /** The media changes after `lastUsn`, oldest first; empty when there are no more. */
+    async mediaChanges(lastUsn: number): Promise<MediaChange[]> {
+        const reply = await this.mediaJson<unknown>("mediaChanges", { lastUsn });
+        if (!Array.isArray(reply))
+            throw new AnkiWebError("protocol", "AnkiWeb's media change list was not a list.");
+        return reply.map((entry) => {
+            const [name, usn, sha1] = entry as [unknown, unknown, unknown];
+            if (typeof name !== "string" || typeof usn !== "number" || typeof sha1 !== "string")
+                throw new AnkiWebError("protocol", "AnkiWeb sent a malformed media change.");
+            return { name, usn, sha1 };
+        });
+    }
+
+    /** Downloads media files: the bytes of a zip archive, its `_meta` mapping entry names to file names. */
+    mediaDownload(names: string[]): Promise<Uint8Array> {
+        return this.call(
+            "downloadFiles",
+            encoder.encode(JSON.stringify({ files: names })),
+            "msync/",
+        );
+    }
+
+    /** Uploads a zip of media changes; returns how many entries AnkiWeb took and its media usn after them. */
+    async mediaUpload(zip: Uint8Array): Promise<{ processed: number; usn: number }> {
+        const reply = await this.mediaResult<unknown>("uploadChanges", zip);
+        if (!Array.isArray(reply) || typeof reply[0] !== "number" || typeof reply[1] !== "number")
+            throw new AnkiWebError("protocol", "AnkiWeb's reply to a media upload was malformed.");
+        return { processed: reply[0], usn: reply[1] };
+    }
+
+    /** Compares the number of media files with AnkiWeb's: true when they agree. */
+    async mediaSanity(local: number): Promise<boolean> {
+        return (await this.mediaJson<unknown>("mediaSanity", { local })) === "OK";
+    }
+
+    private mediaJson<T>(method: string, input: unknown): Promise<T> {
+        return this.mediaResult<T>(method, encoder.encode(JSON.stringify(input)));
+    }
+
+    /** Media replies wrap their data: `{data, err}`, with a message in `err` when the server refused. */
+    private async mediaResult<T>(method: string, body: Uint8Array): Promise<T> {
+        const bytes = await this.call(method, body, "msync/");
+        let reply: { data?: T; err?: unknown };
+        try {
+            reply = JSON.parse(decoder.decode(bytes)) as typeof reply;
+        } catch {
+            throw new AnkiWebError("protocol", `AnkiWeb's reply to ${method} was not JSON.`);
+        }
+        if (typeof reply.err === "string" && reply.err !== "")
+            throw new AnkiWebError("refused", `AnkiWeb refused ${method}: ${reply.err}`);
+        if (!("data" in reply))
+            throw new AnkiWebError("protocol", `AnkiWeb's reply to ${method} had no data.`);
+        return reply.data;
+    }
+
     private async callJson<T>(method: string, input: unknown): Promise<T> {
         const bytes = await this.call(method, encoder.encode(JSON.stringify(input)));
         try {
@@ -219,7 +291,7 @@ export class AnkiWebClient {
         }
     }
 
-    private async call(method: string, body: Uint8Array): Promise<Uint8Array> {
+    private async call(method: string, body: Uint8Array, path = "sync/"): Promise<Uint8Array> {
         const payload = encodeZstdStored(body);
         for (let redirects = 0; ; redirects++) {
             const headers = {
@@ -233,7 +305,7 @@ export class AnkiWebClient {
             };
             let reply: HttpReply;
             try {
-                reply = await this.post(`${this.endpointUrl}sync/${method}`, headers, payload);
+                reply = await this.post(`${this.endpointUrl}${path}${method}`, headers, payload);
             } catch (error) {
                 const detail = error instanceof Error ? error.message : String(error);
                 throw new AnkiWebError("unavailable", `Could not reach AnkiWeb: ${detail}`);

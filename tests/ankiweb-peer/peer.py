@@ -8,9 +8,11 @@ that Flashcard Studio syncs with, or syncs and reports what it sees.
 
 Commands print one JSON document on stdout.
 """
+import hashlib
 import json
 import os
 import sys
+import time
 
 from anki.collection import Collection
 from anki.sync_pb2 import SyncCollectionResponse
@@ -39,6 +41,27 @@ def sync(col: Collection, auth, prefer: str = "download") -> str:
         col.reopen(after_full_sync=True)
         return "full-upload" if upload else "full-download"
     return SyncCollectionResponse.ChangesRequired.Name(req)
+
+
+def sync_media(col: Collection, auth) -> None:
+    col.sync_media(auth)
+    # The media sync runs in the background; the status call raises if it failed
+    for _ in range(600):
+        if not col.media_sync_status().active:
+            return
+        time.sleep(0.05)
+    raise SystemExit("media sync did not finish")
+
+
+def media(col: Collection) -> dict:
+    folder = col.media.dir()
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            with open(path, "rb") as handle:
+                out[name] = hashlib.sha1(handle.read()).hexdigest()
+    return out
 
 
 def snapshot(col: Collection) -> dict:
@@ -102,6 +125,22 @@ def run(col: Collection, auth, command: str, args: dict):
         deck = col.decks.get(int(args["deck"]))
         col.decks.rename(deck, args["name"])
         return {"sync": sync(col, auth), **snapshot(col)}
+    if command == "media":
+        sync(col, auth)
+        sync_media(col, auth)
+        return {"media": media(col)}
+    if command == "add-media":
+        sync(col, auth)
+        sync_media(col, auth)
+        name = col.media.write_data(args["name"], args["text"].encode())
+        sync_media(col, auth)
+        return {"name": name, "media": media(col)}
+    if command == "delete-media":
+        sync(col, auth)
+        sync_media(col, auth)
+        col.media.trash_files([args["name"]])
+        sync_media(col, auth)
+        return {"media": media(col)}
     raise SystemExit(f"unknown command {command}")
 
 

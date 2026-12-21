@@ -14,6 +14,13 @@ import {
     SchedulingError,
 } from "src/ankiweb/local-scheduler";
 import {
+    deleteMedia,
+    ensureMediaTables,
+    fromBase64,
+    mediaName,
+    storeMedia,
+} from "src/ankiweb/media-sync";
+import {
     ensureLegacyTable,
     fieldChecksum,
     markModified,
@@ -171,6 +178,8 @@ export interface LocalAnkiOptions {
     nowMs?: () => number;
     /** Minutes west of UTC at a time, as `Date.getTimezoneOffset()`. Defaults to this device's time zone. */
     utcOffsetAt?: (ms: number) => number;
+    /** Downloads files AnkiWeb has that this copy knows only by name (`fetchMediaFiles`). */
+    fetchMedia?: (names: string[]) => Promise<unknown>;
 }
 
 export class LocalAnki {
@@ -182,10 +191,7 @@ export class LocalAnki {
     ) {
         this.now = options.nowMs ?? Date.now;
         ensureLegacyTable(db);
-        db.run(
-            "CREATE TABLE IF NOT EXISTS fs_media (name text PRIMARY KEY NOT NULL, data text NOT NULL, " +
-                "pending integer NOT NULL)",
-        );
+        ensureMediaTables(db);
     }
 
     /** An AnkiConnect transport for `new AnkiConnect(url, request)`. `/api/v1` answers JSON-RPC. */
@@ -1216,32 +1222,47 @@ export class LocalAnki {
                 return this.findNotes(text(params.query));
             case "changeDeck":
                 return this.write(() => this.changeDeck(ids("cards"), text(params.deck)));
-            case "storeMediaFile": {
-                const name = text(params.filename);
-                if (name === "" || /[\\/]/.test(name))
-                    throw new LocalAnkiError("invalid media file name");
-                if (typeof params.data !== "string")
-                    throw new LocalAnkiError("only media given as data is supported");
-                this.db.run(
-                    "INSERT OR REPLACE INTO fs_media (name, data, pending) VALUES (?, ?, 1)",
-                    [name, params.data],
-                );
-                return name;
-            }
-            case "retrieveMediaFile": {
-                const found = rows(this.db, "SELECT data FROM fs_media WHERE name = ?", [
-                    text(params.filename),
-                ])[0];
-                return found ? String(found[0]) : false;
+            case "deleteMediaFile": {
+                const name = mediaName(text(params.filename));
+                if (name) this.write(() => deleteMedia(this.db, name));
+                return null;
             }
             default:
                 throw new LocalAnkiError(`unsupported action: ${action}`);
         }
     }
 
+    /**
+     * A media file's base64 content, or false when AnkiWeb has no such file. A file known only by name is downloaded
+     * first, when this copy was given a way to (`fetchMedia`).
+     */
+    private async retrieveMedia(filename: string): Promise<string | false> {
+        const name = mediaName(filename);
+        if (!name) return false;
+        const read = () =>
+            rows(this.db, "SELECT data, sha1 FROM fs_media WHERE name = ?", [name])[0] as
+                [string | null, string] | undefined;
+        let found = read();
+        if (found && found[0] === null && found[1] !== "" && this.options.fetchMedia) {
+            await this.options.fetchMedia([name]);
+            found = read();
+        }
+        return found && found[0] !== null ? found[0] : false;
+    }
+
     /** `addNote` and `updateNoteFields` work out a checksum, which is asynchronous, so they come through here. */
     async handleAsync(action: string, params: Record<string, unknown>): Promise<unknown> {
         if (action === "addNote") return this.writeAsync(() => this.addNote(params));
+        if (action === "storeMediaFile") {
+            const name = mediaName(text(params.filename));
+            if (!name) throw new LocalAnkiError("invalid media file name");
+            if (typeof params.data !== "string")
+                throw new LocalAnkiError("only media given as data is supported");
+            const data = fromBase64(params.data);
+            await this.writeAsync(() => storeMedia(this.db, name, data));
+            return name;
+        }
+        if (action === "retrieveMediaFile") return this.retrieveMedia(text(params.filename));
         if (action === "updateNoteFields")
             return this.writeAsync(() => this.updateNoteFields(params));
         if (action === "multi") {

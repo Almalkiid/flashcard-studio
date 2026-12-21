@@ -29,10 +29,16 @@ function fakeServer(answer: (sent: Sent) => HttpReply): { post: HttpPost; sent: 
     const sent: Sent[] = [];
     const post: HttpPost = (url, headers, body) => {
         const decoded = new TextDecoder().decode(decompress(body));
+        let parsed: unknown = decoded;
+        try {
+            parsed = JSON.parse(decoded);
+        } catch {
+            // A media upload: zip bytes, not JSON
+        }
         const entry = {
             url,
             header: JSON.parse(headers["anki-sync"]) as Sent["header"],
-            body: JSON.parse(decoded) as unknown,
+            body: parsed,
         };
         sent.push(entry);
         return Promise.resolve(answer(entry));
@@ -165,5 +171,35 @@ describe("AnkiWebClient", () => {
         const { post } = fakeServer(() => json({ not: "sqlite" }));
         const client = new AnkiWebClient(post, { clientVersion: VERSION, hostKey: "k" });
         await expect(client.download()).rejects.toMatchObject({ kind: "protocol" });
+    });
+
+    it("syncs media under msync/, unwrapping AnkiWeb's {data, err} replies", async () => {
+        const { post, sent } = fakeServer((entry) => {
+            if (entry.url.endsWith("begin")) return json({ data: { usn: 7, sk: "x" }, err: "" });
+            if (entry.url.endsWith("mediaChanges"))
+                return json({ data: [["a.png", 8, "ab"]], err: "" });
+            if (entry.url.endsWith("mediaSanity")) return json({ data: "mediaSanity", err: "" });
+            return json({ err: "too many files" });
+        });
+        const client = new AnkiWebClient(post, {
+            clientVersion: VERSION,
+            endpoint: "https://sync.example/",
+            hostKey: "key",
+        });
+        expect(await client.mediaBegin()).toBe(7);
+        expect(await client.mediaChanges(7)).toEqual([{ name: "a.png", usn: 8, sha1: "ab" }]);
+        expect(await client.mediaSanity(3)).toBe(false);
+        await expect(client.mediaUpload(new Uint8Array([1]))).rejects.toMatchObject({
+            kind: "refused",
+            message: expect.stringContaining("too many files") as string,
+        });
+        expect(sent.map((entry) => entry.url.replace("https://sync.example/", ""))).toEqual([
+            "msync/begin",
+            "msync/mediaChanges",
+            "msync/mediaSanity",
+            "msync/uploadChanges",
+        ]);
+        expect(sent[1].body).toEqual({ lastUsn: 7 });
+        expect(sent[0].header.k).toBe("key");
     });
 });
