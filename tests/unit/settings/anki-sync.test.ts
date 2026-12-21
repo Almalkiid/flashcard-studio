@@ -220,6 +220,21 @@ describe("Anki sync settings", () => {
         expect(mocks.rebuild).toHaveBeenCalledTimes(1);
     });
 
+    test("cloud tracking recovery requires confirmation, then refreshes the sync report", async () => {
+        const recoverCloudSync = jest.fn(() => Promise.resolve());
+        const syncNow = jest.fn(() => Promise.resolve({}));
+        const { items, mocks } = build({ ankiSyncRunner: { recoverCloudSync, syncNow } });
+        const { setting, buttons } = fakeSetting();
+        const definition = row(items, "Reset cloud sync tracking");
+        render(definition, setting);
+        expect(definition.desc).toMatch(/Anki is idle/);
+        buttons[0].click();
+        expect(recoverCloudSync).not.toHaveBeenCalled();
+        await mocks.confirm.mock.calls[0][2]();
+        expect(recoverCloudSync).toHaveBeenCalledTimes(1);
+        expect(syncNow).toHaveBeenCalledTimes(1);
+    });
+
     test("profile not linked yet says the first sync links it", async () => {
         const { items } = build({ ankiLinkedProfile: () => Promise.resolve(null) });
         const { setting } = fakeSetting();

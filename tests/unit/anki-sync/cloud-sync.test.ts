@@ -1,3 +1,5 @@
+import type { DataAdapter } from "obsidian";
+
 import { AnkiConnect } from "src/anki-sync/anki-connect";
 import {
     CLOUD_INTERVAL_MS,
@@ -5,10 +7,11 @@ import {
     parseCloudJournal,
     resetCloudTracking,
 } from "src/anki-sync/cloud-sync";
+import { SyncStateStore } from "src/anki-sync/sync-state";
 
 import { unitTestSetupStandardDataStoreAlgorithm } from "../support/setup";
 import { FakeAnki, FakeRpcError } from "./fake-anki";
-import { settings, setup } from "./sync-setup";
+import { MemoryAdapter, settings, setup } from "./sync-setup";
 
 const URL = "http://127.0.0.1:8765";
 const NOTE = "Notes/a.md";
@@ -188,4 +191,29 @@ test("native full-sync replacement is reconciled even when the note mod did not 
     expect(await cloudRunner.runner.syncNow()).toMatchObject({ pulled: 1, errors: [] });
     expect(vault.texts.get(NOTE)).toContain("Good morning");
     expect(fake.notes.size).toBe(1);
+});
+
+test("cloud intent is written before submission, and an interrupted journal rename resumes", async () => {
+    const adapter = new MemoryAdapter();
+    const store = new SyncStateStore(
+        adapter as unknown as DataAdapter,
+        ".obsidian/plugins/fs",
+        "mac",
+    );
+    const fake = new FakeAnki();
+    const client = new AnkiConnect(URL, fake.request);
+    const handle = cloud(fake);
+    fake.onRpc("collection.sync", () => {
+        const value = [...adapter.files.entries()].find(([path]) => path.endsWith(".cloud"));
+        expect(value).toBeDefined();
+        expect(parseCloudJournal(value[1]).pending).toEqual({ session: "session-1" });
+        return handle;
+    });
+    expect((await cloudBeforeLocal(client, store, profile, true)).waiting).toMatch(/in progress/);
+    const path = [...adapter.files.keys()].find((key) => key.endsWith(".cloud"));
+    await adapter.rename(path, path + ".tmp");
+    expect((await store.loadCloud(profile))?.pending?.operationId).toBe(handle.operationId);
+    await adapter.write(path, "{ broken");
+    await expect(cloudBeforeLocal(client, store, profile, true)).rejects.toThrow();
+    expect(fake.rpcCalls.filter((call) => call.method === "collection.sync")).toHaveLength(1);
 });
