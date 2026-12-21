@@ -101,7 +101,15 @@ export class AnkiConnect {
 
     /** Calls one AnkiConnect action; rejects with AnkiConnectError when the reply carries an error. */
     async call<T>(action: string, params: object = {}): Promise<T> {
-        const key = this.key();
+        return this.callWithKey<T>(action, params, this.key());
+    }
+
+    /** Use the same secret snapshot for the batch envelope and every authenticated sub-action. */
+    private async callWithKey<T>(
+        action: string,
+        params: object,
+        key: string | undefined,
+    ): Promise<T> {
         const res = await this.request({
             url: this.url,
             method: "POST",
@@ -160,6 +168,8 @@ export class AnkiConnect {
                 key ? "Authenticated AnkiConnect request failed" : error,
             );
         });
+        if (res.status === 401 || res.status === 403)
+            throw new AnkiConnectError("AnkiConnect rejected API v1 authentication or access.");
         let reply: {
             jsonrpc?: unknown;
             result?: unknown;
@@ -211,9 +221,12 @@ export class AnkiConnect {
         actions: { action: string; params?: object }[],
     ): Promise<({ result: unknown } | { error: AnkiConnectError })[]> {
         const key = this.key();
-        const replies = await this.call<unknown[]>("multi", {
-            actions: actions.map((a) => ({ ...a, version: 6 })),
-        });
+        // AnkiConnect authenticates each nested legacy request as well as the outer batch.
+        const replies = await this.callWithKey<unknown[]>(
+            "multi",
+            { actions: actions.map((a) => ({ ...a, version: 6, ...(key ? { key } : {}) })) },
+            key,
+        );
         if (!Array.isArray(replies) || replies.length !== actions.length)
             throw new AnkiConnectError("not an AnkiConnect multi reply", "protocol");
         return replies.map((r) => {

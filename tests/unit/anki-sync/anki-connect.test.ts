@@ -106,6 +106,44 @@ describe("authenticated AnkiConnect endpoint", () => {
         expect(rpc[0].headers.Authorization).toBe("Bearer secret");
     });
 
+    test("legacy multi authenticates the outer request and every sub-action with one key snapshot", async () => {
+        const key = jest.fn(() => "secret");
+        const request = jest.fn(async (p: { body: string }) => {
+            const sent = JSON.parse(p.body) as {
+                key?: string;
+                params: { actions: { key?: string; version?: number }[] };
+            };
+            expect(sent.key).toBe("secret");
+            expect(sent.params.actions).toEqual([
+                { action: "version", version: 6, key: "secret" },
+                { action: "getActiveProfile", version: 6, key: "secret" },
+            ]);
+            return {
+                status: 200,
+                text: '{"result":[{"result":6,"error":null},{"result":"User 1","error":null}],"error":null}',
+            };
+        });
+        const client = new AnkiConnect("https://anki.example", request, key);
+        expect(await client.multi([{ action: "version" }, { action: "getActiveProfile" }])).toEqual(
+            [6, "User 1"],
+        );
+        expect(key).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([401, 403])(
+        "API v1 HTTP %d means access was refused, not a missing API",
+        async (status) => {
+            const client = new AnkiConnect(
+                URL,
+                async () => ({ status, text: "" }),
+                () => "secret",
+            );
+            await expect(client.rpc("collection.get")).rejects.toThrow(
+                "AnkiConnect rejected API v1 authentication or access.",
+            );
+        },
+    );
+
     test.each([
         "http://anki.example",
         "https://user:password@anki.example",
