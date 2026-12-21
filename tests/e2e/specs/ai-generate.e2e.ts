@@ -701,9 +701,21 @@ describe("generate cards with AI", function () {
 
         expect(readVault(PLAIN_NOTE)).toBe(PLAIN_TEXT);
         expect(readVault("Plain - flashcards.md")).toBe(
-            "#flashcards\n\n" +
+            '---\nsource: "[[Plain]]"\n---\n\n' +
+                "#flashcards\n\n" +
                 "What does RBC stand for?::Red Blood Cell\n\n" +
                 "Which planet is closest to the Sun?::Mercury\n",
+        );
+        // The source property is a real link: Obsidian lists the new note among the source note's backlinks
+        await browser.waitUntil(
+            () =>
+                browser.executeObsidian(
+                    ({ app }) =>
+                        (app.metadataCache.resolvedLinks["Plain - flashcards.md"] ?? {})[
+                            "Plain.md"
+                        ] === 1,
+                ),
+            { timeout: 5000, timeoutMsg: "the new note does not link to its source" },
         );
     });
 
