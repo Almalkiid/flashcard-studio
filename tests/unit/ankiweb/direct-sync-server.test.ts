@@ -63,8 +63,9 @@ const nodePost: HttpPost = (url, headers, body) =>
 interface PhoneView {
     sync: string;
     notes: Record<string, { guid: string; fields: string[]; tags: string[] }>;
-    cards: Record<string, { nid: number; did: number }>;
+    cards: Record<string, { nid: number; did: number; type: number; queue: number; reps: number }>;
     decks: Record<string, string>;
+    revlog: [number, number, number][];
 }
 
 function phone(command: string, args: object = {}): PhoneView {
@@ -170,6 +171,33 @@ run("Obsidian to AnkiWeb with no Anki app", () => {
         const report = await runner.syncNow();
         expect(report).toMatchObject({ pulled: 1, errors: [] });
         expect(vault.texts.get(PATH)).toContain(`${word}::a book`);
+    }, 60_000);
+
+    it("sends an answer given in Obsidian to Anki on another device", async () => {
+        const statement = col.db.prepare(
+            "SELECT cards.id FROM cards JOIN notes ON notes.id = cards.nid WHERE notes.flds LIKE ?",
+        );
+        statement.bind([`${word}%`]);
+        statement.step();
+        const cardId = Number(statement.get()[0]);
+        statement.free();
+        // As the card sync sends a review (review-sync.ts)
+        const { stateToken } = await client.rpc<{ stateToken: string }>("scheduling.predict", {
+            cardId: String(cardId),
+        });
+        await client.rpc("scheduling.answer", {
+            cardId: String(cardId),
+            rating: "good",
+            stateToken,
+            elapsedMs: 3000,
+        });
+        expect((await ankiWeb()).sent.reviews).toBe(1);
+        const view = phone("sync");
+        // In learning, one step to go, as Anki's default preset schedules a new card answered good
+        expect(view.cards[String(cardId)]).toMatchObject({ type: 1, queue: 1, reps: 1 });
+        expect(view.revlog.filter(([, cid]) => cid === cardId).map(([, , ease]) => ease)).toEqual([
+            3,
+        ]);
     }, 60_000);
 
     it("lists a card deleted in Obsidian, and deletes it in Anki once the user chooses so", async () => {

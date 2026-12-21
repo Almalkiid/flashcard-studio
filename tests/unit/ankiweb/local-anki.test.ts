@@ -282,15 +282,78 @@ describe("LocalAnki", () => {
         expect("error" in replies[1] && replies[1].error.message).toMatch(/empty/);
     });
 
-    it("holds answers in Obsidian instead of scheduling them without Anki's scheduler", async () => {
-        const { client } = await open();
-        await expect(client.rpc("scheduling.predict", { cardId: "1" })).rejects.toMatchObject({
+    it("schedules an answer as Anki does, with a revlog row for the next sync", async () => {
+        const { col, client } = await open();
+        const [cardId] = all(col, "SELECT id FROM cards")[0] as number[];
+        const { stateToken } = await client.rpc<{ stateToken: string }>("scheduling.predict", {
+            cardId: String(cardId),
+        });
+        await client.rpc("scheduling.answer", {
+            cardId: String(cardId),
+            rating: "good",
+            stateToken,
+            elapsedMs: 4200,
+        });
+        // A new card answered good goes to the second learning step (10 minutes), as Anki's default preset says
+        const [card] = all(col, "SELECT type, queue, left, reps, usn FROM cards WHERE id = ?", [
+            cardId,
+        ]);
+        expect(card).toEqual([1, 1, 1, 1, -1]);
+        expect(
+            all(col, "SELECT cid, usn, ease, ivl, lastIvl, factor, time, type FROM revlog"),
+        ).toEqual([[cardId, -1, 3, -600, 0, 0, 4200, 0]]);
+        expect(localMeta(col.db).modified).toBeGreaterThan(localMeta(col.db).lastSync);
+        // The same token again: the card has changed since
+        await expect(
+            client.rpc("scheduling.answer", { cardId: String(cardId), rating: "good", stateToken }),
+        ).rejects.toMatchObject({ type: "invalidState" });
+        // The classic action answers too
+        expect(
+            await client.call("answerCards", { answers: [{ cardId, ease: 3, duration: 2 }] }),
+        ).toEqual([true]);
+        expect(
+            all(col, "SELECT type, queue, ivl, factor FROM cards WHERE id = ?", [cardId]),
+        ).toEqual([[2, 2, 1, 2500]]);
+        await expect(client.rpc("no.such.method")).rejects.toBeInstanceOf(AnkiRpcMissingError);
+    });
+
+    it("tags a leech, and refuses cards it cannot answer", async () => {
+        const { col, local, client } = await open();
+        const [cardId, noteId] = all(col, "SELECT id, nid FROM cards")[0] as number[];
+        col.db.run(
+            "UPDATE cards SET type = 2, queue = 2, due = 0, ivl = 20, factor = 2000, lapses = 7",
+        );
+        expect(await client.call("answerCards", { answers: [{ cardId, ease: 1 }] })).toEqual([
+            true,
+        ]);
+        expect(all(col, "SELECT tags, usn FROM notes WHERE id = ?", [noteId])).toEqual([
+            [" leech ", -1],
+        ]);
+        expect(all(col, "SELECT type, lapses FROM cards")).toEqual([[3, 8]]);
+
+        col.db.run("UPDATE cards SET queue = -1");
+        await expect(
+            client.rpc("scheduling.predict", { cardId: String(cardId) }),
+        ).rejects.toMatchObject({
             type: "invalidState",
         });
-        // An unknown method reads as no /api/v1, so the card sync falls back to the classic actions
-        await expect(client.rpc("no.such.method")).rejects.toBeInstanceOf(AnkiRpcMissingError);
-        expect(await client.call("answerCards", { answers: [{ cardId: 1, ease: 3 }] })).toEqual([
+        await expect(client.rpc("scheduling.predict", { cardId: "1" })).rejects.toMatchObject({
+            type: "notFound",
+        });
+        col.db.run("UPDATE cards SET queue = 2");
+        col.db.run(
+            "INSERT OR REPLACE INTO config (KEY, usn, mtime_secs, val) VALUES ('fsrs', 0, 0, ?)",
+            [new TextEncoder().encode("true")],
+        );
+        await expect(
+            client.rpc("scheduling.predict", { cardId: String(cardId) }),
+        ).rejects.toMatchObject({
+            type: "invalidState",
+            message: expect.stringMatching(/FSRS/) as string,
+        });
+        expect(await client.call("answerCards", { answers: [{ cardId, ease: 3 }] })).toEqual([
             false,
         ]);
+        expect(local).toBeDefined();
     });
 });
