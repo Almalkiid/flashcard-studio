@@ -92,13 +92,22 @@ test("wrong profile or endpoint cannot resume a pending operation", async () => 
     await expect(cloudBeforeLocal(wrongEndpoint, store, profile, true)).rejects.toThrow(
         /endpoint changed/,
     );
-    await expect(resetCloudTracking(wrongEndpoint, store, profile)).rejects.toThrow(/original/);
+    // The operation can't be checked at another endpoint; the user's confirmed reset stands.
+    await resetCloudTracking(wrongEndpoint, store, profile);
+    expect(await store.loadCloud(profile)).toMatchObject({
+        endpoint: "https://other.example",
+        refreshRequired: true,
+    });
+    expect((await store.loadCloud(profile))?.pending).toBeUndefined();
 });
 
 test("legacy API, invalid collection session, partial and failed operation do not claim success", async () => {
     const { fake, runner, store } = setup(files, enabled);
     fake.rpc = false;
-    expect((await runner.syncNow()).errors).not.toHaveLength(0);
+    // Without API v1 nothing is asked of Anki, and the local sync still runs.
+    const legacy = await runner.syncNow();
+    expect(legacy.errors[0]).toMatch(/needs an AnkiConnect with API v1/);
+    expect(legacy.pushed).toBe(1);
     expect(await store.loadCloud(profile)).toBeNull();
     fake.rpc = true;
     const handle = cloud(fake);
@@ -110,12 +119,134 @@ test("legacy API, invalid collection session, partial and failed operation do no
         state: "succeeded",
         result: { collectionComplete: true, mediaComplete: false },
     }));
-    expect((await runner.syncNow()).errors[0]).toMatch(/did not confirm/);
-    cloud(fake, "failed");
-    expect((await runner.syncNow()).errors[0]).toMatch(/did not confirm/);
-    expect(fake.notes.size).toBe(0);
+    expect((await runner.syncNow()).errors[0]).toMatch(/whole collection and media/);
+    const partial = await store.loadCloud(profile);
+    expect(partial?.pending).toBeUndefined();
+    expect(partial?.lastCompleteAt).toBe(0);
+    expect(partial?.lastFailedAt).toBeGreaterThan(0);
+});
+
+test("a verified failed or cancelled cloud sync clears, lets local sync go on, and retries after the interval", async () => {
+    for (const state of ["failed", "cancelled"]) {
+        const { fake, runner, store } = setup(files, enabled);
+        cloud(fake, state);
+        const report = await runner.syncNow();
+        expect(report.errors[0]).toMatch(state === "failed" ? /failed in Anki/ : /was cancelled/);
+        expect(report.pushed).toBe(1);
+        expect(fake.notes.size).toBe(1);
+        const journal = await store.loadCloud(profile);
+        expect(journal?.pending).toBeUndefined();
+        // Within the interval no new operation starts and no error repeats.
+        expect((await runner.syncNow()).errors).toEqual([]);
+        expect(fake.rpcCalls.filter((c) => c.method === "collection.sync")).toHaveLength(1);
+        const client = new AnkiConnect(URL, fake.request);
+        cloud(fake, "succeeded");
+        await cloudBeforeLocal(
+            client,
+            store,
+            profile,
+            true,
+            journal.lastFailedAt + CLOUD_INTERVAL_MS,
+        );
+        expect(fake.rpcCalls.filter((c) => c.method === "collection.sync")).toHaveLength(2);
+    }
+});
+
+test("Anki refusing to start a cloud sync leaves nothing pending and keeps local sync working", async () => {
+    const { fake, runner, store, vault } = setup(files, enabled);
+    cloud(fake);
+    fake.onRpc("collection.sync", () => {
+        throw new FakeRpcError("Sign in to AnkiWeb first", "authenticationRequired");
+    });
+    const report = await runner.syncNow();
+    expect(report.errors[0]).toMatch(/did not start: Sign in to AnkiWeb first/);
+    expect(report.pushed).toBe(1);
+    expect((await store.loadCloud(profile))?.pending).toBeUndefined();
+    // Turned off, the earlier refusal leaves nothing to block on.
+    const off = setup({}, {}, { fake, store, vault });
+    expect((await off.runner.syncNow()).errors).toEqual([]);
+});
+
+test("an internal error from collection.sync stays unknown and is never retried automatically", async () => {
+    const { fake, runner, store } = setup(files, enabled);
+    cloud(fake);
+    fake.onRpc("collection.sync", () => {
+        throw new FakeRpcError("crashed", "internalError");
+    });
+    await runner.syncNow();
+    expect((await store.loadCloud(profile))?.pending).toEqual({ session: "session-1" });
+    expect((await runner.syncNow()).errors[0]).toMatch(/outcome is unknown/);
+    expect(fake.rpcCalls.filter((c) => c.method === "collection.sync")).toHaveLength(1);
+});
+
+test("a new AnkiConnect address with nothing pending follows the address instead of blocking", async () => {
+    const { fake, store, vault } = setup(files, enabled);
+    const client = new AnkiConnect(URL, fake.request);
+    cloud(fake, "succeeded");
+    await cloudBeforeLocal(client, store, profile, true, CLOUD_INTERVAL_MS);
+    const moved = new AnkiConnect("http://127.0.0.1:8766", fake.request);
+    const gate = await cloudBeforeLocal(moved, store, profile, false, CLOUD_INTERVAL_MS + 1);
+    expect(gate.journal).toMatchObject({
+        endpoint: "http://127.0.0.1:8766",
+        refreshRequired: true,
+    });
+    // The runner (on its own address) also keeps syncing with the option off.
+    const off = setup({}, {}, { fake, store, vault });
+    expect((await off.runner.syncNow()).errors).toEqual([]);
+});
+
+test("confirmed recovery works once API v1 is gone", async () => {
+    const { fake, runner, store } = setup(files, enabled);
+    cloud(fake);
+    await runner.syncNow();
+    expect((await store.loadCloud(profile))?.pending?.operationId).toBe("op-1");
+    fake.rpc = false;
     await runner.recoverCloudSync();
     expect((await store.loadCloud(profile))?.pending).toBeUndefined();
+});
+
+test("a damaged journal: a half-written first save is dropped, a damaged journal is reset by recovery", async () => {
+    const adapter = new MemoryAdapter();
+    const store = new SyncStateStore(
+        adapter as unknown as DataAdapter,
+        ".obsidian/plugins/fs",
+        "mac",
+    );
+    const fake = new FakeAnki();
+    const client = new AnkiConnect(URL, fake.request);
+    await store.saveCloud(profile, { endpoint: URL, lastCompleteAt: 0, refreshRequired: true });
+    const path = [...adapter.files.keys()].find((key) => key.endsWith(".cloud"));
+    await adapter.remove(path);
+    await adapter.write(path + ".tmp", '{"endpo');
+    expect(await store.loadCloud(profile)).toBeNull();
+    expect(await adapter.exists(path + ".tmp")).toBe(false);
+    await adapter.write(path, "{ broken");
+    await expect(store.loadCloud(profile)).rejects.toThrow(/Invalid AnkiWeb/);
+    await resetCloudTracking(client, store, profile);
+    expect(await store.loadCloud(profile)).toEqual({
+        endpoint: URL,
+        lastCompleteAt: 0,
+        refreshRequired: true,
+    });
+});
+
+test("notes sharing an FS id (an Anki copy) don't stop the refresh after a cloud sync", async () => {
+    const { fake, runner, vault, store } = setup(files);
+    await runner.syncNow();
+    const [note] = fake.notes.values();
+    const cloudRunner = setup({}, enabled, { fake, vault, store });
+    const handle = cloud(fake, "succeeded");
+    fake.onRpc("collection.sync", () => {
+        fake.addFakeNote({
+            modelName: note.modelName,
+            deck: note.deck,
+            fields: { ...note.fields },
+        });
+        return handle;
+    });
+    const report = await cloudRunner.runner.syncNow();
+    expect(report.errors.join("\n")).not.toMatch(/another card's id/);
+    expect((await store.loadCloud(profile))?.refreshRequired).toBe(false);
 });
 
 test("expired operation cannot automatically resubmit; confirmed recovery can clear it", async () => {
@@ -231,7 +362,7 @@ test("a cloud replacement with a different explicit FS id at a linked note ID fa
         return handle;
     });
     const report = await cloudRunner.runner.syncNow();
-    expect(report.errors[0]).toMatch(/changed the identity/);
+    expect(report.errors[0]).toMatch(/now carries another card's id/);
     expect(cloudRunner.runner.status).toBe("error");
     expect(vault.texts.get(NOTE)).toBe(original);
     expect(fake.notes.size).toBe(1);

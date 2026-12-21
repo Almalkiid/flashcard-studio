@@ -231,9 +231,19 @@ export class SyncStateStore {
      * first, or the temporary file after an interrupted rename. Invalid data fails closed. */
     async loadCloud(profile: string): Promise<CloudJournal | null> {
         const path = `${this.path(profile)}.cloud`;
-        const source = (await this.adapter.exists(path)) ? path : `${path}.tmp`;
-        if (!(await this.adapter.exists(source))) return null;
-        return parseCloudJournal(await this.adapter.read(source));
+        if (await this.adapter.exists(path))
+            return parseCloudJournal(await this.adapter.read(path));
+        const temp = `${path}.tmp`;
+        if (!(await this.adapter.exists(temp))) return null;
+        try {
+            return parseCloudJournal(await this.adapter.read(temp));
+        } catch {
+            // `saveCloud` removes the journal only after the temporary file is complete. A damaged
+            // temporary file without a journal is an interrupted first save, made before any
+            // request reached Anki: there is nothing to recover.
+            await this.adapter.remove(temp);
+            return null;
+        }
     }
 
     async saveCloud(profile: string, journal: CloudJournal): Promise<void> {

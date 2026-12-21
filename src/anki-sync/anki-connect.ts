@@ -168,7 +168,8 @@ export class AnkiConnect {
                 key ? "Authenticated AnkiConnect request failed" : error,
             );
         });
-        if (res.status === 401 || res.status === 403)
+        // Without a key, such a reply keeps meaning "no usable /api/v1" (below), so classic actions still work.
+        if (key && (res.status === 401 || res.status === 403))
             throw new AnkiConnectError("AnkiConnect rejected API v1 authentication or access.");
         let reply: {
             jsonrpc?: unknown;

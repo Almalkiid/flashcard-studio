@@ -733,13 +733,9 @@ export class SyncRunner {
             throw new Error(
                 `Anki has the profile "${profile}" open; this vault syncs with "${linkedProfile ?? ""}"`,
             );
-        const cloud = await store.loadCloud(profile);
-        if (
-            !recovery &&
-            (cloud?.pending ||
-                cloud?.refreshRequired ||
-                (cloud && cloud.endpoint !== client.endpoint))
-        )
+        // Recovery is the way out of a damaged or stuck journal, so it does not read it here.
+        const cloud = recovery ? null : await store.loadCloud(profile);
+        if (cloud?.pending || cloud?.refreshRequired)
             throw new Error(
                 "Complete AnkiWeb sync and refresh the local sync report before resolving cards.",
             );
@@ -1352,6 +1348,7 @@ export class SyncRunner {
             report.cloudWaiting = cloud.waiting;
             return "cloud-pending";
         }
+        if (cloud.failed) report.errors.push(cloud.failed);
         if (cloud.journal?.refreshRequired) {
             this.noteTypesReady = false;
             this.converted.clear();
@@ -1452,22 +1449,16 @@ export class SyncRunner {
                     .map((link) => link.noteId),
             ),
         });
-        // A native full sync can replace the collection. A numeric note ID alone is not enough
-        // when an explicit FS id points at another link. Never apply cards or reviews to that note.
+        // A native full sync can replace the collection, so a numeric note ID alone is not enough:
+        // never apply cards or reviews to a linked note that now carries another card's FS id.
+        // Notes sharing an FS id (such as a copy made in Anki) are handled by the plan as before.
         if (cloud.journal?.refreshRequired) {
             const byId = new Map(notes.map((note) => [note.noteId, note]));
-            const guidCounts = new Map<string, number>();
-            for (const note of notes)
-                if (note.fsId !== null)
-                    guidCounts.set(note.fsId, (guidCounts.get(note.fsId) ?? 0) + 1);
             for (const link of Object.values(state.links)) {
                 const note = byId.get(link.noteId);
-                if (
-                    (note?.fsId != null && note.fsId !== link.guid) ||
-                    (guidCounts.get(link.guid) ?? 0) > 1
-                )
+                if (note?.fsId != null && note.fsId !== link.guid)
                     throw new Error(
-                        `AnkiWeb sync changed the identity of linked Anki note ${link.noteId}. Check the linked collection before syncing.`,
+                        `Linked Anki note ${link.noteId} now carries another card's id. Check that note in Anki's browser before syncing.`,
                     );
             }
         }

@@ -56,14 +56,17 @@ in Flashcard Studio. This is off by default, and only runs when at least one dec
   does not abandon a pending operation. Local writes and manual conflict resolution stay paused while it is pending.
 - If Anki restarts or the operation reply is lost, the operation may no longer be verifiable. Check Anki, finish any
   pending sync manually, and use **Reset cloud sync tracking** in Settings only once Anki is idle. If Anki still
-  reports an active operation, the reset is refused. A failed or incomplete cloud sync is not reported as successful.
+  reports an active operation, the reset is refused. A failed, cancelled or incomplete cloud sync is not reported as
+  successful: it shows as an error, the local sync goes on, and the cloud sync is tried again about five minutes later.
+  The same happens when Anki refuses to start one, for example when you are not signed in to AnkiWeb.
   This recovery does not remove the local link records or reviews. Turn automatic cloud sync off first if you want
   to return to local-only sync after recovery.
-- If API v1 is unavailable, leave automatic cloud sync off and use Anki's own AnkiWeb sync as before.
-- The cloud journal is per device and profile, and bound to the configured endpoint. If the endpoint changes after
-  cloud sync is enabled, restore the original endpoint before continuing. Do not copy or delete journal files to
-  bypass an active operation. Changing to a different Anki collection with the same profile name is not a supported
-  migration.
+- If API v1 is unavailable, leave automatic cloud sync off and use Anki's own AnkiWeb sync as before. If it is on
+  anyway, the status shows an error and the local sync still runs.
+- The cloud journal is per device and profile. Changing the AnkiConnect address is fine while no cloud sync is
+  pending. While one is pending, restore the original address, or use **Reset cloud sync tracking** once Anki is
+  idle. Do not copy or delete journal files to bypass an active operation. Changing to a different Anki collection
+  with the same profile name is not a supported migration.
 - For an authenticated AnkiConnect endpoint, select the API key from Obsidian's secret storage using
   **AnkiConnect API key**. No key is stored in the plugin's settings or journal. For remote connections, use HTTPS on
   a trusted private network or a secure tunnel. Never expose unauthenticated AnkiConnect to the internet.

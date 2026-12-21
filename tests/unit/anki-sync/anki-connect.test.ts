@@ -1,6 +1,7 @@
 import {
     AnkiConnect,
     AnkiConnectError,
+    AnkiRpcMissingError,
     checkConnection,
     MIN_ANKICONNECT_VERSION,
 } from "src/anki-sync/anki-connect";
@@ -141,6 +142,14 @@ describe("authenticated AnkiConnect endpoint", () => {
             await expect(client.rpc("collection.get")).rejects.toThrow(
                 "AnkiConnect rejected API v1 authentication or access.",
             );
+        },
+    );
+
+    test.each([401, 403])(
+        "API v1 HTTP %d without a key still means no usable API v1, so classic actions are used",
+        async (status) => {
+            const client = new AnkiConnect(URL, async () => ({ status, text: "" }));
+            await expect(client.rpc("collection.get")).rejects.toBeInstanceOf(AnkiRpcMissingError);
         },
     );
 
