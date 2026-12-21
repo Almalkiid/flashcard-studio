@@ -1831,6 +1831,9 @@ const tr: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "Otomatik AnkiWeb eşitlemesi",
     SETTINGS_ANKI_CLOUD_DESC:
         "Flashcard Studio çalışırken açık Anki profilinin tamamını ve medyayı beş dakikada bir AnkiWeb ile eşitler. AnkiConnect API v1 gerekir. Tam eşitleme seçimlerini Anki yönetir.",
+    SETTINGS_ANKI_HISTORY_NAME: "İstatistiklerde Anki tekrarları",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Bağlı kartlarda Anki'de yaptığınız tekrarları, bu seçeneği açtığınız andan itibaren Flashcard Studio istatistiklerine ekler. Tekrar günlüğü klasörüne yazılır ve hiçbir zaman Anki'ye geri gönderilmez.",
     SETTINGS_ANKI_CLOUD_RESET: "Bulut eşitleme takibini sıfırla",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Yalnızca Anki boşta ve tam eşitleme seçimi çözümlenmişse kullanın. Kartları veya tekrarları silmez.",

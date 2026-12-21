@@ -99,6 +99,8 @@ describe("loadData against the golden vectors (plugin-data.json)", () => {
         delete actual.settings.hideScheduleCommentsWhileEditing;
         expect(actual.settings.ankiAutoCloudSync).toBe(false);
         delete actual.settings.ankiAutoCloudSync;
+        expect(actual.settings.ankiReviewHistory).toBe(false);
+        delete actual.settings.ankiReviewHistory;
         expect(actual.settings.ankiKeySecret).toBe("");
         delete actual.settings.ankiKeySecret;
         expect(actual.settings.ankiSyncEnabled).toBe(false);

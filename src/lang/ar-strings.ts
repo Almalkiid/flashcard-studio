@@ -1781,6 +1781,9 @@ const ar: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "مزامنة AnkiWeb تلقائيًا",
     SETTINGS_ANKI_CLOUD_DESC:
         "زامن ملف Anki الشخصي المفتوح بالكامل والوسائط مع AnkiWeb كل خمس دقائق أثناء تشغيل Flashcard Studio. يتطلب AnkiConnect API v1. يعالج Anki خيارات المزامنة الكاملة.",
+    SETTINGS_ANKI_HISTORY_NAME: "مراجعات Anki في الإحصاءات",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "أضف المراجعات التي تجريها في Anki على البطاقات المرتبطة إلى إحصاءات Flashcard Studio، بدءًا من وقت تشغيل هذا الخيار. تُكتب في مجلد سجل المراجعات ولا تُرسل إلى Anki مرة أخرى.",
     SETTINGS_ANKI_CLOUD_RESET: "إعادة ضبط تتبع المزامنة السحابية",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "فقط بعد التأكد من أن Anki خامل وأن خيار المزامنة الكاملة قد حُسم. لا يحذف هذا البطاقات أو المراجعات.",

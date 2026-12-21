@@ -1838,6 +1838,9 @@ const ja: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "AnkiWeb 自動同期",
     SETTINGS_ANKI_CLOUD_DESC:
         "Flashcard Studio の実行中、開いている Anki プロファイル全体とメディアを5分ごとに AnkiWeb と同期します。AnkiConnect API v1 が必要です。完全同期の選択は Anki が処理します。",
+    SETTINGS_ANKI_HISTORY_NAME: "統計に Anki の復習を含める",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "この設定をオンにした時点から、リンクされたカードで Anki で行った復習を Flashcard Studio の統計に取り込みます。復習ログのフォルダーに書き込まれ、Anki に送り返されることはありません。",
     SETTINGS_ANKI_CLOUD_RESET: "クラウド同期の追跡をリセット",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Anki が待機状態で完全同期の選択が解決済みであることを確認してから実行してください。カードや復習履歴は削除しません。",

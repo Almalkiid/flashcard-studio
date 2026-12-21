@@ -1880,6 +1880,9 @@ const es: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "Sincronización automática con AnkiWeb",
     SETTINGS_ANKI_CLOUD_DESC:
         "Sincroniza todo el perfil de Anki abierto y sus medios con AnkiWeb cada cinco minutos mientras Flashcard Studio esté en ejecución. Requiere AnkiConnect API v1. Anki gestiona las decisiones de sincronización completa.",
+    SETTINGS_ANKI_HISTORY_NAME: "Repasos de Anki en las estadísticas",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Incluye en las estadísticas de Flashcard Studio los repasos que haces en Anki de las tarjetas vinculadas, desde el momento en que activas esta opción. Se guardan en la carpeta del registro de repasos y nunca se envían de vuelta a Anki.",
     SETTINGS_ANKI_CLOUD_RESET: "Restablecer el seguimiento de la sincronización en la nube",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Solo tras comprobar que Anki está inactivo y se resolvió cualquier decisión de sincronización completa. No elimina tarjetas ni repasos.",

@@ -22,6 +22,8 @@ export interface StudioSettings {
     algorithm: SchedulerKind;
     /** Opt-in native AnkiWeb collection and media synchronization (whole profile). */
     ankiAutoCloudSync: boolean;
+    /** Bring the reviews done in Anki on linked cards into Flashcard Studio's statistics. */
+    ankiReviewHistory: boolean;
     /** Where AnkiConnect listens. */
     ankiConnectUrl: string;
     /** Name of an optional AnkiConnect API key in Obsidian secret storage. */
@@ -181,6 +183,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     aiProvider: "anthropic",
     algorithm: SchedulerKind.SM2,
     ankiAutoCloudSync: false,
+    ankiReviewHistory: false,
     ankiConnectUrl: "http://127.0.0.1:8765",
     ankiKeySecret: "",
     ankiLinkedDecks: [],

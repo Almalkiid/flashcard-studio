@@ -1846,6 +1846,9 @@ const ru: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "Автоматическая синхронизация AnkiWeb",
     SETTINGS_ANKI_CLOUD_DESC:
         "Синхронизирует весь открытый профиль Anki и медиа с AnkiWeb каждые пять минут при работающем Flashcard Studio. Требует AnkiConnect API v1. Выбор полной синхронизации обрабатывает Anki.",
+    SETTINGS_ANKI_HISTORY_NAME: "Повторения Anki в статистике",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Добавляет в статистику Flashcard Studio повторения, сделанные в Anki по связанным карточкам, с момента включения этого параметра. Они записываются в папку журнала повторений и никогда не отправляются обратно в Anki.",
     SETTINGS_ANKI_CLOUD_RESET: "Сбросить отслеживание облачной синхронизации",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Только после проверки, что Anki не занят, а выбор полной синхронизации завершён. Карточки и повторения не удаляются.",

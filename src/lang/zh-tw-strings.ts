@@ -1691,6 +1691,9 @@ const zhTw: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "自動同步 AnkiWeb",
     SETTINGS_ANKI_CLOUD_DESC:
         "Flashcard Studio 執行時每五分鐘將整個已開啟的 Anki 設定檔及媒體與 AnkiWeb 同步。需要 AnkiConnect API v1。完整同步選項由 Anki 處理。",
+    SETTINGS_ANKI_HISTORY_NAME: "在統計中包含 Anki 複習",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "從開啟此選項起，將你在 Anki 中對已連結卡片的複習計入 Flashcard Studio 的統計。它們會寫入複習記錄資料夾，絕不會再傳回 Anki。",
     SETTINGS_ANKI_CLOUD_RESET: "重設雲端同步追蹤",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "僅在確認 Anki 閒置且已處理完整同步選擇後執行。不會刪除卡片或複習記錄。",

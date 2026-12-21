@@ -1895,6 +1895,9 @@ const de: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "Automatische AnkiWeb-Synchronisierung",
     SETTINGS_ANKI_CLOUD_DESC:
         "Synchronisiert das gesamte offene Anki-Profil und Medien alle fünf Minuten mit AnkiWeb, solange Flashcard Studio läuft. Erfordert AnkiConnect API v1. Anki verwaltet die vollständige Synchronisierung.",
+    SETTINGS_ANKI_HISTORY_NAME: "Anki-Wiederholungen in der Statistik",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Übernimmt die Wiederholungen, die du in Anki an verknüpften Karten machst, ab dem Einschalten in die Statistik von Flashcard Studio. Sie werden in den Ordner des Wiederholungsprotokolls geschrieben und nie an Anki zurückgesendet.",
     SETTINGS_ANKI_CLOUD_RESET: "Cloud-Synchronisierungsstatus zurücksetzen",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Erst wenn Anki untätig und jede vollständige Synchronisierung geklärt ist. Löscht keine Karten oder Wiederholungen.",

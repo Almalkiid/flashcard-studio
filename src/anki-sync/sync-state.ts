@@ -1,5 +1,6 @@
 import type { DataAdapter } from "obsidian";
 
+import { type AnkiHistoryState, isAnkiHistoryState } from "src/anki-sync/anki-history";
 import { CloudJournal, parseCloudJournal } from "src/anki-sync/cloud-sync";
 import type { SyncAction } from "src/anki-sync/plan-sync";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
@@ -95,6 +96,11 @@ export interface SyncState {
      * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
      */
     ignored?: { guids: string[]; noteIds: number[] };
+    /**
+     * Anki reviews brought into the statistics, while "Anki reviews in statistics" is on (see `AnkiHistoryState`).
+     * Files from before have none, and the option starts from the time it is first on.
+     */
+    ankiHistory?: AnkiHistoryState;
     /**
      * Each linked Anki card's `mod` when its schedule was last written into the note, by card id, for the scheduler
      * named, and the schedule its segment had in the note then (`schedules`, see `segmentSchedule`): a card Anki has not
@@ -213,6 +219,7 @@ export class SyncStateStore {
                 Array.isArray(data.ignored.noteIds)
                     ? { ignored: data.ignored }
                     : {}),
+                ...(isAnkiHistoryState(data.ankiHistory) ? { ankiHistory: data.ankiHistory } : {}),
                 ...(typeof data.pulledCardMods === "object" &&
                 data.pulledCardMods !== null &&
                 typeof data.pulledCardMods.scheduler === "string" &&

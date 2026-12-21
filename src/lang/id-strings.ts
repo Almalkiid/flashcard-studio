@@ -1840,6 +1840,9 @@ const id: IBaseLocale = {
     SETTINGS_ANKI_CLOUD_NAME: "Sinkronisasi AnkiWeb otomatis",
     SETTINGS_ANKI_CLOUD_DESC:
         "Sinkronkan seluruh profil Anki yang terbuka beserta media ke AnkiWeb setiap lima menit saat Flashcard Studio berjalan. Memerlukan AnkiConnect API v1. Anki menangani pilihan sinkronisasi penuh.",
+    SETTINGS_ANKI_HISTORY_NAME: "Ulasan Anki dalam statistik",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Masukkan ulasan yang Anda lakukan di Anki pada kartu tertaut ke statistik Flashcard Studio, mulai saat opsi ini diaktifkan. Ulasan ditulis ke folder log ulasan dan tidak pernah dikirim kembali ke Anki.",
     SETTINGS_ANKI_CLOUD_RESET: "Setel ulang pelacakan sinkronisasi cloud",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Hanya setelah Anki dipastikan tidak sibuk dan pilihan sinkronisasi penuh selesai. Tidak menghapus kartu atau ulasan.",

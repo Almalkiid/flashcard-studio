@@ -60,6 +60,7 @@ function statusRow(ctx: SettingsContext): SettingDefinition {
                     "ankiConnectUrl",
                     "ankiLinkedDecks",
                     "ankiAutoCloudSync",
+                    "ankiReviewHistory",
                     "ankiKeySecret",
                 ],
                 show,
@@ -203,6 +204,12 @@ export function ankiSyncGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                     desc: t("SETTINGS_ANKI_CLOUD_DESC"),
                     visible: desktop,
                     control: { type: "toggle", key: "ankiAutoCloudSync" },
+                },
+                {
+                    name: t("SETTINGS_ANKI_HISTORY_NAME"),
+                    desc: t("SETTINGS_ANKI_HISTORY_DESC"),
+                    visible: desktop,
+                    control: { type: "toggle", key: "ankiReviewHistory" },
                 },
                 {
                     name: t("SETTINGS_ANKI_CLOUD_RESET"),

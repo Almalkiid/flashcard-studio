@@ -327,6 +327,12 @@ export interface SendOptions {
     indexReady?: boolean;
     /** The time now, epoch ms (default `Date.now()`), to age the waiting entries. */
     now?: number;
+    /**
+     * Called just before an answer is sent to an Anki card, and after it with whether Anki took it, so the review it
+     * makes in Anki can be told from one done in Anki (`AnkiHistoryState.windows`).
+     */
+    beforeAnswer?: (cardId: number) => void | Promise<void>;
+    afterAnswer?: (cardId: number, taken: boolean) => void | Promise<void>;
 }
 
 export interface SendResult {
@@ -565,7 +571,9 @@ export async function sendReviews(
         let refusal: string | null = null;
         if ((newest.get(cardId) ?? 0) > entry.t) result.dropped++;
         else {
+            await options.beforeAnswer?.(cardId);
             refusal = await answerCard(client, cardId, entry);
+            await options.afterAnswer?.(cardId, refusal === null);
             if (refusal === null) result.sent++;
             else result.refused.push({ device, entry, error: refusal });
         }

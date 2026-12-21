@@ -77,6 +77,8 @@
     "settings/Anki sync/Anki profile | render setDesc | Cards sync with the Anki profile \"User 1\".",
     "settings/Anki sync/Anki profile | render setDesc | Cards sync with the Anki profile \"User 2\".",
     "settings/Anki sync/Anki profile | render setDesc | Not linked yet. The first sync links the profile open in Anki.",
+    "settings/Anki sync/Anki reviews in statistics | desc | Bring the reviews you do in Anki on linked cards into Flashcard Studio's statistics, from the time you turn this on. They are written to the review log folder and never sent back to Anki.",
+    "settings/Anki sync/Anki reviews in statistics | name | Anki reviews in statistics",
     "settings/Anki sync/Anki sync runs on the desktop app | name | Anki sync runs on the desktop app",
     "settings/Anki sync/AnkiConnect API key | desc | Select an optional secret stored in Obsidian. Use HTTPS for a remote connection; never expose an unauthenticated AnkiConnect server to the internet.",
     "settings/Anki sync/AnkiConnect API key | name | AnkiConnect API key",

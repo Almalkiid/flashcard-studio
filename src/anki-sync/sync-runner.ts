@@ -6,6 +6,7 @@ import {
     checkConnection,
     ConnectionStatus,
 } from "src/anki-sync/anki-connect";
+import { ankiReviewsSince, emptyAnkiHistory } from "src/anki-sync/anki-history";
 import {
     AnkiApplyOptions,
     ankiMediaFetcher,
@@ -64,6 +65,7 @@ import { StudioSettings } from "src/data/settings-model";
 import { ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost, startsWithTagLine, vaultFlashcardTags } from "src/import-export/anki-importer";
+import { writeImportedReviews } from "src/import-export/anki-progress";
 import { DeckMap, isUnder, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
 import { byText, deckKey, keyOf } from "src/import-export/deck-map-paths";
 import {
@@ -142,6 +144,8 @@ export interface SyncReport {
     errors: string[];
     /** Why local sync is waiting for the native AnkiWeb operation. */
     cloudWaiting?: string;
+    /** Anki reviews brought into the statistics this pass ("Anki reviews in statistics"). */
+    reviewsImported?: number;
 }
 
 /** What the runner needs from the plugin; tests pass in-memory ones. */
@@ -1682,33 +1686,57 @@ export class SyncRunner {
                 for (const { cardId } of card.segments) if (cardId) cardIds[cardId] = card.guid;
         // Anki's schedule, suspend and flag are pulled for the cards whose `id=` token is their own
         const linked = withoutSharedIds(allLinked);
-        const sent = await sendReviews(
-            client,
-            await this.host.reviewLog().readAllWithDevice(),
-            allLinked,
-            {
-                lastSentReviewT: state.lastSentReviewT,
-                refusedReviews: (state.refusedReviews ??= []),
-                cardIds,
-                skipIds: new Set([
-                    ...report.notSyncedCards.flatMap((card) => card.cardIds ?? []),
-                    ...report.ignoredCards.flatMap((card) =>
-                        card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])),
-                    ),
-                ]),
-                cards,
-                links: state.links,
-                indexReady: this.host.indexReady(),
-                onSent: async (device, t) => {
-                    state.lastSentReviewT[device] = t;
-                    await save();
-                },
+        const reviewLog = await this.host.reviewLog().readAllWithDevice();
+        // Anki reviews brought into the statistics: started the first time the option is on
+        if (settings.ankiReviewHistory) state.ankiHistory ??= emptyAnkiHistory(Date.now());
+        const history = settings.ankiReviewHistory ? state.ankiHistory : undefined;
+        const sent = await sendReviews(client, reviewLog, allLinked, {
+            beforeAnswer: async (cardId) => {
+                if (history === undefined) return;
+                history.windows.push({ card: cardId, from: Date.now() });
+                await save();
             },
-        );
+            afterAnswer: (cardId, taken) => {
+                if (history === undefined || taken) return;
+                // Refused: no review was made in Anki
+                const index = history.windows.findLastIndex((w) => w.card === cardId);
+                if (index >= 0) history.windows.splice(index, 1);
+            },
+            lastSentReviewT: state.lastSentReviewT,
+            refusedReviews: (state.refusedReviews ??= []),
+            cardIds,
+            skipIds: new Set([
+                ...report.notSyncedCards.flatMap((card) => card.cardIds ?? []),
+                ...report.ignoredCards.flatMap((card) =>
+                    card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])),
+                ),
+            ]),
+            cards,
+            links: state.links,
+            indexReady: this.host.indexReady(),
+            onSent: async (device, t) => {
+                state.lastSentReviewT[device] = t;
+                await save();
+            },
+        });
         for (const [id, guid] of Object.entries(cardIds))
             if (!state.links[guid]) delete cardIds[id];
         await save(); // the retried entries given up (card no longer linked) leave the list
         report.reviewsSent = sent.sent;
+        if (history !== undefined) {
+            const { entries, next } = await ankiReviewsSince(
+                client,
+                linked,
+                history,
+                reviewLog,
+                settings.flashcardTags,
+            );
+            // The log first: a stop before the state is saved writes the same entries again, which the log skips
+            await writeImportedReviews(this.host.vault, settings.reviewLogFolder, entries);
+            state.ankiHistory = next;
+            await save();
+            report.reviewsImported = entries.length;
+        }
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
         if (sent.expired > 0)
             report.errors.push(

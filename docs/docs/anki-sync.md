@@ -38,6 +38,18 @@ Another program on your computer may already use port 8765. Then the status says
 address**: give AnkiConnect a free port in its config, restart Anki, and enter the same address here (for example
 `http://127.0.0.1:8766`).
 
+### Anki reviews in statistics
+
+Turn on **Anki reviews in statistics** to count the reviews you do in Anki, on any device, in Flashcard Studio's
+statistics. It is off by default.
+
+- Each sync reads the review history of the linked cards in Anki and writes the reviews that are new since the last
+  sync to the review log folder, in a monthly `anki-import` log. Statistics read it with your other logs.
+- Only reviews made after you first turned the option on are brought in, and only for cards with their own `id=`.
+- Answers you gave in Flashcard Studio and that the sync sent to Anki are already in your review log, so the review
+  each one makes in Anki is not brought in again. Manual resets and reschedules in Anki are not counted.
+- Reviews brought in are never sent back to Anki. A review written twice (after a stop halfway) is only kept once.
+
 ### Optional automatic AnkiWeb sync
 
 With a current AnkiConnect implementation supporting [API v1's native collection sync](https://github.com/JSchoreels/anki-connect/blob/main/API_V1.md),
@@ -168,7 +180,8 @@ moves it would make and asks first.
 - **No direct AnkiWeb protocol implementation.** The path is Obsidian, AnkiConnect/Anki, then AnkiWeb. Automatic AnkiWeb sync is optional and requires the API v1 operation support described above.
 - **Desktop only.** The sync runs in the Obsidian desktop app. Reviews you do in Flashcard Studio on your phone are
   kept, and are sent to Anki the next time the desktop syncs. The resulting schedules of reviews you do in the Anki phone app reach Obsidian
-  after Anki desktop has synced with AnkiWeb; the individual review events do not.
+  after Anki desktop has synced with AnkiWeb; the individual review events reach Flashcard Studio's statistics only
+  with **Anki reviews in statistics** on (see below).
 - **Image occlusion and image cloze cards are not synced.** They stay in Obsidian and are listed under **Not synced**.
 - **Cards in an Anki filtered deck keep their due date.** While a card is in a custom study session, its date in Obsidian
   stays as it is. It is updated once the card is back in its own deck.
@@ -188,5 +201,5 @@ moves it would make and asks first.
   card's `id=` token, so while two cards share it, it isn't known which one was answered. Those answers wait, and once
   the ids differ they are dropped with one line in the sync result; the review log in Obsidian keeps them. Delete the
   `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its later answers go to the original.
-- **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
-  stays in Anki.
+- **Reviews done in Anki reach Flashcard Studio's statistics only with Anki reviews in statistics on.** Their due
+  dates always come back.

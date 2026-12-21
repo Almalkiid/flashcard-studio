@@ -1572,6 +1572,9 @@ const en = {
     SETTINGS_ANKI_CLOUD_NAME: "Automatic AnkiWeb sync",
     SETTINGS_ANKI_CLOUD_DESC:
         "Sync the entire open Anki profile and media with AnkiWeb every five minutes while Flashcard Studio is running. Requires AnkiConnect API v1. Anki handles any full-sync choice.",
+    SETTINGS_ANKI_HISTORY_NAME: "Anki reviews in statistics",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Bring the reviews you do in Anki on linked cards into Flashcard Studio's statistics, from the time you turn this on. They are written to the review log folder and never sent back to Anki.",
     SETTINGS_ANKI_CLOUD_RESET: "Reset cloud sync tracking",
     SETTINGS_ANKI_CLOUD_RESET_DESC:
         "Only after checking that Anki is idle and any full-sync choice is resolved. This does not delete cards or reviews.",

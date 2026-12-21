@@ -146,6 +146,7 @@ describe("Anki sync settings", () => {
             "AnkiConnect address",
             "AnkiConnect API key",
             "Automatic AnkiWeb sync",
+            "Anki reviews in statistics",
             "Reset cloud sync tracking",
             "Status",
             "Anki profile",
@@ -156,6 +157,7 @@ describe("Anki sync settings", () => {
             "ankiConnectUrl",
             "ankiKeySecret",
             "ankiLinkedDecks",
+            "ankiReviewHistory",
             "ankiSyncEnabled",
         ]);
     });
@@ -299,6 +301,7 @@ describe("Anki sync settings", () => {
             "ankiConnectUrl",
             "ankiKeySecret",
             "ankiLinkedDecks",
+            "ankiReviewHistory",
             "ankiSyncEnabled",
         ]);
 
