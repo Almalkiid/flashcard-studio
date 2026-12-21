@@ -311,6 +311,7 @@ export class AnkiSyncPanel extends Modal {
                     reviews: report.reviewsSent,
                 }),
             });
+        if (report?.cloudWaiting) summary.createDiv({ text: report.cloudWaiting });
         const syncButton = summary.createEl("button", {
             cls: "fs-anki-sync-now mod-cta",
             text: t("ANKI_PANEL_SYNC_NOW"),

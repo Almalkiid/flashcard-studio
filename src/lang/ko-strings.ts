@@ -1794,6 +1794,16 @@ const ko: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "${cards}의 하루 복습은 1회 미만입니다.",
     SETTINGS_WORKLOAD_ONE: "${cards}의 하루 복습은 약 1회입니다.",
     SETTINGS_WORKLOAD_MANY: "${cards}의 하루 복습은 약 ${count}회입니다.",
+    ANKI_STATUS_CLOUD_PENDING: "AnkiWeb 동기화 대기 중. 클릭하여 자세히 보기.",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect API 키",
+    SETTINGS_ANKI_KEY_DESC:
+        "Obsidian에 저장된 선택적 비밀을 선택하세요. 원격 연결은 HTTPS를 사용하고 인증되지 않은 서버를 인터넷에 노출하지 마세요.",
+    SETTINGS_ANKI_CLOUD_NAME: "자동 AnkiWeb 동기화",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Flashcard Studio가 실행되는 동안 열린 Anki 프로필 전체와 미디어를 5분마다 AnkiWeb과 동기화합니다. AnkiConnect API v1이 필요합니다. 전체 동기화 선택은 Anki가 처리합니다.",
+    SETTINGS_ANKI_CLOUD_RESET: "클라우드 동기화 추적 초기화",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Anki가 유휴 상태이고 전체 동기화 선택이 완료된 후에만 사용하세요. 카드나 복습 기록을 삭제하지 않습니다.",
 };
 
 export default ko;

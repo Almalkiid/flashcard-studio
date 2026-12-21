@@ -27,6 +27,7 @@ import {
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
 import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
+import { cloudBeforeLocal, resetCloudTracking } from "src/anki-sync/cloud-sync";
 import { ensureNoteTypes, kindOfNote } from "src/anki-sync/note-types";
 import {
     AnkiNoteView,
@@ -101,6 +102,7 @@ export const PULL_TARGET_FOLDER = "Flashcards/Imported";
 export type RunnerStatus =
     | "syncing"
     | "synced"
+    | "cloud-pending"
     | "error"
     | "paused-profile"
     | "no-profile"
@@ -138,6 +140,8 @@ export interface SyncReport {
     /** Cards the user unlinked in the panel: left out of the sync until "Sync again" (`syncAgain`). */
     ignoredCards: LinkedCard[];
     errors: string[];
+    /** Why local sync is waiting for the native AnkiWeb operation. */
+    cloudWaiting?: string;
 }
 
 /** What the runner needs from the plugin; tests pass in-memory ones. */
@@ -176,7 +180,10 @@ export interface SyncRunnerHost {
     lock?: SyncLock;
     client: AnkiConnect;
     settings(): StudioSettings;
-    store: Pick<SyncStateStore, "load" | "save" | "linkedProfile" | "setLinkedProfile">;
+    store: Pick<
+        SyncStateStore,
+        "load" | "save" | "linkedProfile" | "setLinkedProfile" | "loadCloud" | "saveCloud"
+    >;
     vault: ImportHost & ExportMediaHost & FactsVault;
     /** The deck tree, up to date with the notes in the vault. */
     deckRoot(): Promise<Deck>;
@@ -706,7 +713,10 @@ export class SyncRunner {
     }
 
     /** Loads the state of the linked profile open in Anki, lets `change` change it, and saves it whatever happens. */
-    private async withLinkedState(change: (state: SyncState) => Promise<void>): Promise<void> {
+    private async withLinkedState(
+        change: (state: SyncState) => Promise<void>,
+        recovery = false,
+    ): Promise<void> {
         const { client, store } = this.host;
         const connection = await checkConnection(client);
         if (connection.status !== "connected")
@@ -723,12 +733,32 @@ export class SyncRunner {
             throw new Error(
                 `Anki has the profile "${profile}" open; this vault syncs with "${linkedProfile ?? ""}"`,
             );
+        const cloud = await store.loadCloud(profile);
+        if (
+            !recovery &&
+            (cloud?.pending ||
+                cloud?.refreshRequired ||
+                (cloud && cloud.endpoint !== client.endpoint))
+        )
+            throw new Error(
+                "Complete AnkiWeb sync and refresh the local sync report before resolving cards.",
+            );
         const state = await store.load(profile);
         try {
             await change(state);
         } finally {
             await store.save(state);
         }
+    }
+
+    /** Called only after the user confirms that Anki itself is idle. */
+    recoverCloudSync(): Promise<void> {
+        return this.exclusive(() =>
+            this.withLinkedState(
+                (state) => resetCloudTracking(this.host.client, this.host.store, state.profile),
+                true,
+            ),
+        );
     }
 
     private async resolveNow(
@@ -1312,6 +1342,24 @@ export class SyncRunner {
         const linkedProfile = await store.linkedProfile();
         if (linkedProfile === null) await store.setLinkedProfile(profile);
         else if (linkedProfile !== profile) return "paused-profile";
+        const cloud = await cloudBeforeLocal(
+            client,
+            store,
+            profile,
+            settings.ankiAutoCloudSync && settings.ankiLinkedDecks.length > 0,
+        );
+        if (cloud.waiting) {
+            report.cloudWaiting = cloud.waiting;
+            return "cloud-pending";
+        }
+        if (cloud.journal?.refreshRequired) {
+            this.noteTypesReady = false;
+            this.converted.clear();
+            this.filtered = null;
+            this.matchNotes = null;
+            this.matches = null;
+            this.guidDecks = null;
+        }
         if (!this.noteTypesReady) {
             await ensureNoteTypes(client);
             this.noteTypesReady = true;
@@ -1323,6 +1371,13 @@ export class SyncRunner {
         // it writes nothing
         const unchanged = (now: SyncState): string => JSON.stringify({ ...now, lastSyncAt: 0 });
         const loaded = unchanged(state);
+        if (cloud.journal?.refreshRequired) {
+            for (const link of Object.values(state.links)) link.recheck = true;
+            if (state.pulledCardMods) {
+                state.pulledCardMods.mods = {};
+                state.pulledCardMods.schedules = {};
+            }
+        }
         const ignoredGuids = new Set(state.ignored?.guids ?? []);
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
         const { ankiOptions: conversion, notesOptions } = this.options(settings);
@@ -1769,6 +1824,10 @@ export class SyncRunner {
 
         if (unchanged(state) !== loaded) state.lastSyncAt = Date.now();
         await save();
+        if (cloud.journal?.refreshRequired) {
+            cloud.journal.refreshRequired = false;
+            await store.saveCloud(profile, cloud.journal);
+        }
         return "synced";
     }
 }

@@ -68,6 +68,8 @@ export const EFFECTS_BY_KEY: Partial<Record<StoredKey, Effect[]>> = {
     flashcardEasyText: ["hotkeys"],
     hideScheduleCommentsWhileEditing: ["editorExtensions"],
     initiallyExpandAllSubdecksInTree: ["deckFolding"],
+    ankiAutoCloudSync: ["ankiSync"],
+    ankiKeySecret: ["ankiSync"],
     ankiSyncEnabled: ["ankiSync"],
     ankiConnectUrl: ["ankiSync"],
     ankiLinkedDecks: ["ankiSync"],
@@ -109,6 +111,8 @@ const RELOAD_KEYS: readonly StoredKey[] = [
     "showParserDebugMessages",
     "useCustomHotkeys",
     "hideScheduleCommentsWhileEditing",
+    "ankiAutoCloudSync",
+    "ankiKeySecret",
     "ankiSyncEnabled",
     "ankiConnectUrl",
 ];

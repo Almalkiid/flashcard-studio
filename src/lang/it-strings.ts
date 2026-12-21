@@ -1870,6 +1870,16 @@ const it: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "Meno di 1 ripasso al giorno per le tue ${cards}.",
     SETTINGS_WORKLOAD_ONE: "Circa 1 ripasso al giorno per le tue ${cards}.",
     SETTINGS_WORKLOAD_MANY: "Circa ${count} ripassi al giorno per le tue ${cards}.",
+    ANKI_STATUS_CLOUD_PENDING: "In attesa della sincronizzazione AnkiWeb. Fai clic per i dettagli.",
+    SETTINGS_ANKI_KEY_NAME: "Chiave API di AnkiConnect",
+    SETTINGS_ANKI_KEY_DESC:
+        "Seleziona un segreto facoltativo salvato in Obsidian. Usa HTTPS per le connessioni remote; non esporre server senza autenticazione a Internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Sincronizzazione automatica con AnkiWeb",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Sincronizza l’intero profilo Anki aperto e i media con AnkiWeb ogni cinque minuti mentre Flashcard Studio è in esecuzione. Richiede AnkiConnect API v1. Anki gestisce le scelte di sincronizzazione completa.",
+    SETTINGS_ANKI_CLOUD_RESET: "Reimposta il monitoraggio della sincronizzazione cloud",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Solo dopo aver verificato che Anki sia inattivo e che ogni scelta di sincronizzazione completa sia risolta. Non elimina carte o ripassi.",
 };
 
 export default it;

@@ -1253,6 +1253,7 @@ const en = {
     ANKI_SYNC_OFF: "Anki sync is off. Turn it on in the settings, under Anki sync.",
     ANKI_STATUS_CONNECTED: "Connected",
     ANKI_STATUS_SYNCED: "Synced with Anki",
+    ANKI_STATUS_CLOUD_PENDING: "Waiting for AnkiWeb sync. Click for details.",
     ANKI_STATUS_SYNCING: "Syncing with Anki…",
     ANKI_STATUS_NOT_RUNNING: "Anki not open. Open Anki on this computer.",
     ANKI_STATUS_NOT_ANKICONNECT:
@@ -1565,6 +1566,15 @@ const en = {
     SETTINGS_ANKI_SYNC_NAME: "Sync with Anki",
     SETTINGS_ANKI_SYNC_DESC:
         "Keeps the cards of the ticked decks the same in Anki, both ways, while Anki is open with the AnkiConnect add-on.",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect API key",
+    SETTINGS_ANKI_KEY_DESC:
+        "Select an optional secret stored in Obsidian. Use HTTPS for a remote connection; never expose an unauthenticated AnkiConnect server to the internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Automatic AnkiWeb sync",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Sync the entire open Anki profile and media with AnkiWeb every five minutes while Flashcard Studio is running. Requires AnkiConnect API v1. Anki handles any full-sync choice.",
+    SETTINGS_ANKI_CLOUD_RESET: "Reset cloud sync tracking",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Only after checking that Anki is idle and any full-sync choice is resolved. This does not delete cards or reviews.",
     SETTINGS_ANKI_ADDRESS_NAME: "AnkiConnect address",
     SETTINGS_ANKI_ADDRESS_DESC:
         "Where AnkiConnect listens. Change it only if you changed it in AnkiConnect.",

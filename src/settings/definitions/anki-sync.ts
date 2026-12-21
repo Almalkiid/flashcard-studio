@@ -1,4 +1,10 @@
-import { Notice, Platform, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
+import {
+    Notice,
+    Platform,
+    SecretComponent,
+    type SettingDefinition,
+    type SettingDefinitionItem,
+} from "obsidian";
 
 import { DEFAULT_SETTINGS } from "src/data/settings-model";
 import { linkedAnkiDeckNames, linkedDeckClash } from "src/import-export/export-collector";
@@ -49,7 +55,13 @@ function statusRow(ctx: SettingsContext): SettingDefinition {
             // The sync starts again with a new runner when the switch, the address or the decks change (the effects
             // run before the watchers, so the new runner is there by then)
             const unwatch = ctx.watch(
-                ["ankiSyncEnabled", "ankiConnectUrl", "ankiLinkedDecks"],
+                [
+                    "ankiSyncEnabled",
+                    "ankiConnectUrl",
+                    "ankiLinkedDecks",
+                    "ankiAutoCloudSync",
+                    "ankiKeySecret",
+                ],
                 show,
             );
             return () => {
@@ -169,6 +181,48 @@ export function ankiSyncGroup(ctx: SettingsContext): SettingDefinitionItem[] {
                         key: "ankiConnectUrl",
                         placeholder: DEFAULT_SETTINGS.ankiConnectUrl,
                         validate: urlError,
+                    },
+                },
+                bindKeys(["ankiKeySecret"], {
+                    name: t("SETTINGS_ANKI_KEY_NAME"),
+                    desc: t("SETTINGS_ANKI_KEY_DESC"),
+                    visible: desktop,
+                    render: (setting) => {
+                        setting.addComponent((el) =>
+                            new SecretComponent(ctx.app, el)
+                                .setValue(ctx.settings.ankiKeySecret)
+                                .onChange(async (value) => {
+                                    ctx.settings.ankiKeySecret = value;
+                                    await ctx.commit(["ankiKeySecret"]);
+                                }),
+                        );
+                    },
+                }),
+                {
+                    name: t("SETTINGS_ANKI_CLOUD_NAME"),
+                    desc: t("SETTINGS_ANKI_CLOUD_DESC"),
+                    visible: desktop,
+                    control: { type: "toggle", key: "ankiAutoCloudSync" },
+                },
+                {
+                    name: t("SETTINGS_ANKI_CLOUD_RESET"),
+                    desc: t("SETTINGS_ANKI_CLOUD_RESET_DESC"),
+                    visible: desktop,
+                    render: (setting) => {
+                        setting.addButton((button) =>
+                            button.setButtonText(t("SETTINGS_ANKI_CLOUD_RESET")).onClick(() =>
+                                ctx.confirm(
+                                    t("SETTINGS_ANKI_CLOUD_RESET"),
+                                    t("SETTINGS_ANKI_CLOUD_RESET_DESC"),
+                                    async () => {
+                                        const runner = ctx.plugin.ankiSyncRunner;
+                                        if (runner === null) throw new Error(t("ANKI_SYNC_OFF"));
+                                        await runner.recoverCloudSync();
+                                        await runner.syncNow();
+                                    },
+                                ),
+                            ),
+                        );
                     },
                 },
                 statusRow(ctx),

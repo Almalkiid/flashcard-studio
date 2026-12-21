@@ -20,8 +20,12 @@ export interface StudioSettings {
     aiModel: string;
     aiProvider: AiProviderId;
     algorithm: SchedulerKind;
+    /** Opt-in native AnkiWeb collection and media synchronization (whole profile). */
+    ankiAutoCloudSync: boolean;
     /** Where AnkiConnect listens. */
     ankiConnectUrl: string;
+    /** Name of an optional AnkiConnect API key in Obsidian secret storage. */
+    ankiKeySecret: string;
     /** Flashcard Studio deck paths kept in sync with Anki. */
     ankiLinkedDecks: string[];
     /** Two-way sync with a running Anki (desktop only). */
@@ -176,7 +180,9 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     aiModel: "claude-sonnet-5-5",
     aiProvider: "anthropic",
     algorithm: SchedulerKind.SM2,
+    ankiAutoCloudSync: false,
     ankiConnectUrl: "http://127.0.0.1:8765",
+    ankiKeySecret: "",
     ankiLinkedDecks: [],
     ankiSyncEnabled: false,
     answerKeys: "original",

@@ -1,5 +1,6 @@
 import type { DataAdapter } from "obsidian";
 
+import { CloudJournal, parseCloudJournal } from "src/anki-sync/cloud-sync";
 import type { SyncAction } from "src/anki-sync/plan-sync";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { sanitizeFileName } from "src/import-export/deck-note";
@@ -224,6 +225,23 @@ export class SyncStateStore {
             await this.adapter.write(`${path}.bak`, text);
             return emptyState(profile);
         }
+    }
+
+    /** The cloud intent is separate from the disposable local link cache. Read the original
+     * first, or the temporary file after an interrupted rename. Invalid data fails closed. */
+    async loadCloud(profile: string): Promise<CloudJournal | null> {
+        const path = `${this.path(profile)}.cloud`;
+        const source = (await this.adapter.exists(path)) ? path : `${path}.tmp`;
+        if (!(await this.adapter.exists(source))) return null;
+        return parseCloudJournal(await this.adapter.read(source));
+    }
+
+    async saveCloud(profile: string, journal: CloudJournal): Promise<void> {
+        const path = `${this.path(profile)}.cloud`;
+        const temp = `${path}.tmp`;
+        await this.adapter.write(temp, JSON.stringify(journal));
+        if (await this.adapter.exists(path)) await this.adapter.remove(path);
+        await this.adapter.rename(temp, path);
     }
 
     private profilePath(): string {

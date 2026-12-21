@@ -43,6 +43,8 @@ test.each([
     ["flashcardGoodText", ["setHotkeys:false"]],
     ["hideScheduleCommentsWhileEditing", ["setScheduleCommentHiding:true"]],
     ["initiallyExpandAllSubdecksInTree", ["forgetDeckFolding"]],
+    ["ankiAutoCloudSync", ["restartAnkiSync"]],
+    ["ankiKeySecret", ["restartAnkiSync"]],
     ["ankiSyncEnabled", ["restartAnkiSync"]],
     ["ankiConnectUrl", ["restartAnkiSync"]],
     ["ankiLinkedDecks", ["restartAnkiSync"]],

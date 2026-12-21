@@ -1833,6 +1833,16 @@ const id: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "Kurang dari 1 ulasan per hari untuk ${cards} Anda.",
     SETTINGS_WORKLOAD_ONE: "Sekitar 1 ulasan per hari untuk ${cards} Anda.",
     SETTINGS_WORKLOAD_MANY: "Sekitar ${count} ulasan per hari untuk ${cards} Anda.",
+    ANKI_STATUS_CLOUD_PENDING: "Menunggu sinkronisasi AnkiWeb. Klik untuk detail.",
+    SETTINGS_ANKI_KEY_NAME: "Kunci API AnkiConnect",
+    SETTINGS_ANKI_KEY_DESC:
+        "Pilih rahasia opsional yang disimpan di Obsidian. Gunakan HTTPS untuk koneksi jarak jauh; jangan membuka server tanpa autentikasi ke internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Sinkronisasi AnkiWeb otomatis",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Sinkronkan seluruh profil Anki yang terbuka beserta media ke AnkiWeb setiap lima menit saat Flashcard Studio berjalan. Memerlukan AnkiConnect API v1. Anki menangani pilihan sinkronisasi penuh.",
+    SETTINGS_ANKI_CLOUD_RESET: "Setel ulang pelacakan sinkronisasi cloud",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Hanya setelah Anki dipastikan tidak sibuk dan pilihan sinkronisasi penuh selesai. Tidak menghapus kartu atau ulasan.",
 };
 
 export default id;

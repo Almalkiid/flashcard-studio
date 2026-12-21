@@ -1831,6 +1831,16 @@ const ja: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "${cards}で、1日の復習は1回未満です。",
     SETTINGS_WORKLOAD_ONE: "${cards}で、1日の復習は約1回です。",
     SETTINGS_WORKLOAD_MANY: "${cards}で、1日の復習は約${count}回です。",
+    ANKI_STATUS_CLOUD_PENDING: "AnkiWeb の同期を待機中。クリックして詳細を表示。",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect API キー",
+    SETTINGS_ANKI_KEY_DESC:
+        "Obsidian に保存したシークレットを任意で選択します。リモート接続は HTTPS を使用し、認証のないサーバーをインターネットに公開しないでください。",
+    SETTINGS_ANKI_CLOUD_NAME: "AnkiWeb 自動同期",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Flashcard Studio の実行中、開いている Anki プロファイル全体とメディアを5分ごとに AnkiWeb と同期します。AnkiConnect API v1 が必要です。完全同期の選択は Anki が処理します。",
+    SETTINGS_ANKI_CLOUD_RESET: "クラウド同期の追跡をリセット",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Anki が待機状態で完全同期の選択が解決済みであることを確認してから実行してください。カードや復習履歴は削除しません。",
 };
 
 export default ja;

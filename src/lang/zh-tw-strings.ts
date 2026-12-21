@@ -1684,6 +1684,16 @@ const zhTw: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "${cards}，平均每天複習不到 1 次。",
     SETTINGS_WORKLOAD_ONE: "${cards}，平均每天約複習 1 次。",
     SETTINGS_WORKLOAD_MANY: "${cards}，平均每天約複習 ${count} 次。",
+    ANKI_STATUS_CLOUD_PENDING: "正在等待 AnkiWeb 同步。點選查看詳情。",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect API 金鑰",
+    SETTINGS_ANKI_KEY_DESC:
+        "選擇儲存在 Obsidian 中的選用密鑰。遠端連線請使用 HTTPS，不要將未經驗證的伺服器公開到網際網路。",
+    SETTINGS_ANKI_CLOUD_NAME: "自動同步 AnkiWeb",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Flashcard Studio 執行時每五分鐘將整個已開啟的 Anki 設定檔及媒體與 AnkiWeb 同步。需要 AnkiConnect API v1。完整同步選項由 Anki 處理。",
+    SETTINGS_ANKI_CLOUD_RESET: "重設雲端同步追蹤",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "僅在確認 Anki 閒置且已處理完整同步選擇後執行。不會刪除卡片或複習記錄。",
 };
 
 export default zhTw;

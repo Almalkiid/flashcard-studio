@@ -243,6 +243,34 @@ describe("sendReviews", () => {
         expect(fake.calls.filter((c) => c.action === "answerCards")).toHaveLength(2);
     });
 
+    test("a lost RPC answer response cannot trigger a duplicate legacy answer", async () => {
+        const fake = ankiForBasic();
+        fake.nowMs = 9000;
+        const { linked } = await linkedBasic(fake);
+        const client = new AnkiConnect("http://fake", async (p) => {
+            const response = await fake.request(p);
+            if (
+                p.url.endsWith("/api/v1") &&
+                (JSON.parse(p.body) as { method?: string }).method === "scheduling.answer"
+            )
+                return { status: 502, text: "Lost upstream response" };
+            return response;
+        });
+        const reviews = [entry(1000, "aaa111")];
+        await expect(
+            sendReviews(client, reviews, linked, { lastSentReviewT: {} }),
+        ).rejects.toThrow();
+        expect(fake.answers).toHaveLength(1);
+        expect(client.rpcMissing).toBe(false);
+        expect(fake.calls.filter((c) => c.action === "answerCards")).toHaveLength(0);
+        // On the next pass the already recorded Anki review is seen before any answer is sent.
+        expect(await sendReviews(client, reviews, linked, { lastSentReviewT: {} })).toMatchObject({
+            sent: 0,
+            dropped: 1,
+        });
+        expect(fake.answers).toHaveLength(1);
+    });
+
     test("skips manual entries (rating 0), entries already sent, and cards that are not linked", async () => {
         const fake = ankiForBasic();
         const { client, linked } = await linkedBasic(fake);

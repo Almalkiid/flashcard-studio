@@ -144,12 +144,17 @@ describe("Anki sync settings", () => {
         expect(shown(items)).toEqual([
             "Sync with Anki",
             "AnkiConnect address",
+            "AnkiConnect API key",
+            "Automatic AnkiWeb sync",
+            "Reset cloud sync tracking",
             "Status",
             "Anki profile",
             "Decks to sync",
         ]);
         expect([...coveredKeys(items)].sort()).toEqual([
+            "ankiAutoCloudSync",
             "ankiConnectUrl",
+            "ankiKeySecret",
             "ankiLinkedDecks",
             "ankiSyncEnabled",
         ]);
@@ -274,7 +279,13 @@ describe("Anki sync settings", () => {
         const { setting } = fakeSetting();
         render(row(items, "Status"), setting);
         const [keys, refresh] = mocks.watch.mock.calls[0];
-        expect([...keys].sort()).toEqual(["ankiConnectUrl", "ankiLinkedDecks", "ankiSyncEnabled"]);
+        expect([...keys].sort()).toEqual([
+            "ankiAutoCloudSync",
+            "ankiConnectUrl",
+            "ankiKeySecret",
+            "ankiLinkedDecks",
+            "ankiSyncEnabled",
+        ]);
 
         // Ticking a deck restarts the sync with a new runner before the watchers run
         const second = fakeRunner("syncing");

@@ -228,10 +228,19 @@ async function answerCard(
     entry: ReviewLogEntry,
 ): Promise<string | null> {
     if (!client.rpcMissing) {
+        let answerSubmitted = false;
         try {
             const { stateToken } = await client.rpc<{ stateToken: string }>("scheduling.predict", {
                 cardId: String(cardId),
             });
+            if (typeof stateToken !== "string" || !stateToken)
+                throw new AnkiConnectError(
+                    "Anki returned no scheduling prediction token",
+                    "protocol",
+                );
+            // A missing/malformed reply after a mutating answer can mean Anki already recorded it.
+            // Only probe/fallback during the read-only prediction; never send a second answer here.
+            answerSubmitted = true;
             await client.rpc("scheduling.answer", {
                 cardId: String(cardId),
                 rating: RATINGS[entry.r - 1],
@@ -240,7 +249,7 @@ async function answerCard(
             });
             return null;
         } catch (error) {
-            if (error instanceof AnkiRpcMissingError) client.rpcMissing = true;
+            if (error instanceof AnkiRpcMissingError && !answerSubmitted) client.rpcMissing = true;
             else if (
                 error instanceof AnkiConnectError &&
                 error.type !== undefined &&

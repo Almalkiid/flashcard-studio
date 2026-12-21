@@ -87,3 +87,50 @@ describe("AnkiConnect", () => {
         expect(JSON.parse(seen[0])).toMatchObject({ action: "multi", version: 6 });
     });
 });
+
+describe("authenticated AnkiConnect endpoint", () => {
+    test("a secret is sent only in the legacy envelope or RPC Authorization header", async () => {
+        const request = jest.fn(async () => ({
+            status: 200,
+            text: '{"result":6,"error":null,"jsonrpc":"2.0"}',
+        }));
+        const client = new AnkiConnect("https://anki.example", request, () => "secret");
+        await client.call("version");
+        await client.rpc("collection.get");
+        const [legacy, rpc] = request.mock.calls as unknown as [
+            { body: string }[],
+            { body: string; headers: Record<string, string> }[],
+        ];
+        expect(JSON.parse(legacy[0].body)).toMatchObject({ key: "secret" });
+        expect(rpc[0].body).not.toContain("secret");
+        expect(rpc[0].headers.Authorization).toBe("Bearer secret");
+    });
+
+    test.each([
+        "http://anki.example",
+        "https://user:password@anki.example",
+        "https://anki.example?token=abc",
+    ])("rejects insecure or ambiguous endpoint %s before sending", async (url) => {
+        const request = jest.fn();
+        const client = new AnkiConnect(url, request, () => "secret");
+        await expect(client.call("version")).rejects.toThrow();
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("a configured missing secret cannot silently become an unauthenticated request", async () => {
+        const request = jest.fn();
+        await expect(new AnkiConnect(URL, request, () => "").call("version")).rejects.toThrow(
+            /missing/,
+        );
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("credential reflected in server error is redacted", async () => {
+        const client = new AnkiConnect(
+            URL,
+            async () => ({ status: 200, text: '{"result":null,"error":"rejected secret"}' }),
+            () => "secret",
+        );
+        await expect(client.call("version")).rejects.toThrow("rejected [redacted]");
+    });
+});

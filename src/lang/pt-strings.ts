@@ -1855,6 +1855,16 @@ const pt: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "Menos de 1 revisão por dia para seus ${cards}.",
     SETTINGS_WORKLOAD_ONE: "Cerca de 1 revisão por dia para seus ${cards}.",
     SETTINGS_WORKLOAD_MANY: "Cerca de ${count} revisões por dia para seus ${cards}.",
+    ANKI_STATUS_CLOUD_PENDING: "A aguardar a sincronização com AnkiWeb. Clique para ver detalhes.",
+    SETTINGS_ANKI_KEY_NAME: "Chave API do AnkiConnect",
+    SETTINGS_ANKI_KEY_DESC:
+        "Escolha um segredo opcional guardado no Obsidian. Use HTTPS para ligações remotas; não exponha servidores sem autenticação à Internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Sincronização automática com AnkiWeb",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Sincroniza todo o perfil Anki aberto e os ficheiros multimédia com AnkiWeb a cada cinco minutos enquanto o Flashcard Studio está em execução. Requer AnkiConnect API v1. O Anki gere as escolhas de sincronização completa.",
+    SETTINGS_ANKI_CLOUD_RESET: "Repor o acompanhamento da sincronização na nuvem",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Só depois de confirmar que o Anki está inativo e qualquer escolha de sincronização completa foi resolvida. Não elimina cartões nem revisões.",
 };
 
 export default pt;

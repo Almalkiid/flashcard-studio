@@ -1823,6 +1823,16 @@ const vi: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "Ít hơn 1 lượt ôn tập mỗi ngày cho ${cards} của bạn.",
     SETTINGS_WORKLOAD_ONE: "Khoảng 1 lượt ôn tập mỗi ngày cho ${cards} của bạn.",
     SETTINGS_WORKLOAD_MANY: "Khoảng ${count} lượt ôn tập mỗi ngày cho ${cards} của bạn.",
+    ANKI_STATUS_CLOUD_PENDING: "Đang chờ đồng bộ AnkiWeb. Nhấp để xem chi tiết.",
+    SETTINGS_ANKI_KEY_NAME: "Khóa API AnkiConnect",
+    SETTINGS_ANKI_KEY_DESC:
+        "Chọn bí mật tùy chọn được lưu trong Obsidian. Dùng HTTPS cho kết nối từ xa; không đưa máy chủ không xác thực lên Internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Tự động đồng bộ AnkiWeb",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Đồng bộ toàn bộ hồ sơ Anki đang mở và phương tiện với AnkiWeb mỗi năm phút khi Flashcard Studio chạy. Yêu cầu AnkiConnect API v1. Anki xử lý lựa chọn đồng bộ toàn bộ.",
+    SETTINGS_ANKI_CLOUD_RESET: "Đặt lại theo dõi đồng bộ đám mây",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Chỉ sau khi xác nhận Anki không bận và đã giải quyết lựa chọn đồng bộ toàn bộ. Không xóa thẻ hoặc lượt ôn tập.",
 };
 
 export default vi;
