@@ -5,7 +5,7 @@ review them in Anki on any device, fix a typo while reviewing in Anki: each chan
 
 ## What you need
 
-- **Anki desktop, open on the same computer as Obsidian.** The sync talks to Anki while it runs. When Anki is closed,
+- **Anki desktop, open and reachable from Obsidian.** The sync talks to Anki while it runs. When Anki is closed,
   nothing is lost: you keep studying in Obsidian, and the sync catches up the next time Anki is open.
 - **The AnkiConnect add-on** (code `2055492159`). In Anki: **Tools, Add-ons, Get Add-ons**, paste the code, and restart
   Anki.
@@ -17,7 +17,7 @@ review them in Anki on any device, fix a typo while reviewing in Anki: each chan
 2. Turn on **Sync with Anki**.
 3. Under **Decks to sync**, tick the decks you want in Anki. Each ticked deck syncs with the Anki deck of the same name,
    with its subdecks. An Anki deck whose name a tag can't hold is found from its tag: `Spanish::Irregular Verbs` is the
-   deck of `#flashcards/Spanish/Irregular-Verbs`. Decks you don't tick are never touched.
+   deck of `#flashcards/Spanish/Irregular-Verbs`. The local card sync does not modify unticked decks; optional AnkiWeb sync covers the whole profile.
 
 A deck you sent to Anki before with **Export cards to Anki** (an `.apkg` file) links without copies: each card is
 paired with its Anki note by deck and front. A card that fits several notes is listed under **Fix by hand**.
@@ -37,6 +37,53 @@ default. Change it only if you changed it in AnkiConnect (Anki: **Tools, Add-ons
 Another program on your computer may already use port 8765. Then the status says **Something else is using this
 address**: give AnkiConnect a free port in its config, restart Anki, and enter the same address here (for example
 `http://127.0.0.1:8766`).
+
+### Anki reviews in statistics
+
+Turn on **Anki reviews in statistics** to count the reviews you do in Anki, on any device, in Flashcard Studio's
+statistics. It is off by default.
+
+- Each sync reads the review history of the linked cards in Anki and writes the reviews that are new since the last
+  sync to the review log folder, in a monthly `anki-import` log. Statistics read it with your other logs.
+- Only reviews made after you first turned the option on are brought in, and only for cards with their own `id=`.
+- Answers you gave in Flashcard Studio and that the sync sent to Anki are already in your review log, so the review
+  each one makes in Anki is not brought in again. Manual resets and reschedules in Anki are not counted.
+- Reviews brought in are never sent back to Anki. A review written twice (after a stop halfway) is only kept once.
+
+### Optional automatic AnkiWeb sync
+
+With a current AnkiConnect implementation supporting [API v1's native collection sync](https://github.com/JSchoreels/anki-connect/blob/main/API_V1.md),
+sign in to AnkiWeb in Anki and enable media synchronization in Anki's preferences. Enable **Automatic AnkiWeb sync**
+in Flashcard Studio. This is off by default, and only runs when at least one deck is selected and local sync is enabled.
+
+- At the first eligible local pass, and approximately every five minutes thereafter while both apps are running,
+  Flashcard Studio asks Anki to sync its **entire open profile** (not just the selected decks) and media with AnkiWeb.
+  The local pass waits for verified completion, then reads the collection afresh before reconciling cards.
+  A conflicting explicit Flashcard Studio ID at a previously linked Anki note, or duplicate IDs, pauses reconciliation
+  until the collection identity is corrected.
+  Local changes made after that operation are sent to AnkiWeb on a later cloud pass.
+- Anki's own full-sync choice is never made by Flashcard Studio. If the status says Anki needs your decision,
+  open Anki and resolve its dialog after checking which copy you want to keep.
+- An operation ID is recorded on disk. Restarting Obsidian, changing settings, or turning the cloud option off
+  does not abandon a pending operation. Local writes and manual conflict resolution stay paused while it is pending.
+- If Anki restarts or the operation reply is lost, the operation may no longer be verifiable. Check Anki, finish any
+  pending sync manually, and use **Reset cloud sync tracking** in Settings only once Anki is idle. If Anki still
+  reports an active operation, the reset is refused. A failed, cancelled or incomplete cloud sync is not reported as
+  successful: it shows as an error, the local sync goes on, and the cloud sync is tried again about five minutes later.
+  The same happens when Anki refuses to start one, for example when you are not signed in to AnkiWeb.
+  This recovery does not remove the local link records or reviews. Turn automatic cloud sync off first if you want
+  to return to local-only sync after recovery.
+- If API v1 is unavailable, leave automatic cloud sync off and use Anki's own AnkiWeb sync as before. If it is on
+  anyway, the status shows an error and the local sync still runs.
+- The cloud journal is per device and profile. Changing the AnkiConnect address is fine while no cloud sync is
+  pending. While one is pending, restore the original address, or use **Reset cloud sync tracking** once Anki is
+  idle. Do not copy or delete journal files to bypass an active operation. Changing to a different Anki collection
+  with the same profile name is not a supported migration.
+- For an authenticated AnkiConnect endpoint, select the API key from Obsidian's secret storage using
+  **AnkiConnect API key**. No key is stored in the plugin's settings or journal. For remote connections, use HTTPS on
+  a trusted private network or a secure tunnel. Never expose unauthenticated AnkiConnect to the internet.
+  The remote service must implement the AnkiConnect methods Flashcard Studio uses; headless implementations
+  are not bundled or certified by this feature. Keep Obsidian desktop running to perform the card reconciliation.
 
 ## What syncs
 
@@ -130,15 +177,18 @@ moves it would make and asks first.
 
 ## Limits
 
-- **No direct AnkiWeb sync.** The path is Obsidian, then Anki desktop, then Anki's own sync to AnkiWeb and your phone.
+- **No direct AnkiWeb protocol implementation.** The path is Obsidian, AnkiConnect/Anki, then AnkiWeb. Automatic AnkiWeb sync is optional and requires the API v1 operation support described above.
 - **Desktop only.** The sync runs in the Obsidian desktop app. Reviews you do in Flashcard Studio on your phone are
-  kept, and are sent to Anki the next time the desktop syncs. Reviews you do in the Anki phone app reach Obsidian
-  after Anki desktop has synced with AnkiWeb.
+  kept, and are sent to Anki the next time the desktop syncs. The resulting schedules of reviews you do in the Anki phone app reach Obsidian
+  after Anki desktop has synced with AnkiWeb; the individual review events reach Flashcard Studio's statistics only
+  with **Anki reviews in statistics** on (see below).
 - **Image occlusion and image cloze cards are not synced.** They stay in Obsidian and are listed under **Not synced**.
 - **Cards in an Anki filtered deck keep their due date.** While a card is in a custom study session, its date in Obsidian
   stays as it is. It is updated once the card is back in its own deck.
 - **A cloze card from Anki turns on the curly cloze style.** It is written as `{{1;;answer}}`, so the sync turns that cloze
   pattern on in the settings, as the import does, and tells you.
+- **Imported history is not replayed.** Reviews imported from an Anki collection remain in Flashcard Studio history
+  and statistics but are not sent back to Anki as new answers.
 - **Answers count at the time they are sent.** An answer you gave while Anki was closed is recorded in Anki when the
   sync sends it, not at the time you answered.
 - **Anki keeps the schedule for linked decks.** After a sync, Anki's due dates replace Flashcard Studio's. An answer
@@ -151,5 +201,5 @@ moves it would make and asks first.
   card's `id=` token, so while two cards share it, it isn't known which one was answered. Those answers wait, and once
   the ids differ they are dropped with one line in the sync result; the review log in Obsidian keeps them. Delete the
   `id=…` part on the copy to give it its own. If a copy's note is deleted in Anki, its later answers go to the original.
-- **Reviews done in Anki don't appear in Flashcard Studio's statistics.** Their due dates come back; their history
-  stays in Anki.
+- **Reviews done in Anki reach Flashcard Studio's statistics only with Anki reviews in statistics on.** Their due
+  dates always come back.

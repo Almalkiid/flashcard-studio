@@ -251,7 +251,7 @@ export default class FlashcardStudioPlugin extends Plugin {
         const runner = new SyncRunner({
             // An old runner's pass, also one of this plugin before it was loaded again, never overlaps a new one's
             lock: sharedSyncLock(),
-            client: new AnkiConnect(settings.ankiConnectUrl),
+            client: this.ankiClient(),
             settings: () => data.settingsManager.settings,
             store: this.ankiSyncStore(),
             vault,
@@ -343,10 +343,19 @@ export default class FlashcardStudioPlugin extends Plugin {
         return this.ankiSyncStore().linkedProfile();
     }
 
+    private ankiClient(): AnkiConnect {
+        const settings = this.dataManager.settingsManager.settings;
+        const secret = settings.ankiKeySecret;
+        return new AnkiConnect(
+            settings.ankiConnectUrl,
+            undefined,
+            secret ? () => this.app.secretStorage.getSecret(secret) ?? "" : undefined,
+        );
+    }
+
     /** What Anki at the address in the settings says, in words, for the settings while the sync is off. */
     public async checkAnkiConnection(): Promise<string> {
-        const url = this.dataManager.settingsManager.settings.ankiConnectUrl;
-        const { status, profile } = await checkConnection(new AnkiConnect(url));
+        const { status, profile } = await checkConnection(this.ankiClient());
         if (typeof status === "object") return status.error;
         if (status !== "connected") return ankiStatusText(status);
         return profile ? t("ANKI_STATUS_CONNECTED") : ankiStatusText("no-profile");
@@ -357,8 +366,7 @@ export default class FlashcardStudioPlugin extends Plugin {
      * the next sync. Rejects with words for the user when Anki has no profile open.
      */
     public async linkOpenAnkiProfile(): Promise<string> {
-        const url = this.dataManager.settingsManager.settings.ankiConnectUrl;
-        const { status, profile } = await checkConnection(new AnkiConnect(url));
+        const { status, profile } = await checkConnection(this.ankiClient());
         if (typeof status === "object") throw new Error(status.error);
         if (status !== "connected") throw new Error(ankiStatusText(status));
         if (!profile) throw new Error(ankiStatusText("no-profile"));

@@ -1,5 +1,7 @@
 import type { DataAdapter } from "obsidian";
 
+import { type AnkiHistoryState, isAnkiHistoryState } from "src/anki-sync/anki-history";
+import { CloudJournal, parseCloudJournal } from "src/anki-sync/cloud-sync";
 import type { SyncAction } from "src/anki-sync/plan-sync";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { sanitizeFileName } from "src/import-export/deck-note";
@@ -94,6 +96,11 @@ export interface SyncState {
      * and Anki notes by id (not listed as notes only in Anki). Files from before the panel have none.
      */
     ignored?: { guids: string[]; noteIds: number[] };
+    /**
+     * Anki reviews brought into the statistics, while "Anki reviews in statistics" is on (see `AnkiHistoryState`).
+     * Files from before have none, and the option starts from the time it is first on.
+     */
+    ankiHistory?: AnkiHistoryState;
     /**
      * Each linked Anki card's `mod` when its schedule was last written into the note, by card id, for the scheduler
      * named, and the schedule its segment had in the note then (`schedules`, see `segmentSchedule`): a card Anki has not
@@ -212,6 +219,7 @@ export class SyncStateStore {
                 Array.isArray(data.ignored.noteIds)
                     ? { ignored: data.ignored }
                     : {}),
+                ...(isAnkiHistoryState(data.ankiHistory) ? { ankiHistory: data.ankiHistory } : {}),
                 ...(typeof data.pulledCardMods === "object" &&
                 data.pulledCardMods !== null &&
                 typeof data.pulledCardMods.scheduler === "string" &&
@@ -224,6 +232,33 @@ export class SyncStateStore {
             await this.adapter.write(`${path}.bak`, text);
             return emptyState(profile);
         }
+    }
+
+    /** The cloud intent is separate from the disposable local link cache. Read the original
+     * first, or the temporary file after an interrupted rename. Invalid data fails closed. */
+    async loadCloud(profile: string): Promise<CloudJournal | null> {
+        const path = `${this.path(profile)}.cloud`;
+        if (await this.adapter.exists(path))
+            return parseCloudJournal(await this.adapter.read(path));
+        const temp = `${path}.tmp`;
+        if (!(await this.adapter.exists(temp))) return null;
+        try {
+            return parseCloudJournal(await this.adapter.read(temp));
+        } catch {
+            // `saveCloud` removes the journal only after the temporary file is complete. A damaged
+            // temporary file without a journal is an interrupted first save, made before any
+            // request reached Anki: there is nothing to recover.
+            await this.adapter.remove(temp);
+            return null;
+        }
+    }
+
+    async saveCloud(profile: string, journal: CloudJournal): Promise<void> {
+        const path = `${this.path(profile)}.cloud`;
+        const temp = `${path}.tmp`;
+        await this.adapter.write(temp, JSON.stringify(journal));
+        if (await this.adapter.exists(path)) await this.adapter.remove(path);
+        await this.adapter.rename(temp, path);
     }
 
     private profilePath(): string {

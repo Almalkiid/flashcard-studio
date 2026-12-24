@@ -1900,6 +1900,19 @@ const de: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "Weniger als 1 Wiederholung pro Tag für deine ${cards}.",
     SETTINGS_WORKLOAD_ONE: "Etwa 1 Wiederholung pro Tag für deine ${cards}.",
     SETTINGS_WORKLOAD_MANY: "Etwa ${count} Wiederholungen pro Tag für deine ${cards}.",
+    ANKI_STATUS_CLOUD_PENDING: "Warten auf AnkiWeb-Synchronisierung. Klicke für Details.",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect-API-Schlüssel",
+    SETTINGS_ANKI_KEY_DESC:
+        "Wähle optional ein in Obsidian gespeichertes Geheimnis. Verwende HTTPS für entfernte Verbindungen; stelle keinen ungeschützten Server ins Internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Automatische AnkiWeb-Synchronisierung",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Synchronisiert das gesamte offene Anki-Profil und Medien alle fünf Minuten mit AnkiWeb, solange Flashcard Studio läuft. Erfordert AnkiConnect API v1. Anki verwaltet die vollständige Synchronisierung.",
+    SETTINGS_ANKI_HISTORY_NAME: "Anki-Wiederholungen in der Statistik",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Übernimmt die Wiederholungen, die du in Anki an verknüpften Karten machst, ab dem Einschalten in die Statistik von Flashcard Studio. Sie werden in den Ordner des Wiederholungsprotokolls geschrieben und nie an Anki zurückgesendet.",
+    SETTINGS_ANKI_CLOUD_RESET: "Cloud-Synchronisierungsstatus zurücksetzen",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Erst wenn Anki untätig und jede vollständige Synchronisierung geklärt ist. Löscht keine Karten oder Wiederholungen.",
 };
 
 export default de;

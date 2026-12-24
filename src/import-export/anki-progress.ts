@@ -10,7 +10,7 @@ import {
     ReviewLogEntry,
     serializeEntry,
 } from "src/data/review-log/review-log-entry";
-import { ReviewLogStore } from "src/data/review-log/review-log-store";
+import { ANKI_IMPORT_DEVICE, ReviewLogStore } from "src/data/review-log/review-log-store";
 import type { ImportHost } from "src/import-export/anki-importer";
 import type { AnkiNote } from "src/import-export/anki-types";
 import { joinPath } from "src/import-export/deck-note";
@@ -287,7 +287,7 @@ export async function writeImportedReviews(
     if (!preview) await host.ensureFolder(folder);
     const months = new Map<string, ReviewLogEntry[]>();
     const adjacent = new Map<string, ReviewLogEntry[]>();
-    const logPath = (month: string) => joinPath(folder, month + " anki-import.md");
+    const logPath = (month: string) => joinPath(folder, month + ` ${ANKI_IMPORT_DEVICE}.md`);
     const maxOffset = 14 * 60 * 60 * 1000;
     for (const entry of entries) {
         const local = moment(entry.t);
@@ -307,7 +307,7 @@ export async function writeImportedReviews(
         group.push(entry);
         months.set(path, group);
     }
-    const header = ReviewLogStore.header("anki-import");
+    const header = ReviewLogStore.header(ANKI_IMPORT_DEVICE);
     // The note path and deck record where the card was when it was answered: an answer
     // already written before its deck folder moved is the same answer
     const answer = (e: ReviewLogEntry): string => serializeEntry({ ...e, f: "", dk: "" });

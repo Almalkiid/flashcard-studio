@@ -1786,6 +1786,19 @@ const ar: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "أقل من مراجعة واحدة يوميًا لـ ${cards}.",
     SETTINGS_WORKLOAD_ONE: "نحو مراجعة واحدة يوميًا لـ ${cards}.",
     SETTINGS_WORKLOAD_MANY: "نحو ${count} من المراجعات يوميًا لـ ${cards}.",
+    ANKI_STATUS_CLOUD_PENDING: "بانتظار مزامنة AnkiWeb. انقر للتفاصيل.",
+    SETTINGS_ANKI_KEY_NAME: "مفتاح API لـ AnkiConnect",
+    SETTINGS_ANKI_KEY_DESC:
+        "اختر سرًا اختياريًا محفوظًا في Obsidian. استخدم HTTPS للاتصال البعيد؛ لا تعرض خادمًا غير مصادق عليه للإنترنت.",
+    SETTINGS_ANKI_CLOUD_NAME: "مزامنة AnkiWeb تلقائيًا",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "زامن ملف Anki الشخصي المفتوح بالكامل والوسائط مع AnkiWeb كل خمس دقائق أثناء تشغيل Flashcard Studio. يتطلب AnkiConnect API v1. يعالج Anki خيارات المزامنة الكاملة.",
+    SETTINGS_ANKI_HISTORY_NAME: "مراجعات Anki في الإحصاءات",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "أضف المراجعات التي تجريها في Anki على البطاقات المرتبطة إلى إحصاءات Flashcard Studio، بدءًا من وقت تشغيل هذا الخيار. تُكتب في مجلد سجل المراجعات ولا تُرسل إلى Anki مرة أخرى.",
+    SETTINGS_ANKI_CLOUD_RESET: "إعادة ضبط تتبع المزامنة السحابية",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "فقط بعد التأكد من أن Anki خامل وأن خيار المزامنة الكاملة قد حُسم. لا يحذف هذا البطاقات أو المراجعات.",
 };
 
 export default ar;

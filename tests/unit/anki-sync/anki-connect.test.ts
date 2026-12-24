@@ -1,6 +1,7 @@
 import {
     AnkiConnect,
     AnkiConnectError,
+    AnkiRpcMissingError,
     checkConnection,
     MIN_ANKICONNECT_VERSION,
 } from "src/anki-sync/anki-connect";
@@ -85,5 +86,98 @@ describe("AnkiConnect", () => {
             [6, "User 1"],
         );
         expect(JSON.parse(seen[0])).toMatchObject({ action: "multi", version: 6 });
+    });
+});
+
+describe("authenticated AnkiConnect endpoint", () => {
+    test("a secret is sent only in the legacy envelope or RPC Authorization header", async () => {
+        const request = jest.fn(async () => ({
+            status: 200,
+            text: '{"result":6,"error":null,"jsonrpc":"2.0"}',
+        }));
+        const client = new AnkiConnect("https://anki.example", request, () => "secret");
+        await client.call("version");
+        await client.rpc("collection.get");
+        const [legacy, rpc] = request.mock.calls as unknown as [
+            { body: string }[],
+            { body: string; headers: Record<string, string> }[],
+        ];
+        expect(JSON.parse(legacy[0].body)).toMatchObject({ key: "secret" });
+        expect(rpc[0].body).not.toContain("secret");
+        expect(rpc[0].headers.Authorization).toBe("Bearer secret");
+    });
+
+    test("legacy multi authenticates the outer request and every sub-action with one key snapshot", async () => {
+        const key = jest.fn(() => "secret");
+        const request = jest.fn(async (p: { body: string }) => {
+            const sent = JSON.parse(p.body) as {
+                key?: string;
+                params: { actions: { key?: string; version?: number }[] };
+            };
+            expect(sent.key).toBe("secret");
+            expect(sent.params.actions).toEqual([
+                { action: "version", version: 6, key: "secret" },
+                { action: "getActiveProfile", version: 6, key: "secret" },
+            ]);
+            return {
+                status: 200,
+                text: '{"result":[{"result":6,"error":null},{"result":"User 1","error":null}],"error":null}',
+            };
+        });
+        const client = new AnkiConnect("https://anki.example", request, key);
+        expect(await client.multi([{ action: "version" }, { action: "getActiveProfile" }])).toEqual(
+            [6, "User 1"],
+        );
+        expect(key).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([401, 403])(
+        "API v1 HTTP %d means access was refused, not a missing API",
+        async (status) => {
+            const client = new AnkiConnect(
+                URL,
+                async () => ({ status, text: "" }),
+                () => "secret",
+            );
+            await expect(client.rpc("collection.get")).rejects.toThrow(
+                "AnkiConnect rejected API v1 authentication or access.",
+            );
+        },
+    );
+
+    test.each([401, 403])(
+        "API v1 HTTP %d without a key still means no usable API v1, so classic actions are used",
+        async (status) => {
+            const client = new AnkiConnect(URL, async () => ({ status, text: "" }));
+            await expect(client.rpc("collection.get")).rejects.toBeInstanceOf(AnkiRpcMissingError);
+        },
+    );
+
+    test.each([
+        "http://anki.example",
+        "https://user:password@anki.example",
+        "https://anki.example?token=abc",
+    ])("rejects insecure or ambiguous endpoint %s before sending", async (url) => {
+        const request = jest.fn();
+        const client = new AnkiConnect(url, request, () => "secret");
+        await expect(client.call("version")).rejects.toThrow();
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("a configured missing secret cannot silently become an unauthenticated request", async () => {
+        const request = jest.fn();
+        await expect(new AnkiConnect(URL, request, () => "").call("version")).rejects.toThrow(
+            /missing/,
+        );
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("credential reflected in server error is redacted", async () => {
+        const client = new AnkiConnect(
+            URL,
+            async () => ({ status: 200, text: '{"result":null,"error":"rejected secret"}' }),
+            () => "secret",
+        );
+        await expect(client.call("version")).rejects.toThrow("rejected [redacted]");
     });
 });

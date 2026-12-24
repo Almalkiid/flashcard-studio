@@ -144,13 +144,20 @@ describe("Anki sync settings", () => {
         expect(shown(items)).toEqual([
             "Sync with Anki",
             "AnkiConnect address",
+            "AnkiConnect API key",
+            "Automatic AnkiWeb sync",
+            "Anki reviews in statistics",
+            "Reset cloud sync tracking",
             "Status",
             "Anki profile",
             "Decks to sync",
         ]);
         expect([...coveredKeys(items)].sort()).toEqual([
+            "ankiAutoCloudSync",
             "ankiConnectUrl",
+            "ankiKeySecret",
             "ankiLinkedDecks",
+            "ankiReviewHistory",
             "ankiSyncEnabled",
         ]);
     });
@@ -215,6 +222,21 @@ describe("Anki sync settings", () => {
         expect(mocks.rebuild).toHaveBeenCalledTimes(1);
     });
 
+    test("cloud tracking recovery requires confirmation, then refreshes the sync report", async () => {
+        const recoverCloudSync = jest.fn(() => Promise.resolve());
+        const syncNow = jest.fn(() => Promise.resolve({}));
+        const { items, mocks } = build({ ankiSyncRunner: { recoverCloudSync, syncNow } });
+        const { setting, buttons } = fakeSetting();
+        const definition = row(items, "Reset cloud sync tracking");
+        render(definition, setting);
+        expect(definition.desc).toMatch(/Anki is idle/);
+        buttons[0].click();
+        expect(recoverCloudSync).not.toHaveBeenCalled();
+        await mocks.confirm.mock.calls[0][2]();
+        expect(recoverCloudSync).toHaveBeenCalledTimes(1);
+        expect(syncNow).toHaveBeenCalledTimes(1);
+    });
+
     test("profile not linked yet says the first sync links it", async () => {
         const { items } = build({ ankiLinkedProfile: () => Promise.resolve(null) });
         const { setting } = fakeSetting();
@@ -274,7 +296,14 @@ describe("Anki sync settings", () => {
         const { setting } = fakeSetting();
         render(row(items, "Status"), setting);
         const [keys, refresh] = mocks.watch.mock.calls[0];
-        expect([...keys].sort()).toEqual(["ankiConnectUrl", "ankiLinkedDecks", "ankiSyncEnabled"]);
+        expect([...keys].sort()).toEqual([
+            "ankiAutoCloudSync",
+            "ankiConnectUrl",
+            "ankiKeySecret",
+            "ankiLinkedDecks",
+            "ankiReviewHistory",
+            "ankiSyncEnabled",
+        ]);
 
         // Ticking a deck restarts the sync with a new runner before the watchers run
         const second = fakeRunner("syncing");

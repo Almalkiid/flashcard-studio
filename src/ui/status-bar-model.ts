@@ -67,6 +67,7 @@ export function isNewerVersion(latest: string, installed: string): boolean {
 /** What a status of the Anki sync means for the person, in words that say what to do. */
 const ANKI_STATUS_TEXT: Record<RunnerStatus, keyof IBaseLocale> = {
     synced: "ANKI_STATUS_SYNCED",
+    "cloud-pending": "ANKI_STATUS_CLOUD_PENDING",
     syncing: "ANKI_STATUS_SYNCING",
     error: "ANKI_STATUS_ERROR",
     "paused-profile": "ANKI_STATUS_PAUSED_PROFILE",
@@ -95,8 +96,10 @@ export function ankiDotState(status: RunnerStatus | null): {
     const look: AnkiDotLook =
         status === "synced" || status === "syncing"
             ? status
-            : status === "not-running"
-              ? "not-open"
-              : "error";
+            : status === "cloud-pending"
+              ? "syncing"
+              : status === "not-running"
+                ? "not-open"
+                : "error";
     return { visible: true, look, label: ankiStatusText(status) };
 }
