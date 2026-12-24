@@ -2,6 +2,24 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.32.0]
+
+### Added
+
+- **Generate cards with AI** can try to cover the whole text, with up to 50 cards, instead of a set number. This is a best effort, so check the cards against a long note. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+- Choose the language AI-made cards are written in: any of the plugin's 15 languages, or another one you name. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+- Switch between the selected text and the whole note in the Generate cards window. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+
+### Changed
+
+- The preview says when a reply was cut off for any reason, and how many cards were left out because they could not be read. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+- DeepSeek answers without its thinking step when it makes cards, so the reply limit is kept for the cards. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+- The privacy text now says that the note's title is sent along with its text. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+
+### Fixed
+
+- A multiple-choice option that holds only a hidden comment is no longer accepted from the AI. ([#99](https://github.com/Almalkiid/flashcard-studio/pull/99))
+
 ## [0.31.0]
 
 ### Added
