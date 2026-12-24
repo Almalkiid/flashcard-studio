@@ -473,7 +473,7 @@ const id: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Hasil pemeriksaan makna tidak semuanya sama.",
     AI_PRIVACY_LABEL: "Privasi",
     AI_PRIVACY_DESC:
-        "Teks catatan dikirim saat Anda membuat kartu. Jika Periksa makna dengan AI aktif, pertanyaan, jawaban yang diharapkan, dan jawaban yang diketik juga dikirim saat jawaban ditampilkan. Dalam ujian dengan AI memeriksa jawaban ketikan aktif, ketiganya dikirim untuk setiap jawaban ketikan yang tidak cocok saat Anda mengirim.",
+        "Judul catatan beserta teksnya, atau teks yang dipilih, dikirim saat Anda membuat kartu. Jika Periksa makna dengan AI aktif, pertanyaan, jawaban yang diharapkan, dan jawaban yang diketik juga dikirim saat jawaban ditampilkan. Dalam ujian dengan AI memeriksa jawaban ketikan aktif, ketiganya dikirim untuk setiap jawaban ketikan yang tidak cocok saat Anda mengirim.",
     // Baca nyaring
     READ_ALOUD: "Baca nyaring",
     // Akhir baca nyaring
@@ -921,8 +921,16 @@ const id: IBaseLocale = {
     AI_SOURCE_SELECTION: "Teks yang dipilih",
     AI_SOURCE_NOTE: "Seluruh catatan",
     AI_WORDS: "${count} kata",
+    AI_CHARACTERS: "${count} karakter",
     AI_SENT_TO: "Dikirim ke ${provider}",
     AI_COUNT: "Jumlah kartu",
+    AI_COVER_ALL: "Coba cakup seluruh teks, hingga ${limit} kartu",
+    AI_COVER_NOTE:
+        "Tanpa jaminan: satu permintaan bisa melewatkan bagian dari teks panjang. Periksa kartu dengan teksnya, atau buat dari satu bagian setiap kali.",
+    AI_LANGUAGE: "Bahasa kartu",
+    AI_LANGUAGE_SOURCE: "Sama dengan sumber",
+    AI_LANGUAGE_OTHER: "Lainnya…",
+    AI_LANGUAGE_NAME: "Nama bahasa",
     AI_KINDS: "Jenis kartu",
     AI_KIND_BASIC: "Dasar",
     AI_KIND_REVERSED: "Terbalik",
@@ -977,6 +985,9 @@ const id: IBaseLocale = {
         "Kartu tidak dapat ditambahkan ke catatan ini dengan aman: kartu tidak akan terbaca kembali seperti aslinya. Tidak ada yang ditulis. Tambahkan ke catatan baru.",
     AI_ERR_WRITE: "Kartu tidak dapat ditambahkan ke catatan.",
     AI_ERR_EMPTY_SOURCE: "Tidak ada teks untuk dijadikan kartu.",
+    AI_ERR_LANGUAGE: "Ketik nama bahasa untuk kartu.",
+    AI_ERR_CUT:
+        "Balasan terpotong sebelum memuat satu kartu utuh, jadi tidak ada yang bisa ditambahkan. Coba lagi, atau minta lebih sedikit kartu.",
     AI_FEWER: "Lebih sedikit kartu",
     AI_MORE: "Lebih banyak kartu",
     AI_HOST_FALLBACK: "server",
@@ -1002,7 +1013,8 @@ const id: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "Model mengembalikan ${total} kartu dan Anda meminta ${count}. Kartu selebihnya dilewati.",
     AI_PREVIEW_CUT:
-        "Balasan terpotong di batas panjang, jadi mungkin ada kartu yang hilang. Coba minta lebih sedikit kartu.",
+        "Balasan terpotong, jadi beberapa kartu mungkin hilang. Coba lagi, atau minta lebih sedikit kartu.",
+    AI_PREVIEW_DROPPED: "Kartu yang dilewati karena tidak dapat dibaca: ${count}.",
     EDIT_CARD_MOVED_ON:
         "Ulasan berpindah ke kartu lain saat Anda mengedit, jadi tidak ada yang diubah.",
     // Penutupan gambar

@@ -232,6 +232,11 @@ async function openInEditor(notePath: string): Promise<void> {
 
 async function openDialog(notePath: string): Promise<void> {
     await openInEditor(notePath);
+    await runDialogCommand();
+}
+
+/** Opens the dialog on the note, or the selection, of the active editor. */
+async function runDialogCommand(): Promise<void> {
     await browser.executeObsidianCommand(`${pluginId}:fs-generate-cards-ai`);
     await browser.$(".fs-ai-modal .fs-ai-generate").waitForExist({
         timeoutMsg: "the Generate cards dialog did not open",
@@ -735,6 +740,189 @@ describe("generate cards with AI", function () {
         const prompt = seen[0].body.messages[1].content;
         expect(prompt).toContain("Selected sentence about risk.");
         expect(prompt).not.toContain("First paragraph.");
+    });
+
+    it("switches a selection to the whole note, covers it all, and asks for another language", async function () {
+        await createNote(PLAIN_NOTE, "First paragraph.\n\nSelected sentence about risk.\n");
+        await openInEditor(PLAIN_NOTE);
+        await browser.executeObsidian(({ app, obsidian }) => {
+            const view = app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+            if (view === null) throw new Error("no editor");
+            view.editor.setSelection({ line: 2, ch: 0 }, { line: 2, ch: 30 });
+        });
+        await runDialogCommand();
+        await browser.$(".fs-ai-modal .fs-ai-segment:has([value='note'])").click();
+        await expect(browser.$(".fs-ai-modal .fs-ai-source-name")).toHaveText("Whole note");
+        await browser.$(".fs-ai-modal .fs-ai-cover").click();
+        await expect(browser.$(".fs-ai-modal #fs-ai-count")).toBeDisabled();
+        await browser.$(".fs-ai-modal #fs-ai-language").selectByVisibleText("Deutsch");
+        await screenshot("ai-form-options");
+        await clickGenerate();
+        await waitForPreview(2);
+        const [system, user] = seen[0].body.messages.map(({ content }) => content);
+        expect(user).toContain("First paragraph.");
+        expect(system).toContain("cover the whole note, but no more than 50");
+        expect(system).toContain('in the language named "German"');
+        await expect(browser.$(".fs-ai-preview .fs-ai-note")).toHaveText(
+            expect.stringContaining("best effort"),
+        );
+        await screenshot("ai-preview-best-effort");
+    });
+
+    it("asks for a typed language, and shows Arabic cards", async function () {
+        reply.body = completion([{ kind: "basic", front: "ما هي الخلية؟", back: "وحدة الحياة" }]);
+        await openDialog(DECK_NOTE);
+        const language = browser.$(".fs-ai-modal #fs-ai-language");
+        const other = browser.$(".fs-ai-modal .fs-ai-other-language");
+        await expect(other).not.toBeDisplayed();
+        await language.selectByAttribute("value", "other");
+        await other.waitForDisplayed();
+        await clickGenerate();
+        await browser.$(".fs-ai-modal .fs-ai-error").waitForDisplayed();
+        expect(seen).toHaveLength(0);
+        await other.setValue("Kiswahili");
+        await screenshot("ai-form-other-language");
+        await clickGenerate();
+        await waitForPreview(1);
+        expect(seen[0].body.messages[0].content).toContain('in the language named "Kiswahili"');
+
+        await browser.$(".fs-ai-preview .fs-ai-ghost").click();
+        await language.selectByAttribute("value", "ar");
+        await expect(other).not.toBeDisplayed();
+        await clickGenerate();
+        await waitForPreview(1);
+        expect(seen[1].body.messages[0].content).toContain('in the language named "Arabic"');
+        await screenshot("ai-preview-arabic");
+        await addCards();
+        expect(readVault(DECK_NOTE)).toContain("ما هي الخلية؟::وحدة الحياة");
+    });
+
+    for (const reason of ["length", "insufficient_system_resource", "aborted", "content_filter"]) {
+        it(`warns about sound cards from a reply that ended with ${reason}, and writes nothing by itself`, async function () {
+            reply.body = completion(TWO_BASIC, reason);
+            const before = readVault(DECK_NOTE);
+            await openDialog(DECK_NOTE);
+            await clickGenerate();
+            await waitForPreview(2);
+            await expect(browser.$(".fs-ai-preview .fs-ai-note")).toHaveText(
+                expect.stringContaining("cut off"),
+            );
+            expect(seen).toHaveLength(1);
+            expect(readVault(DECK_NOTE)).toBe(before);
+        });
+    }
+
+    it("says so when a reply was cut off before any card, and sends no comment-only note", async function () {
+        // eslint-disable-next-line camelcase -- the provider's name for it
+        const choices = [{ message: { content: null as string }, finish_reason: "aborted" }];
+        reply.body = JSON.stringify({ choices });
+        await openDialog(DECK_NOTE);
+        await clickGenerate();
+        const error = browser.$(".fs-ai-modal .fs-ai-error");
+        await error.waitForDisplayed();
+        expect(await error.getText()).toContain("before it held a whole card");
+        await closeModals();
+
+        await createNote(PLAIN_NOTE, "<!--SR:123-->\n");
+        await openDialog(PLAIN_NOTE);
+        await clickGenerate();
+        await error.waitForDisplayed();
+        expect(await error.getText()).toContain("no text to make cards from");
+        expect(seen).toHaveLength(1);
+    });
+
+    it("the longest label of the coverage choice fits its chip, in every language and on a 320px screen", async function () {
+        const labels = fs
+            .readdirSync(path.resolve("src/lang"))
+            .filter((name) => name.endsWith("-strings.ts"))
+            .map((name) => {
+                const table = fs.readFileSync(path.resolve("src/lang", name), "utf8");
+                const label = /AI_COVER_ALL:\s*"(.*)"/.exec(table)?.[1] ?? "";
+                return { name, label: label.replace("${limit}", "50") };
+            });
+        expect(labels).toHaveLength(15);
+        await openDialog(DECK_NOTE);
+        await browser.$(".fs-ai-modal .fs-ai-cover").click();
+        const misfits = await browser.execute((all: { name: string; label: string }[]) => {
+            const form = document.querySelector<HTMLElement>(".fs-ai-form");
+            const chip = form.querySelector<HTMLElement>(".fs-ai-cover");
+            const text = chip.querySelector<HTMLElement>(".fs-ai-chip-text");
+            const found: string[] = [];
+            for (const width of ["", "280px"]) {
+                form.style.width = width;
+                for (const { name, label } of all) {
+                    form.dir = name.startsWith("ar") ? "rtl" : "ltr";
+                    text.textContent = label;
+                    const outer = chip.getBoundingClientRect();
+                    const inner = text.getBoundingClientRect();
+                    const limit = form.getBoundingClientRect();
+                    const fits =
+                        inner.top >= outer.top &&
+                        inner.bottom <= outer.bottom &&
+                        inner.left >= outer.left &&
+                        inner.right <= outer.right &&
+                        outer.left >= limit.left - 1 &&
+                        outer.right <= limit.right + 1;
+                    if (!fits) found.push(`${name} ${width}`);
+                }
+            }
+            return found;
+        }, labels);
+        expect(misfits).toEqual([]);
+    });
+
+    it("leaves out a choice card with an unreadable answer key, says so, and writes the sound one", async function () {
+        const choice = (front: string, third: object) => ({
+            kind: "choice",
+            front,
+            options: [{ text: "2", correct: true }, { text: "4", correct: false }, third],
+        });
+        reply.body = completion([
+            choice("Which are primes?", { text: "3", صحيح: true }),
+            choice("Which are prime numbers?", { text: "3", correct: true }),
+        ]);
+        const before = readVault(DECK_NOTE);
+        await openDialog(DECK_NOTE);
+        await clickGenerate();
+        await waitForPreview(1);
+        await expect(browser.$(".fs-ai-preview .fs-ai-note")).toHaveText(
+            "Cards left out because they could not be read: 1.",
+        );
+        await addCards();
+        expect(readVault(DECK_NOTE)).toBe(
+            `${before.trimEnd()}\n\n## Flashcards\n\n` +
+                "Which are prime numbers?\n?\n- [x] 2\n- [ ] 4\n- [x] 3\n",
+        );
+    });
+
+    it("a blank reply is an error and writes nothing", async function () {
+        // eslint-disable-next-line camelcase -- the provider's name for it
+        const choices = [{ message: { content: " \n " }, finish_reason: "stop" }];
+        reply.body = JSON.stringify({ choices });
+        const before = readVault(DECK_NOTE);
+        await openDialog(DECK_NOTE);
+        await clickGenerate();
+        const error = browser.$(".fs-ai-modal .fs-ai-error");
+        await error.waitForDisplayed();
+        expect(await error.getText()).toContain("usable cards");
+        expect(readVault(DECK_NOTE)).toBe(before);
+    });
+
+    it("sends all 13 sections of a note, once, and shows the 10 cards asked for", async function () {
+        const sections = Array.from({ length: 13 }, (_, n) => n + 1);
+        await createNote(
+            PLAIN_NOTE,
+            sections.map((n) => `## Section ${n}\n\nMarker-${n} is a fact.`).join("\n\n"),
+        );
+        reply.body = completion(sections.map((n) => ({ front: `Section ${n}?`, back: "A" })));
+        await openDialog(PLAIN_NOTE);
+        await clickGenerate();
+        await waitForPreview(10);
+        expect(seen).toHaveLength(1);
+        expect(seen[0].body.messages[1].content).toContain("Marker-13 is a fact.");
+        await expect(browser.$(".fs-ai-preview .fs-ai-note")).toHaveText(
+            expect.stringContaining("returned 13 cards"),
+        );
     });
 
     // Providers with an OpenAI-compatible API at a known address: picked by name, with no address to type

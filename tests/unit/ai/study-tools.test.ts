@@ -231,8 +231,15 @@ test("PDF extraction stays local until Generate, then Add writes only a new link
     const modal = opened.mock.contexts[1] as Modal;
     expect(modal).toBeInstanceOf(GenerateCardsModal);
     expect(modal.contentEl.querySelectorAll("[name='fs-ai-destination']")).toHaveLength(0);
-    const input = modal.contentEl.querySelector("textarea");
+    let input = modal.contentEl.querySelector("textarea");
     expect(input.value).toContain("[Page 2]");
+    input.value = "<!--SR:123-->";
+    input.dispatchEvent(new Event("input"));
+    modal.contentEl.querySelector<HTMLButtonElement>(".fs-ai-generate").click();
+    await settle();
+    expect(send).not.toHaveBeenCalled();
+    expect(modal.contentEl.textContent).toContain("no text to make cards from");
+    input = modal.contentEl.querySelector("textarea");
     input.value = "edited excerpt";
     input.dispatchEvent(new Event("input"));
     send.mockResolvedValueOnce({

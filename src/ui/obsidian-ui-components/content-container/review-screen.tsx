@@ -1147,7 +1147,7 @@ export default class ContentManager {
             (file) => {
                 void this.app.vault
                     .cachedRead(file)
-                    .then((text) => openGenerateCards(this.plugin, file, text, false));
+                    .then((text) => openGenerateCards(this.plugin, file, text));
             },
             (path) => isInExamsFolder(path) || this.dataManager.isInReviewLogFolder(path),
         ).open();

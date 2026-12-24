@@ -482,7 +482,7 @@ const de: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Die Bedeutungs-Checks waren sich nicht alle einig.",
     AI_PRIVACY_LABEL: "Datenschutz",
     AI_PRIVACY_DESC:
-        "Notiztext wird gesendet, wenn du Karten erstellst. Ist „Bedeutung mit KI prüfen“ an, werden beim Aufdecken auch Frage, erwartete Antwort und getippte Antwort gesendet. In einer Prüfung mit eingeschalteter KI-Prüfung getippter Antworten werden dieselben drei Angaben für jede getippte Antwort gesendet, die beim Abgeben nicht übereinstimmt.",
+        "Titel der Notiz und ihr Text oder der ausgewählte Text werden gesendet, wenn du Karten erstellst. Ist „Bedeutung mit KI prüfen“ an, werden beim Aufdecken auch Frage, erwartete Antwort und getippte Antwort gesendet. In einer Prüfung mit eingeschalteter KI-Prüfung getippter Antworten werden dieselben drei Angaben für jede getippte Antwort gesendet, die beim Abgeben nicht übereinstimmt.",
     // Vorlesen
     READ_ALOUD: "Vorlesen",
     // Ende Vorlesen
@@ -945,8 +945,16 @@ const de: IBaseLocale = {
     AI_SOURCE_SELECTION: "Ausgewählter Text",
     AI_SOURCE_NOTE: "Ganze Notiz",
     AI_WORDS: "${count} Wörter",
+    AI_CHARACTERS: "${count} Zeichen",
     AI_SENT_TO: "Gesendet an ${provider}",
     AI_COUNT: "Anzahl der Karten",
+    AI_COVER_ALL: "Möglichst den ganzen Text abdecken, bis zu ${limit} Karten",
+    AI_COVER_NOTE:
+        "Ohne Garantie: Eine einzelne Anfrage kann Teile eines langen Textes auslassen. Vergleiche die Karten mit dem Text oder erstelle sie Abschnitt für Abschnitt.",
+    AI_LANGUAGE: "Sprache der Karten",
+    AI_LANGUAGE_SOURCE: "Wie die Quelle",
+    AI_LANGUAGE_OTHER: "Andere…",
+    AI_LANGUAGE_NAME: "Name der Sprache",
     AI_KINDS: "Kartentypen",
     AI_KIND_BASIC: "Standard",
     AI_KIND_REVERSED: "Umgekehrt",
@@ -1005,6 +1013,9 @@ const de: IBaseLocale = {
         "Die Karten konnten nicht sicher zu dieser Notiz hinzugefügt werden: Sie würden nicht so zurückgelesen, wie sie sind. Es wurde nichts geschrieben. Füge sie stattdessen zu einer neuen Notiz hinzu.",
     AI_ERR_WRITE: "Die Karten konnten nicht zur Notiz hinzugefügt werden.",
     AI_ERR_EMPTY_SOURCE: "Es gibt keinen Text, aus dem Karten erstellt werden könnten.",
+    AI_ERR_LANGUAGE: "Gib den Namen der Sprache für die Karten ein.",
+    AI_ERR_CUT:
+        "Die Antwort wurde abgeschnitten, bevor sie eine vollständige Karte enthielt. Es gibt nichts hinzuzufügen. Versuche es erneut oder fordere weniger Karten an.",
     AI_FEWER: "Weniger Karten",
     AI_MORE: "Mehr Karten",
     AI_HOST_FALLBACK: "dem Server",
@@ -1031,7 +1042,8 @@ const de: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "Das Modell hat ${total} Karten geliefert, und du hast ${count} angefordert. Die überzähligen werden ausgelassen.",
     AI_PREVIEW_CUT:
-        "Die Antwort wurde am Längenlimit abgeschnitten, daher fehlen möglicherweise Karten. Bitte um weniger Karten.",
+        "Die Antwort wurde abgeschnitten, daher fehlen möglicherweise Karten. Versuche es erneut oder fordere weniger Karten an.",
+    AI_PREVIEW_DROPPED: "Weggelassene Karten, weil sie nicht lesbar waren: ${count}.",
     EDIT_CARD_MOVED_ON:
         "Die Wiederholung ist zu einer anderen Karte weitergegangen, während du bearbeitet hast, daher wurde nichts geändert.",
     // Bildverdeckung

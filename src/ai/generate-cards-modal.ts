@@ -23,12 +23,19 @@ import {
     linesToOptions,
     newFlashcardsNoteText,
     optionsToLines,
-    parseGeneratedCards,
+    readGeneratedReply,
 } from "src/ai/card-generation";
+import {
+    CARD_LANGUAGES,
+    cardLanguagesFor,
+    cleanLanguageName,
+    MAX_LANGUAGE_LENGTH,
+} from "src/ai/card-language";
+import { textToSend } from "src/ai/card-prompt";
 import type { PdfRange } from "src/ai/open-pdf-study";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { IBaseLocale } from "src/lang/en-strings";
-import { t } from "src/lang/translate";
+import { currentLocale, t } from "src/lang/translate";
 import type FlashcardStudioPlugin from "src/studio-plugin";
 import { markFocusVisible } from "src/ui/focus-visible";
 
@@ -44,6 +51,9 @@ const KIND_LABEL: Record<GeneratedKind, keyof IBaseLocale> = {
     cloze: "AI_KIND_CLOZE",
     choice: "AI_KIND_CHOICE",
 };
+
+/** The choice in the language list for a language that is not in it. */
+const OTHER_LANGUAGE = "other";
 
 type Step = "form" | "loading" | "preview";
 type Destination = "append" | "new";
@@ -77,8 +87,11 @@ function checkRow(row: PreviewRow, settings: StudioSettings): CardCheck {
     );
 }
 
-function countWords(text: string): number {
-    return text.split(/\s+/).filter((word) => word !== "").length;
+/** How much of a text is sent. Characters too: Chinese or Japanese has no spaces, so a whole page can be "1 word". */
+function sizeOf(sourceText: string): string {
+    const text = textToSend(sourceText);
+    const words = text.split(/\s+/).filter((word) => word !== "").length;
+    return `${t("AI_WORDS", { count: words })} · ${t("AI_CHARACTERS", { count: [...text].length })}`;
 }
 
 /**
@@ -91,11 +104,18 @@ export class GenerateCardsModal extends Modal {
     private readonly plugin: FlashcardStudioPlugin;
     private readonly file: TFile;
     private sourceText: string;
+    private readonly selectedText: string;
     private shownProvider: AiSettings;
-    private readonly fromSelection: boolean;
+    private fromSelection: boolean;
 
     private step: Step = "form";
     private count = DEFAULT_COUNT;
+    /** Ask for cards from every part of the text, up to MAX_COUNT, instead of `count` of them. */
+    private coverAll = false;
+    /** The code of the language to write the cards in, or OTHER_LANGUAGE; "" for the language of the text. */
+    private language = "";
+    /** What was typed for a language that is not in the list. */
+    private otherLanguage = "";
     private readonly kinds = new Set<GeneratedKind>(["basic"]);
     private instructions = "";
     private destination: Destination = "append";
@@ -116,11 +136,14 @@ export class GenerateCardsModal extends Modal {
         sourceText: string,
         fromSelection: boolean,
         private readonly pdf?: PdfRange,
+        /** The whole note, for the person to switch to when the dialog was opened on a selection. */
+        private readonly noteText?: string,
     ) {
         super(plugin.app);
         this.plugin = plugin;
         this.file = file;
         this.sourceText = sourceText;
+        this.selectedText = sourceText;
         this.fromSelection = fromSelection;
         if (pdf) this.destination = "new";
         this.modalEl.addClass("fs-ai-modal", "fs-studio");
@@ -169,17 +192,13 @@ export class GenerateCardsModal extends Modal {
         const sourceText = source.createDiv({ cls: "fs-ai-source-text" });
         sourceText.createDiv({ cls: "fs-label", text: t("AI_SOURCE") });
         const line = sourceText.createDiv({ cls: "fs-ai-source-line" });
-        line.createSpan({
+        const sourceName = line.createSpan({
             cls: "fs-ai-source-name",
-            text: this.pdf
-                ? `PDF · ${this.pdf.first}–${this.pdf.last}`
-                : this.fromSelection
-                  ? t("AI_SOURCE_SELECTION")
-                  : t("AI_SOURCE_NOTE"),
+            text: this.pdf ? `PDF · ${this.pdf.first}–${this.pdf.last}` : this.sourceLabel(),
         });
         const wordCount = line.createSpan({
             cls: "fs-ai-source-words",
-            text: t("AI_WORDS", { count: countWords(this.sourceText) }),
+            text: sizeOf(this.sourceText),
         });
         const sent = source.createDiv({ cls: "fs-pill fs-ai-sent" });
         setIcon(sent.createSpan({ cls: "fs-ai-sent-icon" }), "send");
@@ -200,13 +219,18 @@ export class GenerateCardsModal extends Modal {
             input.value = this.sourceText;
             input.addEventListener("input", () => {
                 this.sourceText = input.value;
-                wordCount.setText(t("AI_WORDS", { count: countWords(input.value) }));
+                wordCount.setText(sizeOf(input.value));
             });
             if (aiUsesInsecureHttp(this.shownProvider))
                 form.createDiv({ cls: "fs-ai-error", text: t("AI_WARN_INSECURE_URL") });
         }
+        this.renderSourceField(form, () => {
+            sourceName.setText(this.sourceLabel());
+            wordCount.setText(sizeOf(this.sourceText));
+        });
         this.renderCountField(form);
         this.renderKindsField(form);
+        this.renderLanguageField(form);
 
         const instructions = form.createDiv({ cls: "fs-ai-field" });
         const instructionsId = "fs-ai-instructions";
@@ -242,6 +266,31 @@ export class GenerateCardsModal extends Modal {
         setIcon(generate.createSpan({ cls: "fs-ai-button-icon" }), "sparkles");
         generate.createSpan({ text: t("AI_GENERATE") });
         generate.addEventListener("click", () => void this.generate());
+    }
+
+    private sourceLabel(): string {
+        return this.fromSelection ? t("AI_SOURCE_SELECTION") : t("AI_SOURCE_NOTE");
+    }
+
+    /** Selected text or whole note, when the dialog was opened on a selection. */
+    private renderSourceField(form: HTMLElement, changed: () => void): void {
+        const { selectedText, noteText } = this;
+        if (noteText === undefined) return;
+        this.renderSegments<"selection" | "note">(
+            form,
+            t("AI_SOURCE"),
+            "fs-ai-source",
+            [
+                ["selection", t("AI_SOURCE_SELECTION"), sizeOf(selectedText)],
+                ["note", t("AI_SOURCE_NOTE"), sizeOf(noteText)],
+            ],
+            this.fromSelection ? "selection" : "note",
+            (value) => {
+                this.fromSelection = value === "selection";
+                this.sourceText = this.fromSelection ? selectedText : noteText;
+                changed();
+            },
+        );
     }
 
     private renderCountField(form: HTMLElement): void {
@@ -281,6 +330,32 @@ export class GenerateCardsModal extends Modal {
         minus.addEventListener("click", () => set(this.count - 1));
         plus.addEventListener("click", () => set(this.count + 1));
         input.addEventListener("change", () => set(Number(input.value)));
+
+        const cover = field.createEl("label", { cls: "fs-ai-chip fs-ai-cover" });
+        const box = cover.createEl("input", { attr: { type: "checkbox" } });
+        box.checked = this.coverAll;
+        markFocusVisible(cover, box);
+        setIcon(cover.createSpan({ cls: "fs-ai-chip-tick" }), "check");
+        cover.createSpan({
+            cls: "fs-ai-chip-text",
+            text: t("AI_COVER_ALL", { limit: MAX_COUNT }),
+        });
+        const coverNote = field.createDiv({
+            cls: "fs-ai-note",
+            text: t("AI_COVER_NOTE"),
+            attr: { role: "note" },
+        });
+        const refresh = () => {
+            coverNote.hidden = !this.coverAll;
+            cover.toggleClass("is-checked", this.coverAll);
+            // The number means nothing while the text decides it
+            minus.disabled = input.disabled = plus.disabled = this.coverAll;
+        };
+        box.addEventListener("change", () => {
+            this.coverAll = box.checked;
+            refresh();
+        });
+        refresh();
     }
 
     private renderKindsField(form: HTMLElement): void {
@@ -310,34 +385,96 @@ export class GenerateCardsModal extends Modal {
     }
 
     private renderDestinationField(form: HTMLElement): void {
+        this.renderSegments<Destination>(
+            form,
+            t("AI_DESTINATION"),
+            "fs-ai-destination",
+            [
+                ["append", t("AI_DEST_APPEND"), t("AI_DEST_APPEND_DESC")],
+                ["new", t("AI_DEST_NEW"), t("AI_DEST_NEW_DESC")],
+            ],
+            this.destination,
+            (value) => (this.destination = value),
+        );
+    }
+
+    /** One choice out of a few, each with a title and a line under it. */
+    private renderSegments<T extends string>(
+        form: HTMLElement,
+        label: string,
+        name: string,
+        options: [value: T, title: string, description: string][],
+        chosen: T,
+        choose: (value: T) => void,
+    ): void {
         const field = form.createDiv({ cls: "fs-ai-field" });
-        field.createDiv({ cls: "fs-label", text: t("AI_DESTINATION") });
-        const group = field.createDiv({ cls: "fs-ai-segments", attr: { role: "radiogroup" } });
-        const options: [Destination, keyof IBaseLocale, keyof IBaseLocale][] = [
-            ["append", "AI_DEST_APPEND", "AI_DEST_APPEND_DESC"],
-            ["new", "AI_DEST_NEW", "AI_DEST_NEW_DESC"],
-        ];
+        field.createDiv({ cls: "fs-label", text: label });
+        const group = field.createDiv({
+            cls: "fs-ai-segments",
+            attr: { role: "radiogroup", "aria-label": label },
+        });
         const segments: [HTMLElement, HTMLInputElement][] = [];
         for (const [value, title, description] of options) {
             const segment = group.createEl("label", { cls: "fs-ai-segment" });
-            const radio = segment.createEl("input", {
-                attr: { type: "radio", name: "fs-ai-destination", value },
-            });
-            radio.checked = this.destination === value;
+            const radio = segment.createEl("input", { attr: { type: "radio", name, value } });
+            radio.checked = chosen === value;
             segment.toggleClass("is-checked", radio.checked);
             markFocusVisible(segment, radio);
             segments.push([segment, radio]);
             const text = segment.createDiv({ cls: "fs-ai-segment-text" });
-            text.createSpan({ cls: "fs-ai-segment-title", text: t(title) });
-            text.createSpan({ cls: "fs-ai-segment-desc", text: t(description) });
+            text.createSpan({ cls: "fs-ai-segment-title", text: title });
+            text.createSpan({ cls: "fs-ai-segment-desc", text: description });
             radio.addEventListener("change", () => {
-                if (radio.checked) this.destination = value;
+                if (radio.checked) choose(value);
                 // Choosing one unchecks the other without a change event of its own
                 for (const [other, otherRadio] of segments) {
                     other.toggleClass("is-checked", otherRadio.checked);
                 }
             });
         }
+    }
+
+    private renderLanguageField(form: HTMLElement): void {
+        const field = form.createDiv({ cls: "fs-ai-field" });
+        const id = "fs-ai-language";
+        field.createEl("label", { cls: "fs-label", text: t("AI_LANGUAGE"), attr: { for: id } });
+        const select = field.createEl("select", { cls: "dropdown", attr: { id } });
+        select.createEl("option", { text: t("AI_LANGUAGE_SOURCE"), attr: { value: "" } });
+        for (const { code, name } of cardLanguagesFor(currentLocale())) {
+            select.createEl("option", { text: name, attr: { value: code } });
+        }
+        select.createEl("option", {
+            text: t("AI_LANGUAGE_OTHER"),
+            attr: { value: OTHER_LANGUAGE },
+        });
+        select.value = this.language;
+        const other = field.createEl("input", {
+            cls: "fs-ai-other-language",
+            attr: {
+                type: "text",
+                dir: "auto",
+                maxlength: String(MAX_LANGUAGE_LENGTH),
+                placeholder: t("AI_LANGUAGE_NAME"),
+                "aria-label": t("AI_LANGUAGE_NAME"),
+            },
+        });
+        other.value = this.otherLanguage;
+        other.hidden = this.language !== OTHER_LANGUAGE;
+        other.addEventListener("input", () => {
+            this.otherLanguage = other.value;
+        });
+        select.addEventListener("change", () => {
+            this.language = select.value;
+            other.hidden = this.language !== OTHER_LANGUAGE;
+            if (!other.hidden) other.focus();
+        });
+    }
+
+    /** The name of the chosen language; undefined for the language of the text, "" when Other was left empty. */
+    private languageName(): string | undefined {
+        return this.language === OTHER_LANGUAGE
+            ? cleanLanguageName(this.otherLanguage)
+            : CARD_LANGUAGES.find(({ code }) => code === this.language)?.english;
     }
 
     private renderError(parent: HTMLElement): void {
@@ -413,14 +550,25 @@ export class GenerateCardsModal extends Modal {
         }
         // The text still goes: the person may know the server, but should be told it travels unencrypted
         if (aiUsesInsecureHttp(ai)) new Notice(t("AI_WARN_INSECURE_URL"));
-        if (countWords(this.sourceText) === 0) {
+        if (textToSend(this.sourceText) === "") {
             this.error = { message: t("AI_ERR_EMPTY_SOURCE"), settings: false };
             this.render();
             return;
         }
 
+        const language = this.languageName();
+        if (language === "") {
+            // Writing in the note's language instead would not be what was asked for
+            this.error = { message: t("AI_ERR_LANGUAGE"), settings: false };
+            this.render();
+            return;
+        }
+
+        const count = this.coverAll ? MAX_COUNT : this.count;
         const prompt = buildGenerationPrompt({
-            count: this.count,
+            count,
+            coverAll: this.coverAll,
+            language,
             kinds: KINDS.filter((kind) => this.kinds.has(kind)),
             instructions: this.instructions,
             sourceText: this.sourceText,
@@ -431,18 +579,20 @@ export class GenerateCardsModal extends Modal {
         this.step = "loading";
         this.render();
         const run = ++this.run;
+        let cutShort = false;
 
         try {
             const reply = await requestAiReply(ai, key, prompt, (request) => requestUrl(request));
-            const all = parseGeneratedCards(reply.text);
+            cutShort = reply.truncated;
+            const { cards: all, dropped } = readGeneratedReply(reply.text);
             if (run !== this.run) return;
-            // A model may write more cards than asked for, and a reply may stop at the length limit: say so
-            const { cards, extra } = capCards(all, this.count);
+            // More cards than asked for, a reply that stopped early, broken cards, a text only partly covered: say so
+            const { cards, extra } = capCards(all, count);
             this.previewNotes = [
-                ...(extra > 0
-                    ? [t("AI_PREVIEW_EXTRA", { total: all.length, count: this.count })]
-                    : []),
+                ...(extra > 0 ? [t("AI_PREVIEW_EXTRA", { total: all.length, count })] : []),
                 ...(reply.truncated ? [t("AI_PREVIEW_CUT")] : []),
+                ...(dropped > 0 ? [t("AI_PREVIEW_DROPPED", { count: dropped })] : []),
+                ...(this.coverAll ? [t("AI_COVER_NOTE")] : []),
             ];
             const settings = this.settings;
             this.rows = cards.map((card) => {
@@ -467,7 +617,12 @@ export class GenerateCardsModal extends Modal {
         } catch (error) {
             if (run !== this.run) return;
             this.error = {
-                message: error instanceof AiError ? error.message : t("AI_ERR_SHAPE"),
+                // Cut off before the first whole card: that is the reason, not the shape of what came
+                message: cutShort
+                    ? t("AI_ERR_CUT")
+                    : error instanceof AiError
+                      ? error.message
+                      : t("AI_ERR_SHAPE"),
                 settings:
                     error instanceof AiError && (error.kind === "no-key" || error.kind === "auth"),
             };
@@ -557,7 +712,10 @@ export class GenerateCardsModal extends Modal {
             wrap.createSpan({ cls: "fs-ai-edit-label", text: t(label) });
             const area = wrap.createEl("textarea", {
                 cls: `fs-ai-input fs-ai-edit-${field}`,
-                attr: { rows: String(Math.min(6, Math.max(1, row[field].split("\n").length))) },
+                attr: {
+                    rows: String(Math.min(6, Math.max(1, row[field].split("\n").length))),
+                    dir: "auto",
+                },
             });
             area.value = row[field];
             area.addEventListener("input", () => {

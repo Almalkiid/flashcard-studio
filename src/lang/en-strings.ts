@@ -452,7 +452,7 @@ const en = {
     AI_MEANING_CHECKS_DISAGREE: "The meaning checks did not all agree.",
     AI_PRIVACY_LABEL: "Privacy",
     AI_PRIVACY_DESC:
-        "Note text is sent when you generate cards. If Check meaning with AI is on, the question, expected answer and typed answer are also sent on reveal. In an exam with AI checks typed answers on, the same three are sent for each typed answer that does not match when you submit.",
+        "The note's title and text, or the selected text, are sent when you generate cards. If Check meaning with AI is on, the question, expected answer and typed answer are also sent on reveal. In an exam with AI checks typed answers on, the same three are sent for each typed answer that does not match when you submit.",
     // Read aloud
     READ_ALOUD: "Read aloud",
     // End read aloud
@@ -894,8 +894,16 @@ const en = {
     AI_SOURCE_SELECTION: "Selected text",
     AI_SOURCE_NOTE: "Whole note",
     AI_WORDS: "${count} words",
+    AI_CHARACTERS: "${count} characters",
     AI_SENT_TO: "Sent to ${provider}",
     AI_COUNT: "Number of cards",
+    AI_COVER_ALL: "Try to cover the whole text, up to ${limit} cards",
+    AI_COVER_NOTE:
+        "This is a best effort: one request can miss parts of a long text. Check the cards against it, or generate from one section at a time.",
+    AI_LANGUAGE: "Card language",
+    AI_LANGUAGE_SOURCE: "Same as the source",
+    AI_LANGUAGE_OTHER: "Other…",
+    AI_LANGUAGE_NAME: "Name of the language",
     AI_KINDS: "Card types",
     AI_KIND_BASIC: "Basic",
     AI_KIND_REVERSED: "Reversed",
@@ -951,6 +959,9 @@ const en = {
         "Couldn't add the cards safely to this note: they would not read back as they are. Nothing was written. Add them to a new note instead.",
     AI_ERR_WRITE: "The cards could not be added to the note.",
     AI_ERR_EMPTY_SOURCE: "There is no text to make cards from.",
+    AI_ERR_LANGUAGE: "Type the name of the language for the cards.",
+    AI_ERR_CUT:
+        "The reply was cut off before it held a whole card, so there is nothing to add. Try again, or ask for fewer cards.",
     AI_FEWER: "Fewer cards",
     AI_MORE: "More cards",
     AI_HOST_FALLBACK: "the server",
@@ -975,7 +986,8 @@ const en = {
     AI_PREVIEW_EXTRA:
         "The model returned ${total} cards and you asked for ${count}. The extra ones are left out.",
     AI_PREVIEW_CUT:
-        "The reply was cut off at the length limit, so some cards may be missing. Try asking for fewer cards.",
+        "The reply was cut off, so some cards may be missing. Try again, or ask for fewer cards.",
+    AI_PREVIEW_DROPPED: "Cards left out because they could not be read: ${count}.",
     EDIT_CARD_MOVED_ON:
         "The review moved on to another card while you were editing, so nothing was changed.",
     // Image occlusion
