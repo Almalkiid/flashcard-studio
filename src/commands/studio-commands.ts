@@ -261,13 +261,8 @@ function registerAiCommands(plugin: FlashcardStudioPlugin): void {
     const open = async (editor: Editor, info: MarkdownFileInfo): Promise<void> => {
         const file = info.file;
         if (file === null) return;
-        const fromSelection = editor.somethingSelected();
-        await openGenerateCards(
-            plugin,
-            file,
-            fromSelection ? editor.getSelection() : editor.getValue(),
-            fromSelection,
-        );
+        const selection = editor.somethingSelected() ? editor.getSelection() : null;
+        await openGenerateCards(plugin, file, editor.getValue(), selection);
     };
 
     plugin.addCommand({

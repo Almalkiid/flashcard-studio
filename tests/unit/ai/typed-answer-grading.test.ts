@@ -396,3 +396,29 @@ test.each([0, 180])("a JSON-escaped key after %d characters leaves no part of it
     expect(JSON.stringify(result)).not.toContain(key.slice(0, 12));
     expect(JSON.stringify(result)).not.toContain(key.slice(1, 12));
 });
+
+test.each(["length", "insufficient_system_resource", "aborted", "content_filter"])(
+    "a favourable verdict from a reply that ended with %s is never accepted",
+    async (reason) => {
+        const answering = (ended: string): AiRequestFn =>
+            jest.fn(async () => ({
+                status: 200,
+                text: JSON.stringify({
+                    choices: [
+                        // eslint-disable-next-line camelcase -- the provider's name for it
+                        { message: { content: JSON.stringify(good) }, finish_reason: ended },
+                    ],
+                }),
+            }));
+        const deepseek: AiSettings = { ...ai, provider: "deepseek" };
+        expect(await gradeTypedAnswer(input, deepseek, "k", answering(reason))).toEqual({
+            status: "unavailable",
+            reason: "format",
+        });
+        // The same verdict in a finished reply still counts
+        expect(await gradeTypedAnswer(input, deepseek, "k", answering("stop"))).toEqual({
+            status: "graded",
+            grade: good,
+        });
+    },
+);

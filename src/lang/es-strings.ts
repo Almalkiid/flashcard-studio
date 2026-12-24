@@ -483,7 +483,7 @@ const es: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Las comprobaciones del significado no coincidieron todas.",
     AI_PRIVACY_LABEL: "Privacidad",
     AI_PRIVACY_DESC:
-        "El texto de la nota se envía cuando generas tarjetas. Si “Comprobar el significado con IA” está activado, la pregunta, la respuesta esperada y la respuesta escrita también se envían al mostrar la respuesta. En un examen con “La IA comprueba las respuestas escritas” activado, esos mismos tres datos se envían por cada respuesta escrita que no coincida al entregar.",
+        "El título de la nota y su texto, o el texto seleccionado, se envían cuando generas tarjetas. Si “Comprobar el significado con IA” está activado, la pregunta, la respuesta esperada y la respuesta escrita también se envían al mostrar la respuesta. En un examen con “La IA comprueba las respuestas escritas” activado, esos mismos tres datos se envían por cada respuesta escrita que no coincida al entregar.",
     // Leer en voz alta
     READ_ALOUD: "Leer en voz alta",
     // Fin de leer en voz alta
@@ -937,8 +937,16 @@ const es: IBaseLocale = {
     AI_SOURCE_SELECTION: "Texto seleccionado",
     AI_SOURCE_NOTE: "Nota completa",
     AI_WORDS: "${count} palabras",
+    AI_CHARACTERS: "${count} caracteres",
     AI_SENT_TO: "Se enviará a ${provider}",
     AI_COUNT: "Número de tarjetas",
+    AI_COVER_ALL: "Intentar cubrir todo el texto, hasta ${limit} tarjetas",
+    AI_COVER_NOTE:
+        "Sin garantía: una sola petición puede omitir partes de un texto largo. Compara las tarjetas con el texto o genera de una sección en una.",
+    AI_LANGUAGE: "Idioma de las tarjetas",
+    AI_LANGUAGE_SOURCE: "El mismo que la fuente",
+    AI_LANGUAGE_OTHER: "Otro…",
+    AI_LANGUAGE_NAME: "Nombre del idioma",
     AI_KINDS: "Tipos de tarjeta",
     AI_KIND_BASIC: "Básica",
     AI_KIND_REVERSED: "Invertida",
@@ -996,6 +1004,9 @@ const es: IBaseLocale = {
         "No se pudieron añadir las tarjetas a esta nota de forma segura: no se leerían de vuelta tal como son. No se escribió nada. Añádelas a una nota nueva.",
     AI_ERR_WRITE: "No se pudieron añadir las tarjetas a la nota.",
     AI_ERR_EMPTY_SOURCE: "No hay texto con el que crear tarjetas.",
+    AI_ERR_LANGUAGE: "Escribe el nombre del idioma de las tarjetas.",
+    AI_ERR_CUT:
+        "La respuesta se cortó antes de contener una tarjeta completa, así que no hay nada que añadir. Inténtalo de nuevo o pide menos tarjetas.",
     AI_FEWER: "Menos tarjetas",
     AI_MORE: "Más tarjetas",
     AI_HOST_FALLBACK: "el servidor",
@@ -1022,7 +1033,8 @@ const es: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "El modelo devolvió ${total} tarjetas y tú pediste ${count}. Las sobrantes se dejan fuera.",
     AI_PREVIEW_CUT:
-        "La respuesta se cortó por el límite de longitud, así que pueden faltar tarjetas. Prueba a pedir menos tarjetas.",
+        "La respuesta se cortó, así que pueden faltar tarjetas. Inténtalo de nuevo o pide menos tarjetas.",
+    AI_PREVIEW_DROPPED: "Tarjetas omitidas porque no se pudieron leer: ${count}.",
     EDIT_CARD_MOVED_ON:
         "El repaso pasó a otra tarjeta mientras editabas, así que no se cambió nada.",
     // Oclusión de imagen

@@ -486,7 +486,7 @@ const fr: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Les vérifications du sens ne sont pas toutes d'accord.",
     AI_PRIVACY_LABEL: "Confidentialité",
     AI_PRIVACY_DESC:
-        "Le texte de la note est envoyé lorsque vous générez des cartes. Si «\u00a0Vérifier le sens avec l'IA\u00a0» est activé, la question, la réponse attendue et la réponse saisie sont aussi envoyées à l'affichage de la réponse. Dans un examen où «\u00a0Vérification des réponses saisies par l'IA\u00a0» est activée, ces trois éléments sont envoyés pour chaque réponse saisie qui ne correspond pas, lors de la soumission.",
+        "Le titre de la note et son texte, ou le texte sélectionné, sont envoyés lorsque vous générez des cartes. Si «\u00a0Vérifier le sens avec l'IA\u00a0» est activé, la question, la réponse attendue et la réponse saisie sont aussi envoyées à l'affichage de la réponse. Dans un examen où «\u00a0Vérification des réponses saisies par l'IA\u00a0» est activée, ces trois éléments sont envoyés pour chaque réponse saisie qui ne correspond pas, lors de la soumission.",
     // Lecture à voix haute
     READ_ALOUD: "Lire à voix haute",
     // Fin de la lecture à voix haute
@@ -946,8 +946,16 @@ const fr: IBaseLocale = {
     AI_SOURCE_SELECTION: "Texte sélectionné",
     AI_SOURCE_NOTE: "Note entière",
     AI_WORDS: "${count} mots",
+    AI_CHARACTERS: "${count} caractères",
     AI_SENT_TO: "Envoyé à ${provider}",
     AI_COUNT: "Nombre de cartes",
+    AI_COVER_ALL: "Essayer de couvrir tout le texte, jusqu'à ${limit} cartes",
+    AI_COVER_NOTE:
+        "Sans garantie : une seule requête peut oublier des parties d'un long texte. Comparez les cartes au texte, ou générez une section à la fois.",
+    AI_LANGUAGE: "Langue des cartes",
+    AI_LANGUAGE_SOURCE: "Comme la source",
+    AI_LANGUAGE_OTHER: "Autre…",
+    AI_LANGUAGE_NAME: "Nom de la langue",
     AI_KINDS: "Types de cartes",
     AI_KIND_BASIC: "Basique",
     AI_KIND_REVERSED: "Inversée",
@@ -1006,6 +1014,9 @@ const fr: IBaseLocale = {
         "Impossible d'ajouter les cartes en toute sécurité à cette note\u00a0: elles ne seraient pas relues telles quelles. Rien n'a été écrit. Ajoutez-les plutôt à une nouvelle note.",
     AI_ERR_WRITE: "Les cartes n'ont pas pu être ajoutées à la note.",
     AI_ERR_EMPTY_SOURCE: "Il n'y a aucun texte à partir duquel créer des cartes.",
+    AI_ERR_LANGUAGE: "Saisissez le nom de la langue des cartes.",
+    AI_ERR_CUT:
+        "La réponse a été coupée avant de contenir une carte entière : il n'y a rien à ajouter. Réessayez ou demandez moins de cartes.",
     AI_FEWER: "Moins de cartes",
     AI_MORE: "Plus de cartes",
     AI_HOST_FALLBACK: "le serveur",
@@ -1032,7 +1043,8 @@ const fr: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "Le modèle a renvoyé ${total} cartes et vous en avez demandé ${count}. Les cartes en trop sont exclues.",
     AI_PREVIEW_CUT:
-        "La réponse a été coupée à la limite de longueur, donc il peut manquer des cartes. Essayez de demander moins de cartes.",
+        "La réponse a été coupée : il manque peut-être des cartes. Réessayez ou demandez moins de cartes.",
+    AI_PREVIEW_DROPPED: "Cartes exclues car illisibles : ${count}.",
     EDIT_CARD_MOVED_ON:
         "La révision est passée à une autre carte pendant votre modification, donc rien n'a été changé.",
     // Occlusion d'image

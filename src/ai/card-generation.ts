@@ -30,6 +30,10 @@ export interface GenerationOptions {
     instructions: string;
     sourceText: string;
     noteTitle: string;
+    /** Ask for cards from every part of the text: `count` is then the most there may be. */
+    coverAll?: boolean;
+    /** The name of the language to write in, listed or typed; the note's own language when left out. */
+    language?: string;
 }
 
 type SyntaxSettings = Pick<
@@ -45,6 +49,8 @@ type SyntaxSettings = Pick<
 const SCHEDULE_COMMENT = /[ \t]*<!--SR:.*?-->/g;
 /** A schedule comment that is not closed on its line: everything from it to the end of the line goes. */
 const OPEN_SCHEDULE_COMMENT = /[ \t]*<!--SR:.*$/;
+/** An HTML or Obsidian comment on one line, which a note does not show. */
+const HIDDEN_COMMENT = /<!--.*?-->|%%.*?%%/g;
 const CLOZE_MARKER = /\{\{\s*[^{}\s][^{}]*\}\}/;
 /** `{{answer}}`, also as a model may write it with Anki's numbering: `{{c1::answer}}`. */
 const CLOZE_MARKERS = /\{\{\s*(?:c\d+::)?\s*([^{}]*?)\s*\}\}/g;
@@ -119,13 +125,20 @@ function readKind(value: unknown): GeneratedKind | null {
     }
 }
 
-function readOptions(value: unknown): { text: string; correct: boolean }[] {
-    if (!Array.isArray(value)) return [];
+/**
+ * The options of a choice card, or null when any of them has no text or does not say whether it is right. Leaving one
+ * out, or taking it for a wrong one, would change the answer key.
+ */
+function readOptions(value: unknown): { text: string; correct: boolean }[] | null {
+    if (!Array.isArray(value)) return null;
     const options: { text: string; correct: boolean }[] = [];
     for (const item of value) {
-        if (!isRecord(item) || typeof item.text !== "string") continue;
+        if (!isRecord(item) || typeof item.text !== "string") return null;
         const text = oneLine(stripScheduleComments(item.text));
-        if (text !== "") options.push({ text, correct: item.correct === true });
+        // An option that is only a comment would be shown blank
+        if (text.replace(HIDDEN_COMMENT, "").trim() === "") return null;
+        if (typeof item.correct !== "boolean") return null;
+        options.push({ text, correct: item.correct });
     }
     return options;
 }
@@ -152,7 +165,8 @@ export function readGeneratedCard(raw: unknown): GeneratedCard | null {
     }
 
     const options = readOptions(raw.options);
-    if (options.length < 2 || !options.some((option) => option.correct)) return null;
+    if (options === null || options.length < 2 || !options.some((option) => option.correct))
+        return null;
     const card: GeneratedCard = { kind, front, back: "", options };
     const explanation = typeof raw.explanation === "string" ? tidy(raw.explanation) : "";
     if (explanation !== "") card.explanation = explanation;
@@ -200,13 +214,24 @@ function validCards(items: unknown[]): GeneratedCard[] {
     return items.map(readGeneratedCard).filter((card): card is GeneratedCard => card !== null);
 }
 
+/** The cards in a model's reply, and how many more it held that were not usable. */
+export interface GeneratedReply {
+    cards: GeneratedCard[];
+    dropped: number;
+}
+
+/** The usable cards in a model's reply (see readGeneratedReply). */
+export function parseGeneratedCards(text: string): GeneratedCard[] {
+    return readGeneratedReply(text).cards;
+}
+
 /**
  * The cards in a model's reply. The reply may have prose or code fences around the JSON, be a bare array, or be cut
  * off; only valid cards are returned, and a reply with none is an error, so nothing broken is ever written.
  *
  * @throws AiError of kind "format" when there is no usable card.
  */
-export function parseGeneratedCards(text: string): GeneratedCard[] {
+export function readGeneratedReply(text: string): GeneratedReply {
     const budget = { left: Math.max(SCAN_BUDGET_MIN, text.length * SCAN_BUDGET_PER_CHAR) };
 
     // The reply as JSON: the first value, in prose or in a fence, that holds cards
@@ -223,7 +248,7 @@ export function parseGeneratedCards(text: string): GeneratedCard[] {
               ? (value.cards as unknown[])
               : null;
         const cards = items === null ? [] : validCards(items);
-        if (cards.length > 0) return cards;
+        if (cards.length > 0) return { cards, dropped: items.length - cards.length };
     }
 
     // A reply that was cut off, or that names the list differently: keep every complete card object
@@ -239,7 +264,7 @@ export function parseGeneratedCards(text: string): GeneratedCard[] {
         }
     }
     const salvaged = validCards(found);
-    if (salvaged.length > 0) return salvaged;
+    if (salvaged.length > 0) return { cards: salvaged, dropped: found.length - salvaged.length };
 
     throw new AiError("format", t("AI_ERR_NO_CARDS"));
 }

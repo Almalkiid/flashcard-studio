@@ -4,8 +4,10 @@ import type { RequestUrlParam } from "obsidian";
 import {
     AiError,
     aiErrorFromStatus,
+    AiPrompt,
     aiProviderIdentity,
     aiProviderLabel,
+    AiSettings,
     aiSetupProblem,
     aiUsesInsecureHttp,
     buildAiRequest,
@@ -13,6 +15,9 @@ import {
     readAiText,
     requestAiReply,
 } from "src/ai/ai-provider";
+import { buildGenerationPrompt } from "src/ai/card-prompt";
+import { tutorPrompt } from "src/ai/study-tutor";
+import { buildSemanticPrompt } from "src/ai/typed-answer-grading";
 import en from "src/lang/en-strings";
 
 const prompt = { system: "S", user: "U", maxTokens: 100 };
@@ -99,6 +104,46 @@ describe("preset providers", () => {
             ],
         });
         expect(r.throw).toBe(false);
+    });
+
+    test.each([
+        ["null", { content: null }],
+        ["absent", {}],
+        ["empty", { content: "" }],
+    ])("a reply stopped early with %s content is cut short, not of a wrong shape", (_, message) => {
+        for (const reason of [
+            "length",
+            "insufficient_system_resource",
+            "aborted",
+            "content_filter",
+        ]) {
+            const json = { choices: [{ message, finish_reason: reason }] };
+            expect(readAiReply("deepseek", json)).toEqual({ text: "", truncated: true });
+        }
+    });
+
+    test.each([
+        ["a finished reply without content", { message: { content: null }, finish_reason: "stop" }],
+        ["content that is not text", { message: { content: 5 }, finish_reason: "aborted" }],
+        ["a message that is not an object", { message: "hi", finish_reason: "aborted" }],
+    ])("%s is still a wrong shape", (_, choice) => {
+        expect(() => readAiReply("deepseek", { choices: [choice] })).toThrow(en.AI_ERR_SHAPE);
+    });
+
+    test("a reply stopped early without any message is cut short", () => {
+        const json = { choices: [{ finish_reason: "aborted" }] };
+        expect(readAiReply("deepseek", json)).toEqual({ text: "", truncated: true });
+    });
+
+    test.each([
+        ["length", true],
+        ["insufficient_system_resource", true],
+        ["aborted", true],
+        ["content_filter", true],
+        ["stop", false],
+    ])("a DeepSeek reply that ended with %s: cut short is %s", (reason, truncated) => {
+        const json = { choices: [{ message: { content: "hi" }, finish_reason: reason }] };
+        expect(readAiReply("deepseek", json)).toEqual({ text: "hi", truncated });
     });
 
     test.each([
@@ -596,4 +641,64 @@ describe("aiProviderIdentity", () => {
         expect(aiProviderIdentity({ provider: "openai", model: "m", baseUrl: "x" })).toBe("openai");
         expect(compatible("not an address")).toBe("openai-compatible");
     });
+});
+
+describe("thinking is switched off for generated cards on DeepSeek, and nowhere else", () => {
+    const PROVIDERS = [
+        "anthropic",
+        "openai",
+        "gemini",
+        "openrouter",
+        "deepseek",
+        "mistral",
+        "xai",
+        "openai-compatible",
+    ] as const;
+    const bodyOf = (provider: AiSettings["provider"], sent: AiPrompt) =>
+        JSON.parse(
+            buildAiRequest({ provider, model: "m", baseUrl: "http://localhost/v1" }, "k", sent)
+                .body as string,
+        ) as Record<string, unknown>;
+    const cards = buildGenerationPrompt({
+        count: 10,
+        kinds: ["basic"],
+        instructions: "",
+        sourceText: "Text",
+        noteTitle: "Title",
+    });
+    const messages = ({ system, user }: AiPrompt) => [
+        { role: "system", content: system },
+        { role: "user", content: user },
+    ];
+
+    test("DeepSeek: the whole body for cards, the tutor and the typed-answer check", () => {
+        const tutor = tutorPrompt("explain", "Q", "A", "");
+        const check = buildSemanticPrompt({ question: "Q", expected: "A", typed: "B" });
+        expect(bodyOf("deepseek", cards)).toEqual({
+            model: "m",
+            max_tokens: 3500,
+            messages: messages(cards),
+            thinking: { type: "disabled" },
+        });
+        expect(bodyOf("deepseek", tutor)).toEqual({
+            model: "m",
+            max_tokens: 900,
+            messages: messages(tutor),
+        });
+        expect(bodyOf("deepseek", check)).toEqual({
+            model: "m",
+            max_tokens: 500,
+            messages: messages(check),
+        });
+    });
+
+    test.each(PROVIDERS.filter((provider) => provider !== "deepseek"))(
+        "%s gets the same body for cards as without the switch",
+        (provider) => {
+            expect(bodyOf(provider, cards)).toEqual(
+                bodyOf(provider, { ...cards, noThinking: undefined }),
+            );
+            expect(bodyOf(provider, cards)).not.toHaveProperty("thinking");
+        },
+    );
 });

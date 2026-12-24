@@ -469,7 +469,7 @@ const tr: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Anlam denetimleri birbiriyle tam uyuşmadı.",
     AI_PRIVACY_LABEL: "Gizlilik",
     AI_PRIVACY_DESC:
-        "Kart oluşturduğunuzda not metni gönderilir. “Anlamı yapay zekâyla denetle” açıksa soru, beklenen yanıt ve yazılan yanıt da yanıt gösterilirken gönderilir. “Yapay zekâ yazılan yanıtları denetler” açık bir sınavda, sınavı gönderdiğinizde eşleşmeyen her yazılan yanıt için aynı üç bilgi gönderilir.",
+        "Kart oluşturduğunuzda notun başlığı ile metni veya seçili metin gönderilir. “Anlamı yapay zekâyla denetle” açıksa soru, beklenen yanıt ve yazılan yanıt da yanıt gösterilirken gönderilir. “Yapay zekâ yazılan yanıtları denetler” açık bir sınavda, sınavı gönderdiğinizde eşleşmeyen her yazılan yanıt için aynı üç bilgi gönderilir.",
     // Sesli okuma
     READ_ALOUD: "Sesli oku",
     // Sesli okuma sonu
@@ -917,8 +917,16 @@ const tr: IBaseLocale = {
     AI_SOURCE_SELECTION: "Seçili metin",
     AI_SOURCE_NOTE: "Notun tamamı",
     AI_WORDS: "${count} sözcük",
+    AI_CHARACTERS: "${count} karakter",
     AI_SENT_TO: "Gönderilen sağlayıcı: ${provider}",
     AI_COUNT: "Kart sayısı",
+    AI_COVER_ALL: "Tüm metni kapsamaya çalış, en fazla ${limit} kart",
+    AI_COVER_NOTE:
+        "Garanti değildir: tek bir istek uzun bir metnin bazı bölümlerini atlayabilir. Kartları metinle karşılaştırın veya her seferinde bir bölümden oluşturun.",
+    AI_LANGUAGE: "Kart dili",
+    AI_LANGUAGE_SOURCE: "Kaynakla aynı",
+    AI_LANGUAGE_OTHER: "Diğer…",
+    AI_LANGUAGE_NAME: "Dilin adı",
     AI_KINDS: "Kart türleri",
     AI_KIND_BASIC: "Temel",
     AI_KIND_REVERSED: "Ters",
@@ -976,6 +984,9 @@ const tr: IBaseLocale = {
         "Kartlar bu nota güvenle eklenemedi: olduğu gibi okunmazlardı. Hiçbir şey yazılmadı. Bunun yerine yeni bir nota ekleyin.",
     AI_ERR_WRITE: "Kartlar nota eklenemedi.",
     AI_ERR_EMPTY_SOURCE: "Karta dönüştürülecek metin yok.",
+    AI_ERR_LANGUAGE: "Kartların dilinin adını yazın.",
+    AI_ERR_CUT:
+        "Yanıt, tam bir kart içermeden kesildi; eklenecek bir şey yok. Yeniden deneyin veya daha az kart isteyin.",
     AI_FEWER: "Daha az kart",
     AI_MORE: "Daha çok kart",
     AI_HOST_FALLBACK: "sunucu",
@@ -1000,7 +1011,8 @@ const tr: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "Model ${total} kart döndürdü, siz ${count} kart istediniz. Fazlalar dışarıda bırakıldı.",
     AI_PREVIEW_CUT:
-        "Yanıt uzunluk sınırında kesildi, bu yüzden bazı kartlar eksik olabilir. Daha az kart isteyin.",
+        "Yanıt yarıda kesildi, bu yüzden bazı kartlar eksik olabilir. Yeniden deneyin veya daha az kart isteyin.",
+    AI_PREVIEW_DROPPED: "Okunamadığı için dışarıda bırakılan kartlar: ${count}.",
     EDIT_CARD_MOVED_ON:
         "Siz düzenlerken tekrar başka bir karta geçti, bu yüzden hiçbir şey değişmedi.",
     // Görsel kapatma

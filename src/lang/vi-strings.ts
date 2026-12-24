@@ -464,7 +464,7 @@ const vi: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "Các lần kiểm tra ý nghĩa không hoàn toàn thống nhất.",
     AI_PRIVACY_LABEL: "Quyền riêng tư",
     AI_PRIVACY_DESC:
-        "Văn bản ghi chú được gửi đi khi bạn tạo thẻ. Nếu bật Kiểm tra ý nghĩa bằng AI, câu hỏi, đáp án mong đợi và đáp án đã gõ cũng được gửi khi hiện đáp án. Trong bài thi có bật AI kiểm tra đáp án gõ, ba thứ đó được gửi cho mỗi đáp án gõ không khớp khi bạn nộp bài.",
+        "Tiêu đề ghi chú cùng với văn bản của nó hoặc phần văn bản đã chọn được gửi đi khi bạn tạo thẻ. Nếu bật Kiểm tra ý nghĩa bằng AI, câu hỏi, đáp án mong đợi và đáp án đã gõ cũng được gửi khi hiện đáp án. Trong bài thi có bật AI kiểm tra đáp án gõ, ba thứ đó được gửi cho mỗi đáp án gõ không khớp khi bạn nộp bài.",
     // Đọc thành tiếng
     READ_ALOUD: "Đọc thành tiếng",
     // Hết phần đọc thành tiếng
@@ -911,8 +911,16 @@ const vi: IBaseLocale = {
     AI_SOURCE_SELECTION: "Văn bản đã chọn",
     AI_SOURCE_NOTE: "Cả ghi chú",
     AI_WORDS: "${count} từ",
+    AI_CHARACTERS: "${count} ký tự",
     AI_SENT_TO: "Gửi đến ${provider}",
     AI_COUNT: "Số thẻ",
+    AI_COVER_ALL: "Cố gắng bao quát toàn bộ văn bản, tối đa ${limit} thẻ",
+    AI_COVER_NOTE:
+        "Không bảo đảm: một yêu cầu có thể bỏ sót các phần của văn bản dài. Hãy đối chiếu thẻ với văn bản, hoặc tạo từng phần một.",
+    AI_LANGUAGE: "Ngôn ngữ của thẻ",
+    AI_LANGUAGE_SOURCE: "Giống nguồn",
+    AI_LANGUAGE_OTHER: "Khác…",
+    AI_LANGUAGE_NAME: "Tên ngôn ngữ",
     AI_KINDS: "Loại thẻ",
     AI_KIND_BASIC: "Cơ bản",
     AI_KIND_REVERSED: "Hai chiều",
@@ -968,6 +976,9 @@ const vi: IBaseLocale = {
         "Không thể thêm các thẻ vào ghi chú này một cách an toàn: chúng sẽ không được đọc lại đúng như hiện tại. Chưa có gì được ghi. Hãy thêm chúng vào một ghi chú mới.",
     AI_ERR_WRITE: "Không thể thêm các thẻ vào ghi chú.",
     AI_ERR_EMPTY_SOURCE: "Không có văn bản nào để tạo thẻ.",
+    AI_ERR_LANGUAGE: "Nhập tên ngôn ngữ cho thẻ.",
+    AI_ERR_CUT:
+        "Câu trả lời bị cắt trước khi có được một thẻ hoàn chỉnh nên không có gì để thêm. Hãy thử lại hoặc yêu cầu ít thẻ hơn.",
     AI_FEWER: "Ít thẻ hơn",
     AI_MORE: "Nhiều thẻ hơn",
     AI_HOST_FALLBACK: "máy chủ",
@@ -992,7 +1003,8 @@ const vi: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "Mô hình trả về ${total} thẻ trong khi bạn yêu cầu ${count}. Các thẻ thừa đã bị loại.",
     AI_PREVIEW_CUT:
-        "Phản hồi bị cắt ở giới hạn độ dài, nên có thể thiếu một số thẻ. Hãy thử yêu cầu ít thẻ hơn.",
+        "Câu trả lời bị cắt ngang nên có thể thiếu một số thẻ. Hãy thử lại hoặc yêu cầu ít thẻ hơn.",
+    AI_PREVIEW_DROPPED: "Số thẻ bị loại vì không đọc được: ${count}.",
     EDIT_CARD_MOVED_ON:
         "Phần ôn đã chuyển sang thẻ khác trong lúc bạn đang sửa, nên chưa có gì được thay đổi.",
     // Che hình ảnh

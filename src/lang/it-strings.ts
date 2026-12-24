@@ -485,7 +485,7 @@ const it: IBaseLocale = {
         "Le verifiche del significato non hanno dato tutte lo stesso esito.",
     AI_PRIVACY_LABEL: "Privacy",
     AI_PRIVACY_DESC:
-        "Il testo delle note viene inviato quando generi le carte. Se Verifica il significato con l'IA è attiva, quando mostri la risposta vengono inviate anche la domanda, la risposta attesa e la risposta digitata. In un esame con L'IA verifica le risposte digitate attiva, alla consegna gli stessi tre elementi vengono inviati per ogni risposta digitata che non corrisponde.",
+        "Il titolo della nota e il suo testo, o il testo selezionato, vengono inviati quando generi le carte. Se Verifica il significato con l'IA è attiva, quando mostri la risposta vengono inviate anche la domanda, la risposta attesa e la risposta digitata. In un esame con L'IA verifica le risposte digitate attiva, alla consegna gli stessi tre elementi vengono inviati per ogni risposta digitata che non corrisponde.",
     // Lettura ad alta voce
     READ_ALOUD: "Leggi ad alta voce",
     // Fine lettura ad alta voce
@@ -939,8 +939,16 @@ const it: IBaseLocale = {
     AI_SOURCE_SELECTION: "Testo selezionato",
     AI_SOURCE_NOTE: "Intera nota",
     AI_WORDS: "${count} parole",
+    AI_CHARACTERS: "${count} caratteri",
     AI_SENT_TO: "Inviato a ${provider}",
     AI_COUNT: "Numero di carte",
+    AI_COVER_ALL: "Prova a coprire tutto il testo, fino a ${limit} carte",
+    AI_COVER_NOTE:
+        "Senza garanzia: una sola richiesta può saltare parti di un testo lungo. Confronta le carte con il testo o genera una sezione alla volta.",
+    AI_LANGUAGE: "Lingua delle carte",
+    AI_LANGUAGE_SOURCE: "Come l’origine",
+    AI_LANGUAGE_OTHER: "Altra…",
+    AI_LANGUAGE_NAME: "Nome della lingua",
     AI_KINDS: "Tipi di carta",
     AI_KIND_BASIC: "Base",
     AI_KIND_REVERSED: "Inversa",
@@ -1000,6 +1008,9 @@ const it: IBaseLocale = {
         "Impossibile aggiungere le carte a questa nota in modo sicuro: non verrebbero rilette così come sono. Non è stato scritto nulla. Aggiungile invece a una nuova nota.",
     AI_ERR_WRITE: "Impossibile aggiungere le carte alla nota.",
     AI_ERR_EMPTY_SOURCE: "Non c'è testo da cui creare le carte.",
+    AI_ERR_LANGUAGE: "Scrivi il nome della lingua delle carte.",
+    AI_ERR_CUT:
+        "La risposta è stata interrotta prima di contenere una carta intera, quindi non c'è nulla da aggiungere. Riprova o chiedi meno carte.",
     AI_FEWER: "Meno carte",
     AI_MORE: "Più carte",
     AI_HOST_FALLBACK: "il server",
@@ -1026,7 +1037,8 @@ const it: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "Il modello ha restituito ${total} carte e ne avevi chieste ${count}. Quelle in più sono escluse.",
     AI_PREVIEW_CUT:
-        "La risposta è stata troncata al limite di lunghezza, quindi alcune carte potrebbero mancare. Prova a chiedere meno carte.",
+        "La risposta è stata interrotta, quindi potrebbero mancare alcune carte. Riprova o chiedi meno carte.",
+    AI_PREVIEW_DROPPED: "Carte escluse perché illeggibili: ${count}.",
     EDIT_CARD_MOVED_ON:
         "Mentre modificavi, il ripasso è passato a un'altra carta, quindi non è stato cambiato nulla.",
     // Occlusione di immagine

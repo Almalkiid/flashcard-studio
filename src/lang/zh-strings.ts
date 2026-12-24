@@ -433,7 +433,7 @@ const zh: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "几次含义检查的结果不一致。",
     AI_PRIVACY_LABEL: "隐私",
     AI_PRIVACY_DESC:
-        "生成卡片时会发送笔记文本。如果开启了“用 AI 检查含义”，显示答案时还会发送问题、标准答案和你输入的答案。在开启了“AI 核对输入的答案”的考试中，提交时每个不匹配的输入答案也会发送这同样的三项内容。",
+        "生成卡片时会发送笔记标题，以及笔记正文或选中的文本。如果开启了“用 AI 检查含义”，显示答案时还会发送问题、标准答案和你输入的答案。在开启了“AI 核对输入的答案”的考试中，提交时每个不匹配的输入答案也会发送这同样的三项内容。",
     // 朗读
     READ_ALOUD: "朗读",
     // 朗读结束
@@ -853,8 +853,16 @@ const zh: IBaseLocale = {
     AI_SOURCE_SELECTION: "所选文本",
     AI_SOURCE_NOTE: "整篇笔记",
     AI_WORDS: "${count} 个词",
+    AI_CHARACTERS: "${count} 个字符",
     AI_SENT_TO: "将发送给 ${provider}",
     AI_COUNT: "卡片数量",
+    AI_COVER_ALL: "尽量覆盖全文，最多 ${limit} 张卡片",
+    AI_COVER_NOTE:
+        "不保证完整：单次请求可能遗漏长文本的部分内容。请对照原文检查卡片，或每次只用一个章节生成。",
+    AI_LANGUAGE: "卡片语言",
+    AI_LANGUAGE_SOURCE: "与来源相同",
+    AI_LANGUAGE_OTHER: "其他…",
+    AI_LANGUAGE_NAME: "语言名称",
     AI_KINDS: "卡片类型",
     AI_KIND_BASIC: "基础",
     AI_KIND_REVERSED: "翻转",
@@ -905,6 +913,8 @@ const zh: IBaseLocale = {
         "无法把卡片安全地添加到这篇笔记：写入后它们无法按原样读回。没有写入任何内容。请改为添加到新笔记。",
     AI_ERR_WRITE: "无法将卡片添加到笔记。",
     AI_ERR_EMPTY_SOURCE: "没有可用来生成卡片的文本。",
+    AI_ERR_LANGUAGE: "请输入卡片所用语言的名称。",
+    AI_ERR_CUT: "回复在出现完整卡片之前就被截断，没有可添加的内容。请重试，或减少卡片数量。",
     AI_FEWER: "更少卡片",
     AI_MORE: "更多卡片",
     AI_HOST_FALLBACK: "服务器",
@@ -920,7 +930,8 @@ const zh: IBaseLocale = {
     AI_WRITE_OTHER: "写入后无法按原样读回为这张卡片。请在添加前编辑它。",
     AI_WRITE_NO_CLOZE: "填空卡片需要在设置中开启一种填空格式，而目前一种都没有开启。",
     AI_PREVIEW_EXTRA: "模型返回了 ${total} 张卡片，而你要求的是 ${count} 张。多出来的已被排除。",
-    AI_PREVIEW_CUT: "回复在长度上限处被截断，因此可能缺少一些卡片。请尝试要求生成更少的卡片。",
+    AI_PREVIEW_CUT: "回复被截断，可能缺少部分卡片。请重试，或减少卡片数量。",
+    AI_PREVIEW_DROPPED: "因无法读取而排除的卡片：${count} 张。",
     EDIT_CARD_MOVED_ON: "你编辑时，复习已转到另一张卡片，所以没有做任何更改。",
     // 图片遮盖
     OCCLUSION_ADD_COMMAND: "添加图片遮盖",

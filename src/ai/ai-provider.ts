@@ -36,6 +36,8 @@ const PRESETS: Partial<
                 | "AI_PROVIDER_MISTRAL"
                 | "AI_PROVIDER_XAI";
             tokens: "max_tokens" | "max_completion_tokens";
+            /** Added to the body for a prompt with `noThinking`. */
+            noThinking?: Record<string, unknown>;
         }
     >
 > = {
@@ -48,6 +50,8 @@ const PRESETS: Partial<
         baseUrl: "https://api.deepseek.com",
         label: "AI_PROVIDER_DEEPSEEK",
         tokens: "max_tokens",
+        // DeepSeek thinks before it answers unless told not to
+        noThinking: { thinking: { type: "disabled" } },
     },
     mistral: {
         baseUrl: "https://api.mistral.ai/v1",
@@ -73,6 +77,11 @@ export interface AiPrompt {
     system: string;
     user: string;
     maxTokens: number;
+    /**
+     * Asks a provider that thinks by default, and lets it be switched off, to answer straight away: `maxTokens` is
+     * worked out for the answer alone, and thinking could use it up.
+     */
+    noThinking?: boolean;
 }
 
 export type AiErrorKind = "no-key" | "auth" | "rate-limit" | "server" | "network" | "format";
@@ -224,7 +233,12 @@ export function buildAiRequest(
             url: `${preset.baseUrl}/chat/completions`,
             method: "POST",
             headers,
-            body: JSON.stringify({ model, [preset.tokens]: prompt.maxTokens, messages }),
+            body: JSON.stringify({
+                model,
+                [preset.tokens]: prompt.maxTokens,
+                messages,
+                ...(prompt.noThinking ? preset.noThinking : {}),
+            }),
             throw: false,
         };
     }
@@ -249,7 +263,15 @@ function unexpectedShape(): AiError {
     return new AiError("format", t("AI_ERR_SHAPE"));
 }
 
-/** What a provider answered: the text, and whether it stopped because it hit the length limit. */
+/** Why an OpenAI-shaped reply is not whole: the length limit, a content filter, or DeepSeek's own two reasons. */
+const CUT_SHORT = new Set<unknown>([
+    "length",
+    "content_filter",
+    "insufficient_system_resource",
+    "aborted",
+]);
+
+/** What a provider answered: the text, and whether it stopped before it was finished. */
 export interface AiReply {
     text: string;
     truncated: boolean;
@@ -306,9 +328,12 @@ export function readAiReply(provider: AiProviderId, json: unknown): AiReply {
 
     const choices = json.choices;
     if (!Array.isArray(choices) || !isRecord(choices[0])) throw unexpectedShape();
-    const message = choices[0].message;
-    if (!isRecord(message) || typeof message.content !== "string") throw unexpectedShape();
-    return { text: message.content, truncated: choices[0].finish_reason === "length" };
+    const truncated = CUT_SHORT.has(choices[0].finish_reason);
+    const message = choices[0].message ?? {};
+    // A reply that was stopped before its first word may have no content at all
+    const content = isRecord(message) ? (message.content ?? (truncated ? "" : null)) : null;
+    if (typeof content !== "string") throw unexpectedShape();
+    return { text: content, truncated };
 }
 
 /** The text of a reply. Throws an AiError of kind "format" when the reply has another shape. */

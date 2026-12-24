@@ -437,7 +437,7 @@ const zhTw: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "多次語意檢查的結果並不一致。",
     AI_PRIVACY_LABEL: "隱私",
     AI_PRIVACY_DESC:
-        "製作卡片時會傳送筆記文字。若開啟「用 AI 檢查語意」，顯示答案時也會傳送問題、預期答案和你輸入的答案。在開啟 AI 檢查輸入答案的測驗中，你提交時，每個與預期答案不符的輸入答案也會傳送這三項內容。",
+        "製作卡片時會傳送筆記標題，以及筆記內文或選取的文字。若開啟「用 AI 檢查語意」，顯示答案時也會傳送問題、預期答案和你輸入的答案。在開啟 AI 檢查輸入答案的測驗中，你提交時，每個與預期答案不符的輸入答案也會傳送這三項內容。",
     // 朗讀
     READ_ALOUD: "朗讀",
     // 朗讀結束
@@ -858,8 +858,16 @@ const zhTw: IBaseLocale = {
     AI_SOURCE_SELECTION: "選取的文字",
     AI_SOURCE_NOTE: "整則筆記",
     AI_WORDS: "${count} 個字",
+    AI_CHARACTERS: "${count} 個字元",
     AI_SENT_TO: "傳送給 ${provider}",
     AI_COUNT: "卡片數量",
+    AI_COVER_ALL: "盡量涵蓋全文，最多 ${limit} 張卡片",
+    AI_COVER_NOTE:
+        "不保證完整：單次請求可能遺漏長文的部分內容。請對照原文檢查卡片，或每次只用一個章節產生。",
+    AI_LANGUAGE: "卡片語言",
+    AI_LANGUAGE_SOURCE: "與來源相同",
+    AI_LANGUAGE_OTHER: "其他…",
+    AI_LANGUAGE_NAME: "語言名稱",
     AI_KINDS: "卡片類型",
     AI_KIND_BASIC: "基本型",
     AI_KIND_REVERSED: "反向",
@@ -909,6 +917,8 @@ const zhTw: IBaseLocale = {
         "無法安全地將卡片加到這則筆記：寫入後它們無法被讀回成原本的樣子。沒有寫入任何內容。請改為加到新筆記。",
     AI_ERR_WRITE: "無法將卡片加到筆記中。",
     AI_ERR_EMPTY_SOURCE: "沒有可用來製作卡片的文字。",
+    AI_ERR_LANGUAGE: "請輸入卡片所用語言的名稱。",
+    AI_ERR_CUT: "回覆在出現完整卡片之前就被截斷，沒有可新增的內容。請重試，或減少卡片數量。",
     AI_FEWER: "較少卡片",
     AI_MORE: "較多卡片",
     AI_HOST_FALLBACK: "伺服器",
@@ -924,7 +934,8 @@ const zhTw: IBaseLocale = {
     AI_WRITE_OTHER: "寫入後無法被讀回成這張卡片。請在加入前先編輯。",
     AI_WRITE_NO_CLOZE: "克漏字卡片需要在設定中開啟一種克漏字形式，但目前一種都沒有開啟。",
     AI_PREVIEW_EXTRA: "模型回傳了 ${total} 張卡片，而你要求的是 ${count} 張。多出來的已被排除。",
-    AI_PREVIEW_CUT: "回覆因長度上限而被截斷，所以可能缺少一些卡片。請試著要求較少的卡片。",
+    AI_PREVIEW_CUT: "回覆被截斷，可能缺少部分卡片。請重試，或減少卡片數量。",
+    AI_PREVIEW_DROPPED: "因無法讀取而排除的卡片：${count} 張。",
     EDIT_CARD_MOVED_ON: "你編輯時，複習已經進行到另一張卡片，因此沒有做任何變更。",
     // 影像遮擋
     OCCLUSION_ADD_COMMAND: "新增影像遮擋",

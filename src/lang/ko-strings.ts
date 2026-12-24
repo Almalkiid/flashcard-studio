@@ -457,7 +457,7 @@ const ko: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "의미 확인 결과가 서로 일치하지 않았습니다.",
     AI_PRIVACY_LABEL: "개인정보 보호",
     AI_PRIVACY_DESC:
-        "카드를 생성할 때 노트 텍스트가 전송됩니다. AI로 의미 확인이 켜져 있으면 정답을 볼 때 질문, 기대하는 답, 입력한 답도 함께 전송됩니다. AI가 입력한 답을 확인하는 시험에서는 제출할 때 일치하지 않는 입력 답마다 이 세 가지가 전송됩니다.",
+        "카드를 생성할 때 노트 제목과 본문 또는 선택한 텍스트가 전송됩니다. AI로 의미 확인이 켜져 있으면 정답을 볼 때 질문, 기대하는 답, 입력한 답도 함께 전송됩니다. AI가 입력한 답을 확인하는 시험에서는 제출할 때 일치하지 않는 입력 답마다 이 세 가지가 전송됩니다.",
     // 소리 내어 읽기
     READ_ALOUD: "소리 내어 읽기",
     // 소리 내어 읽기 끝
@@ -898,8 +898,16 @@ const ko: IBaseLocale = {
     AI_SOURCE_SELECTION: "선택한 텍스트",
     AI_SOURCE_NOTE: "노트 전체",
     AI_WORDS: "${count}단어",
+    AI_CHARACTERS: "${count}자",
     AI_SENT_TO: "전송 대상: ${provider}",
     AI_COUNT: "카드 수",
+    AI_COVER_ALL: "전체 텍스트를 최대한 다루기(최대 ${limit}장)",
+    AI_COVER_NOTE:
+        "보장되지는 않습니다. 한 번의 요청으로는 긴 텍스트의 일부가 빠질 수 있습니다. 카드를 텍스트와 비교하거나 한 섹션씩 만드세요.",
+    AI_LANGUAGE: "카드 언어",
+    AI_LANGUAGE_SOURCE: "원본과 동일",
+    AI_LANGUAGE_OTHER: "기타…",
+    AI_LANGUAGE_NAME: "언어 이름",
     AI_KINDS: "카드 유형",
     AI_KIND_BASIC: "기본",
     AI_KIND_REVERSED: "양방향",
@@ -955,6 +963,9 @@ const ko: IBaseLocale = {
         "이 노트에 카드를 안전하게 추가하지 못했습니다. 쓴 그대로 다시 읽히지 않을 것입니다. 아무것도 쓰지 않았습니다. 대신 새 노트에 추가하세요.",
     AI_ERR_WRITE: "카드를 노트에 추가하지 못했습니다.",
     AI_ERR_EMPTY_SOURCE: "카드를 만들 텍스트가 없습니다.",
+    AI_ERR_LANGUAGE: "카드에 쓸 언어의 이름을 입력하세요.",
+    AI_ERR_CUT:
+        "온전한 카드가 하나도 나오기 전에 응답이 끊겨 추가할 것이 없습니다. 다시 시도하거나 카드 수를 줄여 보세요.",
     AI_FEWER: "카드 줄이기",
     AI_MORE: "카드 늘리기",
     AI_HOST_FALLBACK: "서버",
@@ -979,7 +990,8 @@ const ko: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "모델이 카드 ${total}장을 돌려주었고 요청한 수는 ${count}장입니다. 초과분은 제외했습니다.",
     AI_PREVIEW_CUT:
-        "응답이 길이 제한에서 잘려서 일부 카드가 빠졌을 수 있습니다. 카드 수를 줄여서 요청해 보세요.",
+        "응답이 중간에 끊겨 일부 카드가 빠졌을 수 있습니다. 다시 시도하거나 카드 수를 줄여 보세요.",
+    AI_PREVIEW_DROPPED: "읽을 수 없어 제외한 카드: ${count}장.",
     EDIT_CARD_MOVED_ON: "편집하는 동안 복습이 다른 카드로 넘어가서 아무것도 변경되지 않았습니다.",
     // 이미지 가리기
     OCCLUSION_ADD_COMMAND: "이미지 가리기 추가",

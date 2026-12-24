@@ -54,7 +54,7 @@
     "settings/AI cards/Model | desc | The exact model name.",
     "settings/AI cards/Model | name | Model",
     "settings/AI cards/Model | placeholder | claude-sonnet-5-5",
-    "settings/AI cards/Privacy | desc | Note text is sent when you generate cards. If Check meaning with AI is on, the question, expected answer and typed answer are also sent on reveal. In an exam with AI checks typed answers on, the same three are sent for each typed answer that does not match when you submit.",
+    "settings/AI cards/Privacy | desc | The note's title and text, or the selected text, are sent when you generate cards. If Check meaning with AI is on, the question, expected answer and typed answer are also sent on reveal. In an exam with AI checks typed answers on, the same three are sent for each typed answer that does not match when you submit.",
     "settings/AI cards/Privacy | name | Privacy",
     "settings/AI cards/Provider | name | Provider",
     "settings/AI cards/Provider | option anthropic | Anthropic",

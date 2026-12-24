@@ -11,6 +11,8 @@ import {
     newFlashcardsNoteText,
     optionsToLines,
     parseGeneratedCards,
+    readGeneratedCard,
+    readGeneratedReply,
     stripFrontmatter,
     stripScheduleComments,
     writeProblem,
@@ -897,5 +899,117 @@ describe("stripScheduleComments", () => {
     test("removes a comment that is not closed on its line, from the comment to the end of the line", () => {
         expect(stripScheduleComments("Q <!--SR:!2026-01-01,3,250\nnext")).toBe("Q\nnext");
         expect(stripScheduleComments("<!--SR:!2026-01-01\nnext")).toBe("next");
+    });
+});
+
+describe("readGeneratedReply counts what it leaves out", () => {
+    const good = { kind: "basic", front: "Q", back: "A" };
+
+    test.each([
+        ["none in a sound reply", JSON.stringify({ cards: [good, good] }), 2, 0],
+        [
+            "cards without an answer or of an unknown kind",
+            JSON.stringify({ cards: [good, { front: "Q" }, { ...good, kind: "riddle" }] }),
+            1,
+            2,
+        ],
+        [
+            "broken cards in a reply that was cut off, but not the one it was cut in",
+            `{"cards":[${JSON.stringify(good)},{"front":"Q","back":""},{"front":"Q","ba`,
+            1,
+            1,
+        ],
+    ])("%s", (_, text, cards, dropped) => {
+        const reply = readGeneratedReply(text);
+        expect(reply.cards).toHaveLength(cards);
+        expect(reply.dropped).toBe(dropped);
+    });
+});
+
+describe("a choice card with an option that cannot be read is refused whole", () => {
+    const right = { text: "2", correct: true };
+    const wrong = { text: "4", correct: false };
+    const choice = (options: unknown) => ({ kind: "choice", front: "Which are primes?", options });
+    const good = { kind: "basic", front: "Q", back: "A" };
+
+    test.each<[string, unknown]>([
+        ["no correct", { text: "3" }],
+        ["a translated correct", { text: "3", صحيح: true }],
+        ["correct as the text true", { text: "3", correct: "true" }],
+        ["correct as a number", { text: "3", correct: 1 }],
+        ["correct as null", { text: "3", correct: null }],
+        ["no text", { correct: true }],
+        ["a translated text", { نص: "3", correct: true }],
+        ["text that is not text", { text: 3, correct: true }],
+        ["empty text", { text: "", correct: true }],
+        ["blank text", { text: " \n ", correct: true }],
+        ["only a schedule comment as text", { text: "<!--SR:123-->", correct: true }],
+        ["only an HTML comment as text", { text: "<!--hidden-->", correct: true }],
+        ["only an Obsidian comment as text", { text: "%%hidden%%", correct: true }],
+        ["only comments as text", { text: "<!-- a --> %%b%%", correct: true }],
+        ["a bare string", "3"],
+        ["null", null],
+    ])("an option with %s, wherever it stands", (_, bad) => {
+        for (const options of [
+            [bad, right, wrong],
+            [right, bad, wrong],
+            [right, wrong, bad],
+        ]) {
+            expect(readGeneratedCard(choice(options))).toBeNull();
+            const reply = readGeneratedReply(JSON.stringify({ cards: [choice(options), good] }));
+            expect(reply).toEqual({ cards: [good], dropped: 1 });
+        }
+    });
+
+    test.each<[string, unknown]>([
+        ["not a list", { a: right }],
+        ["missing", undefined],
+        ["all wrong", [wrong, { ...wrong, text: "6" }]],
+        ["a single one", [right]],
+    ])("options that are %s", (_, options) => {
+        expect(readGeneratedCard(choice(options))).toBeNull();
+    });
+
+    test.each(["2 <!--even-->", "100%% sure", "`<!-- a -->`"])(
+        "an option that shows something is kept as it is: %s",
+        (text) => {
+            const options = [{ text, correct: true }, wrong];
+            expect(readGeneratedCard(choice(options)).options).toEqual(options);
+        },
+    );
+
+    test("sound options keep their answer key, also when every one is right", () => {
+        const second = { text: "3", correct: true };
+        for (const options of [
+            [right, wrong],
+            [wrong, right, second],
+            [right, second],
+        ]) {
+            const reply = readGeneratedReply(JSON.stringify({ cards: [choice(options)] }));
+            expect(reply.dropped).toBe(0);
+            expect(reply.cards[0].options).toEqual(options);
+        }
+    });
+
+    test("counts each refused card once in a mixed reply", () => {
+        const cards = [
+            choice([right, { text: "3", صحيح: true }, { text: "", correct: true }]),
+            choice([right, wrong]),
+            choice([right, { text: "4" }]),
+            good,
+        ];
+        const reply = readGeneratedReply(JSON.stringify({ cards }));
+        expect(reply.cards.map(({ kind }) => kind)).toEqual(["choice", "basic"]);
+        expect(reply.dropped).toBe(2);
+    });
+
+    test("what is typed in the preview is still read, with an unmarked line as a wrong option", () => {
+        const options = linesToOptions("[x] 2\n\n4\n[X] 3\n[ ]");
+        expect(checkCard(choice(options), DEFAULT_SETTINGS)).toEqual({
+            card: expect.objectContaining({
+                options: [right, wrong, { text: "3", correct: true }],
+            }) as unknown,
+            problem: null,
+        });
     });
 });

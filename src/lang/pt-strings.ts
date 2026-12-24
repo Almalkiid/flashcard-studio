@@ -477,7 +477,7 @@ const pt: IBaseLocale = {
     AI_MEANING_CHECKS_DISAGREE: "As verificações de significado não concordaram entre si.",
     AI_PRIVACY_LABEL: "Privacidade",
     AI_PRIVACY_DESC:
-        "O texto da nota é enviado quando você gera cartões. Se “Verificar o significado com IA” estiver ativado, a pergunta, a resposta esperada e a resposta digitada também são enviadas ao revelar. Em um exame com “A IA verifica respostas digitadas” ativado, esses mesmos três dados são enviados para cada resposta digitada que não coincidir ao enviar o exame.",
+        "O título da nota e o texto dela, ou o texto selecionado, são enviados quando você gera cartões. Se “Verificar o significado com IA” estiver ativado, a pergunta, a resposta esperada e a resposta digitada também são enviadas ao revelar. Em um exame com “A IA verifica respostas digitadas” ativado, esses mesmos três dados são enviados para cada resposta digitada que não coincidir ao enviar o exame.",
     // Leitura em voz alta
     READ_ALOUD: "Ler em voz alta",
     // Fim da leitura em voz alta
@@ -929,8 +929,16 @@ const pt: IBaseLocale = {
     AI_SOURCE_SELECTION: "Texto selecionado",
     AI_SOURCE_NOTE: "Nota inteira",
     AI_WORDS: "${count} palavras",
+    AI_CHARACTERS: "${count} caracteres",
     AI_SENT_TO: "Enviado para ${provider}",
     AI_COUNT: "Número de cartões",
+    AI_COVER_ALL: "Tentar cobrir todo o texto, até ${limit} cartões",
+    AI_COVER_NOTE:
+        "Sem garantia: um único pedido pode deixar de fora partes de um texto longo. Compare os cartões com o texto ou gere uma seção de cada vez.",
+    AI_LANGUAGE: "Idioma dos cartões",
+    AI_LANGUAGE_SOURCE: "O mesmo da origem",
+    AI_LANGUAGE_OTHER: "Outro…",
+    AI_LANGUAGE_NAME: "Nome do idioma",
     AI_KINDS: "Tipos de cartão",
     AI_KIND_BASIC: "Básico",
     AI_KIND_REVERSED: "Invertido",
@@ -988,6 +996,9 @@ const pt: IBaseLocale = {
         "Não foi possível adicionar os cartões a esta nota com segurança: eles não seriam lidos de volta como estão. Nada foi escrito. Adicione-os a uma nota nova.",
     AI_ERR_WRITE: "Não foi possível adicionar os cartões à nota.",
     AI_ERR_EMPTY_SOURCE: "Não há texto para criar cartões.",
+    AI_ERR_LANGUAGE: "Digite o nome do idioma dos cartões.",
+    AI_ERR_CUT:
+        "A resposta foi cortada antes de conter um cartão inteiro, então não há nada a adicionar. Tente de novo ou peça menos cartões.",
     AI_FEWER: "Menos cartões",
     AI_MORE: "Mais cartões",
     AI_HOST_FALLBACK: "o servidor",
@@ -1014,7 +1025,8 @@ const pt: IBaseLocale = {
     AI_PREVIEW_EXTRA:
         "O modelo devolveu ${total} cartões e você pediu ${count}. Os extras ficam de fora.",
     AI_PREVIEW_CUT:
-        "A resposta foi cortada no limite de tamanho, então alguns cartões podem estar faltando. Tente pedir menos cartões.",
+        "A resposta foi cortada, então podem faltar cartões. Tente de novo ou peça menos cartões.",
+    AI_PREVIEW_DROPPED: "Cartões deixados de fora por não poderem ser lidos: ${count}.",
     EDIT_CARD_MOVED_ON:
         "A revisão passou para outro cartão enquanto você editava, então nada foi alterado.",
     // Oclusão de imagem
