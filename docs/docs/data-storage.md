@@ -11,7 +11,7 @@ Capital of France::Paris
 <!--SR:!fsrs,...,id=k3f9a2-->
 ```
 
-It is the same format the Spaced Repetition plugin uses, plus a short card id and optional markers that the Spaced Repetition plugin ignores. The comment is parsed as schedule metadata; its exact FSRS/SM-2 fields are internal and may change. An FSRS-7 card also carries `f7=` with its two memory traces. It can also carry `susp`, `bury=`, `flag=`, and `leech` markers. **Schedule on the card’s last line** puts the comment after the card’s last text instead. **Hide schedules in a callout** places new schedule metadata in a folded callout. Callout-card schedules stay after the callout, and image-occlusion masks share one comment after their block.
+It is the same format the Spaced Repetition plugin uses, plus a short card id and optional markers. The Spaced Repetition plugin ignores these, and removes them when it next saves the card. The comment is parsed as schedule metadata; its exact FSRS/SM-2 fields are internal and may change. An FSRS-7 card also carries `f7=` with its two memory traces. It can also carry `susp`, `bury=`, `flag=`, and `leech` markers. **Schedule on the card’s last line** puts the comment after the card’s last text instead. **Hide schedules in a callout** places new schedule metadata in a folded callout. Callout-card schedules stay after the callout, and image-occlusion masks share one comment after their block.
 
 In Live Preview the comments are hidden, except on the line you are editing, so they stay out of the way while you write. The note itself does not change. Source mode and Reading view are as before, and **Settings → Display → Hide schedule comments while editing** turns hiding off.
 
