@@ -146,17 +146,28 @@ English, Arabic, Chinese (Simplified and Traditional), French, German, Indonesia
 
 ## Switching from Spaced Repetition
 
-**Your cards and schedules work unchanged, and you can switch back at any time.** Flashcard Studio reads and writes the note format of the [Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition) plugin. Disable it, enable Flashcard Studio, and use **Settings → Data → Import from Spaced Repetition** to keep your settings.
+**Your cards and due dates carry over, and you can switch back.** Flashcard Studio reads and writes the note format of the [Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition) plugin. Back up your vault, disable that plugin, enable Flashcard Studio, and use **Settings → Data → Import from Spaced Repetition** to copy the settings both plugins share.
 
-|                  | Spaced Repetition                  | Flashcard Studio                                                                                             |
-| ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Card types**   | Basic, reversed, multi-line, cloze | All of those, plus image occlusion, multiple choice, typed answers and numbers                               |
-| **Scheduling**   | FSRS or SM-2                       | FSRS-7 or FSRS-6, learning steps, daily limits, undo, suspend and flag; FSRS-6 can be fitted to your reviews |
-| **Testing**      | —                                  | Timed exams, Smart study with an exam date, concept checks                                                   |
-| **AI**           | —                                  | Cards from notes and PDFs, a study tutor, AI-checked typed answers                                           |
-| **Anki**         | —                                  | Two-way sync, import and export with review progress                                                         |
-| **Your history** | The current schedule, in the note  | Every answer kept, so you can undo and see your progress                                                     |
-| **Design**       | One review window                  | A study screen made for focus, a desktop interface and a phone layout                                        |
+A few things do not carry over by themselves. [What to check when you switch](docs/docs/index.md#move-from-spaced-repetition) covers suspended cards, multiple choice, math clozes and skipped folders, and what is lost if you go back.
+
+Compared with Spaced Repetition 1.16.0 (26 December 2026):
+
+|                       | Spaced Repetition 1.16.0                                                          | Flashcard Studio                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Card types**        | Basic, reversed, multi-line, cloze, math cloze, and multiple choice with one pick | All of those, plus image occlusion, callout cards, and multiple choice with several right answers and shuffled options |
+| **Typed answers**     | Cloze blanks, exact match                                                         | Cloze blanks and short answers, including numbers with units, and accents ignored if you like                          |
+| **Scheduling**        | FSRS-6 with default parameters, or SM-2                                           | FSRS-7, FSRS-6 or SM-2, with your own learning steps; FSRS-6 can be fitted to your reviews                             |
+| **Control**           | Suspend, skip, reset, bury related cards, cram                                    | All of those, plus undo, daily limits, bury one card, flags, leeches and custom study                                  |
+| **Card order**        | Due or new first, or any card from any deck, with due cards first if you like     | Due or new first, any card from any deck, or the most at risk first                                                    |
+| **Whole-note review** | Yes, with colours for new, due and overdue notes                                  | Yes, without the colours                                                                                               |
+| **Skipped folders**   | Separate lists for cards and notes                                                | One list for both                                                                                                      |
+| **Testing**           | —                                                                                 | Timed exams, Smart study with an exam date, concept checks                                                             |
+| **AI**                | —                                                                                 | Cards from notes and PDFs, a study tutor, AI-checked typed answers                                                     |
+| **Anki**              | —                                                                                 | Two-way sync, import and export with review progress                                                                   |
+| **Where data lives**  | The current schedule, in the note                                                 | The current schedule in the note, plus a log of every answer in your vault                                             |
+| **Statistics**        | Forecast, intervals, eases and card types                                         | Forecast, intervals, difficulty and card states, plus retention, streaks, study time, a heatmap and weak decks         |
+| **Design**            | A window or a tab, on desktop and phone                                           | A window or a tab, with a desktop dashboard and a phone layout                                                         |
+| **Languages**         | 18, some partly translated, including Czech, Dutch, Hebrew, Polish and Ukrainian  | 15, including Indonesian and Vietnamese                                                                                |
 
 ## Install
 
