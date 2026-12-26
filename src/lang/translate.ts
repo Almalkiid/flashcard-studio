@@ -37,6 +37,7 @@ const tables: Record<string, IBaseLocale> = {
 };
 
 let active = "en";
+let asked = "en";
 let warnedAbout: string | null = null;
 
 /**
@@ -57,11 +58,17 @@ export function pickLocale(code: string): string {
 
 /** Makes `code` the language of every later `t()` call. */
 export function setLocale(code: string): void {
+    asked = code;
     active = pickLocale(code);
 }
 
 export function currentLocale(): string {
     return active;
+}
+
+/** The language code Obsidian is set to, also when there is no table for it and the texts are in English. */
+export function askedLocale(): string {
+    return asked;
 }
 
 /**

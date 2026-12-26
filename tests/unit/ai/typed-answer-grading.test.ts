@@ -7,6 +7,7 @@ import {
 } from "src/ai/typed-answer-grading";
 import { SemanticReveal } from "src/ai/typed-answer-reveal";
 import { cloneDefaultSettings, DEFAULT_SETTINGS, upgradeSettings } from "src/data/settings-model";
+import { setLocale } from "src/lang/translate";
 import { typedAnswerTarget } from "src/scheduling/typed-answer";
 import { freshInstallSettings } from "src/settings/fresh-defaults";
 import { typedAnswerEvaluationError } from "src/settings/validators";
@@ -206,6 +207,34 @@ test("prompt isolates original text as JSON and excludes extra metadata", () => 
     expect(body).not.toContain("private.md");
     expect(body).not.toContain("history");
     expect(body).not.toContain("secret");
+});
+
+describe("the language of the reason", () => {
+    afterEach(() => setLocale("en"));
+
+    test.each([
+        ["en", "English"],
+        ["zh", "Simplified Chinese"],
+        ["zh-TW", "Traditional Chinese"],
+        ["de", "German"],
+        // Languages the plugin has no texts in are named all the same, not turned into English
+        ["sv", "Swedish"],
+        ["nl", "Dutch"],
+        ["en-GB", "English"],
+    ])("a plugin shown in %s asks for %s", (code, name) => {
+        jest.spyOn(console, "warn").mockImplementation(() => {});
+        setLocale(code);
+        const { system } = buildSemanticPrompt(input);
+        expect(system).toContain(`Write the reason in ${name}`);
+        // The words the reply is read by stay as they are
+        expect(system).toContain("verdict (equivalent, incorrect, or uncertain)");
+    });
+
+    test("a language code nothing can name leaves the choice to the model", () => {
+        jest.spyOn(console, "warn").mockImplementation(() => {});
+        setLocale("not a code");
+        expect(buildSemanticPrompt(input).system).not.toContain("Write the reason in");
+    });
 });
 
 test("successful request and reason is one plain line capped at 200", async () => {
