@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [0.32.1]
+
+### Fixed
+
+- **Check meaning with AI**, and **AI checks typed answers** in exams, now explain the verdict in the language Obsidian is set to. ([#101](https://github.com/Almalkiid/flashcard-studio/pull/101))
+
 ## [0.32.0]
 
 ### Added
