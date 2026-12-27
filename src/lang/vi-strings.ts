@@ -478,6 +478,8 @@ const vi: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "Không thể hoàn tác vì ghi chú đã thay đổi sau câu trả lời.",
     UNDO_GAVE_UP:
         "Không thể hoàn tác câu trả lời này sau ba lần thử. Câu trả lời vẫn được ghi lại; hãy hoàn tác lần nữa để quay lại câu trước đó.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Chưa lưu: một khối mã nằm quá gần thẻ khác, và lịch ôn sẽ chuyển sang nhầm thẻ. Hãy để một dòng trống ở trên và dưới khối đó.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Không thể lưu câu trả lời này: ghi chú đã thay đổi. Hãy ôn thẻ lại.",
     ANSWER_NOT_SAVED_TRY_AGAIN: "Không thể lưu câu trả lời này. Hãy trả lời lại để thử lại.",

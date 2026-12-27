@@ -59,6 +59,11 @@ export interface CardPlace {
 /**
  * Everything needed to revert one answer.
  */
+/** Why a write was refused: the note changed, or its code blocks are too close to other cards to save it. */
+function notSavedMessage<Key extends string>(question: Question, noteChanged: Key) {
+    return question.wouldMoveSchedules ? "NOT_SAVED_CODE_BLOCK_TOO_CLOSE" : noteChanged;
+}
+
 /** How many failed tries to restore the note an undo makes before it skips that answer (see `UNDO_GAVE_UP`). */
 const MAX_UNDO_RESTORE_TRIES = 3;
 
@@ -437,7 +442,7 @@ export class ReviewSession implements IReviewSession {
                 // The question's text is stale, so later answers could not be saved either: it leaves this session
                 card.scheduleInfo = oldSchedule;
                 card.meta = prevMeta;
-                new Notice(t("ANSWER_NOT_SAVED_NOTE_CHANGED"));
+                new Notice(t(notSavedMessage(question, "ANSWER_NOT_SAVED_NOTE_CHANGED")));
                 this.walker.deleteCurrentQuestionFromAllDecks();
                 return;
             }
@@ -698,7 +703,7 @@ export class ReviewSession implements IReviewSession {
         }
         if (!written) {
             question.questionText.actualQuestion = previousText;
-            new Notice(t("CHANGE_NOT_SAVED_NOTE_CHANGED"));
+            new Notice(t(notSavedMessage(question, "CHANGE_NOT_SAVED_NOTE_CHANGED")));
             return;
         }
         sides.forEach((side, index) => {
@@ -863,7 +868,7 @@ export class ReviewSession implements IReviewSession {
         }
         if (!written) {
             card.meta = previous;
-            new Notice(t("CHANGE_NOT_SAVED_NOTE_CHANGED"));
+            new Notice(t(notSavedMessage(card.question, "CHANGE_NOT_SAVED_NOTE_CHANGED")));
             return;
         }
         if (removeFromSession) {

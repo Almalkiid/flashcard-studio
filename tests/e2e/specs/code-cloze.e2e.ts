@@ -68,6 +68,19 @@ async function closeReview(): Promise<void> {
     );
 }
 
+/** The note once an answer is in it. A read while Obsidian writes the file can be empty, so what is waited for is in it. */
+async function noteOnceWritten(isWritten: (note: string) => boolean): Promise<string> {
+    let note = "";
+    await browser.waitUntil(
+        async () => {
+            note = await readNote();
+            return isWritten(note);
+        },
+        { timeoutMsg: "the answer was not written" },
+    );
+    return note;
+}
+
 async function openNote(mode: "preview" | "source"): Promise<void> {
     await browser.executeObsidian(
         async ({ app }, path, state) => {
@@ -181,13 +194,64 @@ describe("clozes in a flashcards code block", function () {
         await showAnswer();
         expect(await (await shown(CARD)).getText()).toContain("ORIGINAL");
         await answerEasy();
-        await browser.waitUntil(async () => !(await readNote()).includes("!2023-01-02"), {
-            timeoutMsg: "the answer was not written",
-        });
-        const after = await readNote();
+        const after = await noteOnceWritten(
+            (note) => note.includes("id=orig01") && !note.includes("!2023-01-02"),
+        );
         expect(after.replace(/\n<!--SR:.*-->\n$/, "")).toBe(parts);
         expect(after.match(/<!--SR:/g)).toHaveLength(1);
         expect(after).toContain("id=orig01");
+    });
+
+    for (const second of ["c1", "c2"]) {
+        it(`answers a reviewed block, then the one with ${second} right under its comment`, async function () {
+            const first = ["```flashcards python", "{{c1::ALPHA}}()", "```"].join("\n");
+            const next = ["~~~flashcards js", `{{${second}::BETA}}()`, "~~~"].join("\n");
+            const history = "<!--SR:!2023-01-02,17,260,id=orig01-->";
+            await useNote(`${TAG}\n\n${first}\n${history}\n${next}\n`);
+            // The order of a due and a new card is the review's: each has to come once, with its answer hidden
+            const answered: string[] = [];
+            let before = await readNote();
+            for (let turn = 0; turn < 2; turn++) {
+                await openReview();
+                await shown(`${CARD} pre > code`);
+                expect((await code(CARD)).map(({ text }) => text)).toEqual(["[...]()"]);
+                await showAnswer();
+                answered.push(...(await code(CARD)).map(({ text }) => text));
+                await answerEasy();
+                const last = before;
+                before = await noteOnceWritten((note) => note !== last && note.includes(second));
+                await closeReview();
+            }
+            expect(answered.sort()).toEqual(["ALPHA()", "BETA()"]);
+            expect(before.replace(/<!--SR:.*-->/g, "SR")).toBe(
+                `${TAG}\n\n${first}\nSR\n${next}\nSR\n`,
+            );
+            const [ofFirst, ofNext] = before.match(/<!--SR:.*-->/g) ?? [];
+            expect(ofFirst).toContain("id=orig01");
+            expect(ofFirst).not.toContain("!2023-01-02");
+            expect(ofNext).not.toContain("id=orig01");
+        });
+    }
+
+    it("saves nothing, and says so, where a schedule would go to another card", async function () {
+        const note = [
+            `${TAG}\n`,
+            "```flashcards\n==ALPHA==\n```",
+            "<!--SR:!2023-01-02,17,260,id=orig01-->",
+            "Keep ==PROSE==.\n",
+        ].join("\n");
+        await useNote(note);
+        await openReview();
+        await showAnswer();
+        await answerEasy();
+        await browser.waitUntil(
+            async () => {
+                const texts = await browser.$$(".notice").map((el) => el.getText());
+                return texts.some((text) => text.includes("blank line above and below"));
+            },
+            { timeoutMsg: "no notice" },
+        );
+        expect(await readNote()).toBe(note);
     });
 
     it("asks a block after an ordinary block that is closed by an indented fence", async function () {

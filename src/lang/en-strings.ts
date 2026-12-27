@@ -466,6 +466,8 @@ const en = {
     UNDO_FAILED_NOTE_CHANGED: "Couldn't undo, because the note changed after the answer.",
     UNDO_GAVE_UP:
         "Couldn't undo this answer after three tries. It stays recorded; undo again for the one before it.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Not saved: a code block is too close to another card, and a schedule would go to the wrong one. Put a blank line above and below the block.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "Couldn't save this answer: the note changed. Review it again.",
     ANSWER_NOT_SAVED_TRY_AGAIN: "Couldn't save this answer. Answer again to retry.",
     ANSWER_SAVED_THEN_FAILED:

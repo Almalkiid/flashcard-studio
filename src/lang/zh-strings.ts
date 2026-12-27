@@ -447,6 +447,8 @@ const zh: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "无法撤销，因为回答之后这篇笔记已被更改。",
     UNDO_GAVE_UP:
         "尝试三次后仍无法撤销这次回答。它仍保持已记录的状态；再次撤销会撤销它之前的那次回答。",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "没有保存：代码块离另一张卡片太近，复习安排会转到错误的卡片上。请在代码块上方和下方各留一个空行。",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "无法保存这次回答：笔记已被更改。请重新复习。",
     ANSWER_NOT_SAVED_TRY_AGAIN: "无法保存这次回答。请再次回答以重试。",
     ANSWER_SAVED_THEN_FAILED: "你的回答已保存，但之后的一个步骤失败了。请不要再次回答这张卡片。",

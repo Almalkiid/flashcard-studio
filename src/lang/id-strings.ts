@@ -487,6 +487,8 @@ const id: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "Tidak dapat mengurungkan, karena catatan berubah setelah jawaban.",
     UNDO_GAVE_UP:
         "Jawaban ini tidak dapat diurungkan setelah tiga percobaan. Jawaban tetap tercatat; urungkan lagi untuk jawaban sebelumnya.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Tidak disimpan: sebuah blok kode terlalu dekat dengan kartu lain, dan jadwal akan masuk ke kartu yang salah. Beri baris kosong di atas dan di bawah blok itu.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "Jawaban ini tidak dapat disimpan: catatan berubah. Ulas lagi.",
     ANSWER_NOT_SAVED_TRY_AGAIN:
         "Jawaban ini tidak dapat disimpan. Jawab lagi untuk mencoba kembali.",

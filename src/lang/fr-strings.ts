@@ -501,6 +501,8 @@ const fr: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "Impossible de défaire, car la note a changé après la réponse.",
     UNDO_GAVE_UP:
         "Impossible de défaire cette réponse après trois essais. Elle reste enregistrée\u00a0; défaire à nouveau annule la réponse précédente.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Non enregistré\u00a0: un bloc de code est trop près d'une autre carte, et une planification irait à la mauvaise. Laissez une ligne vide au-dessus et au-dessous du bloc.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Impossible d'enregistrer cette réponse\u00a0: la note a changé. Révisez-la de nouveau.",
     ANSWER_NOT_SAVED_TRY_AGAIN:

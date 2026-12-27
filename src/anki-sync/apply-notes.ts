@@ -10,6 +10,7 @@ import { AnkiNoteView, shapeOf, SyncAction } from "src/anki-sync/plan-sync";
 import type { ScheduleUpdate } from "src/anki-sync/review-sync";
 import { prepareCodeClozes, withFenceInfo } from "src/cards/code-cloze";
 import { parse, parserOptionsFromSettings, settingsFor } from "src/cards/parse";
+import { keepsCodeCards } from "src/cards/rewrite-check";
 import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
 import { QuestionText } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
@@ -944,7 +945,13 @@ function editSchedules(
             readBack === null ||
             readBack.lastLine !== lastLine ||
             readBack.kind !== card.kind ||
-            cardHash(readBack.front, readBack.back) !== cardHash(card.front, card.back)
+            cardHash(readBack.front, readBack.back) !== cardHash(card.front, card.back) ||
+            !keepsCodeCards(
+                lines.join("\n"),
+                candidate.join("\n"),
+                { before: card.lastLine, after: lastLine },
+                settings,
+            )
         ) {
             fail(FORMAT_NOT_SUPPORTED);
             continue;

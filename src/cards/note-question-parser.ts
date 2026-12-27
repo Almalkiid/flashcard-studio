@@ -78,6 +78,16 @@ export class NoteQuestionParser {
         return questions;
     }
 
+    /** The questions of a note's text with their cards, whatever its decks. */
+    readQuestions(noteText: string): Question[] {
+        const [, content] = splitNoteIntoFrontmatterAndContent(noteText);
+        return parse(content, parserOptionsFromSettings(this.settings)).map((info) => {
+            const question = Question.Create(this.settings, info, null, TextDirection.Ltr, []);
+            this.populateCards(question);
+            return question;
+        });
+    }
+
     private topicLists(tags: PositionedTag[], parsed: ParsedQuestionInfo[]): TopicPathList[] {
         const accepted = tags
             .filter(

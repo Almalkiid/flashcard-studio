@@ -483,6 +483,8 @@ const ja: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "回答の後にノートが変更されたため、元に戻せませんでした。",
     UNDO_GAVE_UP:
         "この回答を3回試しても元に戻せませんでした。回答は記録されたままです。もう一度元に戻すと、その前の回答が元に戻ります。",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "保存されませんでした。コードブロックが別のカードに近すぎるため、スケジュールが違うカードに移ってしまいます。ブロックの上下に空行を入れてください。",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "ノートが変更されたため、この回答を保存できませんでした。もう一度復習してください。",
     ANSWER_NOT_SAVED_TRY_AGAIN:

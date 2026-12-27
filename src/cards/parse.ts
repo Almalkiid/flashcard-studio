@@ -479,8 +479,24 @@ function parseLines(
         }
         return false;
     };
+
+    // Whether the paragraph goes on below a line with what always made it one question with the lines above
+    const isJoinedFromBelow = (at: number) => {
+        for (let line = at + 1; line < lines.length && !endsParagraph(read[line]); line++) {
+            const block = codeBlocks.get(line);
+            if (block !== undefined && block.close >= 0) line = block.close;
+            else if (
+                isClozeLine(line) ||
+                (!read[line].startsWith("<!--SR:") && keepsParagraph(line))
+            )
+                return true;
+        }
+        return false;
+    };
+
     // For the line that opens or closes an ordinary block, where the block ends, when the parser would run past that and
-    // over the start of a flashcards block; null otherwise
+    // over the start of a flashcards block, or is in the question of one, which has to be found in the note as it is read;
+    // null otherwise
     const endOfOrdinary = (line: number): number | null => {
         const fence = openingFence(read[line]);
         if (fence === null) return null;
@@ -489,7 +505,7 @@ function parseLines(
         let close = line + 1;
         while (close < lines.length && !closesFence(read[close], fence)) close++;
         const runsOver = [...codeBlocks.keys()].some((open) => open > block.close && open <= close);
-        return runsOver ? block.close : null;
+        return runsOver || hasCode ? block.close : null;
     };
 
     for (let index = 0; index < lines.length; index++) {
@@ -603,6 +619,15 @@ function parseLines(
                 firstLine = cut.close + 1;
                 for (let at = firstLine; at < index; at++) append(lines[at]);
             }
+            // A schedule comment above the block is not its own: it is of a card that is gone, or of what was above
+            if (cardType === null && !hasCode && !inRegion && !isJoinedFromBelow(code.close)) {
+                const above = cardText.split("\n");
+                const comment = above.map((line) => line.includes("<!--SR:")).lastIndexOf(true);
+                if (comment >= 0) {
+                    cardText = above.slice(comment + 1).join("\n");
+                    firstLine = index - (above.length - 1 - comment);
+                }
+            }
             append(lines[index]);
             for (let at = index + 1; at < code.close; at++) cardText += "\n" + lines[at];
             append(lines[code.close]);
@@ -672,6 +697,19 @@ function parseLines(
             index = last;
             cardType = null;
             cardText = "";
+            continue;
+        }
+        // The schedule comment of flashcards blocks is where their question ends: a block right below is another one
+        if (
+            hasCode &&
+            cardType === null &&
+            !inRegion &&
+            endsWithScheduleComment(cardText) &&
+            !isClozeLine(index) &&
+            !isJoinedFromBelow(index)
+        ) {
+            finish(index);
+            firstLine = index + 1;
             continue;
         }
         if (trimmed === options.multilineCardSeparator && !regionsOnly() && hasEarlierLine)

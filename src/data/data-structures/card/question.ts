@@ -1,4 +1,5 @@
 import type { ParsedQuestionInfo } from "src/cards/parse";
+import { isUnwritableCode, keepsCodeCards } from "src/cards/rewrite-check";
 import { hasPersistentMeta } from "src/data/card-meta";
 import { withoutScheduleComments } from "src/data/data-store/schedule-comment";
 import { DataStoreAlgorithm } from "src/data/data-store/store";
@@ -174,6 +175,9 @@ export class Question {
     /** For a question with clozes in code: its cards keep the places of their numbers in the comment, gaps and all. */
     codeCards: CodeCards | null = null;
 
+    /** Set when the last write was refused because the note's flashcards blocks would not read back as they are. */
+    wouldMoveSchedules: boolean = false;
+
     /** Where the question is in the note now. Writes through this plugin move it; the parser's numbers stay. */
     private lines: LineSpan | null = null;
     /** How many of the note's line shifts `lines` already includes. */
@@ -337,9 +341,10 @@ export class Question {
      * Decides how the note text looks with this question rewritten from its cards.
      *
      * @returns Null when the text no longer holds the question as it was read (edited in another pane, or synced from
-     * another device).
+     * another device), or when a card of a flashcards block would read back as another one (`wouldMoveSchedules`).
      */
     private planRewrite(noteText: string, settings: StudioSettings): Rewrite | null {
+        this.wouldMoveSchedules = false;
         const original = this.questionText.original;
         let replacement = this.formatForNote(settings);
 
@@ -354,6 +359,7 @@ export class Question {
         this.learnOffsets(noteText);
         const region = findCard(noteText, original, this.span());
         if (region === null) {
+            this.wouldMoveSchedules = isUnwritableCode(noteText, this, settings);
             // The note's text is not printed: it can be long and private. The path and the card's first line say enough.
             console.warn(
                 `updateQuestionText: Text not found: ${original.split("\n")[0].substring(0, 100)} in note: ${this.note?.filePath}`,
@@ -363,15 +369,17 @@ export class Question {
         // The note keeps the line breaks (two spaces at a line's end) of the lines that did not change; the question's
         // own text stays trimmed, as it is read
         const newText = replaceCardKeepingLineEnds(noteText, region, replacement);
+        const last = region.span.first + replacement.split("\n").length - 1;
+        const lines = { before: region.span.last, after: last };
+        if (!keepsCodeCards(noteText, newText, lines, settings, this)) {
+            this.wouldMoveSchedules = true;
+            return null;
+        }
         return {
             noteText: newText,
             replacement,
             from: region.span,
-            to: {
-                first: region.span.first,
-                last: region.span.first + replacement.split("\n").length - 1,
-                offset: region.start,
-            },
+            to: { first: region.span.first, last, offset: region.start },
             seen: this.shiftsSeen,
             chars: newText.length - noteText.length,
         };
@@ -453,8 +461,8 @@ export class Question {
     /**
      * Rewrites the question in its note, reading and writing the note in one step.
      *
-     * @returns Whether it was written; false when the note no longer holds the question as it was read, and then the
-     * note is left alone.
+     * @returns Whether it was written; false when the note no longer holds the question as it was read, or would not
+     * read back as the same cards (`wouldMoveSchedules`), and then the note is left alone.
      */
     async writeQuestion(settings: StudioSettings): Promise<boolean> {
         let rewrite: Rewrite | null = null;

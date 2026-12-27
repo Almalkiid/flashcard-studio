@@ -180,6 +180,11 @@ export function hasScheduleInCode(text: string): boolean {
     return false;
 }
 
+/** Whether a line of a text opens a flashcards block, inside another block or not: a quick look at a whole note. */
+export function mayHaveCodeClozes(text: string): boolean {
+    return /^(?:`{3,}|~{3,})[ \t]*flashcards(?=[ \t]|$)/m.test(text);
+}
+
 /** The code of the flashcards blocks in a text that are closed, in order. */
 export function codeOfBlocks(text: string): string[] {
     const lines = text.split("\n");

@@ -497,6 +497,8 @@ const es: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "No se pudo deshacer, porque la nota cambió después de la respuesta.",
     UNDO_GAVE_UP:
         "No se pudo deshacer esta respuesta tras tres intentos. Sigue registrada; vuelve a deshacer para quitar la anterior.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "No se guardó: un bloque de código está demasiado cerca de otra tarjeta y una programación pasaría a la equivocada. Deja una línea en blanco encima y debajo del bloque.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "No se pudo guardar esta respuesta: la nota cambió. Vuelve a repasarla.",
     ANSWER_NOT_SAVED_TRY_AGAIN:

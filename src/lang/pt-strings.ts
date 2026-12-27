@@ -492,6 +492,8 @@ const pt: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "Não foi possível desfazer, porque a nota mudou depois da resposta.",
     UNDO_GAVE_UP:
         "Não foi possível desfazer esta resposta após três tentativas. Ela continua registrada; desfaça de novo para desfazer a anterior.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Não foi salvo: um bloco de código está perto demais de outro cartão, e um agendamento iria para o errado. Deixe uma linha em branco acima e abaixo do bloco.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Não foi possível salvar esta resposta: a nota mudou. Revise-a de novo.",
     ANSWER_NOT_SAVED_TRY_AGAIN:

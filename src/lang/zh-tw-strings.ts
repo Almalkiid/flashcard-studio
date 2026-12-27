@@ -451,6 +451,8 @@ const zhTw: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "無法復原，因為筆記在回答之後已有變動。",
     UNDO_GAVE_UP:
         "嘗試三次後仍無法復原這個答案。它會保持已記錄的狀態；再按一次復原即可復原前一個答案。",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "沒有儲存：程式碼區塊離另一張卡片太近，複習排程會轉到錯誤的卡片上。請在程式碼區塊上方和下方各留一個空行。",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "無法儲存這個答案：筆記已有變動。請重新複習這張卡片。",
     ANSWER_NOT_SAVED_TRY_AGAIN: "無法儲存這個答案。請再回答一次以重試。",
     ANSWER_SAVED_THEN_FAILED: "你的答案已儲存，但之後的某個步驟失敗了。請不要再次回答這張卡片。",

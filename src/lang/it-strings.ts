@@ -499,6 +499,8 @@ const it: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "Impossibile annullare: la nota è cambiata dopo la risposta.",
     UNDO_GAVE_UP:
         "Impossibile annullare questa risposta dopo tre tentativi. Resta registrata; annulla di nuovo per quella precedente.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Non salvato: un blocco di codice è troppo vicino a un'altra carta e una pianificazione andrebbe a quella sbagliata. Lascia una riga vuota sopra e sotto il blocco.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Impossibile salvare questa risposta: la nota è cambiata. Ripassala di nuovo.",
     ANSWER_NOT_SAVED_TRY_AGAIN:

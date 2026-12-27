@@ -498,6 +498,8 @@ const de: IBaseLocale = {
         "Rückgängig machen nicht möglich, weil sich die Notiz nach der Antwort geändert hat.",
     UNDO_GAVE_UP:
         "Diese Antwort ließ sich nach drei Versuchen nicht rückgängig machen. Sie bleibt gespeichert; mit erneutem Rückgängigmachen nimmst du die davor zurück.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Nicht gespeichert: Ein Codeblock steht zu nah an einer anderen Karte, und ein Lernplan würde zur falschen gehören. Setze eine Leerzeile über und unter den Block.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Antwort nicht gespeichert: Die Notiz hat sich geändert. Wiederhole die Karte erneut.",
     ANSWER_NOT_SAVED_TRY_AGAIN:

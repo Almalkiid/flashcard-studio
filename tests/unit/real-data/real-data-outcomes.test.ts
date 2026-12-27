@@ -54,7 +54,7 @@ run("real data: every schedule answered with every button", () => {
         let schedules = 0;
         for (const file of markdownFiles(vault)) {
             const note = path.relative(vault, file);
-            const comments = readFileSync(file, "utf8").match(/<!--SR:[^>]*-->/g) ?? [];
+            const comments: string[] = readFileSync(file, "utf8").match(/<!--SR:[^>]*-->/g) ?? [];
             comments.forEach((comment, c) => {
                 const body = comment.slice("<!--SR:".length, -"-->".length);
                 CommentParser.parseMultiScheduleComment(body).forEach((schedule, s) => {

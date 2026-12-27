@@ -471,6 +471,8 @@ const ko: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "답한 뒤 노트가 바뀌어서 실행 취소하지 못했습니다.",
     UNDO_GAVE_UP:
         "세 번 시도했지만 이 답을 실행 취소하지 못했습니다. 이 답은 기록된 채로 남습니다. 그 이전 답을 실행 취소하려면 다시 실행 취소하세요.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "저장하지 않았습니다. 코드 블록이 다른 카드와 너무 가까워 일정이 엉뚱한 카드로 옮겨집니다. 블록 위아래에 빈 줄을 넣으세요.",
     ANSWER_NOT_SAVED_NOTE_CHANGED: "노트가 바뀌어서 이 답을 저장하지 못했습니다. 다시 복습하세요.",
     ANSWER_NOT_SAVED_TRY_AGAIN: "이 답을 저장하지 못했습니다. 다시 답하면 재시도합니다.",
     ANSWER_SAVED_THEN_FAILED:

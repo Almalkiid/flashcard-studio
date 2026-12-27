@@ -483,6 +483,8 @@ const tr: IBaseLocale = {
     UNDO_FAILED_NOTE_CHANGED: "Geri alınamadı, çünkü not yanıttan sonra değişti.",
     UNDO_GAVE_UP:
         "Bu yanıt üç denemeden sonra geri alınamadı. Kayıtlı kalır; bir öncekini geri almak için yeniden geri alın.",
+    NOT_SAVED_CODE_BLOCK_TOO_CLOSE:
+        "Kaydedilmedi: bir kod bloğu başka bir karta çok yakın ve bir zamanlama yanlış karta geçerdi. Bloğun üstüne ve altına boş bir satır koyun.",
     ANSWER_NOT_SAVED_NOTE_CHANGED:
         "Bu yanıt kaydedilemedi: not değişti. Kartı yeniden tekrar edin.",
     ANSWER_NOT_SAVED_TRY_AGAIN: "Bu yanıt kaydedilemedi. Yeniden denemek için tekrar yanıtlayın.",
