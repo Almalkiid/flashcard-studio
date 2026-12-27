@@ -13,6 +13,7 @@ import {
 import { TopicPath, TopicPathList, TopicPathWithWs } from "src/data/decks/topic-path";
 import { CARD_METADATA_CALLOUT, SCHEDULE_COMMENT_PREFIX } from "src/data/formats";
 import { StudioSettings } from "src/data/settings-model";
+import type { CodeCards } from "src/math/math-cloze";
 import type { Note } from "src/note-review/note";
 import { cyrb53 } from "src/utils/hash";
 import { stringTrimStart, TextDirection } from "src/utils/text";
@@ -170,6 +171,8 @@ export class Question {
     hasChanged: boolean = false;
     /** Whether a write keeps the history of removed card numbers; off only for the write that removes it. */
     keepRemovedHistory: boolean = true;
+    /** For a question with clozes in code: its cards keep the places of their numbers in the comment, gaps and all. */
+    codeCards: CodeCards | null = null;
 
     /** Where the question is in the note now. Writes through this plugin move it; the parser's numbers stay. */
     private lines: LineSpan | null = null;

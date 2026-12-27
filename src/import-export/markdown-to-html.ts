@@ -3,6 +3,7 @@
  * covers what cards use: bold, italic, strikethrough, highlight, inline code and code blocks, lists, headings,
  * quotes, links, images and other embedded files, line breaks, and LaTeX. Anything else is written as text.
  */
+import { closesStrictly } from "src/cards/code-cloze";
 import { renderMathClozes } from "src/import-export/anki-cloze";
 import { findMathSpans } from "src/math/math-spans";
 
@@ -249,14 +250,13 @@ export function markdownToHtml(markdown: string, context: HtmlContext): string {
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        const fence = /^\s*(```|~~~)/.exec(line);
+        const fence = /^\s*(`{3,}|~{3,})/.exec(line);
         const heading = /^\s*(#{1,6})\s+(\S[\s\S]*)$/.exec(line);
         if (fence !== null) {
             endParagraph();
             const code: string[] = [];
             i++;
-            while (i < lines.length && !lines[i].trimStart().startsWith(fence[1]))
-                code.push(lines[i++]);
+            while (i < lines.length && !closesStrictly(lines[i], fence[1])) code.push(lines[i++]);
             pushBlock(`<pre><code>${escapeHtmlText(code.join("\n"))}</code></pre>`);
         } else if (heading !== null) {
             endParagraph();

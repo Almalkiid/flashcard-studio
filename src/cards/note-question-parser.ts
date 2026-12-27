@@ -7,7 +7,7 @@ import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
 import { IVaultNoteFile } from "src/data/data-structures/file/vault-note";
 import { TopicPath, TopicPathList } from "src/data/decks/topic-path";
-import { bindQuestion, segmentAt } from "src/data/segment-binding";
+import { bindQuestion, codeCardsIn, segmentAt } from "src/data/segment-binding";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { legacyClozeCardIndices } from "src/math/math-cloze";
 import { scanImageClozeFences } from "src/occlusion/image-cloze-block";
@@ -125,7 +125,7 @@ export class NoteQuestionParser {
             question.setCardList([]);
             return;
         }
-        if (question.questionType === CardType.Cloze && hasScheduleInCode(original)) {
+        if (hasScheduleInCode(original)) {
             question.setCardList([]);
             return;
         }
@@ -134,6 +134,8 @@ export class NoteQuestionParser {
             question.questionText.actualQuestion,
             this.settings,
         );
+        if (question.questionType === CardType.Cloze)
+            question.codeCards = codeCardsIn(question.questionText.actualQuestion, this.settings);
         const bound = bindQuestion(
             original,
             question.questionText.actualQuestion,
@@ -169,21 +171,21 @@ export class NoteQuestionParser {
             }
         }
         // Surplus segments are left out of the cards but stay in the note: reading a note never rewrites it for them
-        if (schedules.length > frontsAndBacks.length) {
+        if (question.codeCards === null && schedules.length > frontsAndBacks.length) {
             schedules = schedules.slice(0, frontsAndBacks.length);
             meta = meta.slice(0, frontsAndBacks.length);
         }
 
-        const cards = frontsAndBacks.map(
-            (side, index) =>
-                new Card({
-                    front: side.front,
-                    back: side.back,
-                    cardIdx: index,
-                    scheduleInfo: schedules[index] ?? null,
-                    meta: meta[index] ?? emptyCardMeta(),
-                }),
-        );
+        const cards = frontsAndBacks.map((side, index) => {
+            const place = side.place ?? index;
+            return new Card({
+                front: side.front,
+                back: side.back,
+                cardIdx: place,
+                scheduleInfo: schedules[place] ?? null,
+                meta: meta[place] ?? emptyCardMeta(),
+            });
+        });
         question.setCardList(cards);
     }
 

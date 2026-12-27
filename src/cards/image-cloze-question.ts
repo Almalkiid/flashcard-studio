@@ -163,7 +163,12 @@ export function readImageClozeQuestion(
             template: swapped,
             block: read.block,
             textCards,
-            cardNumbers: cardNumbersOf(textCards, read.block),
+            cardNumbers:
+                made.code === undefined
+                    ? cardNumbersOf(textCards, read.block)
+                    : [...new Set([...made.code.asked, ...cardNumbersOf(0, read.block)])].sort(
+                          (a, b) => a - b,
+                      ),
         },
     };
 }
@@ -233,6 +238,7 @@ export function withFencesKept(
             restoreFences(card.back, original, fences, () => null),
         );
         kept.cardNumber = card.cardNumber;
+        if (card.place !== undefined) kept.place = card.place;
         return kept;
     });
 }

@@ -24,9 +24,12 @@ export const CODE_CLOZE_CARD_LANG = "fs-code-cloze-card";
 export const ANKI_CLOZE_PATTERN = "{{[c123::]answer[::hint]}}";
 
 const OPENING = /^(?:(`{3,})(?!.*`)|(~{3,}))[ \t]*flashcards(?:[ \t]+(\S+).*)?[ \t]*$/;
+/** The marks of a quote, also of a quote in a quote. */
+const QUOTE = /^(?: {0,3}> ?)+/;
 const CLOSING = /^(`{3,}|~{3,})[ \t]*$/;
-/** Any fence, as the note parser reads one: it ends at the next line that starts with it. */
 const ANY_FENCE = /^(`{3,}|~{3,})/;
+/** The fence of any block, after up to three spaces or the marker of a list item. */
+const ORDINARY_OPENING = /^ {0,3}((?:[-*+]|\d{1,9}[.)]) +)?(`{3,}(?!.*`)|~{3,})/;
 const ANKI_CLOZE = /\{\{c\d+::.+?\}\}/;
 
 // Stand-ins in the text while its clozes are read: a cloze, and an ordinary fenced block
@@ -43,23 +46,12 @@ const SIZE_END = "\uFDD9";
 const END = "\uFDDA";
 const LANGUAGE = "\uFDDB";
 
-export interface CodeClozeFence {
-    /** The line that closes the block, or -1 when none does. */
-    close: number;
-    /** The language the code is coloured as; empty for none. */
-    language: string;
-}
-
-/** The flashcards block that opens on a line, or null when none does. */
-export function codeClozeFenceAt(lines: string[], open: number): CodeClozeFence | null {
-    const opening = OPENING.exec(lines[open]);
-    if (opening === null) return null;
-    const fence = opening[1] ?? opening[2];
-    const close = lines.findIndex((line, at) => {
-        const closing = at > open ? CLOSING.exec(line)?.[1] : undefined;
-        return closing !== undefined && closing[0] === fence[0] && closing.length >= fence.length;
-    });
-    return { close, language: opening[3] ?? "" };
+/** The flashcards block a line opens, by its fence and its language, or null when it opens none. */
+export function codeClozeOpening(line: string): { fence: string; language: string } | null {
+    const opening = OPENING.exec(line);
+    return opening === null
+        ? null
+        : { fence: opening[1] ?? opening[2], language: opening[3] ?? "" };
 }
 
 /** Whether a pattern reads Anki's numbered clozes as they are. */
@@ -87,46 +79,88 @@ export function codeClozeCount(code: string, patterns: string[]): number {
 }
 
 interface Fences {
-    /** The flashcards blocks that are closed. */
+    /** The flashcards blocks; `close` is -1 for one that is never closed. */
     blocks: { open: number; close: number; language: string }[];
     ordinary: { open: number; close: number }[];
 }
 
-function fencesOf(lines: string[]): Fences {
+/**
+ * The fenced blocks of a text, as Markdown has them: up to three spaces before a fence, or a list item's marker, and
+ * closed by a line with nothing but the same character, at least as often. A flashcards block inside another block is
+ * that block's text, an example, and so is not found. Nor is one in an HTML comment.
+ */
+export function fencesOf(lines: string[]): Fences {
     const found: Fences = { blocks: [], ordinary: [] };
     for (let open = 0; open < lines.length; open++) {
-        const fence = ANY_FENCE.exec(lines[open])?.[1];
-        if (fence === undefined) continue;
-        const block = codeClozeFenceAt(lines, open);
-        let close = block?.close ?? -1;
-        if (block !== null && close >= 0) {
-            found.blocks.push({ open, close, language: block.language });
-        } else {
-            close = lines.findIndex((line, at) => at > open && line.startsWith(fence));
-            if (close < 0) close = lines.length - 1;
-            found.ordinary.push({ open, close });
+        if (lines[open].startsWith("<!--")) {
+            while (open < lines.length && !lines[open].includes("-->")) open++;
+            continue;
         }
-        open = close;
+        const opening = ORDINARY_OPENING.exec(lines[open]);
+        if (opening === null) continue;
+        const [, item, fence] = opening;
+        const block = codeClozeOpening(lines[open]);
+        let close = -1;
+        let end = lines.length - 1;
+        for (let at = open + 1; at < lines.length; at++) {
+            if (closesStrictly(lines[at], fence)) {
+                close = end = at;
+                break;
+            }
+            // A block in a list item also ends where the item does: at a line that is not indented as far
+            if (item !== undefined && lines[at].trim() !== "" && !lines[at].startsWith("  ")) {
+                end = at - 1;
+                break;
+            }
+        }
+        if (block !== null) found.blocks.push({ open, close, language: block.language });
+        else found.ordinary.push({ open, close: end });
+        open = end;
     }
     return found;
 }
 
+/** Whether a line closes a fence as Markdown closes one, whatever is before it. */
+export function closesStrictly(line: string, fence: string): boolean {
+    const closing = CLOSING.exec(line.trimStart())?.[1];
+    return closing !== undefined && closing[0] === fence[0] && closing.length >= fence.length;
+}
+
 /** The code of every flashcards block of a question that has a cloze in one, or null for any other question. */
 function clozedCode(lines: string[], fences: Fences, patterns: string[]): string | null {
-    if (fences.blocks.length === 0) return null;
-    const codes = fences.blocks.map(({ open, close }) => lines.slice(open + 1, close).join("\n"));
+    const codes = fences.blocks
+        .filter(({ close }) => close >= 0)
+        .map(({ open, close }) => lines.slice(open + 1, close).join("\n"));
     return codes.some((code) => codeClozeCount(code, patterns) > 0) ? codes.join("\n") : null;
 }
 
 /**
- * Whether a flashcards block has a schedule comment in its code. It would be read as the question's own, and moved out
- * of the code at the next answer, so such a question is not a card.
+ * Whether a flashcards block has a schedule comment in its code, also one that is indented or in a quote. It would be
+ * read as the question's own, and moved out of the code at the next answer, so such a question is not a card.
  */
 export function hasScheduleInCode(text: string): boolean {
+    if (!text.includes(CODE_CLOZE_LANG)) return false;
     const lines = text.split("\n");
-    return fencesOf(lines).blocks.some(({ open, close }) =>
-        lines.slice(open + 1, close).some((line) => line.includes("<!--SR:")),
-    );
+    for (let from = 0; from < lines.length;) {
+        // The lines of a quote are read by themselves: a block in it ends with it
+        const quoted = QUOTE.test(lines[from]);
+        let to = from;
+        while (to < lines.length && QUOTE.test(lines[to]) === quoted) to++;
+        const part = lines
+            .slice(from, to)
+            .map((line) => line.replace(QUOTE, "").replace(/^ {1,3}(?=`{3}|~{3})/, ""));
+        for (const { open, close } of fencesOf(part).blocks) {
+            const end = close < 0 && quoted ? part.length : close;
+            if (
+                part
+                    .slice(open + 1, Math.max(open + 1, end))
+                    .some((line) => line.includes("<!--SR:"))
+            )
+                return true;
+        }
+        from = to;
+    }
+    return false;
 }
 
 /** The patterns that read a question: with Anki's when a flashcards block in it is written in that syntax. */
@@ -197,6 +231,7 @@ export function prepareCodeClozes(text: string, patterns: string[]): CodeClozes 
             const out: string[] = [];
             let from = 0;
             for (const { open, close, language } of fencesOf(drawn).blocks) {
+                if (close < 0) continue;
                 const fence = ANY_FENCE.exec(drawn[open])?.[1] ?? "";
                 out.push(
                     ...write(drawn.slice(from, open), formatter),

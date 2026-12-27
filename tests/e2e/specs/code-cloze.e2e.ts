@@ -30,10 +30,13 @@ const TEXT = [TAG, "", BLOCK, "", ORDINARY, ""].join("\n");
 
 const CARD = ".fs-view .fs-card-container .fs-content";
 
-/** The code drawn in an element: its text, its clozes and whether Prism coloured it. */
+/** The code that is shown in an element: its text, its clozes and whether Prism coloured it. */
 async function code(root: string) {
     return browser.execute((selector) => {
-        const all = Array.from(document.querySelectorAll<HTMLElement>(`${selector} pre > code`));
+        // An earlier review can still be in the page, hidden, while it closes: only what is shown counts
+        const all = Array.from(
+            document.querySelectorAll<HTMLElement>(`${selector} pre > code`),
+        ).filter((el) => el.offsetParent !== null);
         return all.map((el) => ({
             text: el.textContent ?? "",
             clozes: Array.from(el.querySelectorAll(".fs-cloze-accent"), (c) => c.textContent),
@@ -41,6 +44,28 @@ async function code(root: string) {
             html: el.innerHTML,
         }));
     }, root);
+}
+
+/** The element of the active card that a selector finds: the one that is shown, not one of a review that is closing. */
+async function shown(selector: string) {
+    await browser.waitUntil(
+        async () => (await browser.$$(selector).filter((el) => el.isDisplayed())).length > 0,
+        { timeoutMsg: `nothing shown for ${selector}` },
+    );
+    const [first] = await browser.$$(selector).filter((el) => el.isDisplayed());
+    return first;
+}
+
+/** Closes the review and waits until it is out of the page, so that the next test has only its own. */
+async function closeReview(): Promise<void> {
+    await browser.waitUntil(
+        async () => {
+            if (!(await browser.$(".fs-view").isExisting())) return true;
+            await browser.keys("Escape");
+            return false;
+        },
+        { interval: 400, timeoutMsg: "the review did not close" },
+    );
 }
 
 async function openNote(mode: "preview" | "source"): Promise<void> {
@@ -72,20 +97,17 @@ describe("clozes in a flashcards code block", function () {
         await useNote(TEXT);
     });
 
-    afterEach(async function () {
-        await browser.keys("Escape");
-        await browser.pause(300);
-    });
+    afterEach(closeReview);
 
     it("hides the answer in coloured code, shows it, and writes only the schedule comment", async function () {
         await openReview();
-        await browser.$(`${CARD} pre > code`).waitForExist();
+        await shown(`${CARD} pre > code`);
         const [front, ...others] = await code(CARD);
         expect(others).toEqual([]);
         expect(front.text).toBe('[...]("Hello World")\n\nif x == 1 or y == 2:\n    return None');
         expect(front.clozes).toEqual(["[...]"]);
         expect(front.coloured).toBe(true);
-        const whole = await browser.$(CARD).getHTML({ includeSelectorTag: true });
+        const whole = await (await shown(CARD)).getHTML({ includeSelectorTag: true });
         expect(whole).not.toContain("print");
         await browser.saveScreenshot(".e2e-artifacts/code-cloze-front.png");
 
@@ -115,13 +137,64 @@ describe("clozes in a flashcards code block", function () {
     it("takes a typed answer in the code", async function () {
         await setSettings({ convertClozePatternsToInputs: true });
         await openReview();
-        const input = browser.$(`${CARD} pre input.cloze-input`);
-        await input.waitForExist();
+        const input = await shown(`${CARD} pre input.cloze-input`);
         expect((await code(CARD))[0].text.startsWith('("Hello')).toBe(true);
         await input.setValue("prind");
         await showAnswer();
-        await expect(browser.$(`${CARD} pre .cloze-answer-incorrect`)).toHaveText("prind");
-        await expect(browser.$(`${CARD} pre .cloze-answer-wrong`)).toHaveText("print");
+        const wrong = await shown(`${CARD} pre .cloze-answer-incorrect`);
+        expect(await wrong.getText()).toBe("prind");
+        const right = await shown(`${CARD} pre .cloze-answer-wrong`);
+        expect(await right.getText()).toBe("print");
+    });
+
+    it("asks a lone c2 with its answer hidden, and writes it in the second place", async function () {
+        const text = [TAG, "", "```flashcards python", "{{c2::APPLE_SECRET}}(1)", "```", ""].join(
+            "\n",
+        );
+        await useNote(text);
+        await openReview();
+        await shown(`${CARD} pre > code`);
+        const [front] = await code(CARD);
+        expect(front.text).toBe("[...](1)");
+        expect(front.html).not.toContain("APPLE_SECRET");
+        const { withBack } = await showAnswer();
+        expect(withBack).toContain("APPLE_SECRET(1)");
+        await answerEasy();
+        await browser.waitUntil(() => /!fsrs,\d{4}-/.test(readNote()), {
+            timeoutMsg: "no schedule was written",
+        });
+        const note = readNote();
+        expect(note).toMatch(/<!--SR:!fsrs,-,[^!]*!fsrs,\d{4}-[^!]*,id=\w+-->\n$/);
+        expect(note.replace(new RegExp(`${SCHEDULE}\n`), "")).toBe(text);
+    });
+
+    it("finds no card in an example inside an indented outer block", async function () {
+        const example = ["```flashcards", "{{c1::example}}", "```"];
+        const text = [
+            TAG,
+            "",
+            "  ````markdown",
+            ...example,
+            "  ````",
+            "",
+            "  ~~~markdown",
+            ...example,
+            "  ~~~",
+            "",
+            "the only card::yes",
+            "",
+        ].join("\n");
+        await useNote(text);
+        await openReview();
+        const { front } = await showAnswer();
+        expect(front).toContain("the only card");
+        await answerEasy();
+        await browser.waitUntil(() => readNote().includes("<!--SR:"), {
+            timeoutMsg: "no schedule was written",
+        });
+        expect(readNote().replace(new RegExp(`\\s${SCHEDULE}`), "")).toBe(text);
+        await browser.pause(500);
+        expect(await code(CARD)).toEqual([]);
     });
 
     for (const mode of ["preview", "source"] as const) {

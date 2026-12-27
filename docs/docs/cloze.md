@@ -42,8 +42,8 @@ The block is one question, blank lines included, with a card for each number. In
 - `{{c1::answer}}` and `{{c1::answer::hint}}` always work in such a block. So do your own cloze patterns. A deletion stays on one line, and ends at the first `}}`.
 - Use numbered deletions when the code itself has `==` or `**` in it. As soon as a question has a numbered deletion, only the numbered ones count. Without one, `a == 1 or b == 2` would be read as a highlight.
 - Text right above or below the block, with no blank line between, belongs to the same question. With **One line per cloze card** on, the block is a card of its own.
-- The block starts at the left edge of its line, not in a list or a quote, and has to be closed. A block with a `<!--SR:` comment in its code makes no cards.
-- As with other clozes, adding or removing an unnumbered deletion can move the schedules of the ones after it. Numbered deletions keep theirs as long as you do not renumber them.
+- The block starts at the left edge of its line, not in a list or a quote, and has to be closed. One shown inside another code block is an example, not a card. A card with a `<!--SR:` comment in the code of such a block is left out of reviews, so that the comment stays where it is.
+- As with other clozes, adding or removing an unnumbered deletion can move the schedules of the ones after it. Numbered deletions keep theirs as long as you do not renumber them. You can leave numbers out: a lone `{{c2::…}}` makes one card, and a number you take out gets its history back when you use it again.
 
 ## More accepted and rejected forms
 

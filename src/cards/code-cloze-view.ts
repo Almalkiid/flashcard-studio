@@ -5,7 +5,7 @@ import {
     CODE_CLOZE_CARD_LANG,
     CODE_CLOZE_LANG,
     CodeClozeCard,
-    codeClozeFenceAt,
+    codeClozeOpening,
     CodePiece,
     parseCodeClozeCard,
 } from "src/cards/code-cloze";
@@ -155,7 +155,7 @@ export function registerCodeClozes(plugin: Plugin, settings: () => StudioSetting
         const language =
             section === null
                 ? ""
-                : (codeClozeFenceAt([(lines[section.lineStart] ?? "").replace(/^[\s>]+/, "")], 0)
+                : (codeClozeOpening((lines[section.lineStart] ?? "").replace(/^[\s>]+/, ""))
                       ?.language ?? "");
         const text = plainCodeOf(source, settings());
         if (language !== "") await prepareCodeColours();

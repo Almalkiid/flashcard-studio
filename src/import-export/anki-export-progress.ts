@@ -51,7 +51,7 @@ export function exportProgress(
     const ids = new Set<string>();
     for (const note of notes)
         for (const segment of note.progress ?? []) {
-            if (!segment.meta.id) continue;
+            if (!segment?.meta.id) continue;
             if (ids.has(segment.meta.id)) ambiguous.add(segment.meta.id);
             ids.add(segment.meta.id);
         }

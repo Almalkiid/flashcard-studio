@@ -16,6 +16,8 @@ import { findLineIndexOfSearchStringIgnoringWs } from "src/utils/text";
 export class CardFrontBack {
     /** For a card of an image cloze question: its card number, which its schedule is bound to. */
     cardNumber?: number;
+    /** For a card of a question with clozes in code: its place in the schedule comment, from 0 (its number less 1). */
+    place?: number;
 
     constructor(
         public front: string,
@@ -115,7 +117,14 @@ class Cloze implements IQuestionTypeHandler {
             style,
         );
         if (made.note === null) return [];
-        const { note, formatter, render } = made;
+        const { note, formatter, render, code } = made;
+        if (code !== undefined)
+            return code.asked.map((k) => {
+                const front = render(note.getCardFront(k - 1, formatter));
+                const card = new CardFrontBack(front, render(note.getCardBack(k - 1, formatter)));
+                card.place = k - 1;
+                return card;
+            });
         return Array.from({ length: note.numCards }, (_unused, index) => {
             const front = render(note.getCardFront(index, formatter));
             const back = render(note.getCardBack(index, formatter));

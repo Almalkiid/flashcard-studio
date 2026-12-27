@@ -40,7 +40,7 @@ export interface ExportNote {
     /** The note the card is in, which the files it embeds are found from. */
     sourcePath: string;
     /** Opt in when building a personal package. Never included in a text export. */
-    progress?: ExportProgress[];
+    progress?: (ExportProgress | undefined)[];
 }
 
 export interface Collected {
@@ -337,16 +337,21 @@ export async function collectExportNotes(
                 question.questionType !== CardType.ImageOcclusion &&
                 !question.cards.some((card) => shared.has(card.meta.id))
                     ? {
-                          progress: question.cards.map((card) => ({
-                              meta: card.meta,
-                              schedule: card.scheduleInfo,
-                          })),
+                          progress: progressByPlace(question.cards),
                       }
                     : {}),
             });
         }
     }
     return collected;
+}
+
+/** The progress of each card at the card's place, which is its `ord` in Anki; undefined where there is no card. */
+function progressByPlace(cards: Card[]): (ExportProgress | undefined)[] {
+    const places: (ExportProgress | undefined)[] = [];
+    for (const { cardIdx, meta, scheduleInfo } of cards)
+        places[cardIdx] = { meta, schedule: scheduleInfo };
+    return Array.from(places);
 }
 
 /**
@@ -483,7 +488,8 @@ export async function collectLinkedCards(
         const info = question.parsedQuestionInfo;
         const metas = parseCommentMeta(question.questionText.original);
         const schedules = parseCommentSchedules(question.questionText.original);
-        const srSegments = question.cards.length;
+        // A card is at the place of its number, so with numbers left out there are more places than cards
+        const srSegments = Math.max(0, ...question.cards.map((card) => card.cardIdx + 1));
         const segments = Array.from({ length: Math.max(srSegments, metas.length) }, (_, at) => {
             const meta = metas[at] ?? emptyCardMeta();
             return {

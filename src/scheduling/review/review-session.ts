@@ -673,14 +673,9 @@ export class ReviewSession implements IReviewSession {
             return;
         }
         // Cards bound to card numbers keep them: an edit that renumbers them is refused, as one that changes the count
-        const before = question.cards.map((card) => card.meta.cardNumber);
-        if (
-            before.some((k) => k !== undefined) &&
-            !sameCardNumbers(
-                before.map((k, at) => k ?? at + 1),
-                sides.map((side, at) => side.cardNumber ?? at + 1),
-            )
-        ) {
+        const before = question.cards.map((card) => card.meta.cardNumber ?? card.cardIdx + 1);
+        const after = sides.map((side, at) => side.cardNumber ?? (side.place ?? at) + 1);
+        if (!sameCardNumbers(before, after)) {
             new Notice(t("IMAGE_CLOZE_EDIT_CHANGES_CARDS"));
             return;
         }

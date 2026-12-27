@@ -1,6 +1,6 @@
 import { ClozeCrafter } from "clozecraft";
 
-import { codeClozeCount, codeClozeFenceAt } from "src/cards/code-cloze";
+import { CODE_CLOZE_LANG, codeClozeCount, fencesOf } from "src/cards/code-cloze";
 import { parseCommentMeta } from "src/data/card-meta";
 import { CardType } from "src/data/data-structures/card/question";
 import {
@@ -190,24 +190,19 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
     const isClozeLine = (at: number) =>
         clozecrafter.isClozeNote(textOnlyLines[at]) ||
         (options.latexClozes === true && containsMathCloze(read[at]));
-    // The closed flashcards block with clozes that opens on a line, and how many cards it makes. Looked at once: the
-    // lines above it ask as well
-    const codeBlocks = new Map<number, { close: number; cards: number } | null>();
+    // The flashcards blocks (#104), by the line they open on: where each closes (-1 for never) and how many cards it
+    // makes. One inside another block or an HTML comment is an example, and is not among them
+    const fences = text.includes(CODE_CLOZE_LANG) ? fencesOf(read) : { blocks: [], ordinary: [] };
+    const codeBlocks = new Map(
+        fences.blocks.map(({ open, close }) => {
+            const code = lines.slice(open + 1, Math.max(open + 1, close)).join("\n");
+            const cards = close < 0 ? 0 : codeClozeCount(code, options.clozePatterns);
+            return [open, { open, close, cards }] as const;
+        }),
+    );
     const codeBlockAt = (open: number) => {
-        let block = codeBlocks.get(open);
-        if (block === undefined) {
-            const close = codeClozeFenceAt(read, open)?.close ?? -1;
-            const cards =
-                close < 0
-                    ? 0
-                    : codeClozeCount(
-                          lines.slice(open + 1, close).join("\n"),
-                          options.clozePatterns,
-                      );
-            block = cards > 0 ? { close, cards } : null;
-            codeBlocks.set(open, block);
-        }
-        return block;
+        const block = codeBlocks.get(open);
+        return block !== undefined && block.cards > 0 ? block : null;
     };
     // What atomic clozes need to know of the paragraph around a line, worked out for every line in one pass the first
     // time it is asked for: reading the paragraph again for each of its cloze lines is quadratic in a long list.
@@ -218,11 +213,8 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
         if (paragraphs !== null) return paragraphs;
         // The code of a flashcards block is in no paragraph: a `$$` in it opens no math
         const inCode = new Set<number>();
-        for (let line = 0; line < lines.length; line++) {
-            const close = codeBlockAt(line)?.close ?? -1;
-            for (; line < close; line++) inCode.add(line);
-            if (line === close) inCode.add(line);
-        }
+        for (const { open, close } of fences.blocks)
+            for (let line = open; line <= close; line++) inCode.add(line);
         const ends = (line: number) => inCode.has(line) || endsParagraph(read[line]);
         const last = new Array<number>(lines.length);
         for (let line = lines.length - 1; line >= 0; line--) {
@@ -259,11 +251,33 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
                 if (countDisplayMathDelimiters(read[line]) % 2 === 1) return line;
         return last;
     };
-    // The last line of a block that is a card of its own: the line after it when that holds the block's schedules
-    const endOfCodeCard = ({ close, cards }: { close: number; cards: number }) =>
-        read[close + 1]?.startsWith("<!--SR:") && parseCommentMeta(lines[close + 1]).length <= cards
-            ? close + 1
-            : close;
+    // The last line of a block that is a card of its own: the line after it when that holds the block's schedules. More
+    // schedules than the block has cards are those of numbers taken out of it, unless the lines above, which have no
+    // comment of their own, make up for them: then the paragraph was reviewed as one question
+    const endOfCodeCard = ({
+        open,
+        close,
+        cards,
+    }: {
+        open: number;
+        close: number;
+        cards: number;
+    }) => {
+        if (!read[close + 1]?.startsWith("<!--SR:")) return close;
+        const schedules = parseCommentMeta(lines[close + 1]).length;
+        if (schedules <= cards) return close + 1;
+        let start = open;
+        while (start > 0 && !endsParagraph(read[start - 1]) && !read[start - 1].includes("<!--SR:"))
+            start--;
+        const together =
+            createClozeNote(
+                read.slice(start, close + 1).join("\n"),
+                options.clozePatterns,
+                options.latexClozes === true,
+                { asking: () => "", showingAnswer: () => "", hiding: () => "" },
+            ).note?.numCards ?? 0;
+        return start < open && together > cards && together >= schedules ? close : close + 1;
+    };
     // Whether a line keeps the paragraph it is in one card: a multi-line separator, or a schedule comment that is not
     // the atomic cloze's above it (no cloze there, or more entries than it has cards). It depends on the line only
     const keepsParagraph = (line: number) => {
@@ -407,13 +421,26 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
         }
 
         // A flashcards block (#104). One that is never closed runs to the end of the note, and makes no question
-        if (codeClozeFenceAt(read, index)?.close === -1) {
+        if (codeBlocks.get(index)?.close === -1) {
             cardType = null;
             cardText = "";
             break;
         }
         const code = codeBlockAt(index);
         if (code !== null) {
+            // The text above can begin inside an ordinary block, one that is indented: its lines are read for cards.
+            // Without the line that opens it, the one that closes it would take in this block: the question starts
+            // after it
+            const start = index - (cardText.length > 0 ? cardText.split("\n").length : 0);
+            const cut = fences.ordinary.find(
+                ({ open, close }) => open < start && close >= start && close < index,
+            );
+            if (cut !== undefined && (cardType === null || cardType === CardType.Cloze)) {
+                cardType = null;
+                cardText = "";
+                firstLine = cut.close + 1;
+                for (let at = firstLine; at < index; at++) append(lines[at]);
+            }
             append(lines[index]);
             for (let at = index + 1; at < code.close; at++) cardText += "\n" + lines[at];
             append(lines[code.close]);

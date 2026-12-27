@@ -13,10 +13,13 @@ import {
     readImageClozeQuestion,
     swapImageClozeFences,
 } from "src/cards/image-cloze-question";
+import { hasPersistentMeta, parseSegmentMeta } from "src/data/card-meta";
 import type { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
-import { createClozeNote, legacyClozeCardIndices } from "src/math/math-cloze";
+import { CodeCards, createClozeNote, legacyClozeCardIndices } from "src/math/math-cloze";
+import { Sm2State } from "src/scheduling/schedule/sm2-state";
+import { CommentParser } from "src/utils/schedule-comment";
 
 export type CommentBinding =
     | { kind: "none" }
@@ -140,7 +143,8 @@ export function bindQuestion(
             },
         );
         textCards = made.note?.numCards ?? 0;
-        cardNumbers = Array.from({ length: textCards }, (_unused, at) => at + 1);
+        cardNumbers =
+            made.code?.asked ?? Array.from({ length: textCards }, (_unused, at) => at + 1);
     }
 
     // The old math reading, as loading does it for any cloze, but against the text's own cards
@@ -206,4 +210,40 @@ export function positionsForEdit(
         if (raw !== null) positions.add(raw);
     }
     return positions;
+}
+
+/** The cards of a question with clozes in code, by the numbers of its text; null for any other question. */
+export function codeCardsIn(questionText: string, settings: StudioSettings): CodeCards | null {
+    const { swapped } = swapImageClozeFences(questionText);
+    const blank = { asking: () => "", showingAnswer: () => "", hiding: () => "" };
+    return (
+        createClozeNote(swapped, settings.clozePatterns, settings.latexClozes === true, blank)
+            .code ?? null
+    );
+}
+
+/** Whether a segment holds anything: a schedule, or metadata that is stored for a card never reviewed. */
+function holdsHistory(segment: string): boolean {
+    const isPlaceholder =
+        segment.startsWith("fsrs,-,") || segment.startsWith(Sm2State.dummyDueDateForNewCard);
+    return !isPlaceholder || hasPersistentMeta(parseSegmentMeta(segment));
+}
+
+/**
+ * The segments of the first comment that are at the place of no card of a question with clozes in code: a number no
+ * cloze has at the moment. Behind the last card there are such places only when the clozes are numbered: otherwise a
+ * place means nothing but the order of the clozes.
+ */
+export function segmentsBetween(
+    commentText: string,
+    places: number[],
+    numbered: boolean,
+): KeptSegment[] {
+    const body = COMMENT.exec(commentText)?.[1];
+    if (body === undefined) return [];
+    const last = Math.max(...places);
+    return CommentParser.splitSegments(body)
+        .map((segment, at) => ({ number: at + 1, segment }))
+        .filter(({ number }) => !places.includes(number - 1) && (numbered || number - 1 < last))
+        .filter(({ segment }) => holdsHistory(segment));
 }

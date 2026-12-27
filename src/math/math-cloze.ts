@@ -4,7 +4,7 @@
  * other math is masked so the user's own patterns never match LaTeX braces. Cards come back through
  * `render`, which restores the masked math and turns leftover tokens into their plain answers.
  */
-import { ClozeCrafter, IClozeFormatter } from "clozecraft";
+import { ClozeCrafter, ClozeTypeEnum, IClozeFormatter } from "clozecraft";
 
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
 import { CodeAwareFormatter, prepareCodeClozes } from "src/cards/code-cloze";
@@ -201,11 +201,44 @@ export class MathClozeFormatter implements IClozeFormatter {
     }
 }
 
+/**
+ * The cards of a question with clozes in code. A number that no cloze asks on (the 1 of a lone `c2`) makes none: it
+ * would show every answer. The others keep the place of their number in the schedule comment.
+ */
+export interface CodeCards {
+    /** The card numbers, from 1, ascending. */
+    asked: number[];
+    /** Whether the clozes carry their numbers, so that a number keeps its history while no cloze has it. */
+    numbered: boolean;
+}
+
+/**
+ * The highest card number a cloze in code can have, as in an Anki import: each number has a place in the schedule
+ * comment, so one typed wrong must not make it endless.
+ */
+const MAX_CODE_CARD = 500;
+
+function codeCardsOf(note: ClozeNote): CodeCards {
+    const asked = new Set<number>();
+    for (let k = 1; k <= Math.min(note.numCards, MAX_CODE_CARD); k++)
+        note.getCardFront(k - 1, {
+            asking: () => {
+                asked.add(k);
+                return "";
+            },
+            showingAnswer: () => "",
+            hiding: () => "",
+        });
+    return { asked: [...asked], numbered: note.clozeType !== ClozeTypeEnum.SIMPLE };
+}
+
 export interface MadeClozeNote {
     note: ClozeNote | null;
     formatter: IClozeFormatter;
     /** Turns a side of a card back into the user's text. */
     render: (side: string) => string;
+    /** For a question with clozes in code: which cards it has. Any other question has all `numCards` of its note. */
+    code?: CodeCards;
 }
 
 /** Tokenised text with its macros, math masked or not, and the patterns that read it. */
@@ -232,7 +265,11 @@ export function createClozeNote(
     const code = prepareCodeClozes(text, patterns);
     if (code === null) return createTextClozeNote(text, patterns, latexClozes, formatter);
     const made = createTextClozeNote(code.text, code.patterns, latexClozes, code.recorder);
-    return { ...made, render: (side) => code.render(made.render(side), formatter) };
+    return {
+        ...made,
+        render: (side) => code.render(made.render(side), formatter),
+        ...(made.note === null ? {} : { code: codeCardsOf(made.note) }),
+    };
 }
 
 function createTextClozeNote(
