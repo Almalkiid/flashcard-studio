@@ -45,7 +45,7 @@ You can disable Flashcard Studio and enable Spaced Repetition again. Due dates c
 
 - Image occlusion and callout cards do not appear, and a multiple-choice card shows as an ordinary card.
 - Cards you suspended only in Flashcard Studio, or buried, are shown again.
-- When it saves a card, it removes the card's id, flag, leech mark, FSRS-7 data and any suspension or burial made here. If you return to Flashcard Studio, that card continues on FSRS-6 and is no longer linked to its earlier answers. The review log itself stays in your vault.
+- When it saves a card, it removes the card's id, flag, leech mark, FSRS-7 data and any suspension or burial made here. If you return to Flashcard Studio, a previously FSRS-7 card continues on FSRS-6, and the saved card is no longer linked to its earlier answers. The review log itself stays in your vault.
 
 ### Suspended cards after 0.32.1
 
