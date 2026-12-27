@@ -1913,6 +1913,20 @@ const fr: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "Moins de 1 révision par jour pour vos ${cards}.",
     SETTINGS_WORKLOAD_ONE: "Environ 1 révision par jour pour vos ${cards}.",
     SETTINGS_WORKLOAD_MANY: "Environ ${count} révisions par jour pour vos ${cards}.",
+    ANKI_STATUS_CLOUD_PENDING:
+        "En attente de la synchronisation AnkiWeb. Cliquez pour les détails.",
+    SETTINGS_ANKI_KEY_NAME: "Clé API AnkiConnect",
+    SETTINGS_ANKI_KEY_DESC:
+        "Sélectionnez un secret facultatif stocké dans Obsidian. Utilisez HTTPS à distance ; n’exposez pas un serveur non authentifié à Internet.",
+    SETTINGS_ANKI_CLOUD_NAME: "Synchronisation automatique AnkiWeb",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Synchronise tout le profil Anki ouvert et ses médias avec AnkiWeb toutes les cinq minutes pendant que Flashcard Studio fonctionne. Nécessite AnkiConnect API v1. Anki gère les choix de synchronisation complète.",
+    SETTINGS_ANKI_HISTORY_NAME: "Révisions Anki dans les statistiques",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Ajoute aux statistiques de Flashcard Studio les révisions que vous faites dans Anki sur les cartes liées, à partir du moment où vous activez cette option. Elles sont écrites dans le dossier du journal des révisions et ne sont jamais renvoyées à Anki.",
+    SETTINGS_ANKI_CLOUD_RESET: "Réinitialiser le suivi de la synchronisation cloud",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Uniquement après avoir vérifié qu’Anki est inactif et que tout choix de synchronisation complète est résolu. Ne supprime ni cartes ni révisions.",
 };
 
 export default fr;

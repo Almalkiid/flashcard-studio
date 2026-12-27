@@ -3,7 +3,7 @@ import type { Moment } from "moment";
 import { AnkiConnect, AnkiConnectError, AnkiRpcMissingError } from "src/anki-sync/anki-connect";
 import type { CardState, LinkRecord, WaitingReview } from "src/anki-sync/sync-state";
 import type { ReviewLogEntry } from "src/data/review-log/review-log-entry";
-import type { DeviceReviewEntry } from "src/data/review-log/review-log-store";
+import { ANKI_IMPORT_DEVICE, type DeviceReviewEntry } from "src/data/review-log/review-log-store";
 import type { LinkedCard } from "src/import-export/export-collector";
 import { easeToDifficulty, FsrsState } from "src/scheduling/schedule/fsrs-state";
 import { SchedulerKind } from "src/scheduling/schedule/scheduler-kind";
@@ -228,10 +228,19 @@ async function answerCard(
     entry: ReviewLogEntry,
 ): Promise<string | null> {
     if (!client.rpcMissing) {
+        let answerSubmitted = false;
         try {
             const { stateToken } = await client.rpc<{ stateToken: string }>("scheduling.predict", {
                 cardId: String(cardId),
             });
+            if (typeof stateToken !== "string" || !stateToken)
+                throw new AnkiConnectError(
+                    "Anki returned no scheduling prediction token",
+                    "protocol",
+                );
+            // A missing/malformed reply after a mutating answer can mean Anki already recorded it.
+            // Only probe/fallback during the read-only prediction; never send a second answer here.
+            answerSubmitted = true;
             await client.rpc("scheduling.answer", {
                 cardId: String(cardId),
                 rating: RATINGS[entry.r - 1],
@@ -240,7 +249,7 @@ async function answerCard(
             });
             return null;
         } catch (error) {
-            if (error instanceof AnkiRpcMissingError) client.rpcMissing = true;
+            if (error instanceof AnkiRpcMissingError && !answerSubmitted) client.rpcMissing = true;
             else if (
                 error instanceof AnkiConnectError &&
                 error.type !== undefined &&
@@ -318,6 +327,12 @@ export interface SendOptions {
     indexReady?: boolean;
     /** The time now, epoch ms (default `Date.now()`), to age the waiting entries. */
     now?: number;
+    /**
+     * Called just before an answer is sent to an Anki card, and after it with whether Anki took it, so the review it
+     * makes in Anki can be told from one done in Anki (`AnkiHistoryState.windows`).
+     */
+    beforeAnswer?: (cardId: number) => void | Promise<void>;
+    afterAnswer?: (cardId: number, taken: boolean) => void | Promise<void>;
 }
 
 export interface SendResult {
@@ -349,8 +364,8 @@ export interface SendResult {
  * - Sent: entries newer than their device's watermark (each device's log arrives through vault sync on its own
  *   schedule, so a phone's answer that arrives after a later desktop sync is still sent), given after their card was
  *   linked (`linkedAt`: the history from before is never replayed), with a rating (0, a manual reset or reschedule,
- *   is skipped), of a card whose id is on a linked segment. An entry of a card not linked when it is sent is passed
- *   over once its device's watermark moves past it.
+ *   is skipped), of a card whose id is on a linked segment. Imported Anki history is never replayed.
+ *   An entry of a card not linked when it is sent is passed over once its device's watermark moves past it.
  * - Never applied twice: Anki's review history of the cards is read first (`getReviewsOfCards`). An entry older than
  *   the card's newest review in Anki is dropped: the card was also reviewed in Anki, and Anki's state wins. An answer
  *   this sync sent but could not mark (a stop between the send and the save) is dropped the same way, because Anki
@@ -449,6 +464,12 @@ export async function sendReviews(
     // pass stays while its link exists. One for an id no card has is counted from `missingSince`, and goes after 30 days.
     const retries: WaitingReview[] = [];
     for (const item of [...waiting]) {
+        // Old versions may have queued imported Anki reviews. Keep their historical log, but never answer them again.
+        if (item.device === ANKI_IMPORT_DEVICE) {
+            waiting.splice(waiting.indexOf(item), 1);
+            result.dropped++;
+            continue;
+        }
         const id = item.entry.c;
         const segment = segmentOfId.get(id);
         const leave = (counter: "dropped" | "expired" | "ambiguous" | "unlinked"): void => {
@@ -479,6 +500,7 @@ export async function sendReviews(
     const fresh: Queued[] = [];
     const movedPast = new Map<string, number>();
     for (const { device, entry } of entries) {
+        if (device === ANKI_IMPORT_DEVICE) continue;
         if (entry.t <= (options.lastSentReviewT[device] ?? 0) || entry.r === 0) continue;
         if (options.skipIds?.has(entry.c)) continue;
         const segment = segmentOfId.get(entry.c);
@@ -549,7 +571,9 @@ export async function sendReviews(
         let refusal: string | null = null;
         if ((newest.get(cardId) ?? 0) > entry.t) result.dropped++;
         else {
+            await options.beforeAnswer?.(cardId);
             refusal = await answerCard(client, cardId, entry);
+            await options.afterAnswer?.(cardId, refusal === null);
             if (refusal === null) result.sent++;
             else result.refused.push({ device, entry, error: refusal });
         }

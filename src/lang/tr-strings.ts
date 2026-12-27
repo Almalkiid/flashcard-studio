@@ -1836,6 +1836,19 @@ const tr: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "${cards} için günde 1'den az tekrar.",
     SETTINGS_WORKLOAD_ONE: "${cards} için günde yaklaşık 1 tekrar.",
     SETTINGS_WORKLOAD_MANY: "${cards} için günde yaklaşık ${count} tekrar.",
+    ANKI_STATUS_CLOUD_PENDING: "AnkiWeb eşitlemesi bekleniyor. Ayrıntılar için tıklayın.",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect API anahtarı",
+    SETTINGS_ANKI_KEY_DESC:
+        "Obsidian’da saklanan isteğe bağlı bir gizli anahtar seçin. Uzak bağlantılarda HTTPS kullanın; kimlik doğrulamasız sunucuyu internete açmayın.",
+    SETTINGS_ANKI_CLOUD_NAME: "Otomatik AnkiWeb eşitlemesi",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Flashcard Studio çalışırken açık Anki profilinin tamamını ve medyayı beş dakikada bir AnkiWeb ile eşitler. AnkiConnect API v1 gerekir. Tam eşitleme seçimlerini Anki yönetir.",
+    SETTINGS_ANKI_HISTORY_NAME: "İstatistiklerde Anki tekrarları",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "Bağlı kartlarda Anki'de yaptığınız tekrarları, bu seçeneği açtığınız andan itibaren Flashcard Studio istatistiklerine ekler. Tekrar günlüğü klasörüne yazılır ve hiçbir zaman Anki'ye geri gönderilmez.",
+    SETTINGS_ANKI_CLOUD_RESET: "Bulut eşitleme takibini sıfırla",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "Yalnızca Anki boşta ve tam eşitleme seçimi çözümlenmişse kullanın. Kartları veya tekrarları silmez.",
 };
 
 export default tr;

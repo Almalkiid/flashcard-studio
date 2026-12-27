@@ -6,6 +6,7 @@ import {
     checkConnection,
     ConnectionStatus,
 } from "src/anki-sync/anki-connect";
+import { ankiReviewsSince, emptyAnkiHistory } from "src/anki-sync/anki-history";
 import {
     AnkiApplyOptions,
     ankiMediaFetcher,
@@ -27,6 +28,7 @@ import {
     NotesApplyOptions,
 } from "src/anki-sync/apply-notes";
 import { cardHash, looseFrontKey, looseHash } from "src/anki-sync/card-text";
+import { cloudBeforeLocal, resetCloudTracking } from "src/anki-sync/cloud-sync";
 import { ensureNoteTypes, kindOfNote } from "src/anki-sync/note-types";
 import {
     AnkiNoteView,
@@ -63,6 +65,7 @@ import { StudioSettings } from "src/data/settings-model";
 import { ensureCurlyClozePattern } from "src/import-export/anki-cloze";
 import { ExportMediaHost } from "src/import-export/anki-exporter";
 import { ImportHost, startsWithTagLine, vaultFlashcardTags } from "src/import-export/anki-importer";
+import { writeImportedReviews } from "src/import-export/anki-progress";
 import { DeckMap, isUnder, resolveDeckMap, TextMatch } from "src/import-export/deck-map";
 import { byText, deckKey, keyOf } from "src/import-export/deck-map-paths";
 import {
@@ -101,6 +104,7 @@ export const PULL_TARGET_FOLDER = "Flashcards/Imported";
 export type RunnerStatus =
     | "syncing"
     | "synced"
+    | "cloud-pending"
     | "error"
     | "paused-profile"
     | "no-profile"
@@ -138,6 +142,10 @@ export interface SyncReport {
     /** Cards the user unlinked in the panel: left out of the sync until "Sync again" (`syncAgain`). */
     ignoredCards: LinkedCard[];
     errors: string[];
+    /** Why local sync is waiting for the native AnkiWeb operation. */
+    cloudWaiting?: string;
+    /** Anki reviews brought into the statistics this pass ("Anki reviews in statistics"). */
+    reviewsImported?: number;
 }
 
 /** What the runner needs from the plugin; tests pass in-memory ones. */
@@ -176,7 +184,10 @@ export interface SyncRunnerHost {
     lock?: SyncLock;
     client: AnkiConnect;
     settings(): StudioSettings;
-    store: Pick<SyncStateStore, "load" | "save" | "linkedProfile" | "setLinkedProfile">;
+    store: Pick<
+        SyncStateStore,
+        "load" | "save" | "linkedProfile" | "setLinkedProfile" | "loadCloud" | "saveCloud"
+    >;
     vault: ImportHost & ExportMediaHost & FactsVault;
     /** The deck tree, up to date with the notes in the vault. */
     deckRoot(): Promise<Deck>;
@@ -706,7 +717,10 @@ export class SyncRunner {
     }
 
     /** Loads the state of the linked profile open in Anki, lets `change` change it, and saves it whatever happens. */
-    private async withLinkedState(change: (state: SyncState) => Promise<void>): Promise<void> {
+    private async withLinkedState(
+        change: (state: SyncState) => Promise<void>,
+        recovery = false,
+    ): Promise<void> {
         const { client, store } = this.host;
         const connection = await checkConnection(client);
         if (connection.status !== "connected")
@@ -723,12 +737,28 @@ export class SyncRunner {
             throw new Error(
                 `Anki has the profile "${profile}" open; this vault syncs with "${linkedProfile ?? ""}"`,
             );
+        // Recovery is the way out of a damaged or stuck journal, so it does not read it here.
+        const cloud = recovery ? null : await store.loadCloud(profile);
+        if (cloud?.pending || cloud?.refreshRequired)
+            throw new Error(
+                "Complete AnkiWeb sync and refresh the local sync report before resolving cards.",
+            );
         const state = await store.load(profile);
         try {
             await change(state);
         } finally {
             await store.save(state);
         }
+    }
+
+    /** Called only after the user confirms that Anki itself is idle. */
+    recoverCloudSync(): Promise<void> {
+        return this.exclusive(() =>
+            this.withLinkedState(
+                (state) => resetCloudTracking(this.host.client, this.host.store, state.profile),
+                true,
+            ),
+        );
     }
 
     private async resolveNow(
@@ -1312,6 +1342,25 @@ export class SyncRunner {
         const linkedProfile = await store.linkedProfile();
         if (linkedProfile === null) await store.setLinkedProfile(profile);
         else if (linkedProfile !== profile) return "paused-profile";
+        const cloud = await cloudBeforeLocal(
+            client,
+            store,
+            profile,
+            settings.ankiAutoCloudSync && settings.ankiLinkedDecks.length > 0,
+        );
+        if (cloud.waiting) {
+            report.cloudWaiting = cloud.waiting;
+            return "cloud-pending";
+        }
+        if (cloud.failed) report.errors.push(cloud.failed);
+        if (cloud.journal?.refreshRequired) {
+            this.noteTypesReady = false;
+            this.converted.clear();
+            this.filtered = null;
+            this.matchNotes = null;
+            this.matches = null;
+            this.guidDecks = null;
+        }
         if (!this.noteTypesReady) {
             await ensureNoteTypes(client);
             this.noteTypesReady = true;
@@ -1323,6 +1372,13 @@ export class SyncRunner {
         // it writes nothing
         const unchanged = (now: SyncState): string => JSON.stringify({ ...now, lastSyncAt: 0 });
         const loaded = unchanged(state);
+        if (cloud.journal?.refreshRequired) {
+            for (const link of Object.values(state.links)) link.recheck = true;
+            if (state.pulledCardMods) {
+                state.pulledCardMods.mods = {};
+                state.pulledCardMods.schedules = {};
+            }
+        }
         const ignoredGuids = new Set(state.ignored?.guids ?? []);
         const ignoredNotes = new Set(state.ignored?.noteIds ?? []);
         const { ankiOptions: conversion, notesOptions } = this.options(settings);
@@ -1397,6 +1453,19 @@ export class SyncRunner {
                     .map((link) => link.noteId),
             ),
         });
+        // A native full sync can replace the collection, so a numeric note ID alone is not enough:
+        // never apply cards or reviews to a linked note that now carries another card's FS id.
+        // Notes sharing an FS id (such as a copy made in Anki) are handled by the plan as before.
+        if (cloud.journal?.refreshRequired) {
+            const byId = new Map(notes.map((note) => [note.noteId, note]));
+            for (const link of Object.values(state.links)) {
+                const note = byId.get(link.noteId);
+                if (note?.fsId != null && note.fsId !== link.guid)
+                    throw new Error(
+                        `Linked Anki note ${link.noteId} now carries another card's id. Check that note in Anki's browser before syncing.`,
+                    );
+            }
+        }
         const plan = async (): Promise<SyncAction[]> => {
             const planned = assignGuids(
                 planSync({
@@ -1617,33 +1686,57 @@ export class SyncRunner {
                 for (const { cardId } of card.segments) if (cardId) cardIds[cardId] = card.guid;
         // Anki's schedule, suspend and flag are pulled for the cards whose `id=` token is their own
         const linked = withoutSharedIds(allLinked);
-        const sent = await sendReviews(
-            client,
-            await this.host.reviewLog().readAllWithDevice(),
-            allLinked,
-            {
-                lastSentReviewT: state.lastSentReviewT,
-                refusedReviews: (state.refusedReviews ??= []),
-                cardIds,
-                skipIds: new Set([
-                    ...report.notSyncedCards.flatMap((card) => card.cardIds ?? []),
-                    ...report.ignoredCards.flatMap((card) =>
-                        card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])),
-                    ),
-                ]),
-                cards,
-                links: state.links,
-                indexReady: this.host.indexReady(),
-                onSent: async (device, t) => {
-                    state.lastSentReviewT[device] = t;
-                    await save();
-                },
+        const reviewLog = await this.host.reviewLog().readAllWithDevice();
+        // Anki reviews brought into the statistics: started the first time the option is on
+        if (settings.ankiReviewHistory) state.ankiHistory ??= emptyAnkiHistory(Date.now());
+        const history = settings.ankiReviewHistory ? state.ankiHistory : undefined;
+        const sent = await sendReviews(client, reviewLog, allLinked, {
+            beforeAnswer: async (cardId) => {
+                if (history === undefined) return;
+                history.windows.push({ card: cardId, from: Date.now() });
+                await save();
             },
-        );
+            afterAnswer: (cardId, taken) => {
+                if (history === undefined || taken) return;
+                // Refused: no review was made in Anki
+                const index = history.windows.findLastIndex((w) => w.card === cardId);
+                if (index >= 0) history.windows.splice(index, 1);
+            },
+            lastSentReviewT: state.lastSentReviewT,
+            refusedReviews: (state.refusedReviews ??= []),
+            cardIds,
+            skipIds: new Set([
+                ...report.notSyncedCards.flatMap((card) => card.cardIds ?? []),
+                ...report.ignoredCards.flatMap((card) =>
+                    card.segments.flatMap(({ cardId }) => (cardId ? [cardId] : [])),
+                ),
+            ]),
+            cards,
+            links: state.links,
+            indexReady: this.host.indexReady(),
+            onSent: async (device, t) => {
+                state.lastSentReviewT[device] = t;
+                await save();
+            },
+        });
         for (const [id, guid] of Object.entries(cardIds))
             if (!state.links[guid]) delete cardIds[id];
         await save(); // the retried entries given up (card no longer linked) leave the list
         report.reviewsSent = sent.sent;
+        if (history !== undefined) {
+            const { entries, next } = await ankiReviewsSince(
+                client,
+                linked,
+                history,
+                reviewLog,
+                settings.flashcardTags,
+            );
+            // The log first: a stop before the state is saved writes the same entries again, which the log skips
+            await writeImportedReviews(this.host.vault, settings.reviewLogFolder, entries);
+            state.ankiHistory = next;
+            await save();
+            report.reviewsImported = entries.length;
+        }
         for (const { error } of sent.refused) report.errors.push(`answer not taken: ${error}`);
         if (sent.expired > 0)
             report.errors.push(
@@ -1769,6 +1862,10 @@ export class SyncRunner {
 
         if (unchanged(state) !== loaded) state.lastSyncAt = Date.now();
         await save();
+        if (cloud.journal?.refreshRequired) {
+            cloud.journal.refreshRequired = false;
+            await store.saveCloud(profile, cloud.journal);
+        }
         return "synced";
     }
 }

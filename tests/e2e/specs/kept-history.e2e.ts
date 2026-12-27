@@ -103,9 +103,15 @@ describe("History of removed cards", function () {
         await openReview();
         await showAnswer();
         await answerEasy();
-        await browser.waitUntil(() => !readNote().includes(CARD_1), {
-            timeoutMsg: "the review was not saved",
-        });
+        await browser.waitUntil(
+            () => {
+                const note = readNote();
+                return note.length > 0 && !note.includes(CARD_1) && note.includes(KEPT_2);
+            },
+            {
+                timeoutMsg: "the review was not saved",
+            },
+        );
         // Card 1's segment is rewritten (in the vault's own format); card 2's is kept as it was, after it
         expect(readNote()).toMatch(/,c=1,id=aaaaaa!2026-01-02,7,230,c=2,id=bbbbbb-->\n$/);
         // The review is closed before the next test opens the list
@@ -139,10 +145,13 @@ describe("History of removed cards", function () {
         expect(readNote()).toContain(KEPT_2);
         await confirm.click();
 
-        await browser.waitUntil(() => !readNote().includes("c=2"), {
-            timeoutMsg: "the history was not removed",
+        // The vault may briefly truncate the file during the write. Wait for the complete expected note,
+        // not merely the absence of c=2 (which also matches an empty file).
+        const expected = NOTE_TEXT.replace(`!${KEPT_2}`, "");
+        await browser.waitUntil(() => readNote() === expected, {
+            timeoutMsg: "the exact note with only the removed history deleted was not saved",
         });
-        expect(readNote()).toBe(NOTE_TEXT.replace(`!${KEPT_2}`, ""));
+        expect(readNote()).toBe(expected);
         await browser
             .$(`${DIALOG} .fs-suspended-empty`)
             .waitForDisplayed({ timeoutMsg: "the list did not empty" });

@@ -1689,6 +1689,19 @@ const zh: IBaseLocale = {
     SETTINGS_WORKLOAD_LESS: "${cards}，平均每天复习不到 1 次。",
     SETTINGS_WORKLOAD_ONE: "${cards}，平均每天约复习 1 次。",
     SETTINGS_WORKLOAD_MANY: "${cards}，平均每天约复习 ${count} 次。",
+    ANKI_STATUS_CLOUD_PENDING: "正在等待 AnkiWeb 同步。点击查看详情。",
+    SETTINGS_ANKI_KEY_NAME: "AnkiConnect API 密钥",
+    SETTINGS_ANKI_KEY_DESC:
+        "选择存储在 Obsidian 中的可选密钥。远程连接请使用 HTTPS，不要将未经身份验证的服务器暴露到互联网。",
+    SETTINGS_ANKI_CLOUD_NAME: "自动同步 AnkiWeb",
+    SETTINGS_ANKI_CLOUD_DESC:
+        "Flashcard Studio 运行时每五分钟将整个已打开的 Anki 配置文件及媒体与 AnkiWeb 同步。需要 AnkiConnect API v1。完整同步选项由 Anki 处理。",
+    SETTINGS_ANKI_HISTORY_NAME: "在统计中包含 Anki 复习",
+    SETTINGS_ANKI_HISTORY_DESC:
+        "从开启此选项起，将你在 Anki 中对已关联卡片的复习计入 Flashcard Studio 的统计。它们会写入复习日志文件夹，绝不会再发回 Anki。",
+    SETTINGS_ANKI_CLOUD_RESET: "重置云同步跟踪",
+    SETTINGS_ANKI_CLOUD_RESET_DESC:
+        "仅在确认 Anki 空闲且已解决完整同步选择后执行。不会删除卡片或复习记录。",
 };
 
 export default zh;

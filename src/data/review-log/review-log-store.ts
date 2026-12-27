@@ -22,6 +22,9 @@ export interface LogFileAdapter {
 const FENCE_OPEN = "```srlog";
 const FRONTMATTER_MARKER = "flashcard-studio: review-log";
 
+/** Reserved source for Anki review history imported from an existing collection. */
+export const ANKI_IMPORT_DEVICE = "anki-import";
+
 /** A review-log entry with the device whose log file it is in. */
 export interface DeviceReviewEntry {
     device: string;
