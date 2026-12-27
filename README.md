@@ -148,7 +148,7 @@ English, Arabic, Chinese (Simplified and Traditional), French, German, Indonesia
 
 **Your cards and due dates carry over, and you can switch back.** Flashcard Studio reads and writes the note format of the [Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition) plugin. Back up your vault, disable that plugin, enable Flashcard Studio, and use **Settings → Data → Import from Spaced Repetition** to copy the settings both plugins share.
 
-A few things do not carry over by themselves. [What to check when you switch](docs/docs/index.md#move-from-spaced-repetition) covers suspended cards, multiple choice, math clozes and skipped folders, and what is lost if you go back.
+A few things do not carry over by themselves. [What to check when you switch](docs/docs/index.md#move-from-spaced-repetition) covers suspended cards, multiple choice, math clozes and skipped folders, and what is lost if you go back. In the current release, 0.32.1, cards you suspended in Spaced Repetition come back for review; [a fix](https://github.com/Almalkiid/flashcard-studio/pull/105) is meant for a later release and is not out yet.
 
 Compared with Spaced Repetition 1.16.0 (26 December 2026):
 
