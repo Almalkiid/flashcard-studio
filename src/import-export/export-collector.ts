@@ -22,6 +22,7 @@ import { convertClozesToAnki } from "src/import-export/export-cloze";
 import { decodeGuid } from "src/import-export/guid-comment";
 import en from "src/lang/en-strings";
 import { fillParameters } from "src/lang/translate";
+import type { CodeCards } from "src/math/math-cloze";
 import { imagePathOf, occlusionSourceOf, parseOcclusionBlock } from "src/occlusion/occlusion-block";
 import { ReviewItemState } from "src/scheduling/schedule/review-item";
 import { cyrb53 } from "src/utils/hash";
@@ -407,6 +408,25 @@ export function clozeNumbersOf(text: string): number[] {
     return [...numbers].sort((a, b) => a - b);
 }
 
+/** The schedule segments of a question's comment as the sync knows them, at least `count` of them. */
+export function linkedSegmentsOf(original: string, count: number): LinkedCard["segments"] {
+    const metas = parseCommentMeta(original);
+    const schedules = parseCommentSchedules(original);
+    return Array.from({ length: Math.max(count, metas.length) }, (_, at) => {
+        const meta = metas[at] ?? emptyCardMeta();
+        return {
+            cardId: meta.id,
+            meta,
+            ...(schedules[at] === undefined ? {} : { schedule: schedules[at] }),
+        };
+    });
+}
+
+/** Whether a question whose clozes are all in code has an empty slot in its comment: a place that is still a card's. */
+export function hasEmptySlot(original: string, code: CodeCards | null): boolean {
+    return code?.hasProse === false && segmentsByPlace(original).includes("");
+}
+
 /**
  * Whether a deck is a linked deck or one of its subdecks.
  *
@@ -495,26 +515,14 @@ export async function collectLinkedCards(
     for (const { question, deckName, sides, path, imported } of entries) {
         // The sync counts segments and has no word for an empty one: it leaves such a card alone until an answer in
         // Obsidian has filled the place in
-        if (
-            question.codeCards?.hasProse === false &&
-            segmentsByPlace(question.questionText.original).includes("")
-        ) {
+        if (hasEmptySlot(question.questionText.original, question.codeCards)) {
             skipped.push({ path, line: question.lineNo });
             continue;
         }
         const info = question.parsedQuestionInfo;
-        const metas = parseCommentMeta(question.questionText.original);
-        const schedules = parseCommentSchedules(question.questionText.original);
         // A card is at the place of its number, so with numbers left out there are more places than cards
         const srSegments = Math.max(0, ...question.cards.map((card) => card.cardIdx + 1));
-        const segments = Array.from({ length: Math.max(srSegments, metas.length) }, (_, at) => {
-            const meta = metas[at] ?? emptyCardMeta();
-            return {
-                cardId: meta.id,
-                meta,
-                ...(schedules[at] === undefined ? {} : { schedule: schedules[at] }),
-            };
-        });
+        const segments = linkedSegmentsOf(question.questionText.original, srSegments);
         for (const { kind, front, back } of sides) {
             cards.push({
                 deck: deckName,

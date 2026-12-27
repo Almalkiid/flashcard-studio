@@ -13,6 +13,7 @@ import { parse, parserOptionsFromSettings, settingsFor } from "src/cards/parse";
 import { keepsCodeCards } from "src/cards/rewrite-check";
 import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
 import { QuestionText } from "src/data/data-structures/card/question";
+import { codeCardsIn } from "src/data/segment-binding";
 import { StudioSettings } from "src/data/settings-model";
 import {
     asMathCloze,
@@ -51,7 +52,9 @@ import { restoreMathSpacing } from "src/import-export/export-cloze";
 import {
     clozeNumbersOf,
     ExportKind,
+    hasEmptySlot,
     LinkedCard,
+    linkedSegmentsOf,
     questionSides,
 } from "src/import-export/export-collector";
 import {
@@ -123,6 +126,8 @@ interface ReadCard extends Sides {
     actual: string;
     /** The settings its text is read with. */
     settings: StudioSettings;
+    /** The question's lines, schedule comment included. */
+    original: string;
 }
 
 /**
@@ -143,7 +148,36 @@ function readCardAt(text: string, line: number, settings: StudioSettings): ReadC
         lastLine: info.lastLineNum,
         actual,
         settings: settingsFor(info, settings),
+        original: info.text,
     };
+}
+
+/**
+ * Whether the schedule comment of a question with clozes in code still has the slots the updates were planned for.
+ * Its cards are at the places of their numbers, so a slot that was emptied, taken out or moved since would send a
+ * schedule to the card next to it. The slots that change have to be exactly as they were collected; of the others it is
+ * enough that they are the same cards, which without an id only their schedule tells. True for any other question.
+ */
+function hasPlannedSlots(current: ReadCard, updates: ScheduleUpdate[]): boolean {
+    if (current.kind !== "cloze") return true;
+    const code = codeCardsIn(current.actual, current.settings);
+    if (code === null) return true;
+    if (hasEmptySlot(current.original, code)) return false;
+    return updates.every(({ card, segment }) => {
+        const now = linkedSegmentsOf(current.original, card.srSegments);
+        return (
+            now.length === card.segments.length &&
+            now.every((slot, at) => {
+                const planned = card.segments[at];
+                if (slot.cardId !== planned.cardId) return false;
+                if (at !== segment && slot.cardId !== null) return true;
+                return (
+                    slot.schedule === planned.schedule &&
+                    formatMetaTokens(slot.meta) === formatMetaTokens(planned.meta)
+                );
+            })
+        );
+    });
 }
 
 /** What `applyToNotes` did: as the other executors, and the notes the deck map's lines were written into. */
@@ -872,7 +906,8 @@ function editComment(comment: string, update: ScheduleUpdate, placeholder: strin
 
 /**
  * Applies the schedule updates of one file to its text, card by card from the bottom up. Each card is first read
- * again as the collector reads it; a card that is not the one collected fails as "changed since planning". Only its
+ * again as the collector reads it; a card that is not the one collected, or whose clozes in code have other slots in the
+ * comment by now (see `hasPlannedSlots`), fails as "changed since planning". Only its
  * SR comment changes: the first one in its lines, or a new one on the line after the card when it has none. The card
  * must read back as the same card.
  */
@@ -916,7 +951,8 @@ function editSchedules(
             current.lastLine !== card.lastLine ||
             current.kind !== card.kind ||
             cardHash(current.front, current.back) !== cardHash(card.front, card.back) ||
-            group.some((update) => update.card.lastLine !== card.lastLine)
+            group.some((update) => update.card.lastLine !== card.lastLine) ||
+            !hasPlannedSlots(current, group)
         ) {
             fail(CHANGED_SINCE_PLANNING);
             continue;
