@@ -54,7 +54,7 @@ export function groupByQuestion(cards: Card[]): Map<Question, Card[]> {
 }
 
 /**
- * Unsuspends the cards in their notes, each question in one write. Only the `susp` flag of each card is taken out of
+ * Unsuspends the cards in their notes, each question in one write. Only the suspended mark of each card is taken out of
  * the question's text, so nothing else in the note can change. A question whose write fails (its note changed since it
  * was read, or the write threw) is left as it is and counted.
  *

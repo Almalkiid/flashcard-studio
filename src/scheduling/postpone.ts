@@ -1,3 +1,4 @@
+import { parseSegmentMeta } from "src/data/card-meta";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { PREFERRED_DATE_FORMAT } from "src/data/formats";
 import { FSRS_COMMENT_PREFIX, isReviewCard } from "src/scheduling/schedule/fsrs-state";
@@ -63,7 +64,7 @@ function postponeSegment(segment: string, options: PostponeOptions): string | nu
 
     const fields = trimmed.split(",");
     const schedule = CommentParser.parseScheduleSegment(trimmed);
-    if (schedule === null || fields.includes("susp")) return null;
+    if (schedule === null || parseSegmentMeta(trimmed).suspended) return null;
     if (!isPostponable(schedule, options.todayStartMs)) return null;
 
     const newDue = postponedDueMs(schedule.dueDateAsUnix, options);

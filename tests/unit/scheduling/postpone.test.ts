@@ -114,6 +114,11 @@ describe("postponeInText", () => {
         expect(result.text).toBe(text);
     });
 
+    test("leaves cards suspended in Spaced Repetition alone", () => {
+        const text = `A::B <!--SR:!2023-09-01,4,250,suspended-->\nC::D <!--SR:!${fsrsSegment("2023-09-01T00:00:00.000Z", State.Review, ",suspended")}-->`;
+        expect(postponeInText(text, options(7))).toEqual({ text, count: 0 });
+    });
+
     test("postpones only the due cards of a note with several cards, keeping the rest verbatim", () => {
         const dueSegment = fsrsSegment("2023-09-05T08:00:00.000Z", State.Review, ",id=aaa111");
         const laterSegment = fsrsSegment("2023-10-05T08:00:00.000Z", State.Review, ",id=bbb222");

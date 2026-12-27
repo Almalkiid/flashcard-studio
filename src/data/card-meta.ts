@@ -33,6 +33,11 @@ const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 const ID_PATTERN = /^[0-9a-z]{1,16}$/;
 const YMD_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Whether a token marks its card as suspended: `susp`, or `suspended` as the Spaced Repetition plugin writes it. */
+function isSuspendedToken(token: string): boolean {
+    return /^susp(ended)?$/.test(token.trim());
+}
+
 export function emptyCardMeta(): CardMeta {
     return {
         id: null,
@@ -81,7 +86,7 @@ export function parseSegmentMeta(segment: string): CardMeta {
         // FSRS-7's token belongs to the schedule, which writes it; one kept by an older version is dropped
         if (token.length === 0 || token.startsWith(FSRS7_TOKEN_PREFIX)) continue;
 
-        if (token === "susp") {
+        if (isSuspendedToken(token)) {
             meta.suspended = true;
         } else if (token === "leech") {
             meta.leech = true;
@@ -197,15 +202,15 @@ function removeMetaTokensInText(
 
 /** Unsuspends every card in a note's text. */
 export function unsuspendAllInText(text: string): string {
-    return removeMetaTokensInText(text, (token) => token === "susp");
+    return removeMetaTokensInText(text, isSuspendedToken);
 }
 
 /**
- * Unsuspends the chosen cards of a question's text, by their place in the question. Only their `susp` flag goes:
+ * Unsuspends the chosen cards of a question's text, by their place in the question. Only their suspended mark goes:
  * every other byte, later comments included, stays as it was.
  */
 export function unsuspendCardsInText(text: string, cardIndices: ReadonlySet<number>): string {
-    return removeMetaTokensInText(text, (token) => token === "susp", cardIndices);
+    return removeMetaTokensInText(text, isSuspendedToken, cardIndices);
 }
 
 /** Unburies every card in a note's text. */

@@ -24,6 +24,7 @@ const OTHER = "Other deck.md";
 const OTHER_TAG = "#syntax/other";
 // 2000-01-01 is the placeholder of a card never reviewed; Alpha has been reviewed, so it keeps its schedule
 const SUSPENDED = (id: string) => `<!--SR:!2000-01-01,1,250,id=${id},susp-->`;
+const SUSPENDED_IN_SPACED_REPETITION = "<!--SR:!2000-01-01,1,250,suspended-->";
 const REVIEWED_SUSPENDED = "<!--SR:!2026-12-01,3,250,id=aaaaaa,susp-->";
 
 const MAIN_NOTE = [
@@ -38,7 +39,7 @@ const MAIN_NOTE = [
 const OTHER_NOTE = [
     OTHER_TAG,
     "",
-    `Beta question::Beta answer ${SUSPENDED("bbbbbb")}`,
+    `Beta question::Beta answer ${SUSPENDED_IN_SPACED_REPETITION}`,
     "",
     `Gamma question::Gamma answer ${SUSPENDED("cccccc")}`,
     "",

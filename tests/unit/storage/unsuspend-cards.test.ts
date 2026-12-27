@@ -1,3 +1,4 @@
+import { DataStore } from "src/data/data-store/store";
 import { unsuspendCards } from "src/scheduling/suspended-cards";
 
 import { load, settingsWith, setUp } from "./helpers";
@@ -68,5 +69,36 @@ describe("unsuspendCards", () => {
         expect(first.vault.texts.get("A.md")).toContain(",susp");
         expect(second.vault.texts.get("B.md")).not.toContain("susp");
         error.mockRestore();
+    });
+
+    test("a card suspended in Spaced Repetition stays suspended until it is unsuspended here", async () => {
+        const settings = settingsWith({ flashcardTags: ["#syntax"] });
+        setUp(settings);
+        const input =
+            "#syntax\n\nQ:::A <!--SR:!2026-10-01,4,270,suspended!2026-10-02,5,270-->\n\nNew::card\n<!--SR:!2000-01-01,1,250,suspended-->\n";
+        const first = await load(input, settings);
+        const [reversed, unreviewed] = first.note.questionList;
+        expect(reversed.cards.map((card) => card.meta.suspended)).toEqual([true, false]);
+        expect(unreviewed.cards[0].meta.suspended).toBe(true);
+        expect(unreviewed.cards[0].hasSchedule).toBe(false);
+
+        // Saving the other card keeps it suspended, written our way
+        await DataStore.getInstance().writeSchedule(reversed);
+        const saved = await load(first.vault.texts.get("N.md") ?? "", settings);
+        const cards = saved.note.questionList[0].cards;
+        expect(cards.map((card) => card.meta.suspended)).toEqual([true, false]);
+        expect(cards.map((card) => card.meta.extras)).toEqual([[], []]);
+
+        // Unsuspended straight from the text that plugin wrote, and from the text written here
+        for (const { vault, note } of [await load(input, settings), saved]) {
+            const suspended = note.questionList
+                .flatMap((question) => question.cards)
+                .filter((card) => card.meta.suspended);
+            expect(await unsuspendCards(suspended, settings)).toEqual({ done: 2, failed: 0 });
+            const after = await load(vault.texts.get("N.md") ?? "", settings);
+            const metas = after.note.questionList.flatMap((q) => q.cards.map((c) => c.meta));
+            expect(metas.map((meta) => meta.suspended)).toEqual([false, false, false]);
+            expect(vault.texts.get("N.md")).not.toContain("susp");
+        }
     });
 });
