@@ -15,6 +15,7 @@ import { getAllTags, getLanguage, Notice, Platform, Plugin } from "obsidian";
 import { AnkiConnect, checkConnection } from "src/anki-sync/anki-connect";
 import { sharedSyncLock, SyncRunner } from "src/anki-sync/sync-runner";
 import { SyncStateStore } from "src/anki-sync/sync-state";
+import { registerCodeClozes } from "src/cards/code-cloze-view";
 import { addAnswerCommands, removeAnswerCommands } from "src/commands/answer-commands";
 import { registerStudioCommands } from "src/commands/studio-commands";
 import { DataManager } from "src/data/data-hub";
@@ -154,6 +155,7 @@ export default class FlashcardStudioPlugin extends Plugin {
         this.registerEditorExtension(this.editorExtensions);
         // Image occlusion: its cards, the block in a note, and the command that adds one
         registerOcclusion(this);
+        registerCodeClozes(this, () => this.dataManager.data.settings);
         // Links in cards show a page preview on hover, as in reading view; Page preview settings can turn it off
         registerHoverLinkSource(this);
     }

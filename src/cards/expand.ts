@@ -1,6 +1,5 @@
-import { IClozeFormatter } from "clozecraft";
-
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
+import { CodeAwareFormatter, codeClozeMarks } from "src/cards/code-cloze";
 import {
     expandImageCloze,
     hasImageClozeBlock,
@@ -106,7 +105,7 @@ class Cloze implements IQuestionTypeHandler {
 
     private expandText(text: string, settings: StudioSettings): CardFrontBack[] {
         const withInputs = settings.convertClozePatternsToInputs || settings.typeAnswers;
-        const style: IClozeFormatter = withInputs
+        const style: CodeAwareFormatter = withInputs
             ? new QuestionTypeClozeInputFormatter()
             : new QuestionTypeClozeFormatter();
         const made = createClozeNote(
@@ -129,7 +128,9 @@ const ACCENT = `color:${CLOZE_MARKER_COLOUR}`;
 const MUTED = "color:var(--code-comment)";
 const hintText = (hint?: string): string => `[${hint ?? "..."}]`;
 
-export class QuestionTypeClozeFormatter implements IClozeFormatter {
+export class QuestionTypeClozeFormatter implements CodeAwareFormatter {
+    readonly inCode = codeClozeMarks(false);
+
     asking(_answer?: string, hint?: string): string {
         return `<span style='${ACCENT}'>${hintText(hint)}</span>`;
     }
@@ -141,7 +142,9 @@ export class QuestionTypeClozeFormatter implements IClozeFormatter {
     }
 }
 
-export class QuestionTypeClozeInputFormatter implements IClozeFormatter {
+export class QuestionTypeClozeInputFormatter implements CodeAwareFormatter {
+    readonly inCode = codeClozeMarks(true);
+
     asking(answer?: string, hint?: string): string {
         const width = Math.max(1, answer?.length ?? 0);
         const field = `<input class="cloze-input" type="text" size="${width}" />`;

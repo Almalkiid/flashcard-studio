@@ -24,6 +24,27 @@ $$
 
 The hint is optional. A hint is shown as plain text, unless it contains TeX: a `^`, a `_` or a command such as `\frac`. Then it is shown as math, like `\cloze{x^2}{x^{?}}`, so put any words in it inside `\text{…}`. Use `\cloze[1]{answer}{hint}` to put deletions with the same sequence number on one card. When math clozes are enabled, normal cloze patterns are ignored inside math, so LaTeX braces stay ordinary math.
 
+## Clozes in code
+
+What is in a fenced code block is code, not cards. To make cloze cards from a code block, start its first line with `flashcards`. A language after it colours the code:
+
+````markdown
+```flashcards python
+{{c1::print}}("Hello World")
+
+for i in range({{c2::3::how often}}):
+    pass
+```
+````
+
+The block is one question, blank lines included, with a card for each number. In Reading view and Live Preview the note shows the code without the cloze syntax.
+
+- `{{c1::answer}}` and `{{c1::answer::hint}}` always work in such a block. So do your own cloze patterns. A deletion stays on one line, and ends at the first `}}`.
+- Use numbered deletions when the code itself has `==` or `**` in it. As soon as a question has a numbered deletion, only the numbered ones count. Without one, `a == 1 or b == 2` would be read as a highlight.
+- Text right above or below the block, with no blank line between, belongs to the same question. With **One line per cloze card** on, the block is a card of its own.
+- The block starts at the left edge of its line, not in a list or a quote, and has to be closed. A block with a `<!--SR:` comment in its code makes no cards.
+- As with other clozes, adding or removing an unnumbered deletion can move the schedules of the ones after it. Numbered deletions keep theirs as long as you do not renumber them.
+
 ## More accepted and rejected forms
 
 ```markdown

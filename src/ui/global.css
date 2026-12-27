@@ -79,6 +79,11 @@ body {
     color: var(--fs-cloze-color, #2196f3);
 }
 
+/* A cloze in code that another card of the question asks */
+.fs-code-cloze-hidden {
+    color: var(--code-comment);
+}
+
 /* Matched eight times over: this has to win over every rule that sets a display, which the most specific has seven
    classes in */
 .fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden {

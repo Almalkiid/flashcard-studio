@@ -1,3 +1,4 @@
+import { hasScheduleInCode } from "src/cards/code-cloze";
 import { CardFrontBack, CardFrontBackUtil } from "src/cards/expand";
 import { parse, ParsedQuestionInfo, parserOptionsFromSettings } from "src/cards/parse";
 import { CardMeta, emptyCardMeta, parseCommentMeta } from "src/data/card-meta";
@@ -121,6 +122,10 @@ export class NoteQuestionParser {
         // is read from it and nothing is written over it
         const original = question.questionText.original;
         if (scanImageClozeFences(original.split("\n")).some((span) => span.hasComment)) {
+            question.setCardList([]);
+            return;
+        }
+        if (question.questionType === CardType.Cloze && hasScheduleInCode(original)) {
             question.setCardList([]);
             return;
         }

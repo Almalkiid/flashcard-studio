@@ -1,3 +1,4 @@
+import { codeClozeText } from "src/cards/code-cloze";
 import { unsuspendCardsInText } from "src/data/card-meta";
 import type { Card } from "src/data/data-structures/card/flashcard";
 import type { Question } from "src/data/data-structures/card/question";
@@ -15,10 +16,9 @@ import { ReviewItemState } from "src/scheduling/schedule/review-item";
  * other card as its text on one line.
  */
 export function suspendedCardText(card: Pick<Card, "front">): string {
+    const front = codeClozeText(card.front);
     return (
-        imageClozeCardText(card.front) ??
-        occlusionCardText(card.front) ??
-        card.front.replace(/\s+/g, " ").trim()
+        imageClozeCardText(front) ?? occlusionCardText(front) ?? front.replace(/\s+/g, " ").trim()
     );
 }
 
@@ -37,7 +37,7 @@ export function filterSuspended(cards: Card[], query: string, deckPath: string):
         if (deckPath !== "" && !isInDeck(card, deckPath)) return false;
         if (wanted === "") return true;
         return [card.front, card.back, card.question.note.filePath].some((text) =>
-            text.toLowerCase().includes(wanted),
+            codeClozeText(text).toLowerCase().includes(wanted),
         );
     });
 }

@@ -1,6 +1,7 @@
 import "src/ui/obsidian-ui-components/modals/card-info-modal.css";
 import { App, Modal, setIcon } from "obsidian";
 
+import { codeClozeText } from "src/cards/code-cloze";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { ReviewLogEntry } from "src/data/review-log/review-log-entry";
 import { IBaseLocale } from "src/lang/en-strings";
@@ -55,11 +56,11 @@ const FRONT_PREVIEW_LENGTH = 140;
  * label of its mask. An image cloze card is shown as its text and its hints, in full: a hint cut short is no hint.
  */
 export function cardInfoFrontText(front: string): string {
-    const cloze = imageClozeCardText(front);
+    const cloze = imageClozeCardText(codeClozeText(front));
     if (cloze !== null) return cloze;
     const text =
         occlusionCardText(front) ??
-        front
+        codeClozeText(front)
             .replace(/(\*\*|__|==|~~|`)/g, "")
             .replace(/\s+/g, " ")
             .trim();

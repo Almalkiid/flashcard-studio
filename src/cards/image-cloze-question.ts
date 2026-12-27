@@ -10,6 +10,7 @@
  */
 import { IClozeFormatter } from "clozecraft";
 
+import { CodeAwareFormatter } from "src/cards/code-cloze";
 import {
     CardFrontBack,
     QuestionTypeClozeFormatter,
@@ -95,7 +96,7 @@ function restoreFences(
     });
 }
 
-function clozeStyle(settings: StudioSettings): IClozeFormatter {
+function clozeStyle(settings: StudioSettings): CodeAwareFormatter {
     return settings.convertClozePatternsToInputs || settings.typeAnswers
         ? new QuestionTypeClozeInputFormatter()
         : new QuestionTypeClozeFormatter();

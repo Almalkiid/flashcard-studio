@@ -1,5 +1,6 @@
 import { ClozeCrafter } from "clozecraft";
 
+import { codeClozeCount, codeClozeFenceAt } from "src/cards/code-cloze";
 import { parseCommentMeta } from "src/data/card-meta";
 import { CardType } from "src/data/data-structures/card/question";
 import {
@@ -189,6 +190,25 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
     const isClozeLine = (at: number) =>
         clozecrafter.isClozeNote(textOnlyLines[at]) ||
         (options.latexClozes === true && containsMathCloze(read[at]));
+    // The closed flashcards block with clozes that opens on a line, and how many cards it makes. Looked at once: the
+    // lines above it ask as well
+    const codeBlocks = new Map<number, { close: number; cards: number } | null>();
+    const codeBlockAt = (open: number) => {
+        let block = codeBlocks.get(open);
+        if (block === undefined) {
+            const close = codeClozeFenceAt(read, open)?.close ?? -1;
+            const cards =
+                close < 0
+                    ? 0
+                    : codeClozeCount(
+                          lines.slice(open + 1, close).join("\n"),
+                          options.clozePatterns,
+                      );
+            block = cards > 0 ? { close, cards } : null;
+            codeBlocks.set(open, block);
+        }
+        return block;
+    };
     // What atomic clozes need to know of the paragraph around a line, worked out for every line in one pass the first
     // time it is asked for: reading the paragraph again for each of its cloze lines is quadratic in a long list.
     // `last` is the last line of the line's paragraph, `openBefore` the line of a display math block that is still
@@ -196,15 +216,22 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
     let paragraphs: { last: number[]; openBefore: number[] } | null = null;
     const paragraphInfo = () => {
         if (paragraphs !== null) return paragraphs;
+        // The code of a flashcards block is in no paragraph: a `$$` in it opens no math
+        const inCode = new Set<number>();
+        for (let line = 0; line < lines.length; line++) {
+            const close = codeBlockAt(line)?.close ?? -1;
+            for (; line < close; line++) inCode.add(line);
+            if (line === close) inCode.add(line);
+        }
+        const ends = (line: number) => inCode.has(line) || endsParagraph(read[line]);
         const last = new Array<number>(lines.length);
         for (let line = lines.length - 1; line >= 0; line--) {
-            last[line] =
-                line + 1 < lines.length && !endsParagraph(read[line + 1]) ? last[line + 1] : line;
+            last[line] = line + 1 < lines.length && !ends(line + 1) ? last[line + 1] : line;
         }
         const openBefore = new Array<number>(lines.length);
         for (let line = 0; line < lines.length; line++) {
             let opener = -1;
-            if (line > 0 && !endsParagraph(read[line - 1])) {
+            if (line > 0 && !ends(line - 1)) {
                 opener = openBefore[line - 1];
                 for (let count = countDisplayMathDelimiters(read[line - 1]); count > 0; count--)
                     opener = opener === -1 ? line - 1 : -1;
@@ -232,6 +259,11 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
                 if (countDisplayMathDelimiters(read[line]) % 2 === 1) return line;
         return last;
     };
+    // The last line of a block that is a card of its own: the line after it when that holds the block's schedules
+    const endOfCodeCard = ({ close, cards }: { close: number; cards: number }) =>
+        read[close + 1]?.startsWith("<!--SR:") && parseCommentMeta(lines[close + 1]).length <= cards
+            ? close + 1
+            : close;
     // Whether a line keeps the paragraph it is in one card: a multi-line separator, or a schedule comment that is not
     // the atomic cloze's above it (no cloze there, or more entries than it has cards). It depends on the line only
     const keepsParagraph = (line: number) => {
@@ -270,6 +302,12 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
                 break;
             }
             seen.push(line);
+            // A flashcards block is a card of its own, and what is in it is code
+            const block = codeBlockAt(line);
+            if (block !== null) {
+                line = endOfCodeCard(block);
+                continue;
+            }
             if (keepsParagraph(line)) {
                 keeper = line;
                 break;
@@ -365,6 +403,36 @@ export function parse(text: string, options: ParserOptions): ParsedQuestionInfo[
             if (span.leftEdge && cardType === null && !regionsOnly())
                 cardType = CardType.ImageCloze;
             index = span.close;
+            continue;
+        }
+
+        // A flashcards block (#104). One that is never closed runs to the end of the note, and makes no question
+        if (codeClozeFenceAt(read, index)?.close === -1) {
+            cardType = null;
+            cardText = "";
+            break;
+        }
+        const code = codeBlockAt(index);
+        if (code !== null) {
+            append(lines[index]);
+            for (let at = index + 1; at < code.close; at++) cardText += "\n" + lines[at];
+            append(lines[code.close]);
+            index = code.close;
+            if ((cardType !== null && cardType !== CardType.ImageCloze) || regionsOnly()) continue;
+            if (
+                !options.atomicClozes ||
+                startMarker ||
+                cardType !== null ||
+                mustStayParagraph(endOfCodeCard(code))
+            ) {
+                cardType = CardType.Cloze;
+                continue;
+            }
+            const [source, last] = pickup(index, cardText);
+            cards.push(new ParsedQuestionInfo(CardType.Cloze, source, firstLine, last));
+            index = last;
+            cardText = "";
+            firstLine = index + 1;
             continue;
         }
 

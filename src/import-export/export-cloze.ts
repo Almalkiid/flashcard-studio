@@ -1,6 +1,7 @@
 import { ClozeCrafter, ClozeTypeEnum } from "clozecraft";
 import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
 
+import { prepareCodeClozes } from "src/cards/code-cloze";
 import { asMathCloze } from "src/import-export/anki-cloze";
 import {
     MathCloze,
@@ -91,9 +92,12 @@ export function convertClozesToAnki(
 ): string | null {
     // Use the review parser's masked source and pattern order, so a segment still refers to the
     // same deletion after export. Plain TeX groups must never count as curly-bracket clozes.
-    const math = latexClozes ? prepareMathClozes(text, patterns, true) : null;
-    const source = math?.text ?? text;
-    const all = math?.patterns ?? patterns;
+    const code = prepareCodeClozes(text, patterns);
+    const prose = code?.text ?? text;
+    const read = code?.patterns ?? patterns;
+    const math = latexClozes ? prepareMathClozes(prose, read, true) : null;
+    const source = math?.text ?? prose;
+    const all = math?.patterns ?? read;
     let note;
     let compiled: ClozePattern[];
     try {
@@ -122,7 +126,7 @@ export function convertClozesToAnki(
                 );
             }
             const macro = math && mathClozeOf(math.clozes, match.answer);
-            const answer = macro ? macroAnswer(text, macro) : match.answer;
+            const answer = macro ? macroAnswer(prose, macro) : match.answer;
             const clue = macro ? clozeArgument(macro.hint) : match.hint;
             const hint = clue ? `::${clue}` : "";
             // The innermost cloze holds the answer and the hint, the others wrap it
@@ -137,5 +141,6 @@ export function convertClozesToAnki(
             result = result.replace(match.raw, () => replacement);
         }
     }
-    return math ? restoreMathClozes(math.restore(result), math.clozes) : result;
+    if (math) result = restoreMathClozes(math.restore(result), math.clozes);
+    return code?.restore(result) ?? result;
 }

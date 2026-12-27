@@ -9,6 +9,8 @@ import {
 } from "obsidian";
 
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
+import { CODE_CLOZE_CARD_LANG } from "src/cards/code-cloze";
+import { prepareCodeColours } from "src/cards/code-cloze-view";
 import { footnoteDefinitions, withCardFootnotes } from "src/utils/card-footnotes";
 import { TextDirection } from "src/utils/text";
 
@@ -194,6 +196,7 @@ export class CardMarkdown {
                     : markdown;
                 // MathJax draws at once only when it is loaded: a math cloze has to be drawn to be coloured below
                 if (withNotes.includes(CLOZE_MARKER_COLOUR)) await loadMathJax();
+                if (withNotes.includes(CODE_CLOZE_CARD_LANG)) await prepareCodeColours();
                 if (!isCurrent()) return false;
                 await MarkdownRenderer.render(this.app, withNotes, el, sourcePath, owner);
                 classifyClozeSpans(el);

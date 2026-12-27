@@ -5,6 +5,7 @@ import { App, Component, Platform, requestUrl, setIcon } from "obsidian";
 
 import { gradeTypedAnswer } from "src/ai/typed-answer-grading";
 import { SemanticReveal } from "src/ai/typed-answer-reveal";
+import { codeClozeText } from "src/cards/code-cloze";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, isClozeKind, showsBackOnly } from "src/data/data-structures/card/question";
 import {
@@ -1078,9 +1079,14 @@ export default class CardContainer {
                 const ui = this.plugin.uiManager;
                 const focused = ui.isStudioInFocus;
                 const closed = this.closeCount;
-                const tutor = new StudyTutor(this.plugin, card.front, card.back, () => {
-                    if (closed === this.closeCount) ui.setStudioViewInFocus(focused);
-                });
+                const tutor = new StudyTutor(
+                    this.plugin,
+                    codeClozeText(card.front),
+                    codeClozeText(card.back),
+                    () => {
+                        if (closed === this.closeCount) ui.setStudioViewInFocus(focused);
+                    },
+                );
                 ui.setStudioViewInFocus(false);
                 tutor.open();
             });

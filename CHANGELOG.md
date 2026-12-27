@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Cloze cards from code: start a fenced code block with `flashcards`, and optionally a language (` ```flashcards python `), and the clozes in it become cards, with the code coloured. The note shows the block without the cloze syntax. Other code blocks are left alone, as before. ([#104](https://github.com/Almalkiid/flashcard-studio/issues/104))
+
 ## [0.32.1]
 
 ### Fixed

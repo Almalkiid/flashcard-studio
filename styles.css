@@ -931,6 +931,9 @@ body {
 .mjx-fs-cloze-math {
   color: var(--fs-cloze-color, #2196f3);
 }
+.fs-code-cloze-hidden {
+  color: var(--code-comment);
+}
 .fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden.fs-is-hidden {
   display: none;
 }

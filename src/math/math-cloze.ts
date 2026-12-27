@@ -7,6 +7,7 @@
 import { ClozeCrafter, IClozeFormatter } from "clozecraft";
 
 import { CLOZE_MARKER_COLOUR } from "src/cards/cloze-colour";
+import { CodeAwareFormatter, prepareCodeClozes } from "src/cards/code-cloze";
 import { findMathSpans, maskMath, MathSpan } from "src/math/math-spans";
 import { isTexHint, splitAtAlignment } from "src/math/tex-format";
 
@@ -221,7 +222,20 @@ export function prepareMathClozes(
     return { patterns: all, text: masked, clozes, restore };
 }
 
+/** The clozes of a question, in its prose, its math (with `latexClozes`) and its flashcards code blocks. */
 export function createClozeNote(
+    text: string,
+    patterns: string[],
+    latexClozes: boolean,
+    formatter: CodeAwareFormatter,
+): MadeClozeNote {
+    const code = prepareCodeClozes(text, patterns);
+    if (code === null) return createTextClozeNote(text, patterns, latexClozes, formatter);
+    const made = createTextClozeNote(code.text, code.patterns, latexClozes, code.recorder);
+    return { ...made, render: (side) => code.render(made.render(side), formatter) };
+}
+
+function createTextClozeNote(
     text: string,
     patterns: string[],
     latexClozes: boolean,
@@ -288,6 +302,8 @@ function signatures(
  * same things outside math. Null when the two readings agree, so nothing needs re-attaching.
  */
 export function legacyClozeCardIndices(text: string, patterns: string[]): number[] | null {
+    // Clozes in code are newer than the masking
+    if (prepareCodeClozes(text, patterns) !== null) return null;
     const fresh = signatures(text, patterns, true, []) ?? [];
     const old = signatures(text, patterns, false, []) ?? [];
     if (fresh.length === old.length && fresh.every((sign, card) => sign === old[card])) return null;
