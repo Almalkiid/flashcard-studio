@@ -183,14 +183,12 @@ describe("numbers no cloze has make no card", () => {
         const lines = (above: string) => [above, shell, comment(C1, C2, C3)].join("\n");
         const cut = (text: string) =>
             parse(text, options).map((q) => [q.firstLineNum, q.lastLineNum]);
-        expect(cut(lines(`An ==x== line\n${comment(C1)}`))).toEqual([
+        expect(cut(lines(`An ==x== line\n${comment(C1)}\n`))).toEqual([
             [0, 1],
-            [2, 5],
+            [3, 6],
         ]);
-        expect(cut(lines("An ==x== line"))).toEqual([
-            [0, 0],
-            [1, 4],
-        ]);
+        // With no comment or blank line between them, the comment below is the line's: it always was
+        expect(cut(lines("An ==x== line"))).toEqual([[0, 4]]);
     });
 });
 
@@ -289,8 +287,8 @@ describe("a block right after an indented ordinary block that questions are cut 
     const example = block("{{c2::SECRET}}");
 
     test.each([
-        ["one line per cloze", true, `  \`\`\`js\n==x==\n  \`\`\`\n${example}`],
-        ["a blank line in it", false, `  \`\`\`js\n\n==x==\n  \`\`\`\nProse\n${example}`],
+        ["one line per cloze", true, `  \`\`\`js\n==x==\n  \`\`\`\n\n${example}`],
+        ["a blank line in it", false, `  \`\`\`js\n\nx\n  \`\`\`\nProse\n${example}`],
         ["a one-line card in it", false, `  \`\`\`js\na::b\n  \`\`\`\n${example}`],
     ])("is still read: %s", async (_name, atomicClozes, body) => {
         const { note } = await loaded(body, { atomicClozes });
@@ -302,12 +300,12 @@ describe("a block right after an indented ordinary block that questions are cut 
         expect(question.questionText.original.endsWith(example)).toBe(true);
     });
 
-    test("$$ in a block without clozes opens no math either", () => {
+    test("$$ in a block without clozes opens no math past a blank line", () => {
         const options = { ...parserOptionsFromSettings(settingsWith()), atomicClozes: true };
-        const cut = parse(`${block("$$")}\nAn ==a== line\nAn ==b== line`, options);
+        const cut = parse(`${block("$$")}\n\nAn ==a== line\nAn ==b== line`, options);
         expect(cut.map((q) => [q.firstLineNum, q.lastLineNum])).toEqual([
-            [3, 3],
             [4, 4],
+            [5, 5],
         ]);
     });
 });

@@ -208,8 +208,12 @@ export class MathClozeFormatter implements IClozeFormatter {
 export interface CodeCards {
     /** The card numbers, from 1, ascending. */
     asked: number[];
+    /** How many places the numbers take, those of no card among them. */
+    places: number;
     /** Whether the clozes carry their numbers, so that a number keeps its history while no cloze has it. */
     numbered: boolean;
+    /** Whether there are clozes in prose too (see `CodeClozes`). */
+    hasProse: boolean;
 }
 
 /**
@@ -218,7 +222,7 @@ export interface CodeCards {
  */
 const MAX_CODE_CARD = 500;
 
-function codeCardsOf(note: ClozeNote): CodeCards {
+function codeCardsOf(note: ClozeNote, hasProse: boolean): CodeCards {
     const asked = new Set<number>();
     for (let k = 1; k <= Math.min(note.numCards, MAX_CODE_CARD); k++)
         note.getCardFront(k - 1, {
@@ -229,7 +233,12 @@ function codeCardsOf(note: ClozeNote): CodeCards {
             showingAnswer: () => "",
             hiding: () => "",
         });
-    return { asked: [...asked], numbered: note.clozeType !== ClozeTypeEnum.SIMPLE };
+    return {
+        asked: [...asked],
+        places: note.numCards,
+        numbered: note.clozeType !== ClozeTypeEnum.SIMPLE,
+        hasProse,
+    };
 }
 
 export interface MadeClozeNote {
@@ -262,15 +271,23 @@ export function createClozeNote(
     latexClozes: boolean,
     formatter: CodeAwareFormatter,
 ): MadeClozeNote {
-    const code = prepareCodeClozes(text, patterns);
+    const code = prepareCodeClozes(text, patterns, clozeTypeReader(latexClozes));
     if (code === null) return createTextClozeNote(text, patterns, latexClozes, formatter);
     const made = createTextClozeNote(code.text, code.patterns, latexClozes, code.recorder);
     return {
         ...made,
         render: (side) => code.render(made.render(side), formatter),
-        ...(made.note === null ? {} : { code: codeCardsOf(made.note) }),
+        ...(made.note === null ? {} : { code: codeCardsOf(made.note, code.hasProse) }),
     };
 }
+
+/** Says which kind of clozes a text has, its flashcards blocks read as text; null for none. */
+export const clozeTypeReader =
+    (latexClozes: boolean) =>
+    (text: string, patterns: string[]): ClozeTypeEnum | null => {
+        const blank = { asking: () => "", showingAnswer: () => "", hiding: () => "" };
+        return createTextClozeNote(text, patterns, latexClozes, blank).note?.clozeType ?? null;
+    };
 
 function createTextClozeNote(
     text: string,
@@ -339,8 +356,8 @@ function signatures(
  * same things outside math. Null when the two readings agree, so nothing needs re-attaching.
  */
 export function legacyClozeCardIndices(text: string, patterns: string[]): number[] | null {
-    // Clozes in code are newer than the masking
-    if (prepareCodeClozes(text, patterns) !== null) return null;
+    // Clozes in code are newer than the masking, but those in the prose beside them are not
+    if (prepareCodeClozes(text, patterns, clozeTypeReader(true))?.hasProse === false) return null;
     const fresh = signatures(text, patterns, true, []) ?? [];
     const old = signatures(text, patterns, false, []) ?? [];
     if (fresh.length === old.length && fresh.every((sign, card) => sign === old[card])) return null;

@@ -59,14 +59,15 @@ export class Sm2NoteStore implements IDataStoreAlgorithm {
         const { original } = question.questionText;
         if (numbers.length === 0) {
             const places = question.cards.map((card) => card.cardIdx);
-            return segmentsBetween(original, places, codeCards.numbered);
+            return segmentsBetween(original, places, codeCards);
         }
         if (codeCards && readBinding(original).kind === "unnumbered") {
             // An image cloze block came to a question reviewed without one: its comment gets card numbers now
             const places = numbers.map((k) => k - 1);
-            return segmentsBetween(original, places, codeCards.numbered).map(
-                ({ number, segment }) => ({ number, segment: `${segment},c=${number}` }),
-            );
+            return segmentsBetween(original, places, codeCards).map(({ number, segment }) => ({
+                number,
+                segment: `${segment},c=${number}`,
+            }));
         }
         return keptSegments(original, numbers);
     }

@@ -81,8 +81,25 @@ export function codeClozeCount(code: string, patterns: string[]): number {
 interface Fences {
     /** The flashcards blocks; `close` is -1 for one that is never closed. */
     blocks: { open: number; close: number; language: string }[];
-    ordinary: { open: number; close: number }[];
+    /** The other blocks; one that is not `closed` ends with the text, or with its list item. */
+    ordinary: { open: number; close: number; closed: boolean }[];
 }
+
+const readAsText = new WeakSet<string[]>();
+
+/**
+ * The same settings (or parser options) for a text whose flashcards blocks are only text: everything that is given
+ * them reads it exactly as it was read before clozes in code were a thing. It is for a question that is cut from inside
+ * another block, or beside a card whose schedule would change hands: what a block is, only the whole note can say.
+ */
+export function withCodeAsText<T extends { clozePatterns: string[] }>(settings: T): T {
+    const clozePatterns = [...settings.clozePatterns];
+    readAsText.add(clozePatterns);
+    return { ...settings, clozePatterns };
+}
+
+/** Whether these patterns came from `withCodeAsText`. */
+export const readsCodeAsText = (patterns: string[]): boolean => readAsText.has(patterns);
 
 /**
  * The fenced blocks of a text, as Markdown has them: up to three spaces before a fence, or a list item's marker, and
@@ -114,7 +131,7 @@ export function fencesOf(lines: string[]): Fences {
             }
         }
         if (block !== null) found.blocks.push({ open, close, language: block.language });
-        else found.ordinary.push({ open, close: end });
+        else found.ordinary.push({ open, close: end, closed: close >= 0 });
         open = end;
     }
     return found;
@@ -163,11 +180,36 @@ export function hasScheduleInCode(text: string): boolean {
     return false;
 }
 
-/** The patterns that read a question: with Anki's when a flashcards block in it is written in that syntax. */
-export function patternsForQuestion(text: string, patterns: string[]): string[] {
+/** The code of the flashcards blocks in a text that are closed, in order. */
+export function codeOfBlocks(text: string): string[] {
     const lines = text.split("\n");
-    const code = clozedCode(lines, fencesOf(lines), patterns);
-    return code === null ? patterns : patternsForCode(code, patterns);
+    return fencesOf(lines)
+        .blocks.filter(({ close }) => close >= 0)
+        .map(({ open, close }) => lines.slice(open + 1, close).join("\n"));
+}
+
+/**
+ * Whether a schedule comment is right under a flashcards block whose own clozes make no cards, because a cloze in the
+ * prose further down does. It was the block's, before the prose had a cloze, and is not to become the prose's: such a
+ * question makes no cards until a blank line keeps the two apart.
+ */
+export function hasScheduleOfBlock(
+    text: string,
+    patterns: string[],
+    typeOf: (text: string, patterns: string[]) => ClozeTypeEnum | null,
+): boolean {
+    if (!text.includes(CODE_CLOZE_LANG) || readsCodeAsText(patterns)) return false;
+    const lines = text.split("\n");
+    return fencesOf(lines).blocks.some(({ open, close }) => {
+        if (close < 0 || !lines[close + 1]?.startsWith("<!--SR:")) return false;
+        const code = lines.slice(open + 1, close).join("\n");
+        return (
+            codeClozeCount(code, patterns) > 0 &&
+            typeOf(lines.slice(0, open).join("\n"), patterns) === null &&
+            patternsForCode(code, patterns) !== patterns &&
+            (prepareCodeClozes(text, patterns, typeOf)?.patterns ?? patterns) === patterns
+        );
+    });
 }
 
 /** What a cloze is drawn as in code, for a formatter whose clozes are HTML in prose. */
@@ -176,6 +218,11 @@ export interface CodeAwareFormatter extends IClozeFormatter {
 }
 
 export interface CodeClozes {
+    /**
+     * Whether the question has clozes in its prose too. It was a question before clozes in code were read, and its
+     * comment can hold schedules from then: its cards are the ones it had, in the same places.
+     */
+    hasProse: boolean;
     /** The text to read for clozes: the ordinary fenced blocks beside a flashcards block are left out of it. */
     text: string;
     patterns: string[];
@@ -187,13 +234,44 @@ export interface CodeClozes {
     render: (side: string, formatter: CodeAwareFormatter) => string;
 }
 
-/** Prepares a question that has a flashcards block with a cloze in it; null for any other, which is read as ever. */
-export function prepareCodeClozes(text: string, patterns: string[]): CodeClozes | null {
-    if (!text.includes(CODE_CLOZE_LANG)) return null;
+/**
+ * Prepares a question that has a flashcards block with a cloze in it; null for any other, which is read as ever.
+ *
+ * @param typeOf - The kind of clozes some text has under some patterns, math clozes included; null for none.
+ */
+export function prepareCodeClozes(
+    text: string,
+    patterns: string[],
+    typeOf: (text: string, patterns: string[]) => ClozeTypeEnum | null,
+): CodeClozes | null {
+    if (!text.includes(CODE_CLOZE_LANG) || readsCodeAsText(patterns)) return null;
     const lines = text.split("\n");
     const fences = fencesOf(lines);
     const code = clozedCode(lines, fences, patterns);
     if (code === null) return null;
+
+    // Prose as it was always read: only a block that opens at the left edge is not prose
+    const inBlock = new Set(
+        [...fences.blocks, ...fences.ordinary.filter(({ open }) => ANY_FENCE.test(lines[open]))]
+            .filter(({ close }) => close >= 0)
+            .flatMap(({ open, close }) =>
+                Array.from({ length: close - open + 1 }, (_unused, at) => open + at),
+            ),
+    );
+    const prose = lines.filter((_line, at) => !inBlock.has(at)).join("\n");
+    const hasProse = typeOf(prose, patterns) !== null;
+    let reads = patternsForCode(code, patterns);
+    if (hasProse) {
+        // Numbered clozes take the place of all others: Anki's in the code may join numbered prose, card by card, but
+        // not make the cards of any other prose vanish and take over their schedules
+        if (reads !== patterns && typeOf(text, patterns) !== ClozeTypeEnum.CLASSIC)
+            reads = patterns;
+        if (reads === patterns && typeOf(code, patterns) === null) return null;
+        // An ordinary block with clozes in it always counted beside a cloze in prose: left out, it would shift the rest
+        fences.ordinary = fences.ordinary.filter(
+            ({ open, close }) => typeOf(lines.slice(open, close + 1).join("\n"), patterns) === null,
+        );
+    }
 
     const kept = fences.ordinary.map(({ open, close }) => lines.slice(open, close + 1).join("\n"));
     const masked = [...lines];
@@ -214,8 +292,9 @@ export function prepareCodeClozes(text: string, patterns: string[]): CodeClozes 
         };
 
     return {
+        hasProse,
         text: masked.join("\n"),
-        patterns: patternsForCode(code, patterns),
+        patterns: reads,
         restore,
         recorder: {
             asking: record("asking"),

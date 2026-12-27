@@ -1,17 +1,18 @@
-import { hasScheduleInCode } from "src/cards/code-cloze";
+import { hasScheduleInCode, hasScheduleOfBlock } from "src/cards/code-cloze";
 import { CardFrontBack, CardFrontBackUtil } from "src/cards/expand";
-import { parse, ParsedQuestionInfo, parserOptionsFromSettings } from "src/cards/parse";
-import { CardMeta, emptyCardMeta, parseCommentMeta } from "src/data/card-meta";
+import { parse, ParsedQuestionInfo, parserOptionsFromSettings, settingsFor } from "src/cards/parse";
+import { CardMeta, emptyCardMeta, parseCommentMeta, parseSegmentMeta } from "src/data/card-meta";
 import { DataStore } from "src/data/data-store/store";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
 import { IVaultNoteFile } from "src/data/data-structures/file/vault-note";
 import { TopicPath, TopicPathList } from "src/data/decks/topic-path";
-import { bindQuestion, codeCardsIn, segmentAt } from "src/data/segment-binding";
+import { bindQuestion, codeCardsIn, segmentAt, segmentsByPlace } from "src/data/segment-binding";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
-import { legacyClozeCardIndices } from "src/math/math-cloze";
+import { clozeTypeReader, legacyClozeCardIndices } from "src/math/math-cloze";
 import { scanImageClozeFences } from "src/occlusion/image-cloze-block";
 import { ScheduleState } from "src/scheduling/schedule/schedule-state";
+import { CommentParser } from "src/utils/schedule-comment";
 import { splitNoteIntoFrontmatterAndContent, TextDirection } from "src/utils/text";
 
 interface PositionedTag {
@@ -121,26 +122,35 @@ export class NoteQuestionParser {
         // A block line holding a comment is read before anything else: such a question is not a card, so no schedule
         // is read from it and nothing is written over it
         const original = question.questionText.original;
+        const settings = settingsFor(question.parsedQuestionInfo, this.settings);
         if (scanImageClozeFences(original.split("\n")).some((span) => span.hasComment)) {
             question.setCardList([]);
             return;
         }
-        if (hasScheduleInCode(original)) {
+        const ownedByBlock =
+            question.questionType === CardType.Cloze &&
+            hasScheduleOfBlock(
+                original,
+                settings.clozePatterns,
+                clozeTypeReader(settings.latexClozes === true),
+            );
+        if (ownedByBlock || hasScheduleInCode(original)) {
             question.setCardList([]);
             return;
         }
         const frontsAndBacks = CardFrontBackUtil.expand(
             question.questionType,
             question.questionText.actualQuestion,
-            this.settings,
+            settings,
         );
         if (question.questionType === CardType.Cloze)
-            question.codeCards = codeCardsIn(question.questionText.actualQuestion, this.settings);
+            question.codeCards = codeCardsIn(question.questionText.actualQuestion, settings);
+        const { codeCards } = question;
         const bound = bindQuestion(
             original,
             question.questionText.actualQuestion,
             question.questionType,
-            this.settings,
+            settings,
         );
         if (bound === "unreadable") {
             question.setCardList([]);
@@ -154,15 +164,25 @@ export class NoteQuestionParser {
             question.questionText.original,
         );
         let meta: CardMeta[] = parseCommentMeta(question.questionText.original);
+        if (codeCards?.hasProse === false) {
+            // Its numbers are places, and an empty one is a place too
+            const pieces = segmentsByPlace(original);
+            schedules = pieces.map((piece) =>
+                piece === "" ? null : CommentParser.parseScheduleSegment(piece),
+            );
+            meta = pieces.map((piece) =>
+                piece === "" ? emptyCardMeta() : parseSegmentMeta(piece),
+            );
+        }
 
         if (
             question.questionType === CardType.Cloze &&
             this.settings.latexClozes === true &&
-            schedules.length > frontsAndBacks.length
+            schedules.length > (codeCards?.places ?? frontsAndBacks.length)
         ) {
             const legacy = legacyClozeCardIndices(
                 question.questionText.actualQuestion,
-                this.settings.clozePatterns,
+                settings.clozePatterns,
             );
             if (legacy !== null) {
                 schedules = legacy.map((index) => schedules[index]);
@@ -171,7 +191,7 @@ export class NoteQuestionParser {
             }
         }
         // Surplus segments are left out of the cards but stay in the note: reading a note never rewrites it for them
-        if (question.codeCards === null && schedules.length > frontsAndBacks.length) {
+        if (codeCards === null && schedules.length > frontsAndBacks.length) {
             schedules = schedules.slice(0, frontsAndBacks.length);
             meta = meta.slice(0, frontsAndBacks.length);
         }

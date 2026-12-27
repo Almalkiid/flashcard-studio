@@ -2,6 +2,7 @@ import { Notice } from "obsidian";
 import { State } from "ts-fsrs";
 
 import { CardFrontBackUtil } from "src/cards/expand";
+import { settingsFor } from "src/cards/parse";
 import { CardMeta, cloneCardMeta } from "src/data/card-meta";
 import { DataStore } from "src/data/data-store/store";
 import type { IBuriedCards } from "src/data/data-structures/card/buried-cards";
@@ -667,7 +668,11 @@ export class ReviewSession implements IReviewSession {
      */
     async updateCurrentQuestionTextAndCards(text: string): Promise<void> {
         const { currentQuestion: question, settings } = this;
-        const sides = CardFrontBackUtil.expand(question.questionType, text, settings);
+        const sides = CardFrontBackUtil.expand(
+            question.questionType,
+            text,
+            settingsFor(question.parsedQuestionInfo, settings),
+        );
         if (sides.length !== question.cards.length) {
             new Notice(t("EDIT_CHANGES_CARD_COUNT"));
             return;

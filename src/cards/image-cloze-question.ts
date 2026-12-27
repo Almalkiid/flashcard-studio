@@ -16,7 +16,7 @@ import {
     QuestionTypeClozeFormatter,
     QuestionTypeClozeInputFormatter,
 } from "src/cards/expand";
-import { parse, ParsedQuestionInfo, parserOptionsFromSettings } from "src/cards/parse";
+import { parse, ParsedQuestionInfo, parserOptionsFromSettings, settingsFor } from "src/cards/parse";
 import { withoutScheduleComments } from "src/data/data-store/schedule-comment";
 import { CardType } from "src/data/data-structures/card/question";
 import { CommentBinding, readBinding } from "src/data/segment-binding";
@@ -280,7 +280,7 @@ export function resolveImageClozeContext(
     return {
         kind: "question",
         info,
-        read: readImageClozeQuestion(text, settings),
+        read: readImageClozeQuestion(text, settingsFor(info, settings)),
         binding: readBinding(info.text),
     };
 }

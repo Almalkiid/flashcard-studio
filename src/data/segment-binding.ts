@@ -13,13 +13,13 @@ import {
     readImageClozeQuestion,
     swapImageClozeFences,
 } from "src/cards/image-cloze-question";
+import { settingsFor } from "src/cards/parse";
 import { hasPersistentMeta, parseSegmentMeta } from "src/data/card-meta";
 import type { Card } from "src/data/data-structures/card/flashcard";
 import { CardType, Question } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
 import { CodeCards, createClozeNote, legacyClozeCardIndices } from "src/math/math-cloze";
 import { Sm2State } from "src/scheduling/schedule/sm2-state";
-import { CommentParser } from "src/utils/schedule-comment";
 
 export type CommentBinding =
     | { kind: "none" }
@@ -192,7 +192,8 @@ export function segmentAt(commentText: string, raw: number): string | null {
  */
 export function positionsForEdit(
     text: string,
-    question: Pick<Question, "questionText" | "questionType">,
+    question: Pick<Question, "questionText" | "questionType"> &
+        Partial<Pick<Question, "parsedQuestionInfo">>,
     cards: Pick<Card, "cardIdx">[],
     settings: StudioSettings,
 ): Set<number> | "unreadable" {
@@ -200,7 +201,7 @@ export function positionsForEdit(
         text,
         question.questionText.actualQuestion,
         question.questionType,
-        settings,
+        settingsFor(question.parsedQuestionInfo, settings),
     );
     if (bound === null) return new Set(cards.map((card) => card.cardIdx));
     if (bound === "unreadable") return "unreadable";
@@ -222,6 +223,13 @@ export function codeCardsIn(questionText: string, settings: StudioSettings): Cod
     );
 }
 
+/** The segments of the first comment, each at its place; an empty one is "", and there are none without a comment. */
+export function segmentsByPlace(commentText: string): string[] {
+    const segments: string[] = [];
+    for (const { piece, raw } of rawPieces(commentText) ?? []) segments[raw] = piece;
+    return segments;
+}
+
 /** Whether a segment holds anything: a schedule, or metadata that is stored for a card never reviewed. */
 function holdsHistory(segment: string): boolean {
     const isPlaceholder =
@@ -237,13 +245,12 @@ function holdsHistory(segment: string): boolean {
 export function segmentsBetween(
     commentText: string,
     places: number[],
-    numbered: boolean,
+    { numbered, hasProse }: CodeCards,
 ): KeptSegment[] {
-    const body = COMMENT.exec(commentText)?.[1];
-    if (body === undefined) return [];
+    const all = segmentsByPlace(commentText);
     const last = Math.max(...places);
-    return CommentParser.splitSegments(body)
+    return (hasProse ? all.filter((segment) => segment !== "") : all)
         .map((segment, at) => ({ number: at + 1, segment }))
         .filter(({ number }) => !places.includes(number - 1) && (numbered || number - 1 < last))
-        .filter(({ segment }) => holdsHistory(segment));
+        .filter(({ segment }) => segment !== "" && holdsHistory(segment));
 }

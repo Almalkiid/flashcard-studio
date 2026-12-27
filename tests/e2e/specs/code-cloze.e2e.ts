@@ -168,6 +168,47 @@ describe("clozes in a flashcards code block", function () {
         expect(note.replace(new RegExp(`${SCHEDULE}\n`), "")).toBe(text);
     });
 
+    it("keeps a reviewed cloze cut from inside an indented outer block, and its schedule", async function () {
+        const parts = [
+            [TAG, "", " ````markdown", "", "Keep ==ORIGINAL==."].join("\n"),
+            ["```flashcards python", "{{c1::EXAMPLE}}()", "```", " ````"].join("\n"),
+        ].join("\n");
+        await useNote(`${parts}\n<!--SR:!2023-01-02,17,260,id=orig01-->\n`);
+        await openReview();
+        const front = await (await shown(CARD)).getText();
+        expect(front).not.toContain("ORIGINAL");
+        expect(front).toContain("EXAMPLE");
+        await showAnswer();
+        expect(await (await shown(CARD)).getText()).toContain("ORIGINAL");
+        await answerEasy();
+        await browser.waitUntil(async () => !(await readNote()).includes("!2023-01-02"), {
+            timeoutMsg: "the answer was not written",
+        });
+        const after = await readNote();
+        expect(after.replace(/\n<!--SR:.*-->\n$/, "")).toBe(parts);
+        expect(after.match(/<!--SR:/g)).toHaveLength(1);
+        expect(after).toContain("id=orig01");
+    });
+
+    it("asks a block after an ordinary block that is closed by an indented fence", async function () {
+        const parts = [
+            [TAG, "", "```js", "code()", "  ```"].join("\n"),
+            ["```flashcards python", "{{c1::SECRET}}()", "```"].join("\n"),
+        ].join("\n");
+        await useNote(`${parts}\n`);
+        await openReview();
+        await shown(`${CARD} pre > code`);
+        const shownCode = (await code(CARD)).map(({ text }) => text).join("\n");
+        expect(shownCode).toContain("[...]()");
+        expect(shownCode).not.toContain("SECRET");
+        await showAnswer();
+        await answerEasy();
+        await browser.waitUntil(async () => (await readNote()).includes("<!--SR:"), {
+            timeoutMsg: "the answer was not written",
+        });
+        expect((await readNote()).replace(/\n<!--SR:.*-->\n?/, "\n")).toBe(`${parts}\n`);
+    });
+
     it("finds no card in an example inside an indented outer block", async function () {
         const example = ["```flashcards", "{{c1::example}}", "```"];
         const text = [

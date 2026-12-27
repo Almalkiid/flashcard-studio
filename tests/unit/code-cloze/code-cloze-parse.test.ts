@@ -117,41 +117,56 @@ describe("one line per cloze", () => {
     const atomic = options({ atomicClozes: true });
     const block = ["```flashcards", PRINT, "", "{{c2::exit}}", "```"];
 
-    test("a block is one card, apart from the cloze lines around it", () => {
-        const lines = ["An ==a== line", ...block, "A ==b== line"];
+    const one = "<!--SR:!2026-01-01,1,250-->";
+    const two = "<!--SR:!2026-01-01,1,250!2026-01-01,1,250-->";
+
+    test("a block is one card, apart from prose and from cloze lines after a blank line", () => {
+        const lines = ["Prose", ...block, "Prose", "", "A ==b== line"];
         expect(shape(lines, atomic)).toEqual([
-            ["Cloze", 0, 0],
-            ["Cloze", 1, 5],
-            ["Cloze", 6, 6],
+            ["Cloze", 0, 5],
+            ["Cloze", 8, 8],
         ]);
+    });
+
+    test("a block in the paragraph of a cloze line is no card, whatever comments are there", () => {
+        for (const comment of [[], [two]]) {
+            expect(shape(["An ==a== line", ...block, ...comment], atomic)).toEqual([
+                ["Cloze", 0, 0],
+            ]);
+            expect(shape([...block, ...comment, "A ==b== line"], atomic)).toEqual([
+                ["Cloze", 5 + comment.length, 5 + comment.length],
+            ]);
+            expect(shape(["An ==a== line", "", ...block, ...comment], atomic)).toEqual([
+                ["Cloze", 0, 0],
+                ["Cloze", 2, 6 + comment.length],
+            ]);
+        }
     });
 
     test("schedule comments do not change how the cards are cut", () => {
-        const one = "<!--SR:!2026-01-01,1,250-->";
-        const two = "<!--SR:!2026-01-01,1,250!2026-01-01,1,250-->";
-        const lines = ["An ==a== line", one, ...block, two, "A ==b== line", one];
+        const lines = ["An ==a== line", one, "", ...block, two, "", "A ==b== line", one];
         expect(shape(lines, atomic)).toEqual([
             ["Cloze", 0, 1],
-            ["Cloze", 2, 7],
-            ["Cloze", 8, 9],
-        ]);
-        expect(shape(["An ==a== line", ...block, two], atomic)).toEqual([
-            ["Cloze", 0, 0],
-            ["Cloze", 1, 6],
+            ["Cloze", 3, 8],
+            ["Cloze", 10, 11],
         ]);
     });
 
-    test("$$ in the code is not math that runs on into the lines around the block", () => {
+    test("$$ in the code beside a cloze line keeps the paragraph as it always was", () => {
         const shell = ["```flashcards sh", "{{c1::kill}} $$", "```"];
-        expect(shape([...shell, "An ==a== line"], atomic)).toEqual([
-            ["Cloze", 0, 2],
-            ["Cloze", 3, 3],
+        const beside = parse([...shell, "An ==a== line"].join("\n"), atomic);
+        expect(beside.map((q) => [q.firstLineNum, q.lastLineNum, q.codeIsText])).toEqual([
+            [0, 3, true],
         ]);
-        expect(shape(["$$ ==a==", ...shell], atomic)).toEqual([["Cloze", 0, 3]]);
+        expect(shape([...shell, "", "An ==a== line"], atomic)).toEqual([
+            ["Cloze", 0, 2],
+            ["Cloze", 4, 4],
+        ]);
     });
 
     test("a paragraph reviewed as one question stays one", () => {
         const three = "<!--SR:!2026-01-01,1,250!2026-01-01,1,250!2026-01-01,1,250-->";
-        expect(shape(["An ==3;;a== line", ...block, three], atomic)).toEqual([["Cloze", 0, 6]]);
+        const code = ["```flashcards", PRINT, "```"];
+        expect(shape(["An ==3;;a== line", ...code, three], atomic)).toEqual([["Cloze", 0, 4]]);
     });
 });

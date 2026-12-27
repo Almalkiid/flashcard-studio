@@ -1,5 +1,6 @@
 import { CardFrontBackUtil } from "src/cards/expand";
 import { hasImageClozeBlock } from "src/cards/image-cloze-question";
+import { settingsFor } from "src/cards/parse";
 import {
     CardMeta,
     emptyCardMeta,
@@ -11,6 +12,7 @@ import { CardType, Question } from "src/data/data-structures/card/question";
 import type { INoteFile } from "src/data/data-structures/file/vault-note";
 import { Deck } from "src/data/decks/deck";
 import { TopicPath } from "src/data/decks/topic-path";
+import { segmentsByPlace } from "src/data/segment-binding";
 import { SettingsUtil, StudioSettings } from "src/data/settings-model";
 import { hasAnkiCloze } from "src/import-export/anki-cloze";
 import type { ExportProgress } from "src/import-export/anki-export-progress";
@@ -181,7 +183,8 @@ function generatedGuid(
     if (side.kind === "cloze" && settings.latexClozes) {
         const text = entry.question.questionText.actualQuestion;
         if (text.includes("$") || text.includes("\\cloze")) {
-            const legacy = convertClozesToAnki(text, settings.clozePatterns, false);
+            const { clozePatterns } = settingsFor(entry.question.parsedQuestionInfo, settings);
+            const legacy = convertClozesToAnki(text, clozePatterns, false);
             if (legacy !== null) ({ text: front, extra: back } = splitClozeExtra(legacy.trim()));
         }
     }
@@ -228,7 +231,12 @@ async function readQuestionEntries(
             const type = question.questionType;
             const text = question.questionText.actualQuestion;
             const path = question.note.filePath;
-            const sides = questionSides(type, text, settings, occlusion);
+            const sides = questionSides(
+                type,
+                text,
+                settingsFor(question.parsedQuestionInfo, settings),
+                occlusion,
+            );
             if (!fileLines.has(path)) {
                 fileLines.set(path, (await question.note.file.cachedRead()).split("\n"));
             }
@@ -485,6 +493,15 @@ export async function collectLinkedCards(
 
     const cards: LinkedCard[] = [];
     for (const { question, deckName, sides, path, imported } of entries) {
+        // The sync counts segments and has no word for an empty one: it leaves such a card alone until an answer in
+        // Obsidian has filled the place in
+        if (
+            question.codeCards?.hasProse === false &&
+            segmentsByPlace(question.questionText.original).includes("")
+        ) {
+            skipped.push({ path, line: question.lineNo });
+            continue;
+        }
         const info = question.parsedQuestionInfo;
         const metas = parseCommentMeta(question.questionText.original);
         const schedules = parseCommentSchedules(question.questionText.original);

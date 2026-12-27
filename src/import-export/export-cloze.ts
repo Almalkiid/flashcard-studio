@@ -4,6 +4,7 @@ import { ClozePattern } from "clozecraft/dist/implementation/ClozePattern";
 import { prepareCodeClozes } from "src/cards/code-cloze";
 import { asMathCloze } from "src/import-export/anki-cloze";
 import {
+    clozeTypeReader,
     MathCloze,
     mathClozeOf,
     prepareMathClozes,
@@ -92,7 +93,7 @@ export function convertClozesToAnki(
 ): string | null {
     // Use the review parser's masked source and pattern order, so a segment still refers to the
     // same deletion after export. Plain TeX groups must never count as curly-bracket clozes.
-    const code = prepareCodeClozes(text, patterns);
+    const code = prepareCodeClozes(text, patterns, clozeTypeReader(latexClozes));
     const prose = code?.text ?? text;
     const read = code?.patterns ?? patterns;
     const math = latexClozes ? prepareMathClozes(prose, read, true) : null;

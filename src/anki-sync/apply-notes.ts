@@ -8,8 +8,8 @@ import { cardHash } from "src/anki-sync/card-text";
 import { kindOfNote } from "src/anki-sync/note-types";
 import { AnkiNoteView, shapeOf, SyncAction } from "src/anki-sync/plan-sync";
 import type { ScheduleUpdate } from "src/anki-sync/review-sync";
-import { patternsForQuestion, withFenceInfo } from "src/cards/code-cloze";
-import { parse, parserOptionsFromSettings } from "src/cards/parse";
+import { prepareCodeClozes, withFenceInfo } from "src/cards/code-cloze";
+import { parse, parserOptionsFromSettings, settingsFor } from "src/cards/parse";
 import { formatMetaTokens, parseSegmentMeta, segmentSchedule } from "src/data/card-meta";
 import { QuestionText } from "src/data/data-structures/card/question";
 import { StudioSettings } from "src/data/settings-model";
@@ -59,6 +59,7 @@ import {
     isExternalReference,
 } from "src/import-export/field-to-markdown";
 import { decodeGuid, formatGuidComment } from "src/import-export/guid-comment";
+import { clozeTypeReader } from "src/math/math-cloze";
 import {
     FSRS_COMMENT_PREFIX,
     FSRS_EMPTY_SCHEDULE_COMMENT,
@@ -119,6 +120,8 @@ interface ReadCard extends Sides {
     lastLine: number;
     /** The question's text without its tag and schedule comment, as the collector reads it. */
     actual: string;
+    /** The settings its text is read with. */
+    settings: StudioSettings;
 }
 
 /**
@@ -132,9 +135,14 @@ function readCardAt(text: string, line: number, settings: StudioSettings): ReadC
     );
     if (info === undefined) return null;
     const actual = QuestionText.create(info.text, TextDirection.Ltr, settings).actualQuestion;
-    const sides = questionSides(info.cardType, actual, settings, "skip");
+    const sides = questionSides(info.cardType, actual, settingsFor(info, settings), "skip");
     if (sides === null || sides.length !== 1) return null;
-    return { ...sides[0], lastLine: info.lastLineNum, actual };
+    return {
+        ...sides[0],
+        lastLine: info.lastLineNum,
+        actual,
+        settings: settingsFor(info, settings),
+    };
 }
 
 /** What `applyToNotes` did: as the other executors, and the notes the deck map's lines were written into. */
@@ -171,7 +179,7 @@ export function guidCardsOf(text: string, settings: StudioSettings): GuidCard[] 
     const cards: GuidCard[] = [];
     for (const info of parse(content, parserOptionsFromSettings(settings))) {
         const actual = QuestionText.create(info.text, TextDirection.Ltr, settings).actualQuestion;
-        const sides = questionSides(info.cardType, actual, settings, "skip");
+        const sides = questionSides(info.cardType, actual, settingsFor(info, settings), "skip");
         if (sides === null || sides.length !== 1) continue;
         for (
             let line = info.firstLineNum;
@@ -266,7 +274,9 @@ function clozeInCardSyntax(
     const pieces = splitClozes(ankiText, settings.latexClozes, "sync");
     if (pieces !== null) {
         const spans = pieces.filter((piece): piece is ClozeSpan => typeof piece !== "string");
-        for (const raw of patternsForQuestion(currentText, settings.clozePatterns)) {
+        const { clozePatterns, latexClozes } = settings;
+        const code = prepareCodeClozes(currentText, clozePatterns, clozeTypeReader(latexClozes));
+        for (const raw of code?.patterns ?? clozePatterns) {
             let type: ClozeTypeEnum | null;
             try {
                 type = new ClozePattern(raw).getMainClozeType(currentText);
@@ -372,7 +382,7 @@ function editLines(
         let updated: string | null = null;
         let written: Sides | null = null;
         if (card.kind === "cloze") {
-            const converted = clozeInCardSyntax(markdown.front, current.actual, settings);
+            const converted = clozeInCardSyntax(markdown.front, current.actual, current.settings);
             // The card's text without the comments the parser left in it
             const core = current.actual.replace(/(\s*<!--[\s\S]*?-->)+\s*$/, "").trim();
             const at = core === "" ? -1 : region.indexOf(core);

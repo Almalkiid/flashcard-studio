@@ -4,6 +4,7 @@ import { meaningChecker } from "src/ai/ai-access";
 import { NotePickerModal } from "src/ai/note-picker-modal";
 import { openGenerateCards } from "src/ai/open-generate-cards";
 import { hasImageClozeBlock } from "src/cards/image-cloze-question";
+import { settingsFor } from "src/cards/parse";
 import { Card } from "src/data/data-structures/card/flashcard";
 import { CardType } from "src/data/data-structures/card/question";
 import { Deck } from "src/data/decks/deck";
@@ -638,20 +639,20 @@ export default class ContentManager {
                 currentQ.questionType === CardType.Cloze &&
                 hasImageClozeBlock(currentQ.questionText.actualQuestion);
             const filePath = currentQ.note.filePath;
+            const settings = settingsFor(currentQ.parsedQuestionInfo, this.settings);
             const newText =
                 currentQ.questionType === CardType.ImageCloze
-                    ? await editImageClozeQuestion(this.app, currentQ, this.settings)
+                    ? await editImageClozeQuestion(this.app, currentQ, settings)
                     : currentQ.questionType === CardType.ImageOcclusion
                       ? await editOcclusionQuestion(this.app, currentQ)
                       : await FlashcardEditModal.Prompt(
                             this.app,
-                            this.settings,
+                            settings,
                             currentCard,
                             currentQ.questionText.actualQuestion,
                             currentQ.questionText.textDirection,
                             withPicture
-                                ? (text) =>
-                                      editImageClozeText(this.app, filePath, text, this.settings)
+                                ? (text) => editImageClozeText(this.app, filePath, text, settings)
                                 : undefined,
                         );
             // The text is of the question that the editor was opened on. If the review has moved on since, the
