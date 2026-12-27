@@ -82,9 +82,15 @@ describe("unsuspendCards", () => {
         expect(unreviewed.cards[0].meta.suspended).toBe(true);
         expect(unreviewed.cards[0].hasSchedule).toBe(false);
 
-        // Saving the other card keeps it suspended, written our way
+        // Saving the other card keeps it suspended in both plugins: theirs reads the mark only at the segment's end
         await DataStore.getInstance().writeSchedule(reversed);
-        const saved = await load(first.vault.texts.get("N.md") ?? "", settings);
+        await DataStore.getInstance().writeSchedule(unreviewed);
+        const text = first.vault.texts.get("N.md") ?? "";
+        expect(text).toMatch(
+            /<!--SR:!2026-10-01,4,270,id=\w+,susp,suspended!2026-10-02,5,270,id=\w+-->/,
+        );
+        expect(text).toMatch(/<!--SR:!\S+,id=\w+,susp,suspended-->/);
+        const saved = await load(text, settings);
         const cards = saved.note.questionList[0].cards;
         expect(cards.map((card) => card.meta.suspended)).toEqual([true, false]);
         expect(cards.map((card) => card.meta.extras)).toEqual([[], []]);
@@ -99,6 +105,13 @@ describe("unsuspendCards", () => {
             const metas = after.note.questionList.flatMap((q) => q.cards.map((c) => c.meta));
             expect(metas.map((meta) => meta.suspended)).toEqual([false, false, false]);
             expect(vault.texts.get("N.md")).not.toContain("susp");
+
+            // Suspended again here, a card is written as any other card suspended here
+            const again = after.note.questionList[0];
+            again.cards[0].meta.suspended = true;
+            await DataStore.getInstance().writeSchedule(again);
+            expect(after.vault.texts.get("N.md")).toMatch(/,susp!/);
+            expect(after.vault.texts.get("N.md")).not.toContain("suspended");
         }
     });
 });

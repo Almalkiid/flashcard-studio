@@ -5,6 +5,7 @@ import * as path from "path";
 import { obsidianPage } from "wdio-obsidian-service";
 
 import {
+    answerEasy,
     NOTE,
     openReview,
     pluginId,
@@ -263,5 +264,38 @@ describe("Suspended cards (#26)", function () {
         await browser.waitUntil(async () => (await openNotes()).includes(NOTE), {
             timeoutMsg: "the review screen did not open the note",
         });
+    });
+
+    it("a card suspended in Spaced Repetition keeps that mark last when its sibling is answered", async function () {
+        const line = "Delta question:::Delta answer";
+        await useNote(
+            `${TAG}\n\n${line} <!--SR:!2023-09-01,4,250,suspended!2023-09-01,4,250-->\n\nEpsilon question::Epsilon answer <!--SR:!2023-09-02,4,250,id=eeeeee-->\n`,
+        );
+        // The review an earlier test left open would stay under the new one
+        if (await browser.$(".fs-view").isExisting()) await browser.keys("Escape");
+        await browser
+            .$(".fs-view")
+            .waitForExist({ reverse: true, timeoutMsg: "the earlier review did not close" });
+        // Both due cards, in any order: Delta's second side is answered, Epsilon is suspended here
+        await openReview();
+        for (let left = 2; left > 0; left--) {
+            const { front } = await showAnswer();
+            const before = readNote();
+            if (front.includes("Epsilon")) {
+                await browser.keys("@");
+            } else {
+                expect(front).toContain("Delta answer");
+                await answerEasy();
+            }
+            await browser.waitUntil(() => readNote() !== "" && readNote() !== before, {
+                timeoutMsg: "the card was not saved",
+            });
+        }
+        const text = readNote();
+        // The suspended side keeps its schedule, and Spaced Repetition's mark ends its segment
+        expect(text).toMatch(
+            /Delta answer\n<!--SR:!2023-09-01,4,250,id=\w+,susp,suspended!(?!2023-09-01)[^!]+,id=\w+-->/,
+        );
+        expect(text).toContain("Epsilon answer\n<!--SR:!2023-09-02,4,250,id=eeeeee,susp-->");
     });
 });

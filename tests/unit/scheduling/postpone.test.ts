@@ -119,6 +119,15 @@ describe("postponeInText", () => {
         expect(postponeInText(text, options(7))).toEqual({ text, count: 0 });
     });
 
+    test("moves the due sibling of such a card, and keeps its mark last", () => {
+        const text =
+            "Q:::A <!--SR:!2023-09-01,4,250,id=aaa111,susp,suspended!2023-09-01,4,250,id=bbb222-->";
+        expect(postponeInText(text, options(7))).toEqual({
+            text: text.replace("!2023-09-01,4,250,id=bbb222", "!2023-09-13,4,250,id=bbb222"),
+            count: 1,
+        });
+    });
+
     test("postpones only the due cards of a note with several cards, keeping the rest verbatim", () => {
         const dueSegment = fsrsSegment("2023-09-05T08:00:00.000Z", State.Review, ",id=aaa111");
         const laterSegment = fsrsSegment("2023-10-05T08:00:00.000Z", State.Review, ",id=bbb222");

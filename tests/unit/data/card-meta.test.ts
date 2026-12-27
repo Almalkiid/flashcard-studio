@@ -141,13 +141,33 @@ describe("the mark of a card suspended in Spaced Repetition", () => {
     test.each(["2023-09-02,4,270,suspended", "2000-01-01,1,250,suspended", FSRS])(
         "%s is read as suspended, not kept as an unknown token",
         (segment) => {
-            expect(parseSegmentMeta(segment)).toEqual({ ...emptyCardMeta(), suspended: true });
+            expect(parseSegmentMeta(segment)).toEqual({
+                ...emptyCardMeta(),
+                suspended: true,
+                suspendedUpstream: true,
+            });
         },
     );
 
-    test("a card with both marks is suspended once, and written with ours", () => {
-        const meta = parseSegmentMeta("2023-09-02,4,270,id=aaaaaa,susp,suspended");
-        expect(formatMetaTokens(meta)).toBe(",id=aaaaaa,susp");
+    // That plugin only looks at the end of the segment, so the word has to be the last token of all
+    test("the mark is written back last, after every other token", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,suspended");
+        Object.assign(meta, { id: "aaaaaa", buryUntil: "2026-10-01", flag: 3, leech: true });
+        meta.extras.push("future=1");
+        const tokens = ",id=aaaaaa,susp,bury=2026-10-01,flag=3,leech,future=1,suspended";
+        expect(formatMetaTokens(meta)).toBe(tokens);
+        expect(formatMetaTokens(parseSegmentMeta("2023-09-02,4,270" + tokens))).toBe(tokens);
+    });
+
+    test("a card suspended here is written with our mark only", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,id=aaaaaa,susp,flag=3");
+        expect(formatMetaTokens(meta)).toBe(",id=aaaaaa,susp,flag=3");
+    });
+
+    test("no mark is written once the card is not suspended", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,id=aaaaaa,suspended");
+        meta.suspended = false;
+        expect(formatMetaTokens(meta)).toBe(",id=aaaaaa");
     });
 
     test("only the whole word counts", () => {
