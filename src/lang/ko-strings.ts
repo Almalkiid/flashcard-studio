@@ -1684,6 +1684,9 @@ const ko: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_NAME: "버튼 지연",
     SETTINGS_STUDYING_DELAY_DESC: "답한 직후 이 시간 동안은 추가로 누른 것을 무시합니다.",
     SETTINGS_STUDYING_SECONDS: "${value}초",
+    SETTINGS_STUDYING_TAP_NAME: "탭하여 보기",
+    SETTINGS_STUDYING_TAP_DESC:
+        "카드를 탭하거나 클릭하면 정답이 표시됩니다. 끄면 '정답 보기' 버튼이나 키를 사용하세요.",
     SETTINGS_STUDYING_TYPE_NAME: "답 직접 입력",
     SETTINGS_STUDYING_TYPE_DESC:
         "짧은 카드는 답을 입력하고, 빈칸 채우기는 빈칸을 입력합니다. Enter로 확인합니다.",

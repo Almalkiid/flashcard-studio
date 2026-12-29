@@ -1713,6 +1713,9 @@ const vi: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Bỏ qua các lần nhấn thừa trong khoảng thời gian này sau khi bạn trả lời.",
     SETTINGS_STUDYING_SECONDS: "${value} giây",
+    SETTINGS_STUDYING_TAP_NAME: "Chạm để hiện",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Chạm hoặc nhấp vào thẻ để xem đáp án. Khi tắt, hãy dùng nút “Hiện đáp án” hoặc một phím.",
     SETTINGS_STUDYING_TYPE_NAME: "Gõ câu trả lời",
     SETTINGS_STUDYING_TYPE_DESC:
         "Gõ đáp án cho thẻ ngắn và điền vào chỗ trống. Nhấn Enter để kiểm tra.",

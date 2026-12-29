@@ -1712,6 +1712,9 @@ const tr: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Yanıtladıktan sonra bu süre boyunca fazladan basışlar yok sayılır.",
     SETTINGS_STUDYING_SECONDS: "${value} sn",
+    SETTINGS_STUDYING_TAP_NAME: "Göstermek için dokun",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Yanıtı görmek için karta dokunun veya tıklayın. Kapalıyken “Yanıtı göster” düğmesini veya bir tuşu kullanın.",
     SETTINGS_STUDYING_TYPE_NAME: "Yanıtları yaz",
     SETTINGS_STUDYING_TYPE_DESC:
         "Kısa kartların yanıtını yazın ve boşlukları doldurun. Enter yanıtı denetler.",

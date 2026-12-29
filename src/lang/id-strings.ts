@@ -1722,6 +1722,9 @@ const id: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Abaikan penekanan tambahan selama waktu ini setelah Anda menjawab.",
     SETTINGS_STUDYING_SECONDS: "${value} dtk",
+    SETTINGS_STUDYING_TAP_NAME: "Ketuk untuk menampilkan",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Ketuk atau klik kartu untuk melihat jawaban. Jika nonaktif, gunakan tombol “Tampilkan jawaban” atau papan ketik.",
     SETTINGS_STUDYING_TYPE_NAME: "Ketik jawaban Anda",
     SETTINGS_STUDYING_TYPE_DESC:
         "Ketik jawaban untuk kartu pendek dan isi rumpang. Enter memeriksanya.",

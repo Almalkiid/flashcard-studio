@@ -1785,6 +1785,9 @@ const fr: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Ignore les appuis supplémentaires pendant ce temps après votre réponse.",
     SETTINGS_STUDYING_SECONDS: "${value}\u00a0s",
+    SETTINGS_STUDYING_TAP_NAME: "Toucher pour révéler",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Touchez la carte ou cliquez dessus pour voir la réponse. Si désactivé, utilisez le bouton « Révéler la réponse » ou une touche.",
     SETTINGS_STUDYING_TYPE_NAME: "Saisir vos réponses",
     SETTINGS_STUDYING_TYPE_DESC:
         "Saisissez la réponse des cartes courtes et remplissez les trous des textes à trous. Entrée la vérifie.",

@@ -1771,6 +1771,9 @@ const de: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Zusätzliche Tastendrücke werden nach deiner Antwort so lange ignoriert.",
     SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TAP_NAME: "Zum Aufdecken tippen",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Tippe oder klicke auf die Karte, um die Antwort zu sehen. Wenn aus, nutze den Button „Antwort zeigen“ oder eine Taste.",
     SETTINGS_STUDYING_TYPE_NAME: "Antworten tippen",
     SETTINGS_STUDYING_TYPE_DESC:
         "Bei kurzen Karten die Antwort tippen und Lücken in Lückentexten ausfüllen. Mit Enter wird geprüft.",

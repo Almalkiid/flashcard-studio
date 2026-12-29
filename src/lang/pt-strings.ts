@@ -1742,6 +1742,9 @@ const pt: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_NAME: "Atraso dos botões",
     SETTINGS_STUDYING_DELAY_DESC: "Ignora toques extras por este tempo depois de você responder.",
     SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TAP_NAME: "Tocar para revelar",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Toque ou clique no cartão para ver a resposta. Quando desativado, use o botão “Mostrar resposta” ou uma tecla.",
     SETTINGS_STUDYING_TYPE_NAME: "Digitar as respostas",
     SETTINGS_STUDYING_TYPE_DESC:
         "Digite a resposta dos cartões curtos e preencha as lacunas. Enter confere.",

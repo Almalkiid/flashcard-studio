@@ -1580,6 +1580,8 @@ const zh: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_NAME: "按钮延迟",
     SETTINGS_STUDYING_DELAY_DESC: "作答后的这段时间内，忽略多余的按键。",
     SETTINGS_STUDYING_SECONDS: "${value} 秒",
+    SETTINGS_STUDYING_TAP_NAME: "点按以显示",
+    SETTINGS_STUDYING_TAP_DESC: "点按或点击卡片即可显示答案。关闭后，请使用“显示答案”按钮或按键。",
     SETTINGS_STUDYING_TYPE_NAME: "输入答案",
     SETTINGS_STUDYING_TYPE_DESC: "短卡片输入答案，填空卡片输入空白处的内容。按 Enter 键检查。",
     SETTINGS_STUDYING_ACCENTS_NAME: "忽略重音符号",

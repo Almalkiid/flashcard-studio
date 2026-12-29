@@ -207,7 +207,7 @@ export default class CardContainer {
             void this.actions.setFlag(flag === STAR_FLAG ? 0 : STAR_FLAG);
         });
         this.content.addEventListener("click", (event) => {
-            if (!this.view.hasClass("fs-look-studio")) return;
+            if (!this.view.hasClass("fs-tap-to-reveal")) return;
             if (this.cardState !== CardState.Front || this.waiting) return;
             const target = event.target as HTMLElement | null;
             if (target?.closest("a, input, button, .cloze-input, .fs-choices, .fs-typed")) return;
@@ -313,6 +313,7 @@ export default class CardContainer {
         this.view.toggleClass("fs-look-studio", studio);
         this.view.toggleClass("fs-studio", studio);
         this.view.toggleClass("fs-look-classic", !studio);
+        this.view.toggleClass("fs-tap-to-reveal", studio && settings.tapToReveal);
         this.view.toggleClass("fs-keys-anki", settings.answerKeys === "anki");
         this.setCustomHotKeyState(settings.useCustomHotkeys);
     }

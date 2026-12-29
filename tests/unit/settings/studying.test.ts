@@ -114,6 +114,7 @@ describe("the group", () => {
             "Learn ahead (minutes)",
             "Answer keys",
             "Button delay",
+            "Tap to reveal",
             "Type your answers",
             "Check meaning with AI",
             "Ignore accents",
@@ -142,6 +143,7 @@ describe("the group", () => {
                 "learnAheadMinutes",
                 "answerKeys",
                 "reviewButtonDelay",
+                "tapToReveal",
                 "typeAnswers",
                 "typedAnswerEvaluation",
                 "ignoreAccentsWhenTyping",
@@ -177,6 +179,12 @@ describe("the rows", () => {
             "Bury related cards",
             "After you answer a card, hide the other cards from the same text until tomorrow.",
             ["sibling"],
+        ],
+        [
+            "tapToReveal",
+            "Tap to reveal",
+            "Tap or click the card to show the answer. When off, use the Reveal answer button or a key.",
+            ["click", "touch"],
         ],
         [
             "typeAnswers",
@@ -767,4 +775,13 @@ test("meaning checking is visible only when typing is on and validates its modes
     settings.typeAnswers = true;
     expect(truth(row.visible)).toBe(true);
     expect(validateOf(row)("invalid" as never)).toBeDefined();
+});
+
+test("tap to reveal is offered only with the Studio look, the only one that has it", () => {
+    const { items, settings } = build();
+    const row = findControl(items, "tapToReveal");
+    settings.reviewLook = "studio";
+    expect(truth(row.visible)).toBe(true);
+    settings.reviewLook = "classic";
+    expect(truth(row.visible)).toBe(false);
 });

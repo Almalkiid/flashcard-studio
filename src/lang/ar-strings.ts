@@ -1667,6 +1667,9 @@ const ar: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_NAME: "تأخير الزر",
     SETTINGS_STUDYING_DELAY_DESC: "تجاهل الضغطات الزائدة خلال هذه المدة بعد الإجابة.",
     SETTINGS_STUDYING_SECONDS: "${value} ث",
+    SETTINGS_STUDYING_TAP_NAME: "الضغط للإظهار",
+    SETTINGS_STUDYING_TAP_DESC:
+        "اضغط على البطاقة أو انقر عليها لإظهار الإجابة. عند الإيقاف، استخدم زر «إظهار الإجابة» أو لوحة المفاتيح.",
     SETTINGS_STUDYING_TYPE_NAME: "كتابة الإجابات",
     SETTINGS_STUDYING_TYPE_DESC:
         "اكتب جواب البطاقات القصيرة واملأ فراغات بطاقات الفراغ. يتحقق Enter منه.",

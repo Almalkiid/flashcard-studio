@@ -1756,6 +1756,9 @@ const it: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Ignora le pressioni extra per questo tempo dopo la tua risposta.",
     SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TAP_NAME: "Tocca per mostrare",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Tocca la carta o fai clic su di essa per vedere la risposta. Se disattivato, usa il pulsante «Mostra risposta» o un tasto.",
     SETTINGS_STUDYING_TYPE_NAME: "Scrivi le risposte",
     SETTINGS_STUDYING_TYPE_DESC:
         "Scrivi la risposta delle carte brevi e compila gli spazi dei cloze. Invio la controlla.",

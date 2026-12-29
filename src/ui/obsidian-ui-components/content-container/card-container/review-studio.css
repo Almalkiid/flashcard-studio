@@ -221,7 +221,7 @@
         margin-top: auto;
     }
 
-    & .fs-content:not(.fs-answer-shown) {
+    &.fs-tap-to-reveal .fs-content:not(.fs-answer-shown) {
         cursor: pointer;
     }
 
@@ -643,6 +643,11 @@
 
 /* With custom hotkeys, Space may not reveal the answer, so the hint keeps its place but says nothing */
 body:not(.is-mobile) .fs-card-container.fs-look-studio.fs-custom-hotkeys .fs-reveal-hint {
+    visibility: hidden;
+}
+
+/* The phone's hint is "Tap to reveal", so it goes quiet the same way when that is turned off */
+.is-mobile .fs-card-container.fs-look-studio:not(.fs-tap-to-reveal) .fs-reveal-hint {
     visibility: hidden;
 }
 
