@@ -2,11 +2,19 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [0.33.0]
 
 ### Added
 
 - **Tap to reveal** in the Studying settings: turn it off so that a tap or click on the card no longer shows the answer. The **Reveal answer** button and the keys still do. It stays on unless you change it. ([#106](https://github.com/Almalkiid/flashcard-studio/issues/106))
+
+### Changed
+
+- The README and the switching guide now compare with Spaced Repetition 1.16.0, and say what does not carry over between the two plugins. ([#103](https://github.com/Almalkiid/flashcard-studio/pull/103))
+
+### Fixed
+
+- Cards suspended in Spaced Repetition 1.16.0 stay suspended here, and keep that plugin's mark when they are saved. If you already switched, some cards may leave your reviews: run **Show suspended cards** to find them. Update every device before you unsuspend cards. ([#105](https://github.com/Almalkiid/flashcard-studio/pull/105))
 
 ## [0.32.1]
 

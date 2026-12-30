@@ -32,7 +32,7 @@ Back up your vault first. Then disable the Spaced Repetition plugin, enable Flas
 
 Check these after switching from Spaced Repetition 1.16.0:
 
-- **Suspended cards come back in 0.32.1, the current release.** It does not read that plugin's `suspended` marker, so suspend those cards again. A later release will change this: see [Suspended cards after 0.32.1](#suspended-cards-after-0321).
+- **Suspended cards stay suspended from version 0.33.0.** Version 0.32.1 and earlier do not read that plugin's `suspended` marker and show those cards again: see [Suspended cards](#suspended-cards).
 - **Multiple choice is written differently.** That plugin puts the checklist above the `?`; Flashcard Studio needs it [below](multiple-choice.md). Until you move it, the card is an ordinary one that shows the ticked answer in the question.
 - **Math clozes are off by default.** Turn on **Settings → Card formats → Clozes in math** to see `\cloze` cards again. Their schedules stay in the note meanwhile.
 - **Skipped folders are one list here.** The import copies the list for notes and applies it to cards too. The separate list for cards is not copied.
@@ -47,15 +47,15 @@ You can disable Flashcard Studio and enable Spaced Repetition again. Due dates c
 - Cards you suspended only in Flashcard Studio, or buried, are shown again.
 - When it saves a card, it removes the card's id, flag, leech mark, FSRS-7 data and any suspension or burial made here. If you return to Flashcard Studio, a previously FSRS-7 card continues on FSRS-6, and the saved card is no longer linked to its earlier answers. The review log itself stays in your vault.
 
-### Suspended cards after 0.32.1
+### Suspended cards
 
-**This is not released yet.** [The fix](https://github.com/Almalkiid/flashcard-studio/pull/105) is meant for a release after 0.32.1. With it:
+From version 0.33.0:
 
 - Cards suspended in Spaced Repetition stay suspended in Flashcard Studio, with their due dates.
 - They are still suspended if you go back, also after you answer another card of the same question here and it is saved.
 - Cards suspended only in Flashcard Studio are still shown again in Spaced Repetition.
 
-When you update, cards that came back in 0.32.1 can become suspended again, because the old marker is still in the note. Run **Show suspended cards** to find them and put back the ones you want.
+When you update from 0.32.1 or earlier, cards that came back can become suspended again, because the old marker is still in the note. Run **Show suspended cards** to find them and put back the ones you want.
 
 Update every device you use before you unsuspend cards. Version 0.32.1 and earlier remove only Flashcard Studio's own marker, so a card that also has the Spaced Repetition marker stays suspended in the newer version and in Spaced Repetition.
 
