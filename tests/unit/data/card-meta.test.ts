@@ -6,6 +6,7 @@ import {
     isBuried,
     parseCommentMeta,
     parseSegmentMeta,
+    unsuspendAllInText,
     unsuspendCardsInText,
 } from "src/data/card-meta";
 
@@ -128,6 +129,67 @@ describe("unsuspendCardsInText", () => {
             "Q::A <!--SR:!fsrs,2023-09-02T00:00:00.000Z,4,4.5,5.2,2,3,0,0,2023-08-29T00:00:00.000Z,id=aaaaaa,susp,flag=2-->";
         expect(unsuspendCardsInText(text, new Set([0]))).toBe(
             "Q::A <!--SR:!fsrs,2023-09-02T00:00:00.000Z,4,4.5,5.2,2,3,0,0,2023-08-29T00:00:00.000Z,id=aaaaaa,flag=2-->",
+        );
+    });
+});
+
+// Obsidian Spaced Repetition 1.16.0 marks a suspended card with the word `suspended` at the end of its segment
+describe("the mark of a card suspended in Spaced Repetition", () => {
+    const FSRS =
+        "fsrs,2023-09-06T00:10:00.000Z,0,0.4,5.5,1,1,0,1,2023-09-06T00:00:00.000Z,suspended";
+
+    test.each(["2023-09-02,4,270,suspended", "2000-01-01,1,250,suspended", FSRS])(
+        "%s is read as suspended, not kept as an unknown token",
+        (segment) => {
+            expect(parseSegmentMeta(segment)).toEqual({
+                ...emptyCardMeta(),
+                suspended: true,
+                suspendedUpstream: true,
+            });
+        },
+    );
+
+    // That plugin only looks at the end of the segment, so the word has to be the last token of all
+    test("the mark is written back last, after every other token", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,suspended");
+        Object.assign(meta, { id: "aaaaaa", buryUntil: "2026-10-01", flag: 3, leech: true });
+        meta.extras.push("future=1");
+        const tokens = ",id=aaaaaa,susp,bury=2026-10-01,flag=3,leech,future=1,suspended";
+        expect(formatMetaTokens(meta)).toBe(tokens);
+        expect(formatMetaTokens(parseSegmentMeta("2023-09-02,4,270" + tokens))).toBe(tokens);
+    });
+
+    test("a card suspended here is written with our mark only", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,id=aaaaaa,susp,flag=3");
+        expect(formatMetaTokens(meta)).toBe(",id=aaaaaa,susp,flag=3");
+    });
+
+    test("no mark is written once the card is not suspended", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,id=aaaaaa,suspended");
+        meta.suspended = false;
+        expect(formatMetaTokens(meta)).toBe(",id=aaaaaa");
+    });
+
+    test("only the whole word counts", () => {
+        const meta = parseSegmentMeta("2023-09-02,4,270,suspended=no,unsuspended");
+        expect(meta.suspended).toBe(false);
+        expect(meta.extras).toEqual(["suspended=no", "unsuspended"]);
+    });
+
+    test("unsuspending a note clears both marks, and nothing else", () => {
+        const text = `A suspended bridge::B <!--SR:!2023-09-02,4,270,suspended!2023-09-03,5,270,id=aaaaaa,susp,suspended,flag=2-->\nC::D\n<!--SR:!${FSRS} -->\n`;
+        const after = unsuspendAllInText(text);
+        expect(after).toBe(
+            `A suspended bridge::B <!--SR:!2023-09-02,4,270!2023-09-03,5,270,id=aaaaaa,flag=2-->\nC::D\n<!--SR:!${FSRS.replace(",suspended", "")}-->\n`,
+        );
+        expect(parseCommentMeta(after).some((meta) => meta.suspended)).toBe(false);
+    });
+
+    test("unsuspending one card leaves the mark of the others", () => {
+        const text =
+            "Q ==a== ==b== <!--SR:!2023-09-02,4,270,suspended!2023-09-03,5,270,suspended-->";
+        expect(unsuspendCardsInText(text, new Set([1]))).toBe(
+            "Q ==a== ==b== <!--SR:!2023-09-02,4,270,suspended!2023-09-03,5,270-->",
         );
     });
 });
