@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- **Tap to reveal** in the Studying settings: turn it off so that a tap or click on the card no longer shows the answer. The **Reveal answer** button and the keys still do. It stays on unless you change it. ([#106](https://github.com/Almalkiid/flashcard-studio/issues/106))
+
 ## [0.32.1]
 
 ### Fixed

@@ -163,6 +163,8 @@ export interface StudioSettings {
     /** When the study day starts, as `H:MM:SS`. */
     startOfDay: string;
     tagsToReview: string[];
+    /** A tap or click on the card shows the answer. Only the Studio look has it. */
+    tapToReveal: boolean;
     /** Type the answer to a card whose answer is short plain text, and fill in cloze blanks in the card. */
     typeAnswers: boolean;
     typedAnswerEvaluation: "deterministic" | "ai-assisted";
@@ -288,6 +290,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     speechVoice: "",
     startOfDay: "00:00:00",
     tagsToReview: ["#review"],
+    tapToReveal: true,
     typeAnswers: false,
     typedAnswerEvaluation: "deterministic",
     useCalloutsForSchedulingComments: false,

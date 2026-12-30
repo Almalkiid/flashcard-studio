@@ -24,6 +24,7 @@ Defaults are for a new install. “Shown when” names a condition that hides or
 | Learn ahead (minutes)     | Includes a learning card due within this window when nothing else is due.          | 20                  | FSRS               |
 | Answer keys               | Selects Anki `1/2/3/4` or Original `1/2/3/0` rating keys.                          | Anki                | Always             |
 | Button delay              | Ignores repeated rating presses for this period.                                   | Off                 | Always             |
+| Tap to reveal             | Shows the answer when you tap or click the card. Off leaves the button and keys.   | On                  | Studio look        |
 | Type your answers         | Shows inputs for eligible short answers and cloze blanks.                          | Off                 | Always             |
 | Ignore accents            | Treats accented and unaccented typed answers as equal.                             | Off                 | Always             |
 | Shuffle choices           | Randomises multiple-choice options each time.                                      | On                  | Always             |

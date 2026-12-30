@@ -11,6 +11,7 @@ import {
     useNote,
     waitForPlugin,
 } from "../card-syntax-helpers";
+import { isMobile } from "../settings-helpers";
 
 // The Studio look of the review screen (issue #11): a cloze reads the same before and after its answer shows, and
 // the page and the card take their colours from the Obsidian theme.
@@ -300,6 +301,43 @@ describe("the Studio look of the review screen", function () {
         const waiting = await browser.$(`${CARD} .fs-content`).getAttribute("class");
         expect(waiting).not.toContain("fs-cloze-card");
         expect(waiting).not.toContain("fs-answer-shown");
+    });
+
+    it("a tap on the card shows the answer, unless tap to reveal is turned off", async function () {
+        const hintVisibility = () =>
+            browser.execute((card: string) => {
+                const hint = document.querySelector(`${card} .fs-reveal-hint`);
+                return hint === null ? null : getComputedStyle(hint).visibility;
+            }, CARD);
+        const answerShown = () => browser.$(`${CARD} .fs-content.fs-answer-shown`).isExisting();
+        const tapCard = () => browser.$(`${CARD} .fs-content`).click();
+        await useNote(
+            [TAG, "", "Capital of France?::Paris", "", "Capital of Italy?::Rome", ""].join("\n"),
+        );
+
+        // On, as it is out of the box
+        await openReview();
+        await waitForFront();
+        expect(await hintVisibility()).toBe("visible");
+        await tapCard();
+        await browser.waitUntil(answerShown, { timeoutMsg: "the tap did not show the answer" });
+
+        // Off, from the next card on: the phone's "Tap to reveal" goes, the desktop's Space hint is still true
+        try {
+            await setSettings({ tapToReveal: false });
+            await answerEasy();
+            await waitForFront();
+            expect(await hintVisibility()).toBe((await isMobile()) ? "hidden" : "visible");
+            await tapCard();
+            await browser.pause(500);
+            expect(await answerShown()).toBe(false);
+            await browser.$(`${CARD} .fs-show-answer-button`).click();
+            await browser.waitUntil(answerShown, {
+                timeoutMsg: "the button did not show the answer",
+            });
+        } finally {
+            await setSettings({ tapToReveal: true });
+        }
     });
 
     it("the heading line above a cloze hides the heading's cloze answer until the answer shows", async function () {

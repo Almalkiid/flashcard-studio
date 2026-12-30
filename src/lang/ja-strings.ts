@@ -1721,6 +1721,9 @@ const ja: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_NAME: "ボタンの遅延",
     SETTINGS_STUDYING_DELAY_DESC: "回答した直後のこの時間は、余分な押下を無視します。",
     SETTINGS_STUDYING_SECONDS: "${value}秒",
+    SETTINGS_STUDYING_TAP_NAME: "タップして表示",
+    SETTINGS_STUDYING_TAP_DESC:
+        "カードをタップまたはクリックして答えを表示します。オフのときは「答えを表示」ボタンかキーを使います。",
     SETTINGS_STUDYING_TYPE_NAME: "答えを入力する",
     SETTINGS_STUDYING_TYPE_DESC:
         "短いカードの答えを入力し、穴埋めの空欄を埋めます。Enter キーで答え合わせをします。",

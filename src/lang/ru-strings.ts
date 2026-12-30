@@ -1728,6 +1728,9 @@ const ru: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Игнорировать лишние нажатия в течение этого времени после ответа.",
     SETTINGS_STUDYING_SECONDS: "${value} с",
+    SETTINGS_STUDYING_TAP_NAME: "Показ ответа касанием",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Коснитесь карточки или щёлкните по ней, чтобы увидеть ответ. Если выключено, используйте кнопку «Показать ответ» или клавишу.",
     SETTINGS_STUDYING_TYPE_NAME: "Вводить ответы",
     SETTINGS_STUDYING_TYPE_DESC:
         "Печатайте ответ для коротких карточек и заполняйте пропуски. Enter проверяет ответ.",

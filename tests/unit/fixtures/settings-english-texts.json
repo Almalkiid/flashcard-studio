@@ -495,6 +495,8 @@
     "settings/Studying/Show intervals on buttons | name | Show intervals on buttons",
     "settings/Studying/Shuffle choices | desc | Show multiple-choice options in a new order each time.",
     "settings/Studying/Shuffle choices | name | Shuffle choices",
+    "settings/Studying/Tap to reveal | desc | Tap or click the card to show the answer. When off, use the Reveal answer button or a key.",
+    "settings/Studying/Tap to reveal | name | Tap to reveal",
     "settings/Studying/Type your answers | desc | Type the answer to short cards and fill in cloze blanks. Enter checks it.",
     "settings/Studying/Type your answers | name | Type your answers",
     "tab notices | failed save | Couldn't save: boom",

@@ -5847,7 +5847,7 @@ body.mod-rtl .fs-smart-fields select {
   .fs-content:not(.fs-answer-shown, .fs-cloze-card) > .fs-context + * {
     margin-top: auto;
   }
-  .fs-content:not(.fs-answer-shown) {
+  &.fs-tap-to-reveal .fs-content:not(.fs-answer-shown) {
     cursor: pointer;
   }
   .fs-content:not(.fs-answer-shown, .fs-cloze-card) > .fs-context {
@@ -6192,6 +6192,11 @@ body.mod-rtl .fs-smart-fields select {
 }
 body:not(.is-mobile)
   .fs-card-container.fs-look-studio.fs-custom-hotkeys
+  .fs-reveal-hint {
+  visibility: hidden;
+}
+.is-mobile
+  .fs-card-container.fs-look-studio:not(.fs-tap-to-reveal)
   .fs-reveal-hint {
   visibility: hidden;
 }

@@ -1758,6 +1758,9 @@ const es: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_DESC:
         "Ignora las pulsaciones extra durante este tiempo tras responder.",
     SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TAP_NAME: "Tocar para mostrar",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Toca la tarjeta o haz clic en ella para ver la respuesta. Si está desactivado, usa el botón «Mostrar respuesta» o una tecla.",
     SETTINGS_STUDYING_TYPE_NAME: "Escribir las respuestas",
     SETTINGS_STUDYING_TYPE_DESC:
         "Escribe la respuesta de las tarjetas cortas y rellena los huecos. Intro la comprueba.",

@@ -122,6 +122,8 @@ beforeAll(() => {
         },
     });
     Object.assign(window, { activeWindow: window, activeDocument: document });
+    // jsdom has no media queries: reduced motion, so the Studio look skips its entrance animation
+    Object.assign(window, { matchMedia: () => ({ matches: true }) });
     // jsdom does not scroll
     Object.assign(Element.prototype, { scrollIntoView: (): void => undefined });
 });
@@ -306,6 +308,35 @@ describe("CardContainer.openSession", () => {
 
         expect(view.hasClass("fs-is-hidden")).toBe(false);
         expect(view.textContent).toContain("Capital of Italy?");
+        pressSpace();
+        expect(onReveal).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("tap to reveal", () => {
+    const studio: StudioSettings = { ...settings, reviewLook: "studio" };
+    const tapCard = (view: HTMLElement): void =>
+        view.querySelector<HTMLElement>(".fs-content")?.click();
+
+    test("is on by default: a tap on the card shows the answer", async () => {
+        const { container, view, onReveal } = setUp();
+        await container.openSession(sessionOn("Capital of France?", "Paris"), studio);
+
+        expect(view.hasClass("fs-tap-to-reveal")).toBe(true);
+        tapCard(view);
+        expect(onReveal).toHaveBeenCalledTimes(1);
+    });
+
+    test("turned off, a tap does nothing and Space still shows the answer", async () => {
+        const { container, view, onReveal } = setUp();
+        await container.openSession(sessionOn("Capital of France?", "Paris"), {
+            ...studio,
+            tapToReveal: false,
+        });
+
+        expect(view.hasClass("fs-tap-to-reveal")).toBe(false);
+        tapCard(view);
+        expect(onReveal).not.toHaveBeenCalled();
         pressSpace();
         expect(onReveal).toHaveBeenCalledTimes(1);
     });

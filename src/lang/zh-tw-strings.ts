@@ -1586,6 +1586,8 @@ const zhTw: IBaseLocale = {
     SETTINGS_STUDYING_DELAY_NAME: "按鈕延遲",
     SETTINGS_STUDYING_DELAY_DESC: "作答後的這段時間內，忽略多餘的按鍵。",
     SETTINGS_STUDYING_SECONDS: "${value} 秒",
+    SETTINGS_STUDYING_TAP_NAME: "點一下顯示答案",
+    SETTINGS_STUDYING_TAP_DESC: "點一下卡片即可顯示答案。關閉後，請使用「顯示答案」按鈕或按鍵。",
     SETTINGS_STUDYING_TYPE_NAME: "輸入答案",
     SETTINGS_STUDYING_TYPE_DESC: "短卡片輸入答案，克漏字卡片輸入空格處的內容。按 Enter 鍵檢查。",
     SETTINGS_STUDYING_ACCENTS_NAME: "忽略重音符號",
