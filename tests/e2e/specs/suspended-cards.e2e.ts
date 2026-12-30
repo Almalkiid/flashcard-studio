@@ -278,6 +278,7 @@ describe("Suspended cards (#26)", function () {
             .waitForExist({ reverse: true, timeoutMsg: "the earlier review did not close" });
         // Both due cards, in any order: Delta's second side is answered, Epsilon is suspended here
         await openReview();
+        let text = "";
         for (let left = 2; left > 0; left--) {
             const { front } = await showAnswer();
             const before = readNote();
@@ -287,11 +288,15 @@ describe("Suspended cards (#26)", function () {
                 expect(front).toContain("Delta answer");
                 await answerEasy();
             }
-            await browser.waitUntil(() => readNote() !== "" && readNote() !== before, {
-                timeoutMsg: "the card was not saved",
-            });
+            // One read answers it all: the note can turn empty between two reads
+            text = await browser.waitUntil(
+                () => {
+                    const now = readNote();
+                    return now !== before && now.endsWith("-->\n") && now;
+                },
+                { timeoutMsg: "the card was not saved" },
+            );
         }
-        const text = readNote();
         // The suspended side keeps its schedule, and Spaced Repetition's mark ends its segment
         expect(text).toMatch(
             /Delta answer\n<!--SR:!2023-09-01,4,250,id=\w+,susp,suspended!(?!2023-09-01)[^!]+,id=\w+-->/,
