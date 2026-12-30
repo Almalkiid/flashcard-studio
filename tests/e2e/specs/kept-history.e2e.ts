@@ -75,6 +75,14 @@ async function waitUntilStill(selector: string): Promise<void> {
     }
 }
 
+/** Waits until the note is saved without this text. Obsidian empties a file before it writes it, so empty is not saved. */
+async function waitUntilGone(text: string, options: { timeoutMsg: string }): Promise<void> {
+    await browser.waitUntil(() => {
+        const note = readNote();
+        return note !== "" && !note.includes(text);
+    }, options);
+}
+
 async function openDialog(): Promise<void> {
     await browser.executeObsidianCommand(`${pluginId}:remove-kept-history`);
     await browser.$(DIALOG).waitForDisplayed({ timeoutMsg: "no History of removed cards dialog" });
@@ -103,7 +111,7 @@ describe("History of removed cards", function () {
         await openReview();
         await showAnswer();
         await answerEasy();
-        await browser.waitUntil(() => !readNote().includes(CARD_1), {
+        await waitUntilGone(CARD_1, {
             timeoutMsg: "the review was not saved",
         });
         // Card 1's segment is rewritten (in the vault's own format); card 2's is kept as it was, after it
@@ -139,7 +147,7 @@ describe("History of removed cards", function () {
         expect(readNote()).toContain(KEPT_2);
         await confirm.click();
 
-        await browser.waitUntil(() => !readNote().includes("c=2"), {
+        await waitUntilGone("c=2", {
             timeoutMsg: "the history was not removed",
         });
         expect(readNote()).toBe(NOTE_TEXT.replace(`!${KEPT_2}`, ""));

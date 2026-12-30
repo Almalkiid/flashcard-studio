@@ -169,7 +169,8 @@ export async function rowError(name: string, occurrence = 1): Promise<string> {
 
 /** The title of the page that is open, or an empty string on the plugin's first page. */
 export async function pageTitle(): Promise<string> {
-    const title = browser.$(".setting-page-title");
+    // Since 1.16, Obsidian's own list and the plugin's first page have a title with this class too, outside a page
+    const title = browser.$(".setting-page .setting-page-title");
     // The phone shows the title in the sheet's own header and hides this one, so read the text, not what is visible
     return (await title.isExisting()) ? ((await title.getProperty("textContent")) as string) : "";
 }
