@@ -255,7 +255,8 @@ describe("card syntax: clozes in LaTeX math", function () {
             dailyLimitsEnabled: false,
             flashcardTags: [TAG],
         });
-        await useNote(`${TAG}\n\n$$\n\\cloze[1]{a}{} + \\cloze[2]{b} = \\cloze[1]{c}{why}\n$$\n`);
+        const note = `${TAG}\n\n$$\n\\cloze[1]{a}{} + \\cloze[2]{b} = \\cloze[1]{c}{why}\n$$\n`;
+        await useNote(note);
 
         await openReview();
         const button = browser.$(".fs-view .fs-card-container .fs-show-answer-button");
@@ -289,10 +290,19 @@ describe("card syntax: clozes in LaTeX math", function () {
         await browser.$(".fs-view .fs-card-container .fs-easy-button").waitForClickable();
         await answerEasy();
 
-        await browser.waitUntil(() => /<!--SR:![^!>]*![^!>]*-->/.test(readNote()), {
-            timeoutMsg: `two schedules were not written: ${readNote()}`,
-        });
-        expect(readNote()).toMatch(/\n\$\$\n<!--SR:![^!>]*![^!>]*-->\n$/);
+        // The note is written after each answer: the first one leaves a placeholder for the second card, and a read
+        // while the note is saved can find it empty. So the text that passed is the text that is checked
+        const written = await browser.waitUntil(
+            () => {
+                const text = readNote();
+                const whole = /<!--SR:![^!>]*![^!>]*-->\n$/.test(text);
+                return whole && !text.includes("fsrs,-,") && text;
+            },
+            { timeoutMsg: `two schedules were not written: ${readNote()}` },
+        );
+        expect(written).toMatch(/\n\$\$\n<!--SR:![^!>]*![^!>]*-->\n$/);
+        // Nothing else in the note was touched
+        expect(written.replace(new RegExp(`${SCHEDULE}\\n`), "")).toBe(note);
     });
 
     it("shows a hint with TeX in it as math, and a plain hint as text, without a math error", async function () {
