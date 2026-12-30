@@ -969,6 +969,20 @@ describe("applyScheduleUpdates", () => {
         );
     });
 
+    test("a card suspended in Spaced Repetition keeps that mark last until Anki unsuspends it", async () => {
+        const text = BASIC.replace("!2026-12-11,3,230,id=bbb222", "!2026-12-11,3,230,suspended");
+        for (const [meta, tokens] of [
+            [{ flag: 4 }, ",susp,flag=4,suspended"],
+            [{ suspended: false }, ""],
+        ] as const) {
+            const cards = await cardsOf(text);
+            const h = host(text);
+            const update: ScheduleUpdate = { card: cards[1], segment: 0, srSegment: null, meta };
+            await applyScheduleUpdates(h, [update], { settings });
+            expect(h.texts.get(PATH)).toBe(text.replace("230,suspended", "230" + tokens));
+        }
+    });
+
     test("a card changed since it was collected is skipped and reported", async () => {
         const cards = await cardsOf(BASIC);
         const h = host(BASIC.replace("hola::hello", "hola::hi"));

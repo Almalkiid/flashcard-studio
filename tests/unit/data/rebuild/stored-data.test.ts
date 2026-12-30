@@ -103,6 +103,8 @@ describe("loadData against the golden vectors (plugin-data.json)", () => {
         delete actual.settings.ankiConnectUrl;
         expect(actual.settings.ankiLinkedDecks).toEqual([]);
         delete actual.settings.ankiLinkedDecks;
+        expect(actual.settings.tapToReveal).toBe(true);
+        delete actual.settings.tapToReveal;
         expect(actual).toEqual(expected);
     });
 });

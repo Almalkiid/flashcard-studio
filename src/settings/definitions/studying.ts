@@ -302,6 +302,14 @@ export function studyingGroup(ctx: SettingsContext): SettingDefinitionItem[] {
             },
         },
         {
+            name: t("SETTINGS_STUDYING_TAP_NAME"),
+            desc: t("SETTINGS_STUDYING_TAP_DESC"),
+            aliases: ["click", "touch"],
+            // The Classic look has no tapping, so there is nothing to choose then.
+            visible: () => ctx.settings.reviewLook !== "classic",
+            control: { type: "toggle", key: "tapToReveal" },
+        },
+        {
             name: t("SETTINGS_STUDYING_TYPE_NAME"),
             desc: t("SETTINGS_STUDYING_TYPE_DESC"),
             aliases: ["typing", "input"],

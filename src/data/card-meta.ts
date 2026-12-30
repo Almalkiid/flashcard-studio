@@ -16,6 +16,8 @@ import { CommentParser } from "src/utils/schedule-comment";
  * @property {number} [cardNumber] - For a question whose schedules are bound to card numbers (one with an image cloze
  *           block), the card's number, written as `c=<n>`; absent for every other card, whose metadata is unchanged.
  *           It is set when the question is loaded: reading a segment leaves `c=` among the unknown tokens.
+ * @property {boolean} [suspendedUpstream] - The card came with the Spaced Repetition plugin's `suspended` mark, which is
+ *           then written back beside ours while the card is suspended; absent for every other card.
  */
 export interface CardMeta {
     id: string | null;
@@ -25,6 +27,7 @@ export interface CardMeta {
     leech: boolean;
     extras: string[];
     cardNumber?: number;
+    suspendedUpstream?: boolean;
 }
 
 const FSRS_FIXED_FIELDS = 10;
@@ -32,6 +35,14 @@ const SM2_FIXED_FIELDS = 3;
 const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 const ID_PATTERN = /^[0-9a-z]{1,16}$/;
 const YMD_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const SUSPENDED_TOKEN = "susp";
+/** The Spaced Repetition plugin's mark of a suspended card, which it reads only as the last token of a segment. */
+const UPSTREAM_SUSPENDED_TOKEN = "suspended";
+
+/** Whether a token marks its card as suspended, in this plugin or in Spaced Repetition. */
+function isSuspendedToken(token: string): boolean {
+    return [SUSPENDED_TOKEN, UPSTREAM_SUSPENDED_TOKEN].includes(token.trim());
+}
 
 export function emptyCardMeta(): CardMeta {
     return {
@@ -81,8 +92,9 @@ export function parseSegmentMeta(segment: string): CardMeta {
         // FSRS-7's token belongs to the schedule, which writes it; one kept by an older version is dropped
         if (token.length === 0 || token.startsWith(FSRS7_TOKEN_PREFIX)) continue;
 
-        if (token === "susp") {
+        if (isSuspendedToken(token)) {
             meta.suspended = true;
+            if (token === UPSTREAM_SUSPENDED_TOKEN) meta.suspendedUpstream = true;
         } else if (token === "leech") {
             meta.leech = true;
         } else if (token.startsWith("id=") && ID_PATTERN.test(token.slice(3))) {
@@ -141,11 +153,13 @@ export function formatMetaTokens(meta: CardMeta): string {
     const tokens: string[] = [];
     if (meta.cardNumber !== undefined) tokens.push(`c=${meta.cardNumber}`);
     if (meta.id) tokens.push(`id=${meta.id}`);
-    if (meta.suspended) tokens.push("susp");
+    if (meta.suspended) tokens.push(SUSPENDED_TOKEN);
     if (meta.buryUntil) tokens.push(`bury=${meta.buryUntil}`);
     if (meta.flag > 0) tokens.push(`flag=${meta.flag}`);
     if (meta.leech) tokens.push("leech");
     tokens.push(...meta.extras);
+    // Last of all, or Spaced Repetition would not see it
+    if (meta.suspended && meta.suspendedUpstream) tokens.push(UPSTREAM_SUSPENDED_TOKEN);
     return tokens.length > 0 ? "," + tokens.join(",") : "";
 }
 
@@ -197,15 +211,15 @@ function removeMetaTokensInText(
 
 /** Unsuspends every card in a note's text. */
 export function unsuspendAllInText(text: string): string {
-    return removeMetaTokensInText(text, (token) => token === "susp");
+    return removeMetaTokensInText(text, isSuspendedToken);
 }
 
 /**
- * Unsuspends the chosen cards of a question's text, by their place in the question. Only their `susp` flag goes:
+ * Unsuspends the chosen cards of a question's text, by their place in the question. Only their suspended mark goes:
  * every other byte, later comments included, stays as it was.
  */
 export function unsuspendCardsInText(text: string, cardIndices: ReadonlySet<number>): string {
-    return removeMetaTokensInText(text, (token) => token === "susp", cardIndices);
+    return removeMetaTokensInText(text, isSuspendedToken, cardIndices);
 }
 
 /** Unburies every card in a note's text. */

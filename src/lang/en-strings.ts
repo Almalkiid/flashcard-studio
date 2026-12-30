@@ -1676,6 +1676,9 @@ const en = {
     SETTINGS_STUDYING_DELAY_NAME: "Button delay",
     SETTINGS_STUDYING_DELAY_DESC: "Ignore extra presses for this long after you answer.",
     SETTINGS_STUDYING_SECONDS: "${value} s",
+    SETTINGS_STUDYING_TAP_NAME: "Tap to reveal",
+    SETTINGS_STUDYING_TAP_DESC:
+        "Tap or click the card to show the answer. When off, use the Reveal answer button or a key.",
     SETTINGS_STUDYING_TYPE_NAME: "Type your answers",
     SETTINGS_STUDYING_TYPE_DESC:
         "Type the answer to short cards and fill in cloze blanks. Enter checks it.",
