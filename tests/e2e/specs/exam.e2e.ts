@@ -331,16 +331,69 @@ async function resultPercent(): Promise<string> {
     return browser.$(".fs-exam-ring-value").getText();
 }
 
+/** A line of a results file, as far as the tests look at it: any part can be missing while it is not checked. */
+interface ExamFileRow {
+    q?: { front?: string; kind?: string; choice?: { options?: { text: string }[] } | null };
+    a?: { chosen?: number[] };
+    right?: boolean | null;
+}
+
+/**
+ * Whether this is the whole results file of an exam of the choice note: every line of its block is JSON, each question
+ * asked is there once with its own options, each mark is the one its answer earns, and the score on top is their sum.
+ */
+function isWholeExamFile(text: string): boolean {
+    const score = /^\| Score \| (\d+)% \((\d+) of (\d+)\) \|$/m.exec(text);
+    const block = /\n```fs-exam\n([\s\S]+)\n```\n$/.exec(text);
+    if (score === null || block === null) return false;
+    const [percent, right, total] = score.slice(1).map(Number);
+
+    let lines: unknown[];
+    try {
+        lines = block[1].split("\n").map((line) => JSON.parse(line) as unknown);
+    } catch {
+        return false;
+    }
+    const header = lines[0] as { kind?: string; setup?: { count?: number } } | null;
+    const rows = lines.slice(1) as (ExamFileRow | null)[];
+    if (header?.kind !== "exam" || header.setup?.count !== total || rows.length !== total) {
+        return false;
+    }
+
+    const asked = new Set<Question>();
+    for (const row of rows) {
+        const question = QUESTIONS.find((candidate) => candidate.front === row?.q?.front);
+        const chosen = row?.a?.chosen;
+        if (question === undefined || row?.q?.kind !== "choice" || !Array.isArray(chosen)) {
+            return false;
+        }
+        const options = row.q.choice?.options?.map((option) => option.text);
+        if (JSON.stringify(options) !== JSON.stringify(question.options)) return false;
+        // No answer has no mark; a wrong one is as whole as a right one
+        const mark = chosen.length === 0 ? null : chosen.join() === String(question.right);
+        if (row.right !== mark) return false;
+        asked.add(question);
+    }
+    const marked = rows.filter((row) => row?.right === true).length;
+    return (
+        asked.size === total && marked === right && percent === Math.round((right / total) * 100)
+    );
+}
+
 /** The results file, once it has been written: its name and its text. */
 async function waitForExamFile(previous = 0): Promise<{ name: string; text: string }> {
-    await browser.waitUntil(() => examFiles().length > previous, {
-        timeoutMsg: "the results file was never written",
-    });
-    const name = examFiles().sort().reverse()[0];
-    return {
-        name,
-        text: fs.readFileSync(path.join(obsidianPage.getVaultPath(), EXAMS_FOLDER, name), "utf8"),
-    };
+    // The file exists for a moment before its content is written, so the text that passed is the text that is returned
+    return browser.waitUntil(
+        () => {
+            const files = examFiles();
+            if (files.length <= previous) return false;
+            const name = files.sort().reverse()[0];
+            const file = path.join(obsidianPage.getVaultPath(), EXAMS_FOLDER, name);
+            const text = fs.readFileSync(file, "utf8");
+            return isWholeExamFile(text) && { name, text };
+        },
+        { timeoutMsg: "the results file was never written" },
+    );
 }
 
 // #endregion
