@@ -91,10 +91,13 @@ describe("card syntax: callout cards and multi-paragraph cards", function () {
         for (const part of MULTI_BACK_PARTS) expect(second.withBack).toContain(part);
         await answerEasy();
 
-        await browser.waitUntil(() => (readNote().match(/<!--SR:/g) ?? []).length === 2, {
-            timeoutMsg: "the note never got both schedule comments",
-        });
-        const written = readNote();
+        const written = await browser.waitUntil(
+            () => {
+                const text = readNote();
+                return (text.match(/<!--SR:/g) ?? []).length === 2 && text;
+            },
+            { timeoutMsg: "the note never got both schedule comments" },
+        );
 
         // The callout card's schedule is on the line after the callout, outside of it. The multi-paragraph
         // card's schedule is the last line of its region, before the end marker.
@@ -136,10 +139,16 @@ describe("card syntax: callout cards and multi-paragraph cards", function () {
         await answerEasy();
 
         // Answering again replaced each schedule instead of adding another
-        await browser.waitUntil(() => !readNote().includes("2020-01-01"), {
-            timeoutMsg: "the overdue schedules were never rewritten",
-        });
-        expect((readNote().match(/<!--SR:/g) ?? []).length).toEqual(2);
+        // A read while Obsidian saves the note can find it empty, so the text that passed is the text that is checked
+        const rewritten = await browser.waitUntil(
+            () => {
+                const text = readNote();
+                return text.endsWith("+++\n") && !text.includes("2020-01-01") && text;
+            },
+            { timeoutMsg: "the overdue schedules were never rewritten" },
+        );
+        expect((rewritten.match(/<!--SR:/g) ?? []).length).toEqual(2);
+        expect(rewritten.replace(new RegExp(`${SCHEDULE}\\n`, "g"), "")).toBe(NOTE_TEXT);
     });
 
     it("a callout card is found without any marker, also when the regions are off", async function () {
