@@ -138,6 +138,7 @@ export default class CardContainer {
     private toastTimer: number | null = null;
     private summaryEl: HTMLElement | null = null;
     private waitTicker: number | null = null;
+    private cardResize: ResizeObserver | null = null;
 
     constructor(
         private readonly app: App,
@@ -256,6 +257,22 @@ export default class CardContainer {
         this.keyDocument = activeDocument;
         this.keyDocument.addEventListener("keydown", this.keydownHandler);
         this.focusFrontField();
+        this.keepFieldInView();
+    }
+
+    /**
+     * A phone's keyboard makes the card shorter after the field was tapped, which on a long card leaves the field below
+     * the part that shows. Brings it back each time the card changes size.
+     */
+    private keepFieldInView(): void {
+        if (!Platform.isMobile) return;
+        this.cardResize = new ResizeObserver(() => {
+            const field = activeDocument.activeElement;
+            if (isTextEntry(field) && this.content.contains(field)) {
+                field?.scrollIntoView({ block: "nearest" });
+            }
+        });
+        this.cardResize.observe(this.content);
     }
 
     /**
@@ -286,6 +303,8 @@ export default class CardContainer {
         this.speaker.stop();
         this.keyDocument?.removeEventListener("keydown", this.keydownHandler);
         this.keyDocument = null;
+        this.cardResize?.disconnect();
+        this.cardResize = null;
         this.view.addClass(HIDDEN);
     }
 

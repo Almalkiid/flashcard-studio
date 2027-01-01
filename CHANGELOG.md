@@ -2,6 +2,12 @@
 
 All notable changes to Flashcard Studio are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- On a phone, the field for a typed answer or a cloze blank, the **Reveal answer** button and the rating buttons stay in view while the keyboard is open. On Android the card could shrink to a thin strip when the review was in a tab. ([#111](https://github.com/Almalkiid/flashcard-studio/issues/111))
+
 ## [0.33.0]
 
 ### Added
