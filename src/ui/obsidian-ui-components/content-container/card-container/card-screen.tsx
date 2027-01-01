@@ -266,6 +266,8 @@ export default class CardContainer {
      */
     private keepFieldInView(): void {
         if (!Platform.isMobile) return;
+        // Two openings at once both get here
+        this.cardResize?.disconnect();
         this.cardResize = new ResizeObserver(() => {
             const field = activeDocument.activeElement;
             if (isTextEntry(field) && this.content.contains(field)) {
@@ -1026,6 +1028,12 @@ export default class CardContainer {
         this.response.setSuggested(suggestion);
         // With the answer tiles showing there may be too little room for the whole card
         if (choice !== null) revealChoiceResult(this.content);
+        // What was typed, and the expected answer with it, can be below a long question
+        else {
+            this.content
+                .querySelector(".fs-typed-result, .cloze-answer")
+                ?.scrollIntoView({ block: "nearest" });
+        }
 
         // After a key press the next key presses the default button, so the focus goes there; after a click it stays put
         if (this.usedKeyboard) this.response.defaultButton.buttonEl.focus({ preventScroll: true });

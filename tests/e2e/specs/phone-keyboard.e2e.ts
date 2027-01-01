@@ -10,6 +10,9 @@ import { isMobile } from "../settings-helpers";
 const CARD = ".fs-view .fs-card-container";
 const FIELD = `${CARD} .fs-typed-input, ${CARD} .fs-content .cloze-input`;
 const REVEAL = `${CARD} .fs-show-answer-button`;
+// What was typed, and the expected answer with it
+const TYPED_TEXT = `${CARD} .fs-typed-typed, ${CARD} .cloze-answer-incorrect`;
+const RESULT = `${TYPED_TEXT}, ${CARD} .fs-typed-expected, ${CARD} .cloze-answer-wrong`;
 const KEYBOARD = 349;
 
 const LONG_TEXT = Array.from(
@@ -149,13 +152,11 @@ describe("typing an answer with the phone's keyboard up", function () {
                     expect(await browser.$$(ratings).length).toBe(4);
                     expect(await outOfReach(ratings, KEYBOARD)).toEqual([]);
 
-                    // A long card is scrolled to its result, which holds every letter that was typed
-                    const result = `${CARD} .fs-typed-typed, ${CARD} .cloze-answer-incorrect`;
-                    await browser.execute((selector: string) => {
-                        document.querySelector(selector)?.scrollIntoView({ block: "nearest" });
-                    }, result);
-                    expect(await outOfReach(result, KEYBOARD)).toEqual([]);
-                    expect(await browser.$(result).getProperty("textContent")).toBe(TYPED);
+                    // The result shows by itself, also on a long card, and stays once the keyboard is away
+                    expect(await outOfReach(RESULT, KEYBOARD)).toEqual([]);
+                    await setKeyboard(0, true);
+                    expect(await outOfReach(`${RESULT}, ${ratings}`, 0)).toEqual([]);
+                    expect(await browser.$(TYPED_TEXT).getProperty("textContent")).toBe(TYPED);
                 });
             }
         }
@@ -170,11 +171,32 @@ describe("typing an answer with the phone's keyboard up", function () {
             expect(await outOfReach(`${FIELD}, ${REVEAL}`, KEYBOARD)).toEqual([]);
             await setKeyboard(0, insetGrows);
         }
+        await setKeyboard(KEYBOARD, true);
+        await browser.keys(TYPED);
+        await browser.keys("Enter");
+        await browser.$(`${CARD} .fs-again-button`).waitForDisplayed();
+        await browser.pause(350);
+        expect(await outOfReach(TYPED_TEXT, KEYBOARD)).toEqual([]);
+    });
+
+    it("a review that is closed and opened again keeps the field in reach", async function () {
+        await setSettings({ openViewInNewTabMobile: true });
+        await useNote([TAG, "", CARDS["a long card"], ""].join("\n"));
+        for (let i = 0; i < 3; i++) {
+            await openAndTapField();
+            await setKeyboard(KEYBOARD, true);
+            expect(await outOfReach(`${FIELD}, ${REVEAL}`, KEYBOARD)).toEqual([]);
+            await setKeyboard(0, true);
+            await browser.executeObsidian(({ app }) => {
+                app.workspace.detachLeavesOfType("flashcard-studio-tab-view");
+            });
+            await browser.$(CARD).waitForExist({ reverse: true });
+        }
     });
 
     it("the Reveal answer button takes what was typed, with tap to reveal off", async function () {
         await setSettings({ openViewInNewTabMobile: true, tapToReveal: false });
-        await useNote([TAG, "", CARDS["a short card"], ""].join("\n"));
+        await useNote([TAG, "", CARDS["a long card"], ""].join("\n"));
         await openAndTapField();
         await setKeyboard(KEYBOARD, true);
         await browser.keys(TYPED);
@@ -186,6 +208,56 @@ describe("typing an answer with the phone's keyboard up", function () {
 
         await browser.$(REVEAL).click();
         await browser.$(`${CARD} .fs-typed-typed`).waitForDisplayed();
+        await browser.pause(350);
         expect(await browser.$(`${CARD} .fs-typed-typed`).getProperty("textContent")).toBe(TYPED);
+        expect(await outOfReach(RESULT, KEYBOARD)).toEqual([]);
+    });
+});
+
+// On a computer and on a phone, without a keyboard on the screen
+describe("the answer side of a card longer than the screen", function () {
+    const long = `${LONG_TEXT} ${LONG_TEXT} ${LONG_TEXT}`;
+    const scrolledBy = () =>
+        browser.execute(
+            (selector: string) => document.querySelector(selector)?.scrollTop ?? -1,
+            `${CARD} .fs-content`,
+        );
+
+    before(async function () {
+        await waitForPlugin();
+        await setSettings({ dailyLimitsEnabled: false, flashcardTags: [TAG] });
+    });
+
+    afterEach(async function () {
+        await browser.keys("Escape");
+        await browser.$(CARD).waitForExist({ reverse: true });
+        await setSettings({ typeAnswers: false });
+    });
+
+    for (const [name, answer] of [
+        ["a typed answer", "What does RBC stand for?::Red Blood Cell"],
+        ["a typed cloze", "RBC stands for ==Red Blood Cell== here."],
+    ]) {
+        it(`shows the result of ${name}`, async function () {
+            await setSettings({ typeAnswers: true });
+            await useNote([TAG, "", `${long} ${answer}`, ""].join("\n"));
+            await openAndTapField();
+            await browser.keys(TYPED);
+            await browser.keys("Enter");
+            await browser.$(`${CARD} .fs-again-button`).waitForDisplayed();
+            await browser.pause(350);
+            expect(await outOfReach(RESULT, 0)).toEqual([]);
+        });
+    }
+
+    it("starts at the top when nothing was typed", async function () {
+        await useNote([TAG, "", `${long} What does RBC stand for?::Red Blood Cell`, ""].join("\n"));
+        await openReview();
+        await browser.$(REVEAL).waitForDisplayed();
+        await browser.pause(600);
+        await browser.$(REVEAL).click();
+        await browser.$(`${CARD} .fs-again-button`).waitForDisplayed();
+        await browser.pause(350);
+        expect(await scrolledBy()).toBe(0);
     });
 });

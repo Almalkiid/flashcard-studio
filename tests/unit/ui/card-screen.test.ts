@@ -1,3 +1,5 @@
+import { Platform } from "obsidian";
+
 import { StudyTutor } from "src/ai/study-tutor";
 import { CardType } from "src/data/data-structures/card/question";
 import { DEFAULT_SETTINGS, StudioSettings } from "src/data/settings-model";
@@ -310,6 +312,62 @@ describe("CardContainer.openSession", () => {
         expect(view.textContent).toContain("Capital of Italy?");
         pressSpace();
         expect(onReveal).toHaveBeenCalledTimes(1);
+    });
+});
+
+// On a phone the card watches its own size, to keep the field in view when the keyboard opens (#111)
+describe("the watch on the card's size", () => {
+    const watching = new Set<object>();
+    const original = (window as unknown as Record<string, unknown>).ResizeObserver;
+
+    beforeEach(() => {
+        watching.clear();
+        Platform.isMobile = true;
+        (window as unknown as Record<string, unknown>).ResizeObserver = class {
+            observe(): void {
+                watching.add(this);
+            }
+            disconnect(): void {
+                watching.delete(this);
+            }
+        };
+    });
+
+    afterEach(() => {
+        Platform.isMobile = false;
+        (window as unknown as Record<string, unknown>).ResizeObserver = original;
+    });
+
+    test("there is one after two openings at once, and none after the close", async () => {
+        const { container } = setUp();
+        autoRender = false;
+        const openings = [1, 2].map(() =>
+            container.openSession(sessionOn("Capital of France?", "Paris"), settings),
+        );
+        pending.splice(0).forEach((render) => render.done());
+        await Promise.all(openings);
+        expect(watching.size).toBe(1);
+
+        container.closeSession();
+        expect(watching.size).toBe(0);
+    });
+
+    test("a close while the first card is drawn leaves none, and opening again makes one", async () => {
+        const { container } = setUp();
+        autoRender = false;
+        const opening = container.openSession(sessionOn("Capital of France?", "Paris"), settings);
+        container.closeSession();
+        pending.splice(0).forEach((render) => render.done());
+        await opening;
+        expect(watching.size).toBe(0);
+
+        autoRender = true;
+        for (let i = 0; i < 2; i++) {
+            await container.openSession(sessionOn("Capital of Italy?", "Rome"), settings);
+            expect(watching.size).toBe(1);
+            container.closeSession();
+            expect(watching.size).toBe(0);
+        }
     });
 });
 

@@ -6635,6 +6635,7 @@ body:not(.is-mobile) .fs-card-container.fs-keys-anki:not(.fs-custom-hotkeys) {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+  scroll-margin-block: 8px;
 }
 :is(.fs-card-container, .fs-exam) .fs-typed-line {
   font-size: 22px;
