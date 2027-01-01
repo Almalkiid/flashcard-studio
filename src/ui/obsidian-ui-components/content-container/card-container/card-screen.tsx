@@ -138,6 +138,7 @@ export default class CardContainer {
     private toastTimer: number | null = null;
     private summaryEl: HTMLElement | null = null;
     private waitTicker: number | null = null;
+    private cardResize: ResizeObserver | null = null;
 
     constructor(
         private readonly app: App,
@@ -256,6 +257,24 @@ export default class CardContainer {
         this.keyDocument = activeDocument;
         this.keyDocument.addEventListener("keydown", this.keydownHandler);
         this.focusFrontField();
+        this.keepFieldInView();
+    }
+
+    /**
+     * A phone's keyboard makes the card shorter after the field was tapped, which on a long card leaves the field below
+     * the part that shows. Brings it back each time the card changes size.
+     */
+    private keepFieldInView(): void {
+        if (!Platform.isMobile) return;
+        // Two openings at once both get here
+        this.cardResize?.disconnect();
+        this.cardResize = new ResizeObserver(() => {
+            const field = activeDocument.activeElement;
+            if (isTextEntry(field) && this.content.contains(field)) {
+                field?.scrollIntoView({ block: "nearest" });
+            }
+        });
+        this.cardResize.observe(this.content);
     }
 
     /**
@@ -286,6 +305,8 @@ export default class CardContainer {
         this.speaker.stop();
         this.keyDocument?.removeEventListener("keydown", this.keydownHandler);
         this.keyDocument = null;
+        this.cardResize?.disconnect();
+        this.cardResize = null;
         this.view.addClass(HIDDEN);
     }
 
@@ -1007,6 +1028,12 @@ export default class CardContainer {
         this.response.setSuggested(suggestion);
         // With the answer tiles showing there may be too little room for the whole card
         if (choice !== null) revealChoiceResult(this.content);
+        // What was typed, and the expected answer with it, can be below a long question
+        else {
+            this.content
+                .querySelector(".fs-typed-result, .cloze-answer")
+                ?.scrollIntoView({ block: "nearest" });
+        }
 
         // After a key press the next key presses the default button, so the focus goes there; after a click it stays put
         if (this.usedKeyboard) this.response.defaultButton.buttonEl.focus({ preventScroll: true });

@@ -8,6 +8,10 @@ on:
             - "src/smart-study/**"
             - "src/ui/smart-study/**"
             - "src/ui/obsidian-ui-components/content-container/desktop/**"
+            - "src/ui/obsidian-ui-components/content-container/card-container/**"
+            - "src/ui/obsidian-ui-components/item-views/review-tab.css"
+            - "src/ui/obsidian-ui-components/modals/review-modal.css"
+            - "tests/e2e/specs/phone-keyboard.e2e.ts"
             - "src/scheduling/review/review-session.ts"
             - "src/settings/definitions/**"
             - "src/math/**"
@@ -56,7 +60,7 @@ jobs:
                   node esbuild.config.mjs production
                   node tests/e2e/stage-plugin.mjs
                   if [[ "$SUITE" == cards ]]; then
-                    specs=(image-cloze card-syntax-latex anki-sync smart-study smoke)
+                    specs=(image-cloze card-syntax-latex anki-sync smart-study smoke phone-keyboard)
                   elif [[ "$SUITE" == navigation ]]; then
                     specs=(settings desktop exam)
                   else

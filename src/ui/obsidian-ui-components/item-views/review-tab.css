@@ -2,7 +2,8 @@
 
 /* The class three times: Obsidian pads a view with `.workspace-leaf-content .view-content` */
 .fs-tab-view.fs-tab-view.fs-tab-view {
-    padding: 0 0 max(32px, var(--safe-area-inset-bottom));
+    /* On Android the bottom inset can include the keyboard, which Obsidian has already taken off the tab's height (#111) */
+    padding: 0 0 max(32px, calc(var(--safe-area-inset-bottom) - var(--keyboard-height, 0px)));
 }
 
 .fs-center-view {
